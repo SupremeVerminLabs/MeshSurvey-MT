@@ -291,7 +291,8 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
             val tx by engine.appTx.collectAsState()
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
             // reachable from every tab while this app is sending anything
-            val anySending = receivers.map { it.abState.collectAsState().value.autoRunning || it.referenceState.collectAsState().value.ackDms }.any { it }
+            val anySending = receivers.map { val a = it.abState.collectAsState().value
+                a.autoRunning || a.restartPin != null || it.referenceState.collectAsState().value.ackDms }.any { it }
             if (anySending) Text("■ STOP", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.background(ChipColors.alarm, RoundedCornerShape(10.dp)).clickable { stopAll(model) }.padding(horizontal = 10.dp, vertical = 2.dp))
         }

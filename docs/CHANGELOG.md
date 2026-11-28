@@ -3,6 +3,15 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Map mode bar, battery icon, keyboard, 2026-11-28
+
+* **Map mode bar:** Passive · Send ping (one test to the Test-tab target, usual checks) · **Hybrid** (passive logging + adaptive
+  pings to that target: a ping on each new ≈37 m square, backing off when stopped; experimental, default 15–60 s, 2 h; all
+  adaptive-ping checks apply) · red **STOP** whenever the app is sending or has a beacon restart armed (also in the top bar).
+  STOP ends sessions, beacon restarts and DM answers on every radio; radios stay connected and logging (`Station.stopAllTransmissions`).
+* Radio chips show a drawn battery icon with the level; Enter or tapping outside closes the on-screen keyboard.
+* Tests: MapBarTest (Hybrid gating, STOP on every radio incl. an armed beacon restart). UI itself compiled and rendered by CI only.
+
 ## Unreleased: Pre-test hardening (from the 2026-11-28 audit), 2026-11-28
 
 **193 Kotlin unit tests pass locally (kotlinc); CI compiles and renders. Not tested on real radios.** Audit IDs refer to the

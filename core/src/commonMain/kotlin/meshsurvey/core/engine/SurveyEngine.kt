@@ -281,6 +281,14 @@ class SurveyEngine(
 
     fun onAppBackground() { ab.onAppBackground(); reference.onAppBackground() }
 
+    /**
+     * Hybrid mode from the map bar: passive logging plus adaptive pings to the confirmed target — a ping on entering each untested
+     * square, backing off when stopped — with the default limits (15–60 s, 2 h). All adaptive-ping checks apply (experimental
+     * switch, RX-only, participation, airtime caps, busy channel, background stop). Returns an error or null.
+     */
+    fun startHybrid(): String? = ab.startAdaptive(meshsurvey.core.abtest.AdaptiveKind.MOBILE, meshsurvey.core.abtest.AdaptivePings.DEFAULT_MIN_S,
+        meshsurvey.core.abtest.AdaptivePings.DEFAULT_MAX_S, meshsurvey.core.abtest.AdaptivePings.MOBILE_DEFAULT_SESSION_S)
+
     fun tick() {
         checkTiming()
         disconnectAtMono?.let { if (clock.monotonicMs() >= it) { disconnectAtMono = null; switchTo(null) } }

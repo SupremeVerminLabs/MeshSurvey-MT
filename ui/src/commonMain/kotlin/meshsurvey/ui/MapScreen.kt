@@ -681,7 +681,9 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
                         msg = "Imported \"${p.name}\" (${p.bands.size} bands). Now choose its transmitter below."
                     }
                 }) { Text("Import GeoJSON…") }
-                msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
+                if (hybridOn) Text("Hybrid: next ping in ${ab.nextSendInS?.let { meshsurvey.core.abtest.AdaptivePings.label(it) } ?: "?"} · ${ab.adaptiveNote ?: ""} · ${ab.testedSquares} squares",
+            fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+        msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
                 HorizontalDivider()
                 if (list.isEmpty()) Text("No predictions imported yet.", fontSize = 12.sp)
                 list.forEach { sp ->
@@ -776,42 +778,51 @@ private fun MapStatusPill(model: UiModel) {
 
 /**
  * Mode bar on the map (like MeshMapper's): Passive (listen only), Send ping (one test to the target set in the Test tab, with all
- * the usual checks), Hybrid (adaptive pings — coming in the next update), and a big STOP whenever this app is sending anything.
- * STOP ends automated sessions and DM answers on every radio; the radios stay connected and keep logging.
+ * the usual checks), Hybrid (passive logging + adaptive pings to that target: a ping on each new square, backing off when
+ * stopped; experimental), and a big STOP whenever this app is sending or has a beacon restart armed.
+ * STOP ends automated sessions, beacon restarts and DM answers on every radio; the radios stay connected and keep logging.
  */
 @Composable
 fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
     val receivers by model.station.receivers.collectAsState()
     val abStates = receivers.map { it.abState.collectAsState().value }
     val refStates = receivers.map { it.referenceState.collectAsState().value }
-    val sending = abStates.any { it.autoRunning } || refStates.any { it.ackDms }
+    val sending = abStates.any { it.autoRunning || it.restartPin != null } || refStates.any { it.ackDms }
+    val expTx by model.station.shared.experimentalTx.collectAsState()
+    val hybridOn = ab.autoRunning && ab.adaptive == meshsurvey.core.abtest.AdaptiveKind.MOBILE
     val rxOnly by model.station.shared.rxOnly.collectAsState()
     val ab by model.engine.abState.collectAsState()
     var msg by remember { mutableStateOf<String?>(null) }
     Column(modifier) {
         Row(Modifier.background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(!sending, { stopAll(model); msg = null }, { Text("Passive") })
+            FilterChip(!sending, { stopAll(model); msg = if (sending) "Stopped: listening only" else null }, { Text("Passive") })
             FilterChip(false, {
                 msg = if (rxOnly) "RX-only is on: tap the RX-only chip to allow sending"
                     else if (ab.peer == null || !ab.peerConfirmed) { model.tabRequest = Tab.TEST; "Choose a target device in the Test tab first" }
                     else model.engine.ab.sendSingle() ?: "Ping sent"
             }, { Text("Send ping") }, enabled = !rxOnly)
-            FilterChip(false, {}, { Text("Hybrid · soon") }, enabled = false)
+            FilterChip(hybridOn, {
+                msg = when {
+                    hybridOn -> { model.engine.ab.stop(); "Hybrid stopped: listening only" }
+                    rxOnly -> "RX-only is on: tap the RX-only chip to allow sending"
+                    !expTx -> { model.tabRequest = Tab.LAB; "Hybrid is experimental: turn on experimental transmit features (Lab tab)" }
+                    ab.peer == null || !ab.peerConfirmed -> { model.tabRequest = Tab.TEST; "Choose a target device in the Test tab first" }
+                    ab.autoRunning -> "Another automated session is running: STOP it first"
+                    else -> model.engine.startHybrid() ?: "Hybrid on: a ping on each new square, slower when stopped (ends in 2 h)"
+                }
+            }, { Text(if (hybridOn) "Hybrid ●" else "Hybrid") }, enabled = !rxOnly)
             if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                 Text("STOP", fontWeight = FontWeight.Bold)
             }
         }
+        if (hybridOn) Text("Hybrid: next ping in ${ab.nextSendInS?.let { meshsurvey.core.abtest.AdaptivePings.label(it) } ?: "?"} · ${ab.adaptiveNote ?: ""} · ${ab.testedSquares} squares",
+            fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
         msg?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
     }
 }
 
 /** Stops everything this app transmits on every radio (automated tests, adaptive pings, beacon, DM answers). Logging continues. */
-fun stopAll(model: UiModel) {
-    model.station.receivers.value.forEach { e ->
-        if (e.ab.state.autoRunning) e.ab.stop()
-        if (e.reference.state.ackDms) e.reference.setAckDms(false)
-    }
-}
+fun stopAll(model: UiModel) = model.station.stopAllTransmissions()

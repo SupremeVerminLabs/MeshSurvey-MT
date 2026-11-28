@@ -109,6 +109,21 @@ class Station(
         if (on) _receivers.value.forEach { e -> if (e.ab.state.autoRunning) e.ab.stop("RX-only mode turned on") }
     }
 
+    /** Something this app transmits on its own is running or armed: automated session, beacon restart, DM answers. */
+    fun anySending(): Boolean = _receivers.value.any { e ->
+        e.ab.state.autoRunning || e.ab.state.restartPin != null || e.reference.state.ackDms }
+
+    /**
+     * STOP: ends automated sessions (timed, adaptive, beacon), disarms beacon restarts and turns DM answers off on every radio.
+     * Radios stay connected and keep logging. Manual single tests are one-shot and need no stopping.
+     */
+    fun stopAllTransmissions(reason: String = "stopped by user") {
+        _receivers.value.forEach { e ->
+            e.ab.stop(reason)                       // also disarms an armed beacon restart, running or not
+            if (e.reference.state.ackDms) e.reference.setAckDms(false)
+        }
+    }
+
     /** Is any radio connected or reconnecting? (keeps Android's foreground service alive) */
     fun anyWanted(): Boolean = _receivers.value.any { it.connectionWanted.value }
 }
