@@ -42,6 +42,9 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 ## Pending (agreed order)
 1. Live two-radio comparison view. 2. Drive workflow (QR pairing, Start drive, optional Google Sheet sharing with opt-in,
    oddity tags, never simulated data). 3. Real-radio guided test session. Then compare workspace, replay, HTML reports.
+* **Queued: independent code review remediation** (docs/REVIEW_REMEDIATION.md, 14 findings) — a reliability-only round: reproduce
+  each finding first, no new features in that round. Not started.
+* Ideas under discussion (not agreed): before/after runs, link margin + preset advisor, experiment mode with confidence.
 * Requested for a later major update (not started): optional username to tag uploads + a basic top-5 contributor leaderboard
   (opt-in; needs a schema change in the sheet script and a public, privacy-safe leaderboard response).
 * Done 2026-11-28: community security hardening (except a 2-submitter threshold: the user decided one contributor may publish
