@@ -80,8 +80,8 @@ fun TestScreen(model: UiModel) {
             SurveyRole(model, radio.state == RadioState.READY)
         } else ReferenceRole(model)
         var more by remember { mutableStateOf(false) }
-        TextButton(onClick = { more = !more }) { Text(if (more) "Hide more options" else "More options (test on another preset, compare logs)") }
-        if (more) { PresetCard(model); CompareCard(model) }
+        TextButton(onClick = { more = !more }) { Text(if (more) "Hide more options" else "More options (test on another preset, remote admin, compare logs)") }
+        if (more) { PresetCard(model); RemoteAdminCard(model); CompareCard(model) }
     }
 }
 
@@ -444,4 +444,54 @@ private fun CompareCard(model: UiModel) {
             }
         }
     }
+}
+
+/** Read status and reboot of your own nodes over the mesh (remote admin). Nothing else can be changed from here. */
+@Composable
+private fun RemoteAdminCard(model: UiModel) {
+    val engine = model.engine
+    val ra by engine.remoteAdminState.collectAsState()
+    val nodes by engine.nodes.collectAsState()
+    val radio by engine.radioStatus.collectAsState()
+    var idText by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Remote admin (your own nodes)", fontWeight = FontWeight.Bold)
+            Text("Read a node's settings or reboot it over the mesh. Works only on nodes with Meshtastic 2.5 or newer that list this radio's " +
+                "public key under Security → Admin keys (set it once with the Meshtastic app). Each request is a short encrypted " +
+                "transmission; nothing else on the node can be changed from here.", fontSize = 12.sp, color = Pal.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val choices = nodes.values.filter { it.num != radio.info.myNodeNum }.sortedBy { it.longName ?: "" }.take(40)
+                Menu(ra.target?.let { t -> (nodes[t]?.longName ?: "") + " " + MeshEnums.nodeId(t) } ?: "Choose a node",
+                    choices.map { n -> "${n.longName ?: n.shortName ?: ""} ${MeshEnums.nodeId(n.num)}" to { engine.remoteAdmin.setTarget(n.num); err = null } })
+                OutlinedTextField(idText, { idText = it.trim() }, label = { Text("or node ID (!abcd1234)") }, singleLine = true, modifier = Modifier.width(190.dp))
+                OutlinedButton(enabled = idText.isNotEmpty(), onClick = {
+                    val n = MeshEnums.parseNodeId(idText)
+                    if (n == null) err = "Not a node ID" else { engine.remoteAdmin.setTarget(n); err = null }
+                }) { Text("Use ID") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(enabled = ra.target != null && radio.state == RadioState.READY, onClick = { err = engine.remoteAdmin.read() }) {
+                    Text(if (ra.waiting > 0) "Waiting (${ra.waiting})…" else "Read status")
+                }
+                OutlinedButton(enabled = ra.target != null && ra.canReboot, onClick = { confirm = true }) { Text("Reboot…") }
+            }
+            if (ra.target != null && !ra.canReboot) Text("Reboot becomes available for a few minutes after the node answers a status read.",
+                fontSize = 11.sp, color = Pal.muted)
+            ra.status?.let { st ->
+                st.lines().forEach { Text(it, fontSize = 13.sp) }
+                st.updatedMs?.let { Text("As reported at ${model.platform.formatTime(it)}", fontSize = 11.sp, color = Pal.muted) }
+            }
+            (err ?: ra.message)?.let { Text(it, fontSize = 12.sp) }
+        }
+    }
+    val t = ra.target
+    if (confirm && t != null) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("Reboot ${nodes[t]?.longName ?: ""} ${MeshEnums.nodeId(t)}?") },
+        text = { Text("The node restarts after 5 s and is off the mesh for up to a minute. If it doesn't come back, someone may need to " +
+            "reach it in person. At most one reboot per node every 10 minutes.") },
+        confirmButton = { Button(onClick = { err = engine.remoteAdmin.reboot(t); confirm = false }) { Text("Reboot") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
 }

@@ -127,6 +127,10 @@ class SurveyEngine(
     val radioMetrics: StateFlow<RadioMetrics?> = _metrics
     val ab = AbTestController(store, radio, clock, { logger.lastFix }, logger::fixAgeMs, ::source, { presets.sendBlocker() },
         metrics = { _metrics.value })
+    /** Remote admin (read status, reboot) for nodes that list this radio as an admin. */
+    val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock)
+    private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())
+    val remoteAdminState: StateFlow<meshsurvey.core.admin.RemoteAdminState> = _remote
     val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> radio.sendAckText(to, t) })
     private val _ref = MutableStateFlow(ReferenceState())
     val referenceState: StateFlow<ReferenceState> = _ref
@@ -193,6 +197,8 @@ class SurveyEngine(
         _preset.value = presets.open
         reference.addListener { r -> _testRx.value = (listOf(r) + _testRx.value).take(100); _dataVersion.value++ }
         reference.addStateListener { _ref.value = it }
+        var lastRemoteMsg: String? = null
+        remoteAdmin.addListener { _remote.value = it; it.message?.takeIf { m -> m != lastRemoteMsg }?.let { m -> lastRemoteMsg = m; event("Remote admin: $m") } }
         if (recoveredOnStart > 0) event("Recovered $recoveredOnStart session(s) left open by a previous run (marked interrupted)")
     }
 
@@ -278,6 +284,7 @@ class SurveyEngine(
         radioGps.tick()
         ab.tick()
         reference.tick()
+        remoteAdmin.tick()
         presets.tick()
         val ws = windowStart
         val now = clock.wallMs()
@@ -398,6 +405,7 @@ class SurveyEngine(
         logger.onPacket(rx, radio.info)
         ab.onPacket(rx)
         reference.onPacket(rx, radio.info.myNodeNum)
+        remoteAdmin.onPacket(rx)
         _stats.value = logger.stats
     }
 

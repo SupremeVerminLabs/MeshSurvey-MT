@@ -127,6 +127,8 @@ class ProtoWriter {
 
     /** uint32/uint64/enum/bool. Negative int32 values are sign-extended (10 bytes), as protobuf requires. */
     fun varint(num: Int, v: Long): ProtoWriter { if (v != 0L) { tag(num, Wire.VARINT); rawVarint(v) }; return this }
+    /** Varint written even when 0 (presence matters for oneof fields, e.g. an enum value 0 in a request). */
+    fun varintAlways(num: Int, v: Long): ProtoWriter { tag(num, Wire.VARINT); rawVarint(v); return this }
     fun int32(num: Int, v: Int) = varint(num, v.toLong())
     fun uint32(num: Int, v: Long) = varint(num, v and 0xffffffffL)
     fun bool(num: Int, v: Boolean) = varint(num, if (v) 1 else 0)

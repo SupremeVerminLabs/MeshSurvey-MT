@@ -226,6 +226,21 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         return if (l.send(MeshProto.sendPacket(to, Port.TEXT, text.encodeToByteArray(), id, false, 0, null))) { appTransmissions++; id } else null
     }
 
+    /**
+     * Remote admin to a node that lists this radio's public key as an admin key: read-only requests (config, metadata) and
+     * reboot only — every other AdminMessage field is refused here. PKI-encrypted, never broadcast, never this radio itself.
+     * Only [meshsurvey.core.admin.RemoteAdmin] calls this, from an explicit user action. RX-only and other blocks apply.
+     */
+    fun sendAdminRemote(to: Long, adminPayload: ByteArray): Long? {
+        val l = link ?: return null
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
+        require(to != BROADCAST && to != 0L && to != info.myNodeNum) { "remote admin goes to one other node" }
+        require(meshsurvey.core.proto.Wire.parse(adminPayload).all { it.num in MeshProto.REMOTE_ADMIN_FIELDS }) { "only read requests and reboot are allowed" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
+        val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
+        return if (l.send(MeshProto.sendAdminRemote(to, adminPayload, id))) { appTransmissions++; id } else null
+    }
+
     // ---------------- RadioLink.Listener ----------------
 
     override fun onLinkState(state: LinkState, detail: String) {

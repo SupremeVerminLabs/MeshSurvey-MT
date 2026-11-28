@@ -111,6 +111,8 @@ USB GPS receiver with NMEA output.
 | HV-72 | Two radios: A in the car with *Adaptive (moving)*, B at home in a reference session. Drive 15 min, park 10 min, drive on: pings at new squares, gaps 30/45/60/90… while parked, an immediate ping when moving again; the Test card's "next ping" note matches | Screenshot + exported bundle |
 | HV-73 | Beacon on the fixed node (60 s, 10 min): ends on its own; a DM "restart <PIN>" from the target restarts it; the same text from another node does not | Screenshots of both phones |
 | HV-74 | Device B with *Answer direct messages* on: a DM "ping test 42" from a stock app gets "st 42" back; a DM "ok" gets nothing | Screenshot of the stock app |
+| HV-75 | Remote admin: add this radio's public key to a second node's Admin keys; Read status shows its preset/role/firmware; Reboot… restarts it; a node without the key shows "does not list this radio's public key" | Screenshots |
+| HV-76 | Test preset SHORT_TURBO with automatic restore, then Disconnect: radio comes back on LONG_FAST on its own (check its screen or the Meshtastic app); unplug mid-test and reconnect: app restores it | Screenshot / photo of the radio screen |
 
 ## Results table
 | ID | Date | Firmware | Hardware | Transport/OS | Result (pass/fail/n.a.) | Evidence link | Notes |

@@ -69,7 +69,8 @@ hardware. Guide: [USER_GUIDE.md](docs/USER_GUIDE.md).
 ## Network etiquette (enforced in code)
 Passive by default. No public-channel messages, discovery pings, traceroutes, node-info requests, role changes, MQTT or
 routing changes. The radio layer refuses broadcasts and anything but test payloads to a target you confirmed (plus, only if you turn
-it on, ≤ 5-character answers to direct messages during a reference session); RX-only mode blocks all of it. Automated tests
+it on, ≤ 5-character answers to direct messages during a reference session, and remote-admin status reads and reboots of your
+own nodes); RX-only mode blocks all of it. Automated tests
 are finite, capped at 3 % airtime in any 10 minutes, and pause when the channel is over 25 % busy. MeshCore radios only ever receive local requests that do not transmit. The only configuration change is a
 user-approved temporary test preset, which is restored byte-for-byte.
 

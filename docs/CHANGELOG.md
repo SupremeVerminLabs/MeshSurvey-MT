@@ -3,6 +3,19 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Remote admin (read + reboot) and a test preset that goes back on its own, 2026-11-28
+
+**Kotlin unit tests (168) pass locally; UI compiled by CI. Not tested with real radios.**
+
+* **Remote admin** (Test → More options): for your own nodes that list this radio's public key as an admin key (Meshtastic
+  ≥ 2.5): *Read status* (firmware, hardware, role, preset, region, hop limit, TX power, position settings) and *Reboot…* with a
+  confirmation. Only get-config/metadata requests and reboot can be sent (enforced in `RadioClient.sendAdminRemote`);
+  PKI-encrypted; reads ≥ 60 s apart per node, reboots ≥ 10 min apart and only with the node's fresh session key.
+* **Temporary test preset** with automatic restore now also goes back to the radio's own preset when you press Disconnect,
+  and when you next connect if the radio was unplugged while still on the test preset. (Meshtastic stores every preset change
+  in the radio; there is no "RAM only" preset, so this is the closest equivalent.)
+* Remote preset changes over the mesh: deliberately not added (user decision).
+
 ## Unreleased: Adaptive pings and community hardening, 2026-11-28
 
 **Kotlin unit tests (162) and Node script tests pass locally. UI compiled by CI only. Not tested with real radios; the new

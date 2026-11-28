@@ -307,6 +307,23 @@ object MeshProto {
     /** ToRadio { disconnect = 4 } */
     fun disconnect(): ByteArray = ProtoWriter().bool(4, true).toByteArray()
 
+    // ---- remote admin (read-only requests and reboot; field numbers from meshtastic/protobufs admin.proto) ----
+    /** AdminMessage { get_config_request (5) = ConfigType } — DEVICE 0, POSITION 1, LORA 5. */
+    fun adminGetConfig(type: Int): ByteArray = ProtoWriter().varintAlways(5, type.toLong()).toByteArray()
+    /** AdminMessage { get_device_metadata_request (12) = true } */
+    fun adminGetMetadata(): ByteArray = ProtoWriter().bool(12, true).toByteArray()
+    /** AdminMessage { reboot_seconds (97), session_passkey (101) } — the passkey comes from the node's last get_*_response. */
+    fun adminReboot(seconds: Int, passkey: ByteArray): ByteArray = ProtoWriter().varintAlways(97, seconds.toLong()).bytes(101, passkey).toByteArray()
+    /** The only AdminMessage fields this app ever sends to another node. */
+    val REMOTE_ADMIN_FIELDS = setOf(5, 12, 97, 101)
+
+    /** ToRadio { packet = MeshPacket { to, decoded { ADMIN_APP, payload, want_response }, id, want_ack, pki_encrypted (17) } } */
+    fun sendAdminRemote(to: Long, adminPayload: ByteArray, id: Long): ByteArray {
+        val data = ProtoWriter().varint(1, Port.ADMIN.toLong()).bytes(2, adminPayload).bool(3, true)
+        val pkt = ProtoWriter().fixed32(2, to).message(4, data).fixed32(6, id).bool(10, true).bool(17, true)
+        return ProtoWriter().message(1, pkt).toByteArray()
+    }
+
     /** ToRadio { packet = 1 : MeshPacket { to, channel, decoded{portnum,payload}, id, want_ack, hop_limit } } */
     fun sendPacket(to: Long, port: Int, payload: ByteArray, id: Long, wantAck: Boolean, channel: Int = 0, hopLimit: Int? = null): ByteArray {
         val data = ProtoWriter().varint(1, port.toLong()).bytes(2, payload)

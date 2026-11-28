@@ -90,3 +90,5 @@ Everything below is not yet verified. Each item names the check that closes it.
 | U-75 | Beacon restart by DM from a stock Meshtastic app (PKI DM reaches the beacon's phone API as TEXT to its node number) | HV-73 |
 | U-76 | Observer DM answers arrive on a stock sender's app as a normal DM; no loops between two observers | HV-74 |
 | U-77 | Community script hardening on Google's servers (formula text shown as text; caps; masked heard-from) | HV-71 |
+| U-78 | Remote admin requests (PKI, want_response) are answered by a real node with this radio's key as admin key; responses carry request_id and session_passkey as the code expects; reboot with that key works | HV-75 |
+| U-79 | Test preset restore before Disconnect reaches the radio over USB and Bluetooth before the link closes (2 s grace) | HV-76 |

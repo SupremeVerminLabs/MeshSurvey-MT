@@ -6,7 +6,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 * Versions come from CI: `0.1.<run number>` on `main`, tags `v*` make releases. Unsigned MSI (decision: stay unsigned for now).
 * CI (`.github/workflows/build.yml`): core tests (Gradle, real SQLite), Android APK, Windows MSI + installed-app self-test,
   **screens** (renders the real UI with simulated data at phone/desktop sizes, dark/light; PNGs as artifact and base64 in the log).
-* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 162 tests; `node tools/community/test.js` for the sheet script.
+* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 168 tests; `node tools/community/test.js` for the sheet script.
 
 ## Implemented
 * Passive logging (Meshtastic phone API) over USB serial, TCP, Android BLE, Windows BLE (own C++/WinRT helper); several radios
@@ -21,6 +21,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 * History tab: days named by date + main place (offline GeoNames, CC BY 4.0); a day opens the map limited to that day.
 * Community sharing v2 (docs/COMMUNITY.md): per-session explicit contributions to a Google Sheet (default destination built in),
   statuses/receipts/withdrawal, privacy zones, review-safe sheet layout, cached community map layer. Not yet run against the live sheet.
+* Remote admin (read status, reboot) for own nodes; temporary test preset restores on Disconnect / next connect. Not hardware tested.
 * Adaptive pings (docs/ADAPTIVE_PINGS.md): moving and beacon modes, DM restart, observer DM answers. Not hardware tested.
 * Community hardening (2026-11-28): see docs/COMMUNITY.md "Protection against bad data". Script must be redeployed.
 * Radio GPS accuracy: last broadcast DOP kept 24 h, persisted per radio, also taken from a second radio hearing the broadcast.
@@ -55,4 +56,5 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 * Adaptive pings (user-designed 2026-11-28): fastest 15 s only into new squares; 30 s → fixed 2 h back-off; beacon ≥ 60 s, ≤ 1 h,
   DM restart from its target only; caps 3 %/10 min, 240/h, pause > 25 % busy. The only text the app sends: ≤ 5-character DM
   answers, opt-in, during a reference session. Community tiles: one contributor may publish valid-looking data.
+* Remote admin limited to read + reboot (user decision 2026-11-28); remote preset changes over the mesh: not now (stranding risk).
 * Protocol tag on every session and reception; comparisons stay within one protocol.
