@@ -20,8 +20,8 @@ class AdaptiveEngineTest {
     private fun step(h: Harness, seconds: Int, lat: (Int) -> Double = { 45.0 }) {
         repeat(seconds) { h.clock.advance(1000); h.fix(lat(it)); h.engine.tick() }
     }
-    private fun text(h: Harness, from: Long, to: Long, id: Long, t: String) =
-        h.rx(FromRadioEncoder.packet(from, to, id, Port.TEXT, t.encodeToByteArray(), snr = 3f, rssi = -100, rxTime = h.liveTime()))
+    private fun text(h: Harness, from: Long, to: Long, id: Long, t: String, pki: Boolean = true) =
+        h.rx(FromRadioEncoder.packet(from, to, id, Port.TEXT, t.encodeToByteArray(), snr = 3f, rssi = -100, rxTime = h.liveTime(), pki = pki))
 
     @Test fun stationaryAdaptiveSessionBacksOff() {
         val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
@@ -84,5 +84,59 @@ class AdaptiveEngineTest {
         text(b, 0x123, peer, 4, "ping test 42")
         assertTrue(sent(b).none { it.portnum == Port.TEXT })
         assertTrue(sent(h).isEmpty())
+    }
+
+    private fun beaconEnded(h: Harness): Int {
+        h.engine.ab.setPeer(peer, confirmed = true); h.fix()
+        assertNull(h.engine.ab.startAdaptive(AdaptiveKind.BEACON, 60, 60, 600))
+        val pin = h.engine.ab.state.restartPin!!
+        step(h, 601)
+        return pin
+    }
+
+    /** Review TX-03: a restart DM that is not end-to-end encrypted is ignored. */
+    @Test fun beaconRestartNeedsAnEncryptedDm() {
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
+        val pin = beaconEnded(h)
+        text(h, peer, me, 50, "restart $pin", pki = false)
+        assertEquals(false, h.engine.ab.state.autoRunning)
+        assertTrue(h.engine.ab.state.message!!.contains("encrypted"))
+        text(h, peer, me, 51, "restart $pin")
+        assertEquals(true, h.engine.ab.state.autoRunning)
+    }
+
+    /** Review TX-01: STOP and the app going to the background disarm the restart, so nothing restarts unattended. */
+    @Test fun stopAndBackgroundDisarmTheBeaconRestart() {
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
+        h.engine.ab.setPeer(peer, confirmed = true); h.fix()
+        h.engine.ab.startAdaptive(AdaptiveKind.BEACON, 60, 60, 600)
+        val pin = h.engine.ab.state.restartPin!!
+        h.engine.ab.stop()
+        text(h, peer, me, 60, "restart $pin")
+        assertEquals(false, h.engine.ab.state.autoRunning); assertNull(h.engine.ab.state.restartPin)
+        val g = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
+        val pin2 = beaconEnded(g)
+        g.engine.onAppBackground()
+        text(g, peer, me, 61, "restart $pin2")
+        assertEquals(false, g.engine.ab.state.autoRunning)
+    }
+
+    /** Review TX-04/05: switching experimental features off stops sessions and DM answers; answers stop in the background. */
+    @Test fun experimentalOffStopsRunningSessionsAndAnswers() {
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
+        h.engine.ab.setPeer(peer, confirmed = true); h.fix()
+        h.engine.ab.startAdaptive(AdaptiveKind.MOBILE, 15, 60, 3600)
+        step(h, 5)
+        h.engine.shared.setExperimentalTx(false)
+        step(h, 2)
+        assertEquals(false, h.engine.ab.state.autoRunning)
+        val b = Harness(myNode = peer).also { it.engine.shared.setExperimentalTx(true) }
+        b.engine.reference.start(600); assertNull(b.engine.reference.setAckDms(true))
+        b.engine.onAppBackground()
+        assertEquals(false, b.engine.referenceState.value.ackDms)
+        b.engine.shared.setExperimentalTx(false)
+        assertNotNull(b.engine.reference.setAckDms(true))
+        text(b, 0x123, peer, 70, "ping test 70")
+        assertTrue(sent(b).none { it.portnum == Port.TEXT })
     }
 }

@@ -173,6 +173,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Device A — controlled tests", fontWeight = FontWeight.Bold)
             val rxOnly by model.station.shared.rxOnly.collectAsState()
+            val expTx by model.station.shared.experimentalTx.collectAsState()
             if (rxOnly) Text("RX-only mode is on: tests are blocked. Turn it off in Settings (or tap the RX-only chip) to send tests.",
                 fontSize = 12.sp, color = Pal.bad)
             Text("Every test is a real transmission on a shared channel that others rely on. Use the longest spacing that answers your " +
@@ -200,7 +201,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             Text(m?.let { "Reported by your radio (all its traffic, its own averaging window): transmitting ${it.airUtilTxPct?.let { v -> fmt(v, 1) } ?: "?"} % · " +
                 "channel busy ${it.channelUtilPct?.let { v -> fmt(v, 1) } ?: "?"} % (all nodes it hears), as of ${model.platform.formatTime(it.wallMs)}" }
                 ?: "Your radio has not reported its airtime yet (it does so with its device telemetry).", fontSize = 12.sp)
-            Button(enabled = ready && ab.peer != null && ab.peerConfirmed && !ab.autoRunning && ab.cooldownRemainingS == 0,
+            Button(enabled = ready && !rxOnly && ab.peer != null && ab.peerConfirmed && !ab.autoRunning && ab.cooldownRemainingS == 0,
                 onClick = { err = engine.ab.sendSingle() }) {
                 Text(if (ab.cooldownRemainingS > 0) "Wait ${ab.cooldownRemainingS} s" else "Send one test")
             }
@@ -243,8 +244,9 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                         singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                 }
             }
+            if (kind != null && !expTx) Text("Experimental: turn on experimental transmit features in the Lab tab to use this.", fontSize = 12.sp, color = Pal.warn)
             if (kind != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!ab.autoRunning) Button(enabled = ready && ab.peer != null && ab.peerConfirmed, onClick = {
+                if (!ab.autoRunning) Button(enabled = ready && !rxOnly && expTx && ab.peer != null && ab.peerConfirmed, onClick = {
                     err = if (kind == AdaptiveKind.MOBILE) engine.ab.startAdaptive(AdaptiveKind.MOBILE, aMin.toIntOrNull() ?: 0, aMax.toIntOrNull() ?: 0,
                         (hours.toIntOrNull() ?: 0) * 3600)
                     else { val b = beaconS.toIntOrNull() ?: 0; engine.ab.startAdaptive(AdaptiveKind.BEACON, b, b, (beaconMin.toIntOrNull() ?: 0) * 60) }
@@ -260,7 +262,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                     singleLine = true, modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
                 OutlinedTextField(duration, { duration = it.filter(Char::isDigit) }, label = { Text("Duration min (≤ ${engine.ab.config.maxDurationS / 60})") },
                     singleLine = true, modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
-                if (!ab.autoRunning) Button(enabled = ready && ab.peer != null && ab.peerConfirmed, onClick = {
+                if (!ab.autoRunning) Button(enabled = ready && !rxOnly && ab.peer != null && ab.peerConfirmed, onClick = {
                     err = engine.ab.startAuto(interval.toIntOrNull() ?: 0, (duration.toIntOrNull() ?: 0) * 60)
                 }) { Text("Start session") }
                 else Button(onClick = { engine.ab.stop() }) { Text("STOP NOW") }
@@ -384,7 +386,8 @@ private fun ReferenceRole(model: UiModel) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(ref.ackDms, { engine.reference.setAckDms(it) })
+                val expTxB by model.station.shared.experimentalTx.collectAsState()
+                Checkbox(ref.ackDms, { msg = engine.reference.setAckDms(it) }, enabled = expTxB)
                 Text("Answer direct messages with their last 5 characters (manual ACK for senders without MeshSurvey). Only while a session " +
                     "runs; messages of 5 characters or fewer are never answered; ≥ 30 s apart per sender, ≤ 60 an hour. Each answer is a " +
                     "transmission. Off by default." + if (ref.acksSent > 0) " Sent: ${ref.acksSent}" else "", fontSize = 12.sp)

@@ -201,6 +201,27 @@ class PresetChangeTest {
         assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last().status)
     }
 
+    /** Review TX-02/TX-11: no automatic restore while RX-only is on, or when the radio's settings drifted since the test preset. */
+    @Test fun autoRestoreOnlyFromTheExactTestConfigAndNotUnderRxOnly() {
+        val (engine, link, clock) = setup()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = true)
+        run(engine, clock, 5)
+        engine.shared.setRxOnly(true)
+        engine.disconnect(); run(engine, clock, 3)
+        assertEquals(8, link.currentPreset)
+        engine.shared.setRxOnly(false)
+        val (e2, l2, c2) = setup()
+        e2.presets.apply(e2.presets.plan(8), autoRestore = true)
+        run(e2, c2, 5)
+        // someone changes the hop limit in another app: the radio is no longer exactly on the test configuration
+        val drifted = meshsurvey.core.proto.Wire.patchVarints(l2.loraRaw, mapOf(8 to 5L))
+        assertTrue(e2.radio.sendAdminToLocalNode(meshsurvey.core.proto.MeshProto.adminSetLora(drifted)))
+        run(e2, c2, 15)
+        e2.disconnect(); run(e2, c2, 3)
+        assertEquals(8, l2.currentPreset)
+        assertTrue(e2.events.value.any { it.contains("changed since the test preset") })
+    }
+
     @Test fun withoutAutoRestoreTheTestPresetStays() {
         val (engine, link, clock) = setup()
         engine.presets.apply(engine.presets.plan(8), autoRestore = false)

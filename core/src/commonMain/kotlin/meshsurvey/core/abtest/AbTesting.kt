@@ -374,6 +374,10 @@ class AbTestController(
 
     fun stop(reason: String = "stopped by user") {
         scheduler = null
+        // Only a beacon that ended by its own time limit stays restartable by DM; STOP, background, lost radio or a
+        // switched-off experimental mode disarm it, so nothing restarts unattended.
+        val disarm = reason != "duration reached"
+        if (disarm && restart != null) { restart = null; beaconParams = null; publish(state.copy(restartPin = null, restartsLeft = null)) }
         val s = state.session
         if (s != null && s.mode == TestMode.AUTO) {
             recordAirtimeEnd(s.id)
@@ -387,7 +391,10 @@ class AbTestController(
     }
 
     /** Platform calls this when the UI goes to background: no unattended transmission. */
-    fun onAppBackground() { if (state.autoRunning) stop("app moved to background") }
+    fun onAppBackground() {
+        if (state.autoRunning) stop("app moved to background")
+        else if (restart != null) { restart = null; beaconParams = null; publish(state.copy(restartPin = null, restartsLeft = null)) }
+    }
 
     fun onRadioState(s: RadioState) {
         if (s == RadioState.READY) activity.start(clock.monotonicMs())
@@ -409,7 +416,10 @@ class AbTestController(
             if (now >= autoEndMono) { stop("duration reached"); return }
             if (radio.state != RadioState.READY) { stop("radio connection lost"); return }
             blocker()?.let { stop(it); return }
-            if (scheduler != null) { adaptiveTick(now); return }
+            if (scheduler != null) {
+                if (!experimentalAllowed()) { stop("experimental transmit features turned off"); return }
+                adaptiveTick(now); return
+            }
             if (now >= nextSendMono) {
                 state.session?.let { transmit(it) }
                 nextSendMono = now + autoIntervalMs
@@ -448,6 +458,11 @@ class AbTestController(
         val r = restart ?: return
         val me = radio.info.myNodeNum ?: return
         if (p.to != me || state.autoRunning || state.role != TestRole.A_SURVEY) return
+        if (!p.pkiEncrypted) {
+            if (p.payload?.decodeToString()?.trim()?.startsWith("restart", ignoreCase = true) == true)
+                publish(state.copy(message = "restart ignored: the DM was not end-to-end encrypted (needs PKI direct messages)"))
+            return
+        }
         val text = p.payload?.decodeToString() ?: return
         val (interval, peer) = beaconParams ?: return
         val why = r.check(p.from, p.id, text, clock.wallMs())
@@ -582,11 +597,21 @@ class ReferenceController(
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
     /** Sends an observer acknowledgement (≤ 5 characters, one node); null = this build cannot send them. */
     private val sendAck: ((Long, String) -> Long?)? = null,
+    /** Experimental transmit features switched on (DM answers are one). */
+    private val experimentalAllowed: () -> Boolean = { false },
+    /** Channel activity in percent (null = unknown); answers pause above [AdaptivePings.BUSY_PAUSE_PCT] like pings. */
+    private val busyPct: () -> Double? = { null },
 ) {
     private val observerAck = ObserverAck()
 
-    /** Turns observer acknowledgements on or off (they are only sent while a reference session runs). */
-    fun setAckDms(on: Boolean) { publish(state.copy(ackDms = on && sendAck != null)) }
+    /** Turns observer acknowledgements on or off (only while a reference session runs; needs experimental features). */
+    fun setAckDms(on: Boolean): String? {
+        if (on && !experimentalAllowed()) { publish(state.copy(ackDms = false)); return "Answering DMs is experimental: turn on experimental transmit features in the Lab tab first" }
+        publish(state.copy(ackDms = on && sendAck != null)); return null
+    }
+
+    /** No unattended transmission: answers stop when the app goes to the background (logging continues). */
+    fun onAppBackground() { if (state.ackDms) publish(state.copy(ackDms = false)) }
 
     companion object {
         const val DEFAULT_DURATION_S = 2 * 3600
@@ -620,6 +645,7 @@ class ReferenceController(
     }
 
     fun tick() {
+        if (state.ackDms && !experimentalAllowed()) publish(state.copy(ackDms = false))
         val s = state.session ?: return
         val end = s.plannedEndMs ?: return
         val now = clock.wallMs()
@@ -649,6 +675,8 @@ class ReferenceController(
 
     private fun onText(p: meshsurvey.core.proto.MeshPacketRx, myNode: Long?) {
         if (!state.ackDms || state.session == null || myNode == null || p.to != myNode || p.from == myNode) return
+        if (!experimentalAllowed()) { publish(state.copy(ackDms = false)); return }
+        busyPct()?.let { if (it > AdaptivePings.BUSY_PAUSE_PCT) return }
         val send = sendAck ?: return
         val now = clock.monotonicMs()
         val reply = observerAck.reply(p.from, p.payload?.decodeToString() ?: return, now) ?: return

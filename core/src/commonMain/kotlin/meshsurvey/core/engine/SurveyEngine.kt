@@ -131,7 +131,8 @@ class SurveyEngine(
     val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock) { shared.experimentalTx.value }
     private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())
     val remoteAdminState: StateFlow<meshsurvey.core.admin.RemoteAdminState> = _remote
-    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> if (shared.experimentalTx.value) radio.sendAckText(to, t) else null })
+    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> if (shared.experimentalTx.value) radio.sendAckText(to, t) else null },
+        experimentalAllowed = { shared.experimentalTx.value }, busyPct = { ab.activityPct() })
     private val _ref = MutableStateFlow(ReferenceState())
     val referenceState: StateFlow<ReferenceState> = _ref
 
@@ -184,7 +185,7 @@ class SurveyEngine(
             _ab.value = it; _dataVersion.value++
             if (wasAuto && !it.autoRunning) {
                 val open = presets.openFor(radio.info.myNodeNum)
-                if (open != null && open.autoRestore && open.status == PresetChangeStatus.ACTIVE && radio.isReady) {
+                if (open != null && autoRestoreOk(open)) {
                     val err = presets.restore()
                     event(if (err == null) "Session ended: restoring original LoRa configuration (${open.originalPreset})" else "Automatic restore failed: $err")
                 }
@@ -230,7 +231,7 @@ class SurveyEngine(
     fun disconnect() {
         linkFactory = null; reconnectAtMono = null; _wanted.value = false
         val open = presets.openFor(radio.info.myNodeNum)
-        if (open != null && open.autoRestore && open.status == PresetChangeStatus.ACTIVE && radio.isReady && presets.restore() == null) {
+        if (open != null && autoRestoreOk(open) && presets.restore() == null) {
             event("Restoring ${open.originalPreset ?: "the original preset"} before disconnecting")
             disconnectAtMono = clock.monotonicMs() + RESTORE_GRACE_MS
             return
@@ -239,6 +240,22 @@ class SurveyEngine(
         switchTo(null)
     }
     private var disconnectAtMono: Long? = null
+
+    /**
+     * Automatic restore (session end, Disconnect, next Connect) only when the radio is still exactly on the test
+     * configuration and RX-only is off. If its LoRa settings changed since (region, slot, power changed in another app), the
+     * stored original may be outdated: the user decides, with the manual restore. (Review TX-02, TX-11.)
+     */
+    private fun autoRestoreOk(c: meshsurvey.core.model.PresetChange): Boolean {
+        if (!c.autoRestore || c.status != PresetChangeStatus.ACTIVE || !radio.isReady) return false
+        if (shared.rxOnly.value) { event("RX-only is on: the test preset ${c.targetPreset} was not restored automatically"); return false }
+        val raw = radio.info.loraRaw
+        if (raw == null || !meshsurvey.core.proto.Wire.sameFields(raw, c.tempRaw)) {
+            event("The radio's LoRa settings changed since the test preset was applied: not restoring automatically — check the radio, then restore by hand")
+            return false
+        }
+        return true
+    }
     private val RESTORE_GRACE_MS = 2_000L
     /** Set by a user's Connect; a temporary preset left active by an earlier connection is then restored once ready. */
     private var freshConnect = false
@@ -255,7 +272,7 @@ class SurveyEngine(
         _stats.value = logger.stats
     }
 
-    fun onAppBackground() = ab.onAppBackground()
+    fun onAppBackground() { ab.onAppBackground(); reference.onAppBackground() }
 
     fun tick() {
         checkTiming()
@@ -357,7 +374,7 @@ class SurveyEngine(
             val left = presets.openFor(radio.info.myNodeNum)?.takeIf { freshConnect && it.autoRestore && it.status == PresetChangeStatus.ACTIVE }
             freshConnect = false
             presets.onConfig(radio.info)
-            if (left != null && presets.openFor(radio.info.myNodeNum)?.status == PresetChangeStatus.ACTIVE) {
+            if (left != null && presets.openFor(radio.info.myNodeNum)?.let { autoRestoreOk(it) } == true) {
                 val err = presets.restore()
                 event(if (err == null) "The radio was still on test preset ${left.targetPreset}: restoring ${left.originalPreset ?: "its original preset"}"
                       else "Could not restore the original preset: $err")

@@ -107,7 +107,9 @@ fun LastTestResult(model: UiModel) {
 @Composable
 fun SideBySideCard(model: UiModel) {
     val receivers by model.station.receivers.collectAsState()
-    val live = receivers.filter { it.radio.state == RadioState.READY && it.radio.info.myNodeNum != null }
+    // observe every radio's status, so the card follows radios connecting, reconnecting and dropping
+    val states = receivers.map { it.radioStatus.collectAsState().value }
+    val live = receivers.filterIndexed { i, e -> states[i].state == RadioState.READY && e.radio.info.myNodeNum != null }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Side by side (two radios)", fontWeight = FontWeight.Bold)
@@ -129,10 +131,11 @@ fun SideBySideCard(model: UiModel) {
             var result by remember { mutableStateOf<Pair<ResultCard, List<Triple<Long, Double, Int>>>?>(null) }
             LaunchedEffect(a, b, minutes) {
                 while (true) {
-                    result = withContext(Dispatchers.Default) {
+                    // A radio that is reconnecting has no node number until it identifies again: skip this pass (no crash).
+                    val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
+                    if (na != null && nb != null) result = withContext(Dispatchers.Default) {
                         val now = a.clock.wallMs()
-                        val r = LiveCompare.compare(a.store, a.radioLabel() to a.radio.info.myNodeNum!!, b.radioLabel() to b.radio.info.myNodeNum!!,
-                            now - minutes * 60_000L, now)
+                        val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, now - minutes * 60_000L, now)
                         Results.pair(r, "A", "B") to LiveCompare.deltaSeries(r, if (minutes <= 30) 60_000 else 300_000)
                     }
                     delay(5_000)

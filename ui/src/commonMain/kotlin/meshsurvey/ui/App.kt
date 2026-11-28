@@ -262,9 +262,19 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
             val rxOnly by model.station.shared.rxOnly.collectAsState()
             // Always visible: whether this app may transmit. Tap to change (with an explanation in Settings).
-            Text(if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            val expTx by model.station.shared.experimentalTx.collectAsState()
+            var confirmTx by remember { mutableStateOf(false) }
+            // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
+            Text((if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else ""), color = Color.White,
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
-                    .clickable { model.station.setRxOnly(!rxOnly) }.padding(horizontal = 8.dp, vertical = 2.dp))
+                    .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) }.padding(horizontal = 8.dp, vertical = 2.dp))
+            if (confirmTx) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmTx = false },
+                title = { Text("Allow transmissions?") },
+                text = { Text("The app may then send tests you start (and, if switched on in the Lab tab, experimental pings and answers). " +
+                    "Passive logging never transmits.") },
+                confirmButton = { TextButton(onClick = { model.station.setRxOnly(false); confirmTx = false }) { Text("Allow") } },
+                dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
             val tx by engine.appTx.collectAsState()
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
         }

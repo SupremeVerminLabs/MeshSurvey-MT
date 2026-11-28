@@ -68,7 +68,7 @@ object FromRadioEncoder {
         from: Long, to: Long, id: Long, port: Int?, payload: ByteArray?,
         snr: Float? = null, rssi: Int? = null, rxTime: Long? = null,
         hopLimit: Int? = null, hopStart: Int? = null, relay: Int? = null, channel: Int = 0,
-        requestId: Long? = null, encrypted: ByteArray? = null, viaMqtt: Boolean = false,
+        requestId: Long? = null, encrypted: ByteArray? = null, viaMqtt: Boolean = false, pki: Boolean = false,
     ): ByteArray {
         val p = ProtoWriter().fixed32(1, from).fixed32(2, to).uint32(3, channel.toLong())
         if (port != null) {
@@ -82,6 +82,7 @@ object FromRadioEncoder {
         hopLimit?.let { p.uint32(9, it.toLong()) }
         rssi?.let { p.int32(12, it) }
         p.bool(14, viaMqtt)
+        p.bool(17, pki)
         hopStart?.let { p.uint32(15, it.toLong()) }
         relay?.let { p.uint32(19, it.toLong()) }
         return ProtoWriter().message(2, p).toByteArray()
