@@ -127,7 +127,7 @@ class SurveyEngine(
     val radioMetrics: StateFlow<RadioMetrics?> = _metrics
     val ab = AbTestController(store, radio, clock, { logger.lastFix }, logger::fixAgeMs, ::source, { presets.sendBlocker() },
         metrics = { _metrics.value })
-    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info })
+    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> radio.sendAckText(to, t) })
     private val _ref = MutableStateFlow(ReferenceState())
     val referenceState: StateFlow<ReferenceState> = _ref
 

@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import meshsurvey.core.abtest.AdaptiveKind
+import meshsurvey.core.abtest.AdaptivePings
 import meshsurvey.core.abtest.CompareResult
 import meshsurvey.core.abtest.Outcome
 import meshsurvey.core.abtest.SessionCompare
@@ -196,7 +198,55 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             }
             HorizontalDivider()
             Text("Timed session — finite; stops on its own, on disconnect, when the app is backgrounded, or with STOP", fontSize = 13.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            var kind by remember { mutableStateOf<AdaptiveKind?>(null) }
+            var aMin by remember { mutableStateOf(AdaptivePings.DEFAULT_MIN_S.toString()) }
+            var aMax by remember { mutableStateOf(AdaptivePings.DEFAULT_MAX_S.toString()) }
+            var hours by remember { mutableStateOf("2") }
+            var beaconS by remember { mutableStateOf("60") }
+            var beaconMin by remember { mutableStateOf("60") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(kind == null, { if (!ab.autoRunning) kind = null }, { Text("Fixed interval") })
+                FilterChip(kind == AdaptiveKind.MOBILE, { if (!ab.autoRunning) kind = AdaptiveKind.MOBILE }, { Text("Adaptive (moving)") })
+                FilterChip(kind == AdaptiveKind.BEACON, { if (!ab.autoRunning) kind = AdaptiveKind.BEACON }, { Text("Beacon (fixed node)") })
+            }
+            if (kind == AdaptiveKind.MOBILE) {
+                Text("Pings as soon as you enter a ≈37 m square not tested this session, spaced between your minimum (quiet channel) and maximum " +
+                    "(busier channel). Stopped or in a tested square: from 30 s, ~50 % longer each ping, up to a fixed 2 h. Paused while the " +
+                    "channel is over 25 % busy; never more than 3 % of any 10 minutes or 240 pings an hour. First minutes: no faster than 30 s " +
+                    "while it learns how busy the channel is.", fontSize = 12.sp, color = Pal.muted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedTextField(aMin, { aMin = it.filter(Char::isDigit) }, label = { Text("Min s (≥ ${AdaptivePings.FLOOR_S})") },
+                        singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                    OutlinedTextField(aMax, { aMax = it.filter(Char::isDigit) }, label = { Text("Max s") },
+                        singleLine = true, modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
+                    OutlinedTextField(hours, { hours = it.filter(Char::isDigit) }, label = { Text("Hours (≤ 8)") },
+                        singleLine = true, modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
+                }
+            }
+            if (kind == AdaptiveKind.BEACON) {
+                Text("For a node that stays put (home, hilltop): a steady ping, at most once a minute, for at most an hour. Afterwards the node you " +
+                    "ping can restart it by sending this radio a direct message \"restart <PIN>\" (PIN shown when it starts; up to 6 restarts " +
+                    "within 24 h; other nodes are ignored).", fontSize = 12.sp, color = Pal.muted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedTextField(beaconS, { beaconS = it.filter(Char::isDigit) }, label = { Text("Every s (≥ 60)") },
+                        singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                    OutlinedTextField(beaconMin, { beaconMin = it.filter(Char::isDigit) }, label = { Text("Minutes (≤ 60)") },
+                        singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                }
+            }
+            if (kind != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!ab.autoRunning) Button(enabled = ready && ab.peer != null && ab.peerConfirmed, onClick = {
+                    err = if (kind == AdaptiveKind.MOBILE) engine.ab.startAdaptive(AdaptiveKind.MOBILE, aMin.toIntOrNull() ?: 0, aMax.toIntOrNull() ?: 0,
+                        (hours.toIntOrNull() ?: 0) * 3600)
+                    else { val b = beaconS.toIntOrNull() ?: 0; engine.ab.startAdaptive(AdaptiveKind.BEACON, b, b, (beaconMin.toIntOrNull() ?: 0) * 60) }
+                }) { Text(if (kind == AdaptiveKind.MOBILE) "Start adaptive pings" else "Start beacon") }
+                else Button(onClick = { engine.ab.stop() }) { Text("STOP NOW") }
+            }
+            if (ab.adaptive != null && ab.autoRunning) Text("Next ping in ${ab.nextSendInS?.let { AdaptivePings.label(it) } ?: "?"} · ${ab.adaptiveNote ?: ""}" +
+                (if (ab.adaptive == AdaptiveKind.MOBILE) " · ${ab.testedSquares} squares tested" else "") + " · ends in " +
+                (ab.remainingS?.let { "${it / 3600}:${((it % 3600) / 60).toString().padStart(2, '0')}" } ?: "?"), color = Pal.ok, fontSize = 13.sp)
+            ab.restartPin?.let { Text("Beacon restart PIN: $it" + (ab.restartsLeft?.let { n -> " · $n restarts left" } ?: ""), fontSize = 12.sp) }
+            if (kind == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(interval, { interval = it.filter(Char::isDigit) }, label = { Text("Interval s (≥ ${budget?.minIntervalS ?: 30})") },
                     singleLine = true, modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
                 OutlinedTextField(duration, { duration = it.filter(Char::isDigit) }, label = { Text("Duration min (≤ ${engine.ab.config.maxDurationS / 60})") },
@@ -206,7 +256,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                 }) { Text("Start session") }
                 else Button(onClick = { engine.ab.stop() }) { Text("STOP NOW") }
             }
-            if (ab.autoRunning) Text("Running every ${ab.effectiveIntervalS} s · next in ${ab.nextSendInS ?: "?"} s · ends in " +
+            if (ab.autoRunning && ab.adaptive == null) Text("Running every ${ab.effectiveIntervalS} s · next in ${ab.nextSendInS ?: "?"} s · ends in " +
                 (ab.remainingS?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" } ?: "?"), color = Pal.ok)
             (err ?: ab.message)?.let { Text(it, fontSize = 12.sp) }
             Text("This session: sent ${ab.sent} · delivered (destination ACK) ${ab.delivered}" + (if (ab.lateAcks > 0) " (${ab.lateAcks} late)" else "") +
@@ -301,7 +351,7 @@ private fun ReferenceRole(model: UiModel) {
             val s = ref.session
             if (s == null) {
                 Text("Start a session to take part. You'll get a 6-digit code to give to Device A's operator. Only tests with your code are " +
-                    "recorded, and only while the session runs. This radio never transmits test traffic.", fontSize = 12.sp, color = Pal.muted)
+                    "recorded, and only while the session runs. This radio never transmits test traffic (unless you turn on DM answers below).", fontSize = 12.sp, color = Pal.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf(30 to "30 min", 120 to "2 h", 480 to "8 h").forEach { (min, label) ->
                         Button(onClick = { msg = engine.reference.start(min * 60) }) { Text("Start · $label") }
@@ -320,6 +370,12 @@ private fun ReferenceRole(model: UiModel) {
                         model.platform.saveText("meshsurvey-${engine.deviceId}.bundle.json", "application/json", text) { msg = it?.let { p -> "Saved $p — give this file to Device A" } }
                     }) { Text("Export my log for Device A") }
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(ref.ackDms, { engine.reference.setAckDms(it) })
+                Text("Answer direct messages with their last 5 characters (manual ACK for senders without MeshSurvey). Only while a session " +
+                    "runs; messages of 5 characters or fewer are never answered; ≥ 30 s apart per sender, ≤ 60 an hour. Each answer is a " +
+                    "transmission. Off by default." + if (ref.acksSent > 0) " Sent: ${ref.acksSent}" else "", fontSize = 12.sp)
             }
             if (engine.source().name == "SIMULATED") {
                 FilterChip(model.peerSendsTests, { model.peerSendsTests = !model.peerSendsTests }, { Text("Simulator: peer sends tests (reconnect)") })

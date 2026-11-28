@@ -99,6 +99,14 @@ data class AbState(
     val unknown: Int = 0,
     val message: String? = null,
     val lateAcks: Int = 0,
+    /** Adaptive pings running (null = fixed interval or not running). */
+    val adaptive: AdaptiveKind? = null,
+    /** Why the next ping is when it is ("new square", "stationary, backing off", "paused: channel busy" …). */
+    val adaptiveNote: String? = null,
+    val testedSquares: Int = 0,
+    /** Beacon restart PIN (a "restart <PIN>" DM from the pinged node restarts a finished beacon session). */
+    val restartPin: Int? = null,
+    val restartsLeft: Int? = null,
 ) {
     val peerConfirmed: Boolean get() = peer != null && participation != null
 }
@@ -166,6 +174,19 @@ class AbTestController(
     private var autoEndMono = 0L
     private var autoIntervalMs = 0L
     private var nextSendMono = 0L
+    private var scheduler: AdaptiveScheduler? = null
+    /** Channel activity from the packets this radio hears (estimated airtime). */
+    val activity = ActivityMeter()
+    private var restart: BeaconRestart? = null
+    private var beaconParams: Pair<Int, Long>? = null   // interval s, peer
+    private val random = kotlin.random.Random.Default
+
+    /** Channel activity for adaptive pings: the higher of the app's estimate and the radio's report (null = unknown). */
+    fun activityPct(): Double? {
+        val est = activity.pct(clock.monotonicMs())
+        val rep = metrics()?.takeIf { it.freshAt(clock.wallMs()) }?.channelUtilPct
+        return listOfNotNull(est, rep).maxOrNull()
+    }
 
     private fun publish(s: AbState) { state = s; listeners.forEach { it(s) } }
 
@@ -290,15 +311,75 @@ class AbTestController(
         return null
     }
 
+    /**
+     * Starts a finite adaptive session (docs/ADAPTIVE_PINGS.md). MOBILE: [minS]–[maxS] while moving into new squares, backing
+     * off when stationary; BEACON: a fixed node pinging every [minS] (≥ 60 s) for at most 1 hour. Same checks as [startAuto].
+     */
+    fun startAdaptive(kind: AdaptiveKind, minS: Int, maxS: Int, durationS: Int, byRestart: Boolean = false): String? {
+        val peer = state.peer ?: return "Choose a target device"
+        radio.transmitBlock()?.let { return it }
+        if (state.autoRunning) return "Already running"
+        val maxDur = if (kind == AdaptiveKind.BEACON) AdaptivePings.BEACON_MAX_SESSION_S else AdaptivePings.MOBILE_MAX_SESSION_S
+        if (durationS !in 60..maxDur) return "Duration must be 1 min – ${AdaptivePings.label(maxDur)}"
+        if (kind == AdaptiveKind.MOBILE && minS < AdaptivePings.FLOOR_S) return "Minimum interval is ${AdaptivePings.FLOOR_S} s"
+        if (kind == AdaptiveKind.BEACON && minS < AdaptivePings.BEACON_MIN_S) return "A beacon pings at most once a minute"
+        if (maxS < minS) return "Maximum must be at least the minimum"
+        budget() ?: return "Radio LoRa parameters unknown; cannot compute an airtime budget"
+        val cd = lastSendMono
+        lastSendMono = null                       // the adaptive caps replace the fixed-interval spacing
+        checkCanSend(peer)?.let { lastSendMono = cd; publish(state.copy(message = it)); return it }
+        lastSendMono = cd
+        val m = metrics()?.takeIf { it.freshAt(clock.wallMs()) }
+        m?.channelUtilPct?.let { if (it > MAX_CHANNEL_UTIL_FOR_AUTO) return "Your radio reports the channel ${it.toInt()} % busy; automated sessions are refused above ${MAX_CHANNEL_UTIL_FOR_AUTO.toInt()} %" }
+        val region = radio.info.regionCode?.let { meshsurvey.core.radio.Regions.table[it] }
+        if (m?.airUtilTxPct != null && region != null && region.dutyCyclePct < 100 && m.airUtilTxPct > region.dutyCyclePct * 0.5)
+            return "Your radio reports ${m.airUtilTxPct.toInt()} % transmit airtime, over half of ${region.name}'s ${region.dutyCyclePct} % duty-cycle limit"
+        endManualSession()
+        val sch = AdaptiveScheduler(kind, minS, maxS)
+        sch.start(clock.monotonicMs())
+        activity.start(clock.monotonicMs())
+        scheduler = sch
+        val s = newSession(peer, TestMode.AUTO, sch.minS, durationS)
+        autoEndMono = clock.monotonicMs() + durationS * 1000L
+        if (kind == AdaptiveKind.BEACON) {
+            beaconParams = sch.minS to peer
+            if (!byRestart) restart = BeaconRestart(random.nextInt(100_000, 1_000_000), peer, clock.wallMs())
+        } else { restart = null; beaconParams = null }
+        val r = restart
+        val note = if (kind == AdaptiveKind.BEACON) "Beacon: a ping every ${AdaptivePings.label(sch.minS)} for ${AdaptivePings.label(durationS)}" +
+            (r?.let { " · restart by DM from the pinged node: \"restart ${it.pin}\"" } ?: "")
+            else "Adaptive pings: ${sch.minS}–${sch.maxS} s into new squares, backing off to ${AdaptivePings.label(AdaptivePings.CAP_S)} when stationary"
+        publish(state.copy(autoRunning = true, effectiveIntervalS = null, adaptive = kind, adaptiveNote = null, testedSquares = 0,
+            restartPin = r?.pin, restartsLeft = r?.let { BeaconRestart.MAX_RESTARTS - it.used },
+            message = (if (byRestart) "Restarted by DM. " else "") + note))
+        tick()
+        return null
+    }
+
+    private fun adaptiveTick(now: Long) {
+        val sch = scheduler ?: return
+        fix()?.let { f -> if ((fixAgeMs(f) ?: Long.MAX_VALUE) <= 30_000) sch.onPosition(now, f.lat, f.lon) }
+        val air = budget()?.worstCaseMsPerTest ?: return
+        val d = sch.decide(now, activityPct(), air)
+        if (d.send && queueFree != 0) {
+            state.session?.let { transmit(it) }
+            sch.recordSend(now, air, d)
+        }
+        publish(state.copy(nextSendInS = d.waitS, adaptiveNote = d.reason + if (sch.kind == AdaptiveKind.MOBILE) (if (sch.moving) " · moving" else " · stationary") else "",
+            testedSquares = sch.testedSquares, remainingS = ((autoEndMono - now + 999) / 1000).toInt()))
+    }
+
     fun stop(reason: String = "stopped by user") {
+        scheduler = null
         val s = state.session
         if (s != null && s.mode == TestMode.AUTO) {
             recordAirtimeEnd(s.id)
             store.endTestSession(s.id, clock.wallMs(), reason)
             publish(state.copy(autoRunning = false, session = null, nextSendInS = null, remainingS = null, effectiveIntervalS = null,
-                message = "Session ended: $reason"))
+                adaptive = null, adaptiveNote = null, message = "Session ended: $reason" +
+                    (state.restartPin?.takeIf { state.adaptive == AdaptiveKind.BEACON }?.let { " · restart by DM: \"restart $it\"" } ?: "")))
         } else if (state.autoRunning) {
-            publish(state.copy(autoRunning = false, nextSendInS = null, remainingS = null, message = "Session ended: $reason"))
+            publish(state.copy(autoRunning = false, nextSendInS = null, remainingS = null, adaptive = null, adaptiveNote = null, message = "Session ended: $reason"))
         }
     }
 
@@ -306,6 +387,7 @@ class AbTestController(
     fun onAppBackground() { if (state.autoRunning) stop("app moved to background") }
 
     fun onRadioState(s: RadioState) {
+        if (s == RadioState.READY) activity.start(clock.monotonicMs())
         if (s != RadioState.READY && state.autoRunning) stop("radio connection lost")
     }
 
@@ -324,6 +406,7 @@ class AbTestController(
             if (now >= autoEndMono) { stop("duration reached"); return }
             if (radio.state != RadioState.READY) { stop("radio connection lost"); return }
             blocker()?.let { stop(it); return }
+            if (scheduler != null) { adaptiveTick(now); return }
             if (now >= nextSendMono) {
                 state.session?.let { transmit(it) }
                 nextSendMono = now + autoIntervalMs
@@ -339,6 +422,10 @@ class AbTestController(
     /** Routing reports for our own test packets. */
     fun onPacket(rx: ReceivedPacket) {
         val p = rx.packet
+        if (p.from != radio.info.myNodeNum) currentParams()?.let {
+            activity.onHeard(clock.monotonicMs(), meshsurvey.core.radio.Airtime.ms((p.payload?.size ?: 0) + meshsurvey.core.radio.Airtime.MESH_HEADER_BYTES + 4, it))
+        }
+        if (p.portnum == Port.TEXT) { onText(p); return }
         if (p.portnum != Port.ROUTING) return
         val reqId = p.requestId ?: return
         val r = try { MeshProto.decodeRouting(p.payload ?: ByteArray(0)) } catch (_: Exception) { return }
@@ -351,6 +438,22 @@ class AbTestController(
         // Final states end tracking; NO_ACK and RELAY_OBSERVED keep waiting for a late destination ACK until the timeout.
         if (new == TxStatus.DELIVERED || new == TxStatus.REJECTED || new == TxStatus.NOT_TRANSMITTED) pending.remove(reqId)
         bump(new, prev)
+    }
+
+    /** A "restart <PIN>" direct message to a beacon whose session has ended. */
+    private fun onText(p: meshsurvey.core.proto.MeshPacketRx) {
+        val r = restart ?: return
+        val me = radio.info.myNodeNum ?: return
+        if (p.to != me || state.autoRunning || state.role != TestRole.A_SURVEY) return
+        val text = p.payload?.decodeToString() ?: return
+        val (interval, peer) = beaconParams ?: return
+        val why = r.check(p.from, p.id, text, clock.wallMs())
+        if (why == "not a restart command") return
+        if (why != null) { publish(state.copy(message = why)); return }
+        if (state.peer != peer) { publish(state.copy(message = "restart ignored: the target device changed")); return }
+        val err = startAdaptive(AdaptiveKind.BEACON, interval, interval, AdaptivePings.BEACON_MAX_SESSION_S, byRestart = true)
+        if (err != null) publish(state.copy(message = "restart refused: $err"))
+        else publish(state.copy(restartsLeft = BeaconRestart.MAX_RESTARTS - r.used))
     }
 
     /**
@@ -456,6 +559,9 @@ data class ReferenceState(
     val ignoredNoSession: Int = 0,
     val ignoredWrongCode: Int = 0,
     val remainingS: Int? = null,
+    /** Answer direct text messages with their last 5 characters (manual ACK for stock senders); off by default. */
+    val ackDms: Boolean = false,
+    val acksSent: Int = 0,
 )
 
 /**
@@ -471,7 +577,14 @@ class ReferenceController(
     private val source: () -> Source,
     private val radioInfo: () -> meshsurvey.core.radio.RadioInfo,
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
+    /** Sends an observer acknowledgement (≤ 5 characters, one node); null = this build cannot send them. */
+    private val sendAck: ((Long, String) -> Long?)? = null,
 ) {
+    private val observerAck = ObserverAck()
+
+    /** Turns observer acknowledgements on or off (they are only sent while a reference session runs). */
+    fun setAckDms(on: Boolean) { publish(state.copy(ackDms = on && sendAck != null)) }
+
     companion object {
         const val DEFAULT_DURATION_S = 2 * 3600
         const val MAX_DURATION_S = 8 * 3600
@@ -493,7 +606,7 @@ class ReferenceController(
         val s = TestSession(newId(random), TestRole.B_REFERENCE, TestMode.MANUAL, 0L, info.myNodeNum, now, null, null, durationS, null,
             source(), preset = info.preset, participation = Participation.CODE, refCode = code, plannedEndMs = now + durationS * 1000L)
         store.insertTestSession(s)
-        publish(ReferenceState(session = s, remainingS = durationS))
+        publish(ReferenceState(session = s, remainingS = durationS, ackDms = state.ackDms))
         return null
     }
 
@@ -512,6 +625,7 @@ class ReferenceController(
 
     fun onPacket(rx: ReceivedPacket, myNode: Long?): TestRx? {
         val p = rx.packet
+        if (p.portnum == Port.TEXT) { onText(p, myNode); return null }
         if (p.portnum != Port.PRIVATE) return null
         val tp = TestPayload.decode(p.payload) ?: return null
         if (myNode != null && (p.to != myNode || p.from == myNode)) return null
@@ -528,6 +642,14 @@ class ReferenceController(
             preset = info.preset, frequencyMhz = fq.mhz, frequencySource = fq.source.name, refSessionId = s.id)
         if (store.insertTestRx(r)) { publish(state.copy(received = state.received + 1)); listeners.forEach { it(r) } }
         return r
+    }
+
+    private fun onText(p: meshsurvey.core.proto.MeshPacketRx, myNode: Long?) {
+        if (!state.ackDms || state.session == null || myNode == null || p.to != myNode || p.from == myNode) return
+        val send = sendAck ?: return
+        val now = clock.monotonicMs()
+        val reply = observerAck.reply(p.from, p.payload?.decodeToString() ?: return, now) ?: return
+        if (send(p.from, reply) != null) { observerAck.recordSent(p.from, now); publish(state.copy(acksSent = state.acksSent + 1)) }
     }
 }
 

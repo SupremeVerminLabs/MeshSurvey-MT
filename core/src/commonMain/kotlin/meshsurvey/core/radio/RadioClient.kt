@@ -211,6 +211,21 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         return if (l.send(MeshProto.sendPacket(to, port, payload, id, wantAck, channel, hopLimit))) { appTransmissions++; id } else null
     }
 
+    /**
+     * Observer acknowledgement: a text direct message of at most 5 characters to one node (never broadcast). Only
+     * [meshsurvey.core.abtest.ReferenceController] calls this, while a reference session runs and the operator turned
+     * acknowledgements on; spacing and hourly limits are enforced there ([meshsurvey.core.abtest.ObserverAck]).
+     */
+    fun sendAckText(to: Long, text: String): Long? {
+        val l = link ?: return null
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
+        require(to != BROADCAST && to != 0L) { "acknowledgements go to one node only" }
+        require(text.length in 1..5) { "acknowledgements are at most 5 characters" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
+        val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
+        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, text.encodeToByteArray(), id, false, 0, null))) { appTransmissions++; id } else null
+    }
+
     // ---------------- RadioLink.Listener ----------------
 
     override fun onLinkState(state: LinkState, detail: String) {
