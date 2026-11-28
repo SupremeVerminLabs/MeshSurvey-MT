@@ -48,6 +48,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
   Single-line fields need imeAction = Done + keyboardActions { clear focus / hide keyboard }; also tap-outside to dismiss.
 * Requested (user, 2026-11-28, later): a mode bar at the bottom of the map like MeshMapper's iOS app — Passive / Hybrid /
   Send ping — so pinging doesn't need the Test tab. (Sending pings is currently too convoluted.)
+  Must include an obvious STOP button (always visible while anything is transmitting), separate from Disconnect.
 * **Pre-test hardening done (2026-11-28)** — audit steps 1–3 (see CHANGELOG). Still open from the audit: signing-key migration
   (PS-05), community sheet atomicity/retries/privacy (PS-01…04, 07–10), statistics rework (MI-01, 03, 07–09), Android lifecycle
   (GUI-04, 16, 17), remaining P2/P3.
