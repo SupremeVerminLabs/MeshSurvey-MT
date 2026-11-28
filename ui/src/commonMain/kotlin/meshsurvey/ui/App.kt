@@ -45,6 +45,7 @@ import meshsurvey.core.engine.Station
 import meshsurvey.core.proto.MeshEnums
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
@@ -217,7 +218,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                            icon = { Text(if (tab == t) "●" else "○") }, label = { Text(t.label) })
+                            icon = { TabIcon(t) }, label = { Text(t.label) })
                     }
                 }
             }
@@ -238,7 +239,7 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
     val simulated = engine.source() == Source.SIMULATED || fix?.source == FixSource.SIMULATED
     val pal = LocalPalette.current
     val compact = LocalCompact.current
-    Row(Modifier.fillMaxWidth().background(pal.bar).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().background(pal.bar).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         // Status chips wrap onto a second line in narrow windows instead of running off the screen.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!compact) Text("MeshSurvey ${engine.edition.name.lowercase().replaceFirstChar { it.uppercase() }}", color = pal.onBar,
@@ -264,7 +265,9 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
             val tx by engine.appTx.collectAsState()
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
         }
-        TextButton(onClick = onSettings, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp)) { Text(if (compact) "⚙" else "Settings", color = pal.onBar) }
+        // compact, so the bar is only as tall as its chips
+        Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
+            modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 
@@ -348,3 +351,41 @@ fun activeReceivers(model: UiModel): List<SurveyEngine> {
 
 /** True in phone-width layouts (below 600 dp). */
 val LocalCompact = staticCompositionLocalOf { false }
+
+/** Simple line icons for the bottom tabs (drawn, so no icon library is needed). Uses the current content colour. */
+@Composable
+private fun TabIcon(t: Tab) {
+    val c = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+        val w = size.width; val h = size.height; val sw = w * 0.09f
+        fun line(x0: Float, y0: Float, x1: Float, y1: Float) = drawLine(c, androidx.compose.ui.geometry.Offset(x0 * w, y0 * h),
+            androidx.compose.ui.geometry.Offset(x1 * w, y1 * h), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = sw)
+        when (t) {
+            Tab.SETUP -> { // three sliders
+                listOf(0.25f, 0.5f, 0.75f).forEachIndexed { i, y ->
+                    line(0.1f, y, 0.9f, y)
+                    drawCircle(c, w * 0.1f, androidx.compose.ui.geometry.Offset(w * listOf(0.3f, 0.68f, 0.45f)[i], h * y))
+                }
+            }
+            Tab.MAP -> { // folded map
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0.08f * w, 0.22f * h); lineTo(0.36f * w, 0.1f * h); lineTo(0.64f * w, 0.22f * h); lineTo(0.92f * w, 0.1f * h)
+                    lineTo(0.92f * w, 0.78f * h); lineTo(0.64f * w, 0.9f * h); lineTo(0.36f * w, 0.78f * h); lineTo(0.08f * w, 0.9f * h); close()
+                }
+                drawPath(p, c, style = stroke); line(0.36f, 0.1f, 0.36f, 0.78f); line(0.64f, 0.22f, 0.64f, 0.9f)
+            }
+            Tab.MONITOR -> listOf(0.35f, 0.6f, 0.45f, 0.8f).forEachIndexed { i, v -> val x = 0.17f + i * 0.22f; line(x, 0.9f, x, 0.9f - v) }
+            Tab.HISTORY -> { drawCircle(c, w * 0.4f, center, style = stroke); line(0.5f, 0.5f, 0.5f, 0.24f); line(0.5f, 0.5f, 0.7f, 0.6f) }
+            Tab.TEST -> {
+                drawCircle(c, w * 0.08f, center)
+                for (r in listOf(0.24f, 0.4f)) {
+                    drawArc(c, -40f, 80f, false, androidx.compose.ui.geometry.Offset(w * (0.5f - r), h * (0.5f - r)),
+                        androidx.compose.ui.geometry.Size(w * 2 * r, h * 2 * r), style = stroke)
+                    drawArc(c, 140f, 80f, false, androidx.compose.ui.geometry.Offset(w * (0.5f - r), h * (0.5f - r)),
+                        androidx.compose.ui.geometry.Size(w * 2 * r, h * 2 * r), style = stroke)
+                }
+            }
+        }
+    }
+}

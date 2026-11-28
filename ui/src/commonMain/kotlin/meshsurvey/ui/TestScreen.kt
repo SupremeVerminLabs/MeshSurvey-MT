@@ -120,7 +120,7 @@ private fun TargetCard(model: UiModel) {
                 }, color = if (ab.peerConfirmed) Pal.ok else Pal.bad)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(idText, { idText = it }, label = { Text("B's node ID, e.g. !a1b2c3d4") }, singleLine = true, modifier = Modifier.width(220.dp))
+                OutlinedTextField(idText, { idText = it }, label = { Text("B's node ID") }, placeholder = { Text("!a1b2c3d4") }, singleLine = true, modifier = Modifier.width(200.dp))
                 Menu("Pick heard node", nodes.values.filter { it.num != engine.radio.info.myNodeNum }.take(40).map { n ->
                     "${n.shortName ?: "?"} ${n.longName ?: ""} ${MeshEnums.nodeId(n.num)}" to { idText = MeshEnums.nodeId(n.num) }
                 })

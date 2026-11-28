@@ -2,6 +2,7 @@ package meshsurvey.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -171,9 +173,9 @@ private fun DeltaChart(series: List<Triple<Long, Double, Int>>) {
 @Composable
 fun TestWizard(model: UiModel, onPick: (String) -> Unit) {
     var picked by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("What do you want to know?", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val options = listOf(
                 "radios" to "Which radio or antenna is better",
                 "coverage" to "Where my node reaches",
@@ -181,8 +183,15 @@ fun TestWizard(model: UiModel, onPick: (String) -> Unit) {
                 "prediction" to "Does reality match my coverage prediction",
                 "listen" to "What's around me (no transmitting)",
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                options.forEach { (k, label) -> FilterChip(picked == k, { picked = k; onPick(k) }, { Text(label, fontSize = 13.sp) }) }
+            // compact: one line until opened; a picked question replaces the list
+            Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(options.firstOrNull { it.first == picked }?.second ?: "Guided test: what do you want to know?", fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(if (open) "▾" else if (picked == null) "▸" else "change", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+            }
+            if (open) options.forEach { (k, label) ->
+                Text("›  $label", fontSize = 14.sp, color = if (picked == k) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().clickable { picked = k; open = false; onPick(k) }.padding(vertical = 6.dp, horizontal = 4.dp))
             }
             val steps: List<String>? = when (picked) {
                 "radios" -> listOf("Connect both radios (Setup → Radio, then connect another).", "Put them side by side, same preset.",
@@ -200,7 +209,7 @@ fun TestWizard(model: UiModel, onPick: (String) -> Unit) {
                     "History → the day's Sessions shows a result card for each session.")
                 else -> null
             }
-            steps?.forEachIndexed { i, s -> Text("${i + 1}. $s", fontSize = 13.sp) }
+            if (!open) steps?.forEachIndexed { i, s -> Text("${i + 1}. $s", fontSize = 13.sp) }
             when (picked) {
                 "prediction" -> Button(onClick = { model.openPrediction = true; model.tabRequest = Tab.MAP }) { Text("Open the prediction import") }
                 "listen" -> OutlinedButton(onClick = { model.tabRequest = Tab.MAP }) { Text("Go to the map") }
