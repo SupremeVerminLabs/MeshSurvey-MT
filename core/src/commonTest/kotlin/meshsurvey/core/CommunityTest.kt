@@ -177,3 +177,17 @@ class CommunityTest {
         assertEquals(1, down.cells.size); assertTrue(down.message!!.contains("not refreshed"))           // outage: cached data stays
     }
 }
+
+/** The community script (tools/community/Code.gs, cellOf_) recomputes squares and refuses rows that do not match; these
+ *  values are asserted in tools/community/test.js too, so the two implementations cannot drift apart silently. */
+class GridCompatTest {
+    private fun id(lat: Double, lon: Double): String {
+        val k = meshsurvey.core.map.Grid(Community.CELL_M).key(lat, lon)
+        return "c" + (k shr 32).toInt() + "_" + k.toInt()
+    }
+    @kotlin.test.Test fun communitySquaresMatchTheSheetScript() {
+        kotlin.test.assertEquals("c115172_-291799", id(37.97, -122.03))
+        kotlin.test.assertEquals("c-102733_380827", id(-33.8688, 151.2093))
+        kotlin.test.assertEquals("c156211_-227", id(51.5, -0.12))
+    }
+}

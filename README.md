@@ -35,7 +35,7 @@ to collect evidence rather than the only point:
 | **Validation** | Import a Site Planner GeoJSON prediction; per cell: agrees / stronger / weaker / heard where nothing was predicted / passed through without hearing it, with denominators. |
 | **Hardware testing** | Consent-based A/B link tests between radios you control (participation codes, ACK vs direct-only), temporary test presets with byte-exact restore, equipment profiles, two-radio comparison, RF health rules. |
 | **History** | Every survey day named by date and place (offline), opens the map for just that day. |
-| **Community (optional)** | Per-session, explicitly approved contributions of anonymous ≈37 m squares to a Google Sheet; privacy zones; receipts and withdrawal; a community coverage layer you can view without contributing. See [COMMUNITY.md](docs/COMMUNITY.md). |
+| **Community (optional)** | Per-session, explicitly approved, pseudonymous contributions of ≈37 m squares to a Google Sheet; privacy zones; receipts and withdrawal; a community coverage layer you can view without contributing. See [COMMUNITY.md](docs/COMMUNITY.md). |
 | **Export** | CSV, GeoJSON, JSON bundle (import on another device without duplicates). |
 
 ## Status

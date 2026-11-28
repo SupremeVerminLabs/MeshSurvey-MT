@@ -31,7 +31,8 @@ const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 
 gs.setup();
 assert.ok(Object.keys(sheets).some(n => n.startsWith('cells_old_'))); assert.strictEqual(sheets.cells.rows[0][0], 'row_id');
-const row = (snr, n, flags, extra) => Object.assign({ cell_id: 'c1035_-3322', lat: 37.97, lon: -122.03, day: '2026-11-27', protocol: 'meshtastic',
+const CELL = gs.cellOf_(37.97, -122.03);
+const row = (snr, n, flags, extra) => Object.assign({ cell_id: CELL, lat: 37.97, lon: -122.03, day: '2026-11-27', protocol: 'meshtastic',
   preset: 'LONG_FAST', heard_from: 'mt:!1234abcd', n, n_direct: 1, snr_median: snr, snr_best: snr + 2, rssi_median: -100, flags }, extra || {});
 const key = 'a'.repeat(24), token = 'secret-token-1';
 const batch = (part, parts, rows, k) => ({ schema: 2, type: 'session_batch', contribution_tag: 'meshsurvey-session', provenance: 'local_rf',
@@ -89,4 +90,57 @@ assert.strictEqual(post(batch(0, 2, [row(-3, 4, '')])).ok, false);              
 gs.rebuildAggregate();
 assert.strictEqual(get({ action: 'aggregate', lat0: 37, lat1: 38, lon0: -123, lon1: -122 }).cells[0].n, 2);
 assert.strictEqual(gs.median_([[1, 1], [5, 3], [9, 1]]), 5);
+
+// ---- hardening ----
+// same squares as the app (values checked by GridCompatTest in the Kotlin tests)
+assert.strictEqual(gs.cellOf_(37.97, -122.03), 'c115172_-291799'); assert.strictEqual(gs.cellOf_(-33.8688, 151.2093), 'c-102733_380827');
+assert.strictEqual(gs.cellOf_(51.5, -0.12), 'c156211_-227');
+// formula injection: text that Sheets would run is stored as text
+assert.strictEqual(gs.str_('=IMPORTXML("http://x","//a")', 100), '\'=IMPORTXML("http://x","//a")');
+['+1', '-SUM(A1)', '@x'].forEach(t => assert.strictEqual(gs.str_(t, 10)[0], "'"));
+assert.strictEqual(gs.str_('mt:!1234abcd', 40), 'mt:!1234abcd');
+post({ schema: 2, type: 'oddity', provenance: 'user_report', submitter: 'abcdef0123', text: '=HYPERLINK("http://evil")', day: '2026-11-27' });
+assert.strictEqual(sheets.oddities.rows[sheets.oddities.rows.length - 1][6][0], "'");
+r = post(Object.assign(batch(0, 1, [row(1, 1, '', { preset: '=1+1', heard_from: '@evil' })], '1'.repeat(24)), { equipment: { antenna: '=cmd' } }));
+let last = sheets.cells.rows[sheets.cells.rows.length - 1];
+assert.strictEqual(last[10], "'=1+1"); assert.strictEqual(last[11], "'@evil"); assert.ok(!/(^|;)antenna==/.test(last[18]));
+// made-up squares and future days are refused; best below median is flagged
+r = post(batch(0, 1, [row(1, 1, '', { cell_id: 'c1_1' }), row(1, 1, '', { day: '2099-01-01' }), row(1, 1, '', { snr_best: -9 })], '2'.repeat(24)));
+assert.strictEqual(r.receipt.accepted, 1); assert.strictEqual(r.receipt.refused, 2);
+assert.match(sheets.cells.rows[sheets.cells.rows.length - 1][17], /script_best_below_median/);
+// a part spanning ~10° is held for review
+const far = { lat: 47.6, lon: -122.33 }; far.cell_id = gs.cellOf_(far.lat, far.lon);
+r = post(batch(0, 1, [row(1, 1, ''), row(1, 1, '', far)], '3'.repeat(24)));
+assert.ok(sheets.cells.rows.slice(-2).every(x => /script_session_spread/.test(x[17])));
+// public aggregate never names another person's node in full
+assert.strictEqual(gs.publicHeard_('mt:!1234abcd'), 'mt:~cd'); assert.strictEqual(gs.publicHeard_('mc:ab'), 'mc:ab');
+gs.rebuildAggregate();
+g = get({ action: 'aggregate', lat0: 37, lat1: 38, lon0: -123, lon1: -122 });
+assert.ok(!JSON.stringify(g).includes('1234abcd')); assert.strictEqual(g.cells[0].heard_from_top, 'mt:~cd');
+
+// one contributor alone publishes a square; heavy one-day volume is capped; a disagreeing contributor is held
+for (const n in sheets) if (['cells', 'aggregate', 'reviews'].includes(n)) sheets[n].rows.splice(1);
+const S2 = { lat: 38.5, lon: -121.5 }; S2.cell_id = gs.cellOf_(S2.lat, S2.lon);
+const solo = (k, who, snr, n) => post(Object.assign(batch(0, 1, [row(snr, n, '', S2)], k), { submitter: who }));
+solo('4'.repeat(24), 'soloperson1', -5, 2);
+gs.rebuildAggregate();
+g = get({ action: 'aggregate', lat0: 38, lat1: 39, lon0: -122, lon1: -121 });
+assert.strictEqual(g.cells.length, 1); assert.strictEqual(g.cells[0].n, 2); assert.strictEqual(g.cells[0].snr_median, -5);
+solo('5'.repeat(24), 'floodperson', -6, 3000);
+gs.rebuildAggregate();
+g = get({ action: 'aggregate', lat0: 38, lat1: 39, lon0: -122, lon1: -121 });
+assert.strictEqual(g.cells[0].n, 302);
+solo('6'.repeat(24), 'thirdperson', -4, 5);
+solo('7'.repeat(24), 'poisoner999', 25, 50);                     // +25 dB where three others measured about -5
+gs.rebuildAggregate();
+g = get({ action: 'aggregate', lat0: 38, lat1: 39, lon0: -122, lon1: -121 });
+assert.strictEqual(g.cells[0].pending_review, 1); assert.ok(g.cells[0].snr_median < 0);
+// the daily all-contributor cap and the sheet-full guard ask the app to retry later
+sheets.meta.rows.find(x => x[0] === 'rows_day')[1] = new Date().toISOString().slice(0, 10) + ':59999';
+r = post(batch(0, 1, [row(1, 2, ''), row(1, 1, '')], '8'.repeat(24)));
+assert.strictEqual(r.ok, false); assert.strictEqual(r.retry, true);
+sheets.meta.rows.find(x => x[0] === 'rows_day')[1] = '';
+const realLast = sheets.cells.getLastRow; sheets.cells.getLastRow = () => 399999;
+r = post(batch(0, 1, [row(1, 2, ''), row(1, 1, '')], '9'.repeat(24)));
+assert.strictEqual(r.ok, false); assert.match(r.message, /full/); sheets.cells.getLastRow = realLast;
 console.log('community script tests passed');

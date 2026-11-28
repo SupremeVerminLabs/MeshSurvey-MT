@@ -59,7 +59,8 @@ decides how `rebuildAggregate` uses it. This suits scheduled or AI-assisted revi
 
 ## Public responses
 `GET ?action=aggregate&lat0&lat1&lon0&lon1[&since=version]` returns only combined squares (protocol, preset, trusted count,
-trusted SNR/RSSI medians, best SNR, days, most-heard node, contributing sessions count, awaiting-review count). No session keys,
+trusted SNR/RSSI medians, best SNR, days, most-heard node, contributing sessions count, awaiting-review count). The most-heard
+node of another person is published only as its last byte (`mt:~cd`, like a relay byte), never as a full node id. No session keys,
 contributor hashes, batch ids or tokens. The app caches the result per area, refreshes at most hourly (or on *Refresh*), and
 asks with `since`, so an unchanged aggregate is not downloaded again.
 
@@ -72,8 +73,25 @@ asks with `since`, so an unchanged aggregate is not downloaded again.
    *Execute as* **Me**, *Who has access* **Anyone**.
 The default destination built into the app is the project's deployment URL; the Sheet itself stays private.
 
+## Privacy: pseudonymous, not anonymous
+Public answers carry only combined squares. But the sharing is **pseudonymous**, not anonymous: Google (and the sheet owner)
+can see the network address an upload came from, and the private `cells` tab links one installation's sessions through a
+contributor hash. Day-level squares from one person can outline routes they drive regularly; privacy zones cover the places
+you choose (home by default). Turn sharing off, or add zones, if that matters to you.
+
+## Protection against bad data
+One contributor is enough to publish a square, as long as the rows look valid. The script:
+* refuses rows whose position does not match the square id (the script recomputes the square with the app's grid), days in
+  the future, impossible counts and simulated data;
+* stores any text that Sheets would treat as a formula (`=`, `+`, `-`, `@` first) as plain text;
+* flags (holds for review) out-of-range SNR/RSSI, a best SNR below the median, and one upload part spread over more than ~4°;
+* counts at most 300 receptions per contributor per square per day (more are scaled down), so one flood cannot dominate;
+* where several contributors measured a square, holds a contributor whose median SNR is more than 20 dB from the others';
+* caps all uploads together at 60 000 rows a day and refuses new rows when the `cells` tab nears 400 000 rows (the app backs
+  off and retries later), protecting the Apps Script quota and the Sheet's size limit.
+
 ## Limits
-An anonymous endpoint cannot prove that a submission came from real hardware: the app refuses simulated data at the
+An open endpoint cannot prove that a submission came from real hardware: the app refuses simulated data at the
 interface, serialiser and sheet, but a modified client could still submit fabricated rows. Review flags and the
 "awaiting review" separation limit their effect. Rate limit: 20 000 rows per contributor per day; 500 rows per part; 50 parts
 per session.

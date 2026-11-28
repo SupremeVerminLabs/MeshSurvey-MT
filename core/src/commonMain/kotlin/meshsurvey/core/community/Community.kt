@@ -64,7 +64,7 @@ data class ShareRow(
 )
 
 /**
- * Builds the anonymous community summary. Privacy rules (enforced here, before anything leaves the device):
+ * Builds the pseudonymous community summary. Privacy rules (enforced here, before anything leaves the device):
  *  - only receptions measured by this device's own radios (no simulated, imported or mock-location data);
  *  - positions snapped to squares of [CELL_M] (about 1/3 acre); each row carries the square's centre, never the real point;
  *  - time reduced to the local calendar day; no device id, no own radio's node id, no message contents;

@@ -24,6 +24,11 @@ var MAX_ROWS_PER_DAY = 20000;       // per contributor
 var MAX_ROWS_PER_BATCH = 500;
 var MAX_PARTS = 50;
 var MAX_BODY_BYTES = 400000;
+var MAX_ROWS_ALL_PER_DAY = 60000;   // all contributors together: protects the Apps Script quota and the Sheet's size
+var MAX_CELL_ROWS = 400000;         // Google Sheets holds ~10 million cells; the cells tab has 19 columns
+var WEIGHT_CAP = 300;               // receptions one contributor can add to one square per day (more are scaled down)
+var OUTLIER_DB = 20;                // a contributor's median this far from the other contributors' is held for review
+var CELL_M = 36.7;                  // must match Community.CELL_M in the app
 var HEADERS = {
   contributions: ['session_key', 'start_check', 'first_received_utc', 'submitter_hash', 'parts', 'parts_received', 'cells_accepted',
                   'status', 'delete_hash', 'withdrawn_utc', 'equipment'],
@@ -79,7 +84,24 @@ function nowUtc_() { return new Date().toISOString(); }
 function hex_(bytes) { return bytes.map(function (b) { return ((b + 256) % 256).toString(16).padStart(2, '0'); }).join(''); }
 function sha_(s) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s)); }
 function who_(s) { return sha_('meshsurvey:' + s).slice(0, 12); }
-function str_(v, max) { return (v === null || v === undefined) ? '' : String(v).replace(/[\r\n\t]/g, ' ').slice(0, max); }
+/** Text for a cell. Never starts with = + - @ (Sheets would run it as a formula): such text gets a leading ' (shown as text). */
+function str_(v, max) {
+  if (v === null || v === undefined) return '';
+  var t = String(v).replace(/[\r\n\t]/g, ' ').slice(0, max);
+  return /^[=+\-@]/.test(t) ? "'" + t : t;
+}
+/** The app's square for a position (same maths as meshsurvey.core.map.Grid). */
+function cellOf_(lat, lon) {
+  var dLat = CELL_M / 111320, row = Math.floor(lat / dLat);
+  var c = (row + 0.5) * dLat, dLon = CELL_M / (111320 * Math.max(Math.cos(c * Math.PI / 180), 0.01));
+  return 'c' + row + '_' + Math.floor(lon / dLon);
+}
+/** Public form of a heard-from id: another person's node id is reduced to its last byte (like a relay byte). */
+function publicHeard_(h) {
+  var m = /^mt:!([0-9a-f]{6})([0-9a-f]{2})$/.exec(String(h));
+  return m ? 'mt:~' + m[2] : String(h);
+}
+function addDays_(day, n) { return new Date(new Date(day + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10); }
 function num_(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
 function fail_(message, retry) { return { ok: false, message: message, retry: !!retry }; }
 function values_(sh, cols) { var n = sh.getLastRow(); return n > 1 ? sh.getRange(2, 1, n - 1, cols).getValues() : []; }
@@ -106,20 +128,23 @@ function doPost(e) {
 }
 
 /** Structural check of one row: {row} (possibly flagged) or {reason} (invalid: never enters cells or aggregates). */
-function checkCell_(r) {
+function checkCell_(r, today) {
   if (!r || typeof r !== 'object') return { reason: 'not an object' };
   var lat = num_(r.lat), lon = num_(r.lon), n = num_(r.n);
   if (lat === null || lon === null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return { reason: 'bad position' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.day))) return { reason: 'bad day' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.day)) || isNaN(Date.parse(r.day + 'T00:00:00Z'))) return { reason: 'bad day' };
+  if (today && r.day > addDays_(today, 1)) return { reason: 'day in the future' };
   if (n === null || n < 1 || n > 100000 || Math.floor(n) !== n) return { reason: 'bad count' };
   if (r.protocol !== 'meshtastic' && r.protocol !== 'meshcore') return { reason: 'bad protocol' };
   if (!/^c-?\d+_-?\d+$/.test(String(r.cell_id))) return { reason: 'bad cell id' };
+  if (cellOf_(lat, lon) !== String(r.cell_id)) return { reason: 'position does not match its square' };
   var flags = str_(r.flags, 300).split(';').filter(function (f) { return /^[a-z_]{2,40}$/.test(f); });
   if (flags.indexOf('simulated') >= 0) return { reason: 'simulated data' };
   var snr = num_(r.snr_median), best = num_(r.snr_best), rssi = num_(r.rssi_median);
   // statistical outliers are kept with a flag (they may be real); only impossible structure is refused
   if (snr !== null && (snr < -40 || snr > 30)) flags.push('script_snr_out_of_range');
   if (rssi !== null && (rssi < -150 || rssi > 0)) flags.push('script_rssi_out_of_range');
+  if (snr !== null && best !== null && best < snr) flags.push('script_best_below_median');
   var nd = num_(r.n_direct); if (nd === null || nd < 0 || nd > n) nd = '';
   return { row: [str_(r.cell_id, 40), Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5, r.day, r.protocol, str_(r.preset, 40),
                  str_(r.heard_from, 40), n, nd, snr === null ? '' : snr, best === null ? '' : best, rssi === null ? '' : rssi, flags.join(';')] };
@@ -163,18 +188,30 @@ function handleBatch_(ss, p) {
     if (u[1] === who && String(u[0]).slice(0, 10) === today) used += Number(u[7]) || 0;
   }
   if (used + p.rows.length > MAX_ROWS_PER_DAY) return fail_('daily limit reached for this contributor', true);
+  var cellsSheet = ss.getSheetByName('cells');
+  if (cellsSheet.getLastRow() + p.rows.length > MAX_CELL_ROWS) return fail_('the community sheet is full; the maintainer has been asked to archive it', true);
+  var dayCount = String(getMeta_(ss, 'rows_day') || '').split(':');
+  var allToday = dayCount[0] === today ? Number(dayCount[1]) || 0 : 0;
+  if (allToday + p.rows.length > MAX_ROWS_ALL_PER_DAY) return fail_('the community sheet has had enough uploads for today', true);
 
   var eq = equipment_(p.equipment), good = [], refused = [];
   p.rows.forEach(function (r, k) {
-    var ck = checkCell_(r);
+    var ck = checkCell_(r, today);
     if (ck.row) good.push([p.batch_id + ':' + k, now, p.session_key, p.batch_id, who].concat(ck.row).concat([eq]));
     else refused.push([now, who, 'script', str_(r && r.day, 10), num_(r && r.lat), num_(r && r.lon), 'refused row: ' + ck.reason,
                        str_(JSON.stringify(r), 1000), '', '']);
   });
-  var cells = ss.getSheetByName('cells');
+  // one upload part spanning more than ~4° (≈ 450 km) in a day is implausible for a survey: keep it, but hold it for review
+  if (good.length > 1) {
+    var la = good.map(function (g) { return g[6]; }), lo = good.map(function (g) { return g[7]; });
+    if (Math.max.apply(null, la) - Math.min.apply(null, la) > 4 || Math.max.apply(null, lo) - Math.min.apply(null, lo) > 4)
+      good.forEach(function (g) { g[17] = g[17] ? g[17] + ';script_session_spread' : 'script_session_spread'; });
+  }
+  var cells = cellsSheet;
   if (good.length) cells.getRange(cells.getLastRow() + 1, 1, good.length, good[0].length).setValues(good);          // one batched write
   if (refused.length) { var o = ss.getSheetByName('oddities'); o.getRange(o.getLastRow() + 1, 1, refused.length, refused[0].length).setValues(refused); }
   uploads.appendRow([now, who, str_(p.app, 40), p.batch_id, p.session_key, part, parts, good.length, refused.length]);
+  setMeta_(ss, 'rows_day', today + ':' + (allToday + good.length));
 
   var received = 1, accepted = good.length;
   if (cidx < 0) {
@@ -227,33 +264,56 @@ function median_(pairs) {          // [[value, weight]] → weighted median
 /**
  * Rebuilds `aggregate`. Trusted statistics use rows without questionable flags, or with a latest review of "ok" (with corrected
  * values if a review supplied them). Flagged rows not yet reviewed only add to pending_review. "rejected" rows are left out.
- * Original rows in `cells` are never modified.
+ * One contributor is enough to publish a square. Against poisoning: one contributor's receptions in a square on one day count
+ * for at most WEIGHT_CAP; and where several contributors measured a square, one whose median SNR is more than OUTLIER_DB from
+ * the others' is held as pending review instead of moving the result. Heard-from ids of other people's nodes are published
+ * only as their last byte. Original rows in `cells` are never modified.
  */
 function rebuildAggregate() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var reviews = {};
   values_(ss.getSheetByName('reviews'), HEADERS.reviews.length).forEach(function (r) { reviews[r[0]] = r; });   // latest row wins
-  var groups = {};
+  var groups = {}, perDay = {};
   values_(ss.getSheetByName('cells'), HEADERS.cells.length).forEach(function (v) {
     var rv = reviews[v[0]], verdict = rv ? String(rv[1]).toLowerCase() : '';
     if (verdict === 'rejected') return;
     var key = v[5] + '|' + v[9] + '|' + v[10];
-    var g = groups[key] || (groups[key] = { cell: v[5], lat: v[6], lon: v[7], protocol: v[9], preset: v[10], n: 0, who: {}, snr: [], rssi: [], best: null, days: {}, heard: {}, pending: 0 });
+    var g = groups[key] || (groups[key] = { cell: v[5], lat: v[6], lon: v[7], protocol: v[9], preset: v[10], rows: [], pending: 0 });
     var questionable = String(v[17]).split(';').some(function (f) { return f && !BENIGN_FLAGS[f]; }) || verdict === 'suspect';
     if (questionable && verdict !== 'ok') { g.pending++; return; }
     var n = Number(v[12]) || 0;
     var snr = rv && rv[3] !== '' ? Number(rv[3]) : v[14], rssi = rv && rv[4] !== '' ? Number(rv[4]) : v[16];
-    g.n += n; g.who[v[2]] = 1; g.days[v[8]] = 1; g.heard[v[11]] = (g.heard[v[11]] || 0) + n;
-    if (snr !== '') g.snr.push([Number(snr), n]);
-    if (rssi !== '') g.rssi.push([Number(rssi), n]);
-    if (v[15] !== '' && (g.best === null || Number(v[15]) > g.best)) g.best = Number(v[15]);
+    g.rows.push({ who: v[4], session: v[2], day: v[8], heard: publicHeard_(v[11]), n: n, snr: snr, rssi: rssi, best: v[15], reviewed: verdict === 'ok' });
+    var dk = key + '|' + v[4] + '|' + v[8];
+    perDay[dk] = (perDay[dk] || 0) + n;
   });
   var now = nowUtc_();
-  var out = Object.keys(groups).map(function (k) {
+  var out = [];
+  Object.keys(groups).forEach(function (k) {
     var g = groups[k];
-    var top = Object.keys(g.heard).sort(function (a, b) { return g.heard[b] - g.heard[a]; })[0] || '';
-    return [g.cell, g.lat, g.lon, g.protocol, g.preset, g.n, Object.keys(g.who).length, median_(g.snr), g.best === null ? '' : g.best,
-            median_(g.rssi), Object.keys(g.days).length, top, g.pending, now];
+    // outlier contributors (only meaningful when someone else measured the same square)
+    var byWho = {};
+    g.rows.forEach(function (r) { (byWho[r.who] = byWho[r.who] || []).push([r.snr === '' ? null : Number(r.snr), r.n]); });
+    var whoMed = {}; Object.keys(byWho).forEach(function (w) { whoMed[w] = median_(byWho[w]); });
+    var held = {};
+    if (Object.keys(whoMed).length > 1) Object.keys(whoMed).forEach(function (w) {
+      var others = Object.keys(whoMed).filter(function (x) { return x !== w && whoMed[x] !== null; }).map(function (x) { return [whoMed[x], 1]; });
+      var om = median_(others);
+      if (whoMed[w] !== null && om !== null && Math.abs(whoMed[w] - om) > OUTLIER_DB) held[w] = 1;
+    });
+    var n = 0, sessions = {}, days = {}, heard = {}, snr = [], rssi = [], best = null, pending = g.pending;
+    g.rows.forEach(function (r) {
+      if (held[r.who] && !r.reviewed) { pending++; return; }
+      var total = perDay[k + '|' + r.who + '|' + r.day] || r.n;
+      var w = total > WEIGHT_CAP ? r.n * WEIGHT_CAP / total : r.n;
+      n += w; sessions[r.session] = 1; days[r.day] = 1; heard[r.heard] = (heard[r.heard] || 0) + w;
+      if (r.snr !== '') snr.push([Number(r.snr), w]);
+      if (r.rssi !== '') rssi.push([Number(r.rssi), w]);
+      if (r.best !== '' && (best === null || Number(r.best) > best)) best = Number(r.best);
+    });
+    var top = Object.keys(heard).sort(function (a, b) { return heard[b] - heard[a]; })[0] || '';
+    out.push([g.cell, g.lat, g.lon, g.protocol, g.preset, Math.round(n), Object.keys(sessions).length, median_(snr), best === null ? '' : best,
+              median_(rssi), Object.keys(days).length, top, pending, now]);
   });
   var agg = ss.getSheetByName('aggregate');
   if (agg.getLastRow() > 1) agg.getRange(2, 1, agg.getLastRow() - 1, HEADERS.aggregate.length).clearContent();
@@ -286,4 +346,4 @@ function doGet(e) {
   return json_({ ok: true, version: version, cells: cells });
 }
 
-if (typeof module !== 'undefined') module.exports = { doPost: doPost, doGet: doGet, setup: setup, rebuildAggregate: rebuildAggregate, checkCell_: checkCell_, median_: median_ };
+if (typeof module !== 'undefined') module.exports = { doPost: doPost, doGet: doGet, setup: setup, rebuildAggregate: rebuildAggregate, checkCell_: checkCell_, median_: median_, cellOf_: cellOf_, str_: str_, publicHeard_: publicHeard_ };

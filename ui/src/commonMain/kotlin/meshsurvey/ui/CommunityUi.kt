@@ -191,8 +191,9 @@ fun CommunitySettings(model: UiModel) {
     fun set(n: meshsurvey.core.community.ShareSettings) { s = n; c.update(n) }
     val scope = rememberCoroutineScope()
     var odd by remember { mutableStateOf("") }
-    Text("Your data is always saved on this device. Contributing shares anonymous summaries (≈37 m squares, by day) only when you " +
-        "choose: after a session, or from a session's Upload button. Never: times, exact positions, device or radio IDs, names, messages, simulated data.",
+    Text("Your data is always saved on this device. Contributing shares pseudonymous summaries (≈37 m squares, by day) only when you " +
+        "choose: after a session, or from a session's Upload button. Never: times, exact positions, device or radio IDs, names, messages, simulated data. " +
+        "Google can see the network address an upload comes from; the public map shows only combined squares.",
         fontSize = 11.sp, color = Pal.muted)
     Text("Destination", fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
