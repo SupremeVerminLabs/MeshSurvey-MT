@@ -1,6 +1,8 @@
 package meshsurvey.desktop
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -45,10 +47,16 @@ private fun runApp(home: File) {
     val engine = station.primary
     val platform = DesktopPlatform(home, engine)
 
+    // app icon (branding/meshsurvey-logo-1024.png, scaled); a missing resource just leaves the default icon
+    val appIcon = runCatching {
+        Thread.currentThread().contextClassLoader.getResourceAsStream("meshsurvey-icon.png")!!.use { st ->
+            BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(st.readBytes()).toComposeImageBitmap())
+        }
+    }.getOrNull()
     application {
         val windowState = rememberWindowState(size = DpSize(1200.dp, 820.dp))
         Window(onCloseRequest = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); exitApplication() },
-            title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState) {
+            title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
             // No unattended transmission: a minimised window stops any automated test session.
             LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) station.onAppBackground() }
             MeshSurveyApp(station, platform, runTickLoop = true)

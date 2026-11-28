@@ -39,15 +39,15 @@ data class Palette(
 )
 
 val DarkPalette = Palette(
-    dark = true, muted = Color(0xFFB8C2CC), warn = Color(0xFFFFCC66), ok = Color(0xFF8BD68F), bad = Color(0xFFFF9A9A),
-    overlay = Color(0xEE1E2429), onOverlay = Color(0xFFE6EBEF), highlight = Color(0x332F8FD0), divider = Color(0x22FFFFFF),
-    banner = Color(0xFF4A3410), onBanner = Color(0xFFFFE3B3), bar = Color(0xFF14323F), onBar = Color(0xFFFFFFFF),
+    dark = true, muted = Color(0xFFBDB6A8), warn = Color(0xFFFFCC66), ok = Color(0xFF8FE36A), bad = Color(0xFFFF9A9A),
+    overlay = Color(0xEE1C1D19), onOverlay = Color(0xFFEDE8DE), highlight = Color(0x33D4B483), divider = Color(0x22FFFFFF),
+    banner = Color(0xFF4A3410), onBanner = Color(0xFFFFE3B3), bar = Color(0xFF2B2519), onBar = Color(0xFFF5EBDC),
 )
 
 val LightPalette = Palette(
     dark = false, muted = Color(0xFF4A5560), warn = Color(0xFF7A5300), ok = Color(0xFF1E6B22), bad = Color(0xFFB3261E),
-    overlay = Color(0xF2FFFFFF), onOverlay = Color(0xFF1B1F23), highlight = Color(0x1A1976D2), divider = Color(0x1A000000),
-    banner = Color(0xFFFFF3E0), onBanner = Color(0xFF3E2A00), bar = Color(0xFF1B5E7A), onBar = Color(0xFFFFFFFF),
+    overlay = Color(0xF2FFFFFF), onOverlay = Color(0xFF1B1F23), highlight = Color(0x1A6E5532), divider = Color(0x1A000000),
+    banner = Color(0xFFFFF3E0), onBanner = Color(0xFF3E2A00), bar = Color(0xFF5C4A30), onBar = Color(0xFFFFFFFF),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
@@ -85,12 +85,15 @@ fun readableOn(bg: Color): Color {
 fun MeshSurveyTheme(mode: ThemeMode, systemDark: Boolean, content: @Composable () -> Unit) {
     val dark = when (mode) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
     val scheme = if (dark) darkColorScheme(
-        primary = Color(0xFF7CC6E6), onPrimary = Color(0xFF00344A), secondary = Color(0xFF8BD68F),
-        background = Color(0xFF111518), surface = Color(0xFF111518), onSurface = Color(0xFFE3E8EC),
-        surfaceVariant = Color(0xFF263038), onSurfaceVariant = Color(0xFFC3CCD4),
-        surfaceContainer = Color(0xFF1A2025), surfaceContainerHigh = Color(0xFF222A30), surfaceContainerHighest = Color(0xFF2A333A),
-        surfaceContainerLow = Color(0xFF161B1F), secondaryContainer = Color(0xFF2B4A5A), onSecondaryContainer = Color(0xFFD6EEF9),
-    ) else lightColorScheme(primary = Color(0xFF1B5E7A), secondary = Color(0xFF2E7D32))
+        // Flat Dark Earth tan on near-black, with signal green for "good" (matches the app icon)
+        primary = Color(0xFFD4B483), onPrimary = Color(0xFF2A1F0F), secondary = Color(0xFF8FE36A), onSecondary = Color(0xFF10210A),
+        background = Color(0xFF0F1211), surface = Color(0xFF0F1211), onSurface = Color(0xFFE8E4DC), onBackground = Color(0xFFE8E4DC),
+        surfaceVariant = Color(0xFF2B2A25), onSurfaceVariant = Color(0xFFCFC8BA), outline = Color(0xFF8C8577),
+        surfaceContainer = Color(0xFF181A17), surfaceContainerHigh = Color(0xFF20221E), surfaceContainerHighest = Color(0xFF292A25),
+        surfaceContainerLow = Color(0xFF141614), secondaryContainer = Color(0xFF3D3424), onSecondaryContainer = Color(0xFFF3E6CF),
+        primaryContainer = Color(0xFF4A3D27), onPrimaryContainer = Color(0xFFF3E6CF),
+    ) else lightColorScheme(primary = Color(0xFF6E5532), onPrimary = Color.White, secondary = Color(0xFF2E7D32),
+        secondaryContainer = Color(0xFFEFE3CC), onSecondaryContainer = Color(0xFF2A1F0F), primaryContainer = Color(0xFFEFE3CC))
     CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette) {
         MaterialTheme(colorScheme = scheme, content = content)
     }

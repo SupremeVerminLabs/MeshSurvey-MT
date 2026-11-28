@@ -41,6 +41,7 @@ compose.desktop {
                 perUserInstall = true      // no administrator rights needed
                 menu = true
                 menuGroup = "MeshSurvey"
+                iconFile.set(project.file("icons/meshsurvey.ico"))
                 shortcut = true
                 dirChooser = false
                 // Fixed upgrade code: a newer MSI replaces the older install instead of installing side by side.
