@@ -84,7 +84,10 @@ class PredictionMap(val name: String, val bands: List<Band>) {
     }
 
     companion object {
-        private val VALUE_KEYS = listOf("dbm", "rssi", "signal_dbm", "value")
+        /** Properties read as a signal level in dBm. A generic "value" is not accepted: its unit is unknown. */
+        private val VALUE_KEYS = listOf("dbm", "signal_dbm", "rssi")
+        /** Plausible received-signal range; anything else is not a dBm level (e.g. a percentage or a colour index). */
+        private val DBM_RANGE = -200.0..30.0
 
         /** Returns the prediction, or an error message the user can act on. */
         fun parse(text: String, fileName: String): Pair<PredictionMap?, String?> {
@@ -99,7 +102,7 @@ class PredictionMap(val name: String, val bands: List<Band>) {
                 val props = f["properties"] as? JsonObject
                 val v = VALUE_KEYS.firstNotNullOfOrNull { k -> (props?.get(k) as? JsonPrimitive)?.doubleOrNull }
                 val geom = f["geometry"] as? JsonObject
-                if (v == null || geom == null) { skipped++; continue }
+                if (v == null || geom == null || !v.isFinite() || v !in DBM_RANGE) { skipped++; continue }
                 val polys = when ((geom["type"] as? JsonPrimitive)?.content) {
                     "Polygon" -> listOfNotNull(poly(geom["coordinates"]))
                     "MultiPolygon" -> (geom["coordinates"] as? JsonArray)?.mapNotNull { poly(it) } ?: emptyList()
@@ -118,9 +121,13 @@ class PredictionMap(val name: String, val bands: List<Band>) {
                 val pts = (r as? JsonArray) ?: return@mapNotNull null
                 val a = DoubleArray(pts.size * 2)
                 for ((i, p) in pts.withIndex()) {
-                    val c = p.jsonArray
-                    a[2 * i] = c[1].jsonPrimitive.doubleOrNull ?: return@mapNotNull null   // GeoJSON is [lon, lat]
-                    a[2 * i + 1] = c[0].jsonPrimitive.doubleOrNull ?: return@mapNotNull null
+                    // malformed points (not an array, too short, not numbers, outside the globe) drop the ring instead of throwing
+                    val c = p as? JsonArray ?: return@mapNotNull null
+                    if (c.size < 2) return@mapNotNull null
+                    val lat = (c[1] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null   // GeoJSON is [lon, lat]
+                    val lon = (c[0] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
+                    if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+                    a[2 * i] = lat; a[2 * i + 1] = lon
                 }
                 a.takeIf { it.size >= 6 }
             } ?: return null

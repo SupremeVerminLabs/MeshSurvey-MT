@@ -38,4 +38,23 @@ class RemediationTest {
         assertTrue(f.none { it.ruleId == "HIST-STABLE" }, f.toString())
         assertTrue(f.all { it.insufficient }, f.toString())
     }
+
+    /** Finding 7: malformed GeoJSON must give a message, not an exception; generic or implausible values are not dBm. */
+    @Test fun geoJsonImporterRejectsMalformedAndGenericInput() {
+        val sq = "[[-75.0,45.0],[-74.9,45.0],[-74.9,45.1],[-75.0,45.0]]"
+        fun fc(props: String, coords: String) = """{"type":"FeatureCollection","features":[{"type":"Feature","properties":$props,"geometry":{"type":"Polygon","coordinates":$coords}}]}"""
+        val bad = listOf(
+            fc("""{"dbm":-100}""", """[["x","y"],[1]]"""),          // points that are not coordinate pairs
+            fc("""{"dbm":-100}""", """[[5, 6, 7], 3]"""),            // numbers where points belong
+            fc("""{"dbm":-100}""", "[[[-75,95],[-74,95],[-74,96],[-75,95]]]"),  // latitude off the globe
+            fc("""{"value":0.8}""", "[$sq]"),                          // generic property, unknown unit
+            fc("""{"dbm":250}""", "[$sq]"),                            // not a plausible dBm level
+            "[1,2,3]", "{}", "not json")
+        for (t in bad) {
+            val (map, err) = meshsurvey.core.map.PredictionMap.parse(t, "x.geojson")
+            assertTrue(map == null && err != null, t)
+        }
+        val (ok, _) = meshsurvey.core.map.PredictionMap.parse(fc("""{"dbm":-100}""", "[$sq]"), "x.geojson")
+        assertTrue(ok != null)
+    }
 }
