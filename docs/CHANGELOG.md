@@ -3,6 +3,19 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Lab tab (experimental) and first review fixes, 2026-11-28
+
+**182 Kotlin unit tests pass locally; CI builds/renders. Not tested on real radios.**
+
+* **Lab tab** (experimental; analyses read the log only): before/after (matched by place and sender, 95 % interval, squares
+  gained/lost); link margin and preset advisor (margin above the decode limit, estimated margin on other presets); A/B/A
+  experiment with a 95 % range; antenna pattern (polar plot around a fixed node); site scout (ranks stops); mesh doctor
+  (chatty nodes, large hop limits, frequent positions); compare by firmware / protocol / preset / receiver; HTML report.
+* **Experimental transmit features off by default**: adaptive pings, beacon + DM restart, DM answers and remote admin need
+  the switch in the Lab tab (enforced in core). RX-only still blocks everything.
+* Review fixes (docs/REVIEW_REMEDIATION.md): Health.paired crash, missing difference read as 0 dB, GeoJSON importer crash /
+  generic values, push builds named `-dev-untested`.
+
 ## Unreleased: Result cards, side by side, guided tests, replay, new look, 2026-11-28
 
 **Kotlin unit tests (171 local; plus a desktop concurrency test in CI) pass; UI compiled and rendered by CI. Not tested on
