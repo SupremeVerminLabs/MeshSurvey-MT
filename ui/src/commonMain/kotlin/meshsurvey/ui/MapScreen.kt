@@ -787,9 +787,9 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
     val refStates = receivers.map { it.referenceState.collectAsState().value }
     val sending = abStates.any { it.autoRunning || it.restartPin != null } || refStates.any { it.ackDms }
     val expTx by model.station.shared.experimentalTx.collectAsState()
-    val hybridOn = ab.autoRunning && ab.adaptive == meshsurvey.core.abtest.AdaptiveKind.MOBILE
     val rxOnly by model.station.shared.rxOnly.collectAsState()
     val ab by model.engine.abState.collectAsState()
+    val hybridOn = ab.autoRunning && ab.adaptive == meshsurvey.core.abtest.AdaptiveKind.MOBILE
     var msg by remember { mutableStateOf<String?>(null) }
     Column(modifier) {
         Row(Modifier.background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
