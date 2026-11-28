@@ -136,7 +136,8 @@ fun MapScreen(model: UiModel) {
         while (true) {
             if (loaded != engine.dataVersion.value) {
                 loaded = engine.dataVersion.value
-                data = load(model, f)
+                // database reads and tile building off the UI thread (the map stays responsive with large logs)
+                data = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { load(model, f) }
                 if (!model.centeredOnce) {
                     val d = data
                     val first = d?.obs?.lastOrNull { it.lat != null }

@@ -1,6 +1,7 @@
 package meshsurvey.core.store
 
 import java.sql.Connection
+import kotlin.concurrent.withLock
 import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.ResultSet
@@ -13,6 +14,9 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
     private val conn: Connection = DriverManager.getConnection(url,
         java.util.Properties().apply { if (readOnly) setProperty("open_mode", "1") }).apply { autoCommit = true }
     private var depth = 0
+    /** One connection shared by the UI, the radio loop and background readers (map, history): one caller at a time, and a
+     *  transaction keeps the connection until it ends, so a background read never sees or joins half a transaction. */
+    private val lock = java.util.concurrent.locks.ReentrantLock()
 
     init {
         if (!readOnly) conn.createStatement().use { st ->
@@ -37,19 +41,21 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
         }
     }
 
-    override fun execute(sql: String, args: List<Any?>): Int =
+    override fun execute(sql: String, args: List<Any?>): Int = lock.withLock {
         if (sql.trimStart().startsWith("PRAGMA", ignoreCase = true) && args.isEmpty()) {
             conn.createStatement().use { it.execute(sql); 0 }
         } else conn.prepareStatement(sql).use { ps -> bind(ps, args); ps.executeUpdate() }
+    }
 
-    override fun insert(sql: String, args: List<Any?>): Long =
+    override fun insert(sql: String, args: List<Any?>): Long = lock.withLock {
         conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { ps ->
             bind(ps, args)
-            if (ps.executeUpdate() == 0) return -1
-            conn.createStatement().use { st -> st.executeQuery("SELECT last_insert_rowid()").use { rs -> if (rs.next()) rs.getLong(1) else -1 } }
+            if (ps.executeUpdate() == 0) -1L
+            else conn.createStatement().use { st -> st.executeQuery("SELECT last_insert_rowid()").use { rs -> if (rs.next()) rs.getLong(1) else -1L } }
         }
+    }
 
-    override fun <T> query(sql: String, args: List<Any?>, map: (SqlRow) -> T): List<T> =
+    override fun <T> query(sql: String, args: List<Any?>, map: (SqlRow) -> T): List<T> = lock.withLock {
         conn.prepareStatement(sql).use { ps ->
             bind(ps, args)
             ps.executeQuery().use { rs ->
@@ -59,13 +65,14 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
                 out
             }
         }
+    }
 
-    override fun <T> transaction(block: () -> T): T {
+    override fun <T> transaction(block: () -> T): T = lock.withLock {
         if (depth++ == 0) conn.autoCommit = false
         try {
             val v = block()
             if (--depth == 0) { conn.commit(); conn.autoCommit = true }
-            return v
+            v
         } catch (e: Throwable) {
             if (--depth == 0) { conn.rollback(); conn.autoCommit = true }
             throw e
