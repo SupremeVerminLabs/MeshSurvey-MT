@@ -87,10 +87,16 @@ class Station(
         if (e === primary) { e.disconnect(); return }
         e.disconnect()
         _receivers.value = _receivers.value - e
+        // its link closes a moment later (after a preset restore): keep ticking it until then (review FN-05)
+        if (e.isClosing) closing += e
     }
+    private val closing = ArrayList<SurveyEngine>()
 
     /** Call about once per second. */
-    fun tick() = _receivers.value.forEach { it.tick() }
+    fun tick() {
+        _receivers.value.forEach { it.tick() }
+        closing.toList().forEach { e -> e.tick(); if (!e.isClosing) closing.remove(e) }
+    }
 
     /** A position for the whole station: every receiver logs with it. */
     fun onFix(f: Fix) = _receivers.value.forEach { it.onFix(f) }

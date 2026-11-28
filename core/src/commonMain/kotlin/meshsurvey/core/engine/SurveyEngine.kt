@@ -264,7 +264,14 @@ class SurveyEngine(
         switching = true
         radioGps.reset(); _radioPosition.value = null
         try { if (link == null) radio.disconnect() else radio.connect(link) } finally { switching = false }
+        // A link that fails at once (Bluetooth off, helper missing) reports FAILED inside this call, while `switching`
+        // suppresses the reconnect: schedule it here, or auto-reconnect stops for good (review FN-04).
+        if (link != null && linkFactory != null && reconnectAtMono == null &&
+            (radio.state == RadioState.FAILED || radio.state == RadioState.DISCONNECTED)) scheduleReconnect("connection failed")
     }
+
+    /** A deferred close (preset restore before disconnecting) is still pending: keep calling [tick] until it is done. */
+    val isClosing: Boolean get() = disconnectAtMono != null
 
     fun onFix(f: Fix) {
         logger.onFix(f)

@@ -1,6 +1,8 @@
 package meshsurvey.desktop
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
@@ -55,7 +57,16 @@ private fun runApp(home: File) {
     }.getOrNull()
     application {
         val windowState = rememberWindowState(size = DpSize(1200.dp, 820.dp))
-        Window(onCloseRequest = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); exitApplication() },
+        // Closing waits briefly while a radio is still being restored to its own preset (review GUI-14/FN-20).
+        var closing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        if (closing) LaunchedEffect(Unit) {
+            val until = System.currentTimeMillis() + 5_000
+            while (station.receivers.value.any { it.isClosing } && System.currentTimeMillis() < until) {
+                station.tick(); kotlinx.coroutines.delay(250)
+            }
+            exitApplication()
+        }
+        Window(onCloseRequest = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); closing = true },
             title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
             // No unattended transmission: a minimised window stops any automated test session.
             LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) station.onAppBackground() }

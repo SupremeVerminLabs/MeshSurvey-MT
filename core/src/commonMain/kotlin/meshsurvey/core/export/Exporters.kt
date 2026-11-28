@@ -217,7 +217,7 @@ object Bundle {
 
         var nObs = 0; var nTr = 0; var nTx = 0; var nRx = 0; var nW = 0; var skipped = 0
         store.transaction {
-            root.arr("observations").forEach { e -> val o = e.jsonObject
+            root.arr("observations").forEach { e -> val o = e as? JsonObject ?: run { skipped++; return@forEach }
                 try {
                     val id = store.insertObservation(Observation(
                         sessionId = o.s("session_id"), receiverNode = o.l("receiver_node"), rxMs = o.l("rx_ms")!!, nodeRxTime = o.l("node_rx_time"),
@@ -232,7 +232,7 @@ object Bundle {
                     if (id > 0) nObs++ else skipped++
                 } catch (_: Exception) { skipped++ }
             }
-            root.arr("sessions").forEach { e -> val s = e.jsonObject
+            root.arr("sessions").forEach { e -> val s = e as? JsonObject ?: run { skipped++; return@forEach }
                 try {
                     store.insertSession(SurveySession(id = s.s("id")!!, startedMs = s.l("started_ms")!!, endedMs = s.l("ended_ms"),
                         status = s.s("status")?.let { v -> runCatching { SessionStatus.valueOf(v) }.getOrNull() } ?: SessionStatus.ENDED,
@@ -246,18 +246,18 @@ object Bundle {
             root.arr("equipment_profiles").forEach { e ->
                 (e as? JsonObject)?.let { meshsurvey.core.model.EquipmentCodec.fromJson(it, origin) }?.let { store.upsertProfile(it) } ?: skipped++
             }
-            root.arr("track").forEach { e -> val t = e.jsonObject
+            root.arr("track").forEach { e -> val t = e as? JsonObject ?: run { skipped++; return@forEach }
                 try {
                     val id = store.insertTrack(TrackPoint(sessionId = t.s("session_id"), ms = t.l("ms")!!, lat = t.d("lat")!!, lon = t.d("lon")!!,
                         accuracyM = t.d("accuracy_m"), radioReady = t.b("radio_ready") ?: false, source = src(t), originDevice = origin))
                     if (id > 0) nTr++ else skipped++
                 } catch (_: Exception) { skipped++ }
             }
-            root.arr("logging_windows").forEach { e -> val w = e.jsonObject
+            root.arr("logging_windows").forEach { e -> val w = e as? JsonObject ?: run { skipped++; return@forEach }
                 val s = w.l("start_ms"); val en = w.l("end_ms")
                 if (s != null && en != null && en >= s) { store.insertWindow(LoggingWindow(s, en, origin, w.l("receiver_node"))); nW++ } else skipped++
             }
-            root.arr("test_sessions").forEach { e -> val s = e.jsonObject
+            root.arr("test_sessions").forEach { e -> val s = e as? JsonObject ?: run { skipped++; return@forEach }
                 try {
                     store.insertTestSession(TestSession(s.s("id")!!, TestRole.valueOf(s.s("role")!!), TestMode.valueOf(s.s("mode")!!),
                         s.l("peer_node")!!, s.l("local_node"), s.l("started_ms")!!, s.l("ended_ms"), s.i("interval_s"), s.i("duration_s"),
@@ -266,7 +266,7 @@ object Bundle {
                         s.d("air_util_tx_start"), s.d("ch_util_start"), s.d("air_util_tx_end"), s.d("ch_util_end"), s.l("planned_end_ms")))
                 } catch (_: Exception) { skipped++ }
             }
-            root.arr("test_tx").forEach { e -> val t = e.jsonObject
+            root.arr("test_tx").forEach { e -> val t = e as? JsonObject ?: run { skipped++; return@forEach }
                 try {
                     val id = store.insertTestTx(TestTx(testSessionId = t.s("test_session_id")!!, seq = t.i("seq")!!, sentMs = t.l("sent_ms")!!,
                         packetId = t.l("packet_id"), toNode = t.l("to")!!, fromNode = t.l("from"), lat = t.d("lat"), lon = t.d("lon"),
@@ -278,7 +278,7 @@ object Bundle {
                     if (id > 0) nTx++ else skipped++
                 } catch (_: Exception) { skipped++ }
             }
-            root.arr("test_rx").forEach { e -> val r = e.jsonObject
+            root.arr("test_rx").forEach { e -> val r = e as? JsonObject ?: run { skipped++; return@forEach }
                 try {
                     val ok = store.insertTestRx(TestRx(testSessionId = r.s("test_session_id")!!, seq = r.i("seq")!!, fromNode = r.l("from")!!,
                         toNode = r.l("to"), packetId = r.l("packet_id")!!, rxMs = r.l("rx_ms")!!, senderTimeS = r.l("sender_time_s"),

@@ -138,6 +138,12 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
         connectedOption.remove(e)
         station.removeReceiver(e)
         if (e !== station.primary) engine = station.receivers.value.lastOrNull { it.connectionWanted.value } ?: station.primary
+        // The station position came from this radio's GPS: don't keep logging without position (review FN-09). Another radio
+        // that reports a position takes over; otherwise position is off and the user sees it.
+        if (gpsOption?.id == RADIO_GPS_ID && radioGpsEngine === e) {
+            val other = station.receivers.value.firstOrNull { it !== e && it.radioPosition.value != null }
+            if (other != null) { radioGpsEngine = null; startGps(gpsOption!!) } else stopGps()
+        }
     }
 }
 

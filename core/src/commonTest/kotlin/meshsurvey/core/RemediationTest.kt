@@ -69,3 +69,50 @@ class NewestFirstQueryTest {
         kotlin.test.assertEquals(listOf(1_000L, 2_000L, 3_000L), st.observations(meshsurvey.core.store.ObsFilter(limit = 3)).map { it.rxMs })
     }
 }
+
+/** Review FN-04, FN-05, FN-07 regression tests. */
+class LifecycleReviewTest {
+    /** A link that fails the moment it is started (Bluetooth off, helper missing). */
+    private class FailingLink : meshsurvey.core.radio.RadioLink {
+        var starts = 0
+        override val kind = meshsurvey.core.radio.LinkKind.SERIAL
+        override val description = "failing"
+        override fun start(listener: meshsurvey.core.radio.RadioLink.Listener) { starts++; listener.onLinkState(meshsurvey.core.radio.LinkState.FAILED, "Bluetooth is off") }
+        override fun send(toRadio: ByteArray) = false
+        override fun close() {}
+    }
+
+    @Test fun aLinkThatFailsAtOnceStillReconnectsLater() {
+        val clock = meshsurvey.core.util.ManualClock()
+        val e = meshsurvey.core.engine.SurveyEngine(meshsurvey.core.store.SqlStore(meshsurvey.core.testsupport.testDriver()), clock)
+        val link = FailingLink()
+        e.connect { link }
+        kotlin.test.assertNotNull(e.reconnectInS, "a reconnect must be scheduled")
+        repeat(10) { clock.advance(1000); e.tick() }
+        assertTrue(link.starts >= 2, "reconnect attempts: ${link.starts}")
+    }
+
+    @Test fun removingARadioWithAPendingPresetRestoreStillClosesIt() {
+        val clock = meshsurvey.core.util.ManualClock()
+        val world = meshsurvey.core.sim.SimWorld(seed = 5)
+        val station = meshsurvey.core.engine.Station(meshsurvey.core.store.SqlStore(meshsurvey.core.testsupport.testDriver()), clock)
+        val e = station.addReceiver()
+        val link = meshsurvey.core.sim.SimulatedLink(world, clock, { world.centerLat to world.centerLon })
+        e.connect(link)
+        repeat(3) { clock.advance(1000); station.tick() }
+        e.presets.apply(e.presets.plan(8), autoRestore = true)
+        repeat(5) { clock.advance(1000); station.tick() }
+        station.removeReceiver(e)
+        kotlin.test.assertTrue(e.isClosing)
+        repeat(5) { clock.advance(1000); station.tick() }
+        kotlin.test.assertFalse(e.isClosing)
+        kotlin.test.assertEquals(meshsurvey.core.radio.RadioState.DISCONNECTED, e.radio.state)
+    }
+
+    @Test fun malformedBundleElementsAreSkippedNotACrash() {
+        val st = meshsurvey.core.store.SqlStore(meshsurvey.core.testsupport.testDriver())
+        val text = """{"format":"${meshsurvey.core.export.Bundle.FORMAT}","version":2,"origin_device":"other","observations":[1,null,"x"],"sessions":[[]],"track":[true]}"""
+        val r = meshsurvey.core.export.Bundle.import(text, st, "me", 1L)    // threw IllegalArgumentException before the fix
+        kotlin.test.assertNull(r.error, r.error)
+    }
+}

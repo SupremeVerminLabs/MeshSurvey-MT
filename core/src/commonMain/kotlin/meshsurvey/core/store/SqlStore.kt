@@ -185,6 +185,14 @@ object Schema {
                 PRIMARY KEY(session_id, destination))""",
             """CREATE TABLE community_cache(area TEXT PRIMARY KEY, json TEXT NOT NULL, version TEXT, fetched_ms INTEGER NOT NULL)""",
         ),
+        // v10 — indices for per-session / per-receiver queries (results, Lab, replay, delete, side by side): review FN-12
+        listOf(
+            "CREATE INDEX IF NOT EXISTS observation_session ON observation(session_id)",
+            "CREATE INDEX IF NOT EXISTS observation_receiver_time ON observation(receiver_node, rx_ms)",
+            "CREATE INDEX IF NOT EXISTS track_session ON track_point(session_id)",
+            "CREATE INDEX IF NOT EXISTS test_rx_session ON test_rx(test_session_id)",
+            "CREATE INDEX IF NOT EXISTS test_rx_ref_session ON test_rx(ref_session_id)",
+        ),
     )
     val version get() = migrations.size
 }

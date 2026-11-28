@@ -172,17 +172,31 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     CommunitySettings(model)
                 }
                 Fold("Data", "export, import, sessions, delete", open, { open = it }) {
+                // Exports and the import read or write the whole log: built off the UI thread, errors reported (review GUI-08/FN-10)
+                fun export(name: String, mime: String, build: () -> String) {
+                    msg = "Preparing $name…"
+                    scope.launch {
+                        val text = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { build() } }
+                            catch (e: Exception) { msg = "Export failed: ${e.message}"; return@launch }
+                        platform.saveText(name, mime, text) { msg = it?.let { p -> "Saved $p" } ?: "Not saved" }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = { platform.saveText("meshsurvey-observations.csv", "text/csv", Csv.observations(engine.store.observations())) { msg = it?.let { p -> "Saved $p" } } }) { Text("CSV") }
-                    OutlinedButton(onClick = { platform.saveText("meshsurvey-tests.csv", "text/csv", Csv.tests(engine.store.testTx())) { msg = it?.let { p -> "Saved $p" } } }) { Text("Tests CSV") }
-                    OutlinedButton(onClick = { platform.saveText("meshsurvey.geojson", "application/geo+json",
-                        GeoJson.export(engine.store.observations(), engine.store.track(), engine.store.testTx())) { msg = it?.let { p -> "Saved $p" } } }) { Text("GeoJSON") }
-                    OutlinedButton(onClick = { platform.saveText("meshsurvey-${engine.deviceId}.bundle.json", "application/json",
-                        Bundle.export(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs())) { msg = it?.let { p -> "Saved $p" } } }) { Text("JSON bundle") }
+                    OutlinedButton(onClick = { export("meshsurvey-observations.csv", "text/csv") { Csv.observations(engine.store.observations()) } }) { Text("CSV") }
+                    OutlinedButton(onClick = { export("meshsurvey-tests.csv", "text/csv") { Csv.tests(engine.store.testTx()) } }) { Text("Tests CSV") }
+                    OutlinedButton(onClick = { export("meshsurvey.geojson", "application/geo+json") {
+                        GeoJson.export(engine.store.observations(), engine.store.track(), engine.store.testTx()) } }) { Text("GeoJSON") }
+                    OutlinedButton(onClick = { export("meshsurvey-${engine.deviceId}.bundle.json", "application/json") {
+                        Bundle.export(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs()) } }) { Text("JSON bundle") }
                 }
                 OutlinedButton(onClick = { platform.openText { t -> if (t != null) {
-                    val r = Bundle.import(t, engine.store, engine.deviceId, engine.clock.wallMs())
-                    msg = r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
+                    msg = "Importing…"
+                    scope.launch {
+                        msg = try {
+                            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(t, engine.store, engine.deviceId, engine.clock.wallMs()) }
+                            r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
+                        } catch (e: Exception) { "Import failed: ${e.message}" }
+                    }
                 } } }) { Text("Import JSON bundle…") }
                 SessionList(model)
                 var contrib by remember { mutableStateOf(false) }
