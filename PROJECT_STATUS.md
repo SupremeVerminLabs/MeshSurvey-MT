@@ -42,6 +42,8 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 ## Pending (agreed order)
 1. Live two-radio comparison view. 2. Drive workflow (QR pairing, Start drive, optional Google Sheet sharing with opt-in,
    oddity tags, never simulated data). 3. Real-radio guided test session. Then compare workspace, replay, HTML reports.
+* Queued UI tweak (user, 2026-11-28): the radio chip reads "Logging · 31 %", which looks like sync progress — show a battery
+  icon (drawn, with fill level; charging/external-power variant) before the percentage.
 * **Pre-test hardening done (2026-11-28)** — audit steps 1–3 (see CHANGELOG). Still open from the audit: signing-key migration
   (PS-05), community sheet atomicity/retries/privacy (PS-01…04, 07–10), statistics rework (MI-01, 03, 07–09), Android lifecycle
   (GUI-04, 16, 17), remaining P2/P3.
