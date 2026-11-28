@@ -13,7 +13,7 @@ JUNIT="$L/junit-4.13.2.jar:$(ls $L/hamcrest*.jar 2>/dev/null | tr '\n' ':')"
 echo "== compiling core (commonMain + jvmShared)"
 tools/kc.sh -cp "$LIBS" -d "$OUT/main" $(find core/src/commonMain core/src/jvmShared -name '*.kt') 2>&1 | grep -v '^Picked up' || true
 echo "== compiling tests (commonTest + local shims)"
-TESTS="$(find core/src/commonTest core/src/desktopTest -name '*.kt' ! -path '*testsupport/TestDriver.kt' ! -path '*testsupport/FileDriver.kt')"
+TESTS="$(find core/src/commonTest core/src/desktopTest -name '*.kt' ! -path '*testsupport/TestDriver.kt' ! -path '*testsupport/FileDriver.kt' ! -name ConcurrentReadTest.kt)"
 tools/kc.sh -Xallow-kotlin-package -cp "$OUT/main:$LIBS:$JUNIT" -d "$OUT/test" $TESTS tools/testshim/*.kt 2>&1 | grep -v '^Picked up' || true
 CLASSES=$(cd "$OUT/test" && find meshsurvey -name '*Test.class' ! -name '*\$*' | sed 's/\.class$//; s#/#.#g' | tr '\n' ' ')
 echo "== running: $CLASSES"

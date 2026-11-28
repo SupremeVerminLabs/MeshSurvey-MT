@@ -150,7 +150,11 @@ object Health {
             listOf("current: ${c.a.usable} usable receptions", "earlier: ${c.b.usable} usable receptions"), base, c.a.usable + c.b.usable,
             FindingConfidence.HIGH, caveats = c.limitations, insufficient = true))
         val out = ArrayList<Finding>()
-        val d = c.matchedSnrDiffDb ?: c.matchedRssiDiffDb ?: 0.0
+        // a missing difference is "not measured", never a measured 0 dB (which would read as "unchanged")
+        val d = c.matchedSnrDiffDb ?: c.matchedRssiDiffDb ?: return listOf(Finding("HIST-NODIFF", HealthScope.HISTORICAL, Severity.INFO,
+            "No signal difference could be measured", "The matched places and senders carry no SNR or RSSI values in both surveys. No trend is reported.",
+            listOf("current: ${c.a.usable} usable receptions", "earlier: ${c.b.usable} usable receptions"), base, c.strata.size,
+            FindingConfidence.HIGH, caveats = c.limitations, insufficient = true))
         val ci = c.matchedSnrCi95 ?: c.matchedRssiCi95
         val ciExcludesZero = ci != null && (ci.first > 0 || ci.second < 0)
         val metric = if (c.matchedSnrDiffDb != null) "SNR" else "RSSI"
@@ -192,7 +196,14 @@ object Health {
                 "packets both receivers could have heard", s.comparable, FindingConfidence.HIGH, insufficient = true)
             return out
         }
-        val shareM = s.mobileShareOfReference!!; val shareR = s.referenceShareOfMobile!!
+        // one receiver may have no comparable packets at all (e.g. everything was "only" on one side): insufficient, not a crash
+        val shareM = s.mobileShareOfReference; val shareR = s.referenceShareOfMobile
+        if (shareM == null || shareR == null) {
+            out += Finding("PAIR-INSUFFICIENT", HealthScope.PAIRED, Severity.INFO, "Not enough comparable packets",
+                "One receiver has no packets the other could be compared with. No receiver assessment is made.", counts,
+                "packets both receivers could have heard", s.comparable, FindingConfidence.HIGH, insufficient = true)
+            return out
+        }
         val evidence = counts + listOf(s.shareText(s.mobileShareOfReference, "logged by $ref were also logged by $m", s.both + s.referenceOnly),
             s.shareText(s.referenceShareOfMobile, "logged by $m were also logged by $ref", s.both + s.mobileOnly)) +
             listOfNotNull(s.snrDiff?.let { "matched packets: $m − $ref SNR median ${f1(it.median)} dB (IQR ${f1(it.iqr)} dB, n=${it.n})" },
