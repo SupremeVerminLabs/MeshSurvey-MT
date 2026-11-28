@@ -46,6 +46,7 @@ import meshsurvey.core.proto.MeshEnums
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.FixSource
@@ -207,7 +208,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         Surface(Modifier.fillMaxSize().pointerInput(Unit) {
-            androidx.compose.foundation.gestures.detectTapGestures(onTap = { focus.clearFocus() }) }) {
+            detectTapGestures(onTap = { focus.clearFocus() }) }) {
           BoxWithConstraints(Modifier.fillMaxSize()) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
            CompositionLocalProvider(LocalCompact provides (maxWidth < 600.dp)) {
@@ -434,7 +435,7 @@ private fun TabIcon(t: Tab) {
  * External power shows a full battery with a plug mark; voltage-only radios show the voltage.
  */
 @Composable
-fun BatteryBadge(m: meshsurvey.core.radio.RadioMetrics?, color: Color, size: androidx.compose.ui.unit.TextUnit = 12.sp) {
+fun BatteryBadge(m: meshsurvey.core.radio.RadioMetrics?, color: Color, textSize: androidx.compose.ui.unit.TextUnit = 12.sp) {
     val lvl = m?.batteryLevel
     val volts = m?.voltage?.takeIf { it > 0 }
     if (lvl == null && volts == null) return
@@ -452,7 +453,7 @@ fun BatteryBadge(m: meshsurvey.core.radio.RadioMetrics?, color: Color, size: and
                 topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
                 size = androidx.compose.ui.geometry.Size((bodyW - 2 * inset) * frac, size.height - 2 * inset))
         }
-        Text(" " + when { external -> "ext"; lvl != null -> "$lvl %"; else -> "${fmt(volts!!, 2)} V" }, color = color, fontSize = size, maxLines = 1)
+        Text(" " + when { external -> "ext"; lvl != null -> "$lvl %"; else -> "${fmt(volts!!, 2)} V" }, color = color, fontSize = textSize, maxLines = 1)
     }
 }
 
