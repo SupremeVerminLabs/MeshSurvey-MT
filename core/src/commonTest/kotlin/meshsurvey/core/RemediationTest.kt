@@ -58,3 +58,14 @@ class RemediationTest {
         assertTrue(ok != null)
     }
 }
+
+/** Review GUI-01: with a row limit, the map must get the most recent receptions, not the oldest. */
+class NewestFirstQueryTest {
+    @Test fun limitedQueryReturnsTheNewestRows() {
+        val st = meshsurvey.core.store.SqlStore(meshsurvey.core.testsupport.testDriver())
+        (1L..10L).forEach { i -> st.insertObservation(PredictionTest.obs(45.0, -75.0, -100).copy(packetId = i, rxMs = i * 1000)) }
+        val got = st.observations(meshsurvey.core.store.ObsFilter(limit = 3, newestFirst = true)).map { it.rxMs }
+        kotlin.test.assertEquals(listOf(10_000L, 9_000L, 8_000L), got)
+        kotlin.test.assertEquals(listOf(1_000L, 2_000L, 3_000L), st.observations(meshsurvey.core.store.ObsFilter(limit = 3)).map { it.rxMs })
+    }
+}

@@ -118,7 +118,11 @@ private class MapData(
     val pred: PredictionMap? = null,
     val predTarget: String? = null,
     val cmp: PredictionCompare.Summary? = null,
+    /** Only the most recent [MAP_OBS_LIMIT] receptions were loaded (the time range holds more). */
+    val truncated: Boolean = false,
 )
+
+const val MAP_OBS_LIMIT = 50_000
 
 fun argb(v: Long) = Color(v.toInt())
 
@@ -339,6 +343,8 @@ fun MapScreen(model: UiModel) {
                     }
                     MapStatusPill(model)
                 }
+                if (data?.truncated == true) Text("Showing the latest ${MAP_OBS_LIMIT / 1000}k receptions — choose a shorter time range to see older data",
+                    fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 4.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
             data?.let { d -> if (d.pred != null) PredictionCard(model, d, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = 60.dp)) }
             Text(model.tiles.attribution, fontSize = 10.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
@@ -365,17 +371,28 @@ private fun obsFilter(model: UiModel, f: MapFilter): ObsFilter {
     val now = model.engine.clock.wallMs()
     val mine = if (f.onlyMyDevices) model.engine.store.testDevices().map { it.nodeNum }.toSet() else null
     return ObsFilter(fromMs = f.window?.first ?: f.range.ms?.let { now - it }, toMs = f.window?.let { it.last + 1 }, preset = f.preset, minSnr = f.minSnr,
-        maxAccuracyM = f.maxAccuracyM, fromNodes = mine, withPositionOnly = true, limit = 50_000, receiverNode = f.receiverNode,
+        maxAccuracyM = f.maxAccuracyM, fromNodes = mine, withPositionOnly = true, limit = MAP_OBS_LIMIT, newestFirst = true, receiverNode = f.receiverNode,
         protocol = f.protocol, heardGroups = f.heardGroups)
 }
 
 private fun load(model: UiModel, f: MapFilter): MapData {
     val store = model.engine.store
     val now = model.engine.clock.wallMs()
-    val obs = store.observations(obsFilter(model, f))
-    val from = f.window?.first ?: f.range.ms?.let { now - it }
+    // The newest receptions when the range holds more than the limit (review GUI-01), oldest first again for drawing.
+    val newest = store.observations(obsFilter(model, f))
+    val truncated = newest.size >= MAP_OBS_LIMIT
+    val obs = newest.asReversed()
+    // When truncated, the track starts where the loaded receptions start, so older places aren't shown as "nothing heard".
+    val from = if (truncated) obs.first().rxMs else f.window?.first ?: f.range.ms?.let { now - it }
     val to = f.window?.let { it.last + 1 }
-    val track = store.track(fromMs = from, toMs = to).filter { t -> f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM) }
+    // The track belongs to the radios that logged it: with a receiver or protocol filter, only their sessions' track counts
+    // (review FN-03/MI-15). Several radios record the same station position each second: keep one point per second.
+    val trackSessions = if (f.receiverNode != null || f.protocol != null)
+        store.sessions().filter { (f.receiverNode == null || it.receiverNode == f.receiverNode) && (f.protocol == null || it.protocol == f.protocol) }.map { it.id }.toSet()
+        else null
+    val track = store.track(fromMs = from, toMs = to)
+        .filter { t -> (f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM)) && (trackSessions == null || t.sessionId in trackSessions) }
+        .distinctBy { it.ms / 1000 }
     val tests = store.testTx().filter { (from == null || it.sentMs >= from) && (to == null || it.sentMs < to) && (f.maxAccuracyM == null || (it.accuracyM ?: 1e9) <= f.maxAccuracyM) }
     val grid = Grid(f.cellM.toDouble())
     // When filtering by signal quality or device, "nothing heard" cells would be misleading; omit track then.
@@ -384,15 +401,15 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard)
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
         PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
     }
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp)
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated)
 }
 
 @Composable
@@ -542,12 +559,16 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, cmp:
         engine.store.observations(obsFilter(model, f).copy(bbox = doubleArrayOf(b.lat0, b.lat1, b.lon0, b.lon1), limit = 2000))
             .filter { grid.key(it.lat!!, it.lon!!) == key }.sortedByDescending { it.rxMs }
     }
-    val tests = remember(key) { engine.store.testTx().filter { it.lat != null && grid.key(it.lat!!, it.lon!!) == key } }
-    val cell = remember(key, obs) { Coverage.aggregate(grid, obs, engine.store.track().filter { grid.key(it.lat, it.lon) == key }, tests)[key] }
+    // Same time range as the map (review GUI-02): tests and track outside it no longer change the cell's numbers.
+    val range = remember(f) { val now = engine.clock.wallMs(); (f.window?.first ?: f.range.ms?.let { now - it }) to f.window?.let { it.last + 1 } }
+    val tests = remember(key, f) { engine.store.testTx().filter { t -> t.lat != null && grid.key(t.lat!!, t.lon!!) == key &&
+        (range.first == null || t.sentMs >= range.first!!) && (range.second == null || t.sentMs < range.second!!) } }
+    val cell = remember(key, obs) { Coverage.aggregate(grid, obs, engine.store.track(range.first, range.second).filter { grid.key(it.lat, it.lon) == key }, tests)[key] }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}") },
         text = {
             Column {
+                if (obs.size >= 2000) Text("Busy cell: figures below use the latest 2,000 receptions in the time range.", fontSize = 11.sp, color = Pal.muted)
                 if (cmp != null) {
                     Text("Prediction: ${cmp.cls.label}", color = argb(PredictionCompare.color(cmp.cls)), fontSize = 13.sp)
                     Text("Predicted ${cmp.predLo?.let { lo -> "${lo.toInt()}" + (cmp.predHi?.let { " to ${it.toInt()}" } ?: " or more") + " dBm" } ?: "nothing (below the planner's floor)"}" +

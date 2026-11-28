@@ -310,7 +310,7 @@ class SqlStore(private val db: SqlDriver) : Store {
         val args = ArrayList<Any?>()
         val sql = """SELECT id,session_id,receiver_node,rx_ms,node_rx_time,lat,lon,accuracy_m,fix_age_ms,rssi,snr,packet_id,from_node,to_node,
             channel,portnum,type,status,hop_start,hop_limit,hops_away,relay_byte,payload_len,preset,region,frequency_mhz,summary,source,origin_device,
-            frequency_source,fix_source,position_age_ms,protocol,heard_id FROM observation WHERE ${where(f, args)} ORDER BY rx_ms""" + (f.limit?.let { " LIMIT $it" } ?: "")
+            frequency_source,fix_source,position_age_ms,protocol,heard_id FROM observation WHERE ${where(f, args)} ORDER BY rx_ms${if (f.newestFirst) " DESC" else ""}""" + (f.limit?.let { " LIMIT $it" } ?: "")
         return db.query(sql, args) { r ->
             Observation(r.long(0)!!, r.string(1), r.long(2), r.long(3)!!, r.long(4), r.double(5), r.double(6), r.double(7), r.long(8),
                 r.int(9), r.double(10), r.long(11)!!, r.long(12)!!, r.long(13)!!, r.int(14), r.int(15),

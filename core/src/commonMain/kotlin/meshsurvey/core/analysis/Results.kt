@@ -94,13 +94,24 @@ object Results {
     }
 
     /** An A/B test session (Device A's sends, plus Device B's log if imported). */
-    fun test(session: TestSession, tx: List<TestTx>, rx: List<TestRx>, peerName: String = MeshEnums.nodeId(session.peerNode)): ResultCard {
+    /**
+     * @param cmp Device B's log compared with these tests ([meshsurvey.core.abtest.SessionCompare]); for direct-only tests the
+     * delivery rate then counts only tests sent while B was logging (review MI-05) — a gap in B's log is not a lost test.
+     */
+    fun test(session: TestSession, tx: List<TestTx>, rx: List<TestRx>, peerName: String = MeshEnums.nodeId(session.peerNode),
+             cmp: meshsurvey.core.abtest.CompareResult? = null): ResultCard {
         val sent = tx.filter { it.status != TxStatus.NOT_TRANSMITTED }
         val acked = session.deliveryMode != DeliveryMode.DIRECT_ONLY
         // ACK mode: only a destination ACK proves delivery; everything else is unknown, not lost. Direct-only: Device B's log decides.
-        val delivered = if (acked) sent.count { it.status == TxStatus.DELIVERED } else rx.map { it.seq }.toSet().size
+        val byLog = !acked && cmp != null && rx.isNotEmpty()
+        val delivered = when {
+            acked -> sent.count { it.status == TxStatus.DELIVERED }
+            byLog -> cmp!!.count(meshsurvey.core.abtest.Outcome.RECEIVED_AT_B) + cmp.count(meshsurvey.core.abtest.Outcome.ACK_BUT_NOT_LOGGED)
+            else -> rx.map { it.seq }.toSet().size
+        }
+        val denominator = if (byLog) delivered + cmp!!.count(meshsurvey.core.abtest.Outcome.NOT_RECEIVED) else sent.size
         val decided = acked || rx.isNotEmpty()
-        val share = if (decided && sent.isNotEmpty()) delivered.toDouble() / sent.size else null
+        val share = if (decided && denominator > 0) delivered.toDouble() / denominator else null
         val unknown = if (acked) sent.count { it.status != TxStatus.DELIVERED && it.status != TxStatus.REJECTED } else 0
         val snrB = Stats.summary(rx.mapNotNull { it.snr })
         val verdict = when {
@@ -112,7 +123,7 @@ object Results {
         }
         val facts = listOfNotNull(
             "Sent" to "${sent.size} tests to $peerName (${if (acked) "ACK requested" else "direct only"})" + (session.preset?.let { " on $it" } ?: ""),
-            "Delivered" to if (share != null) pct(delivered, sent.size) + (if (acked) " confirmed by the destination's ACK" else " found in Device B's log") else "unknown",
+            "Delivered" to if (share != null) pct(delivered, denominator) + (if (acked) " confirmed by the destination's ACK" else " found in Device B's log") else "unknown",
             unknown.takeIf { it > 0 }?.let { "No ACK" to "$it (may still have arrived — not counted as lost)" },
             snrB?.let { "At Device B" to "SNR median ${f1(it.median)} dB (${it.n} tests)" },
             tx.count { it.status == TxStatus.NOT_TRANSMITTED }.takeIf { it > 0 }?.let { "Not transmitted" to "$it (refused by the radio)" },
@@ -120,6 +131,7 @@ object Results {
         val caveats = buildList {
             if (sent.size < MIN_TESTS) add("Fewer than $MIN_TESTS tests: run more for a verdict.")
             if (!acked && rx.isEmpty()) add("Direct-only tests need Device B's log: export it on B and import it here.")
+            if (byLog && denominator < sent.size) add("${sent.size - denominator} tests were sent while Device B was not logging: left out of the rate.")
             if (acked) add("Delivered means the destination received it by some path (possibly relayed); the rate is a lower bound.")
         }
         val headline = share?.let { (if (acked) "At least " else "") + "${(it * 100).roundToInt()} % of tests reached $peerName" } ?: "Delivery unknown so far"
@@ -130,13 +142,21 @@ object Results {
     fun pair(r: PairResult, nameA: String = r.mobile.label, nameB: String = r.reference.label): ResultCard {
         val s = r.stats
         val d = s.snrDiff
+        // A verdict needs the radios together and a difference that holds for most shared packets, not just the median
+        // (review MI-02): at least three quarters of the packets favour the same radio, or all sit within ±2 dB for "same".
+        val apart = s.coLocated == false
+        val consistent = d != null && ((d.median > 0 && d.p25 > 0) || (d.median < 0 && d.p75 < 0))
+        val tight = d != null && d.p25 >= -2 * SAME_DB && d.p75 <= 2 * SAME_DB
         val verdict = when {
-            d == null || d.n < MIN_PAIRED -> Verdict.INCONCLUSIVE
-            abs(d.median) < SAME_DB -> Verdict.SAME
-            else -> Verdict.GOOD
+            d == null || d.n < MIN_PAIRED || apart -> Verdict.INCONCLUSIVE
+            abs(d.median) < SAME_DB -> if (tight) Verdict.SAME else Verdict.INCONCLUSIVE
+            consistent -> Verdict.GOOD
+            else -> Verdict.INCONCLUSIVE
         }
         val headline = when {
             d == null || d.n < MIN_PAIRED -> "Not enough packets heard by both yet (${d?.n ?: 0} of $MIN_PAIRED)"
+            apart -> "No verdict: the radios were more than 100 m apart (${f1(d.median)} dB includes location)"
+            verdict == Verdict.INCONCLUSIVE -> "No clear difference: ${f1(d.median)} dB median, but packets vary from ${f1(d.p25)} to ${f1(d.p75)} dB"
             abs(d.median) < SAME_DB -> "$nameA and $nameB hear about the same (${f1(d.median)} dB, ${d.n} shared packets)"
             d.median > 0 -> "$nameA hears ${f1(d.median)} dB better than $nameB (median of ${d.n} shared packets)"
             else -> "$nameB hears ${f1(-d.median)} dB better than $nameA (median of ${d.n} shared packets)"

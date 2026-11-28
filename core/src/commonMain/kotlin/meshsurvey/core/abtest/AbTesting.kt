@@ -703,8 +703,9 @@ data class CompareResult(val rows: List<CompareRow>) {
     val sent get() = rows.count { it.outcome != Outcome.NOT_TRANSMITTED }
     /** Ratio over transmitted tests whose fate is established by B's log. Null if none. */
     val measuredDeliveryRatio: Double? get() {
-        val rec = count(Outcome.RECEIVED_AT_B)
-        val known = rec + count(Outcome.NOT_RECEIVED) + count(Outcome.ACK_BUT_NOT_LOGGED)
+        // a destination ACK proves delivery even when B's app missed logging it (review MI-06): numerator and denominator
+        val rec = count(Outcome.RECEIVED_AT_B) + count(Outcome.ACK_BUT_NOT_LOGGED)
+        val known = rec + count(Outcome.NOT_RECEIVED)
         return if (known == 0) null else rec.toDouble() / known
     }
 }

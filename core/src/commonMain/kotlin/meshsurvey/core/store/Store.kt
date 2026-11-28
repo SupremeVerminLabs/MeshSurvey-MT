@@ -40,6 +40,8 @@ data class ObsFilter(
     val withPositionOnly: Boolean = false,
     val bbox: DoubleArray? = null, // latMin, latMax, lonMin, lonMax
     val limit: Int? = null,
+    /** Newest first (with [limit]: the most recent rows rather than the oldest). */
+    val newestFirst: Boolean = false,
 )
 
 interface Store {

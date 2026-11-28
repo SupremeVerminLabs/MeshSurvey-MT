@@ -93,7 +93,11 @@ fun LastTestResult(model: UiModel) {
             val s = engine.store.testSessions().filter { it.role == TestRole.A_SURVEY && it.localNode == engine.radio.info.myNodeNum }
                 .maxByOrNull { it.startedMs } ?: return@withContext null
             val names = engine.nodes.value
-            Results.test(s, engine.store.testTx(s.id), engine.store.testRx(s.id), names[s.peerNode]?.longName ?: meshsurvey.core.proto.MeshEnums.nodeId(s.peerNode))
+            val tx = engine.store.testTx(s.id); val rx = engine.store.testRx(s.id)
+            // B's logging windows (imported with B's log) decide which direct-only tests count (review MI-05)
+            val bWin = engine.store.windows().filter { it.receiverNode == s.peerNode }
+            val cmp = if (rx.isNotEmpty() && bWin.isNotEmpty()) meshsurvey.core.abtest.SessionCompare.compare(tx, rx, bWin) else null
+            Results.test(s, tx, rx, names[s.peerNode]?.longName ?: meshsurvey.core.proto.MeshEnums.nodeId(s.peerNode), cmp)
         }
     }
     card?.let { ResultCardView(it) }

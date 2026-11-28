@@ -112,11 +112,14 @@ fun LabScreen(model: UiModel) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("A", "B").forEach { l ->
                     OutlinedButton(onClick = {
-                        if (open != null) segs[segs.lastIndex] = open.copy(toMs = now)
-                        segs.add(Lab.Segment(l, now, Long.MAX_VALUE))
+                        // the time of the click, not of the last redraw (review GUI-03); the open run is re-read too
+                        val t = engine.clock.wallMs()
+                        segs.lastOrNull()?.takeIf { it.toMs == Long.MAX_VALUE }?.let { segs[segs.lastIndex] = it.copy(toMs = t) }
+                        segs.add(Lab.Segment(l, t, Long.MAX_VALUE))
                     }) { Text(if (open?.label == l) "Running $l" else "Start $l") }
                 }
-                OutlinedButton(enabled = open != null, onClick = { segs[segs.lastIndex] = open!!.copy(toMs = now) }) { Text("Stop") }
+                OutlinedButton(enabled = open != null, onClick = {
+                    segs.lastOrNull()?.takeIf { it.toMs == Long.MAX_VALUE }?.let { segs[segs.lastIndex] = it.copy(toMs = engine.clock.wallMs()) } }) { Text("Stop") }
                 Button(enabled = segs.size >= 2, onClick = {
                     val node = engine.radio.info.myNodeNum
                     val list = segs.map { if (it.toMs == Long.MAX_VALUE) it.copy(toMs = engine.clock.wallMs()) else it }
