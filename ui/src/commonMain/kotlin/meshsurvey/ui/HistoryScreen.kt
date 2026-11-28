@@ -69,12 +69,15 @@ fun HistoryScreen(model: UiModel) {
                 }
                 if (!d.simulated) TextButton(onClick = { sessionsOpen = true }) { Text("Sessions") }
             }
+            ReplayBar(model, d)
             if (sessionsOpen) androidx.compose.material3.AlertDialog(onDismissRequest = { sessionsOpen = false },
                 confirmButton = { TextButton(onClick = { sessionsOpen = false }) { Text("Close") } },
                 title = { Text("Sessions on this day") },
                 text = {
                     Column(Modifier.androidxVerticalScroll()) {
-                        SessionContributions(model, store.sessions().filter { it.startedMs <= d.lastMs && (it.endedMs ?: Long.MAX_VALUE) >= d.firstMs })
+                        val daySessions = remember(d) { store.sessions().filter { it.startedMs <= d.lastMs && (it.endedMs ?: Long.MAX_VALUE) >= d.firstMs } }
+                        SessionResults(model, daySessions)
+                        SessionContributions(model, daySessions)
                     }
                 })
             MapScreen(model)
@@ -134,3 +137,42 @@ private fun zoomFor(b: DoubleArray): Double {
 
 @Composable
 private fun Modifier.androidxVerticalScroll(): Modifier = this.heightIn(max = 480.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())
+
+/**
+ * Drive replay: plays the day back on the map (track, points and tiles up to the moment shown), skipping idle gaps.
+ * Dragging the slider scrubs; the end of the slider is the whole day.
+ */
+@Composable
+private fun ReplayBar(model: UiModel, d: DayRecord) {
+    val store = model.engine.store
+    var t by remember(d) { mutableStateOf(d.lastMs) }
+    var playing by remember(d) { mutableStateOf(false) }
+    var speed by remember { mutableStateOf(120) }
+    var stamps by remember(d) { mutableStateOf<List<Long>>(emptyList()) }
+    LaunchedEffect(d) {
+        stamps = withContext(Dispatchers.Default) {
+            (store.track(d.firstMs, d.lastMs).map { it.ms } + store.observations(meshsurvey.core.store.ObsFilter(fromMs = d.firstMs, toMs = d.lastMs)).map { it.rxMs }).sorted()
+        }
+    }
+    LaunchedEffect(playing, speed, d) {
+        if (!playing) return@LaunchedEffect
+        if (t >= d.lastMs) t = d.firstMs
+        while (playing && t < d.lastMs) {
+            kotlinx.coroutines.delay(1000)
+            var next = minOf(d.lastMs, t + speed * 1000L)
+            // nothing recorded in this step: jump to the next recorded moment instead of playing an empty gap
+            if (stamps.none { it in (t + 1)..next }) stamps.firstOrNull { it > next }?.let { next = it }
+            t = minOf(d.lastMs, next)
+        }
+        playing = false
+    }
+    LaunchedEffect(t, d) { model.mapFilter = model.mapFilter.copy(window = d.firstMs..t) }
+    val span = (d.lastMs - d.firstMs).coerceAtLeast(1)
+    Row(Modifier.fillMaxWidth().background(Pal.overlay).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { playing = !playing }) { Text(if (playing) "Pause" else "Replay") }
+        androidx.compose.material3.Slider(value = ((t - d.firstMs).toFloat() / span), onValueChange = { playing = false; t = d.firstMs + (it * span).toLong() },
+            modifier = Modifier.weight(1f))
+        Text(model.platform.formatTime(t), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        Menu("${speed}×", listOf(30, 120, 600).map { v -> "${v}× speed" to { speed = v } })
+    }
+}

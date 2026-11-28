@@ -154,6 +154,7 @@ fun MapScreen(model: UiModel) {
     val textMeasurer = rememberTextMeasurer()
     var pickNodes by remember { mutableStateOf(false) }
     var predDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openPrediction) { if (model.openPrediction) { predDialog = true; model.openPrediction = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
     val cLat = kotlin.math.round(Mercator.lat(model.map.cy) * 5) / 5; val cLon = kotlin.math.round(Mercator.lon(model.map.cx) * 5) / 5

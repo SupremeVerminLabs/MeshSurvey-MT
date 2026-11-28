@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,13 @@ fun TestScreen(model: UiModel) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Passive logging is always on. Nothing below transmits until you press a send/start button.", fontSize = 12.sp, color = Pal.muted)
+        TestWizard(model) { pick ->
+            model.wizardKind = wizardKind(pick)
+            model.wizardRadios = pick == "radios"
+            if (pick == "coverage" || pick == "link") engine.ab.setRole(TestRole.A_SURVEY)
+        }
+        val receivers by model.station.receivers.collectAsState()
+        if (model.wizardRadios || receivers.count { it.radio.state == RadioState.READY } >= 2) SideBySideCard(model)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Role:", fontWeight = FontWeight.Bold)
             FilterChip(ab.role == TestRole.A_SURVEY, { engine.ab.setRole(TestRole.A_SURVEY) }, { Text("Device A · survey (sends)") })
@@ -198,7 +206,8 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             }
             HorizontalDivider()
             Text("Timed session — finite; stops on its own, on disconnect, when the app is backgrounded, or with STOP", fontSize = 13.sp)
-            var kind by remember { mutableStateOf<AdaptiveKind?>(null) }
+            var kind by remember { mutableStateOf(model.wizardKind) }
+            LaunchedEffect(model.wizardKind) { if (!ab.autoRunning) kind = model.wizardKind }
             var aMin by remember { mutableStateOf(AdaptivePings.DEFAULT_MIN_S.toString()) }
             var aMax by remember { mutableStateOf(AdaptivePings.DEFAULT_MAX_S.toString()) }
             var hours by remember { mutableStateOf("2") }
@@ -262,6 +271,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             Text("This session: sent ${ab.sent} · delivered (destination ACK) ${ab.delivered}" + (if (ab.lateAcks > 0) " (${ab.lateAcks} late)" else "") +
                 " · relay observed only ${ab.relayObserved} · rejected by B ${ab.rejected} · no ACK after retries ${ab.noAck} · " +
                 "not transmitted ${ab.notTransmitted} · unknown ${ab.unknown}", fontSize = 13.sp)
+            if (!ab.autoRunning) LastTestResult(model)
             Text("“Sent” = handed to your radio; if the channel is busy it may transmit later. ACKs that arrive late are still matched.",
                 fontSize = 11.sp, color = Pal.muted)
             Text("Only “delivered” (or B's own log) proves reception. “Relay observed” means a retransmission was heard; “no ACK” means delivery is unknown.",

@@ -67,6 +67,12 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var centeredOnce = false
     /** Lets a screen switch tabs (e.g. the map's status pill opens Setup). */
     var tabRequest by mutableStateOf<Tab?>(null)
+    /** Set by the test wizard: open the map's prediction import. */
+    var openPrediction by mutableStateOf(false)
+    /** Set by the test wizard: which automated session type the Device A controls show first. */
+    var wizardKind by mutableStateOf<meshsurvey.core.abtest.AdaptiveKind?>(null)
+    /** Set by the test wizard: show the side-by-side comparison even before a second radio is connected. */
+    var wizardRadios by mutableStateOf(false)
     /** Dark by default; stored with the app's settings. */
     var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
