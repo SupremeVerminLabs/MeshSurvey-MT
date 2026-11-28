@@ -681,9 +681,7 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
                         msg = "Imported \"${p.name}\" (${p.bands.size} bands). Now choose its transmitter below."
                     }
                 }) { Text("Import GeoJSON…") }
-                if (hybridOn) Text("Hybrid: next ping in ${ab.nextSendInS?.let { meshsurvey.core.abtest.AdaptivePings.label(it) } ?: "?"} · ${ab.adaptiveNote ?: ""} · ${ab.testedSquares} squares",
-            fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
-        msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
+                msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
                 HorizontalDivider()
                 if (list.isEmpty()) Text("No predictions imported yet.", fontSize = 12.sp)
                 list.forEach { sp ->
