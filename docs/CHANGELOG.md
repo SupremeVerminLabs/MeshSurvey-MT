@@ -9,6 +9,9 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   pings to that target: a ping on each new ≈37 m square, backing off when stopped; experimental, default 15–60 s, 2 h; all
   adaptive-ping checks apply) · red **STOP** whenever the app is sending or has a beacon restart armed (also in the top bar).
   STOP ends sessions, beacon restarts and DM answers on every radio; radios stay connected and logging (`Station.stopAllTransmissions`).
+* **Screen off / app in the background:** automated sessions (timed, adaptive, Hybrid, beacon) and DM answers now keep running
+  for 15 minutes, then stop; returning to the app cancels the countdown (was: stop immediately). Beacon DM restarts are still
+  refused while the app is in the background. (User decision 2026-11-28.)
 * Radio chips show a drawn battery icon with the level; Enter or tapping outside closes the on-screen keyboard.
 * Tests: MapBarTest (Hybrid gating, STOP on every radio incl. an armed beacon restart). UI itself compiled and rendered by CI only.
 

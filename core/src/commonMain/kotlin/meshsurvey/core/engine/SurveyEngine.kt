@@ -280,6 +280,7 @@ class SurveyEngine(
     }
 
     fun onAppBackground() { ab.onAppBackground(); reference.onAppBackground() }
+    fun onAppForeground() { ab.onAppForeground(); reference.onAppForeground() }
 
     /**
      * Hybrid mode from the map bar: passive logging plus adaptive pings to the confirmed target — a ping on entering each untested

@@ -102,6 +102,7 @@ class Station(
     fun onFix(f: Fix) = _receivers.value.forEach { it.onFix(f) }
 
     fun onAppBackground() = _receivers.value.forEach { it.onAppBackground() }
+    fun onAppForeground() = _receivers.value.forEach { it.onAppForeground() }
 
     /** Turns RX-only on/off for every radio; turning it on stops any running automated test session. */
     fun setRxOnly(on: Boolean) {

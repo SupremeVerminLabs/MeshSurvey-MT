@@ -39,7 +39,7 @@ Recorded 2026-11-28 from the user's decisions. Part of the "test suite" directio
 * Code: `core/abtest/AdaptivePings.kt` (scheduler, activity meter, beacon restart, observer ack rules) and
   `AbTestController.startAdaptive`. Pings are the existing A/B test packets to a confirmed target (participation code or
   "I control this radio"), with ACK or direct-only as chosen; every existing block still applies (RX-only, radio refuses
-  broadcasts, preset change in progress, full transmit queue, background → stop, disconnect → stop).
+  broadcasts, preset change in progress, full transmit queue, background → stop after 15 min, disconnect → stop).
 * **Moving** = more than 25 m from where the node was 30 s earlier (parked GPS jitter does not count). Leaving a square while
   stationary-jittering does not trigger "new square" pings; the first square of a session does.
 * **Moving interval:** unknown activity or the first 5 minutes → no faster than 30 s; activity ≤ 10 % → your minimum;

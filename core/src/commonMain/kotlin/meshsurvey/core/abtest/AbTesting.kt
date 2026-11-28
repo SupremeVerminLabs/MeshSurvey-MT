@@ -161,6 +161,8 @@ class AbTestController(
         const val WARN_CHANNEL_UTIL = 25.0
         /** ACKs arriving up to this long after sending are still matched (also across app restarts). */
         const val LATE_ACK_WINDOW_MS = 2 * 3600_000L
+        /** How long an automated session keeps running while the app is in the background (screen off). */
+        const val BACKGROUND_GRACE_MS = 15 * 60_000L
     }
     /** Radio TX queue slots free, from the latest QueueStatus (null = not reported). */
     var queueFree: Int? = null; private set
@@ -391,10 +393,20 @@ class AbTestController(
     }
 
     /** Platform calls this when the UI goes to background: no unattended transmission. */
+    /**
+     * The app left the screen (screen off, another app, window minimised). A running automated session continues for
+     * [BACKGROUND_GRACE_MS] and then stops, so a session left behind by accident doesn't keep transmitting; coming back
+     * cancels the countdown. While in the background a beacon can't be restarted by DM.
+     */
     fun onAppBackground() {
-        if (state.autoRunning) stop("app moved to background")
-        else if (restart != null) { restart = null; beaconParams = null; publish(state.copy(restartPin = null, restartsLeft = null)) }
+        if (backgroundSinceMono == null) backgroundSinceMono = clock.monotonicMs()
+        if (state.autoRunning) publish(state.copy(message = "App in the background: the session stops in ${BACKGROUND_GRACE_MS / 60_000} min unless you return"))
     }
+
+    /** The app is on screen again: the background countdown is cancelled. */
+    fun onAppForeground() { backgroundSinceMono = null }
+
+    private var backgroundSinceMono: Long? = null
 
     fun onRadioState(s: RadioState) {
         if (s == RadioState.READY) activity.start(clock.monotonicMs())
@@ -416,6 +428,7 @@ class AbTestController(
             if (now >= autoEndMono) { stop("duration reached"); return }
             if (radio.state != RadioState.READY) { stop("radio connection lost"); return }
             blocker()?.let { stop(it); return }
+            backgroundSinceMono?.let { if (now - it >= BACKGROUND_GRACE_MS) { stop("app in the background for ${BACKGROUND_GRACE_MS / 60_000} min"); return } }
             if (scheduler != null) {
                 if (!experimentalAllowed()) { stop("experimental transmit features turned off"); return }
                 adaptiveTick(now); return
@@ -458,6 +471,7 @@ class AbTestController(
         val r = restart ?: return
         val me = radio.info.myNodeNum ?: return
         if (p.to != me || state.autoRunning || state.role != TestRole.A_SURVEY) return
+        if (backgroundSinceMono != null) { publish(state.copy(message = "restart ignored: the app is in the background")); return }
         if (!p.pkiEncrypted) {
             if (p.payload?.decodeToString()?.trim()?.startsWith("restart", ignoreCase = true) == true)
                 publish(state.copy(message = "restart ignored: the DM was not end-to-end encrypted (needs PKI direct messages)"))
@@ -610,8 +624,10 @@ class ReferenceController(
         publish(state.copy(ackDms = on && sendAck != null)); return null
     }
 
-    /** No unattended transmission: answers stop when the app goes to the background (logging continues). */
-    fun onAppBackground() { if (state.ackDms) publish(state.copy(ackDms = false)) }
+    /** DM answers continue for [AbTestController.BACKGROUND_GRACE_MS] in the background, then stop (logging continues). */
+    fun onAppBackground() { if (backgroundSinceMono == null) backgroundSinceMono = clock.monotonicMs() }
+    fun onAppForeground() { backgroundSinceMono = null }
+    private var backgroundSinceMono: Long? = null
 
     companion object {
         const val DEFAULT_DURATION_S = 2 * 3600
@@ -646,6 +662,7 @@ class ReferenceController(
 
     fun tick() {
         if (state.ackDms && !experimentalAllowed()) publish(state.copy(ackDms = false))
+        backgroundSinceMono?.let { if (state.ackDms && clock.monotonicMs() - it >= AbTestController.BACKGROUND_GRACE_MS) publish(state.copy(ackDms = false)) }
         val s = state.session ?: return
         val end = s.plannedEndMs ?: return
         val now = clock.wallMs()

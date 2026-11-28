@@ -69,7 +69,7 @@ private fun runApp(home: File) {
         Window(onCloseRequest = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); closing = true },
             title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
             // No unattended transmission: a minimised window stops any automated test session.
-            LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) station.onAppBackground() }
+            LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) station.onAppBackground() else station.onAppForeground() }
             MeshSurveyApp(station, platform, runTickLoop = true)
         }
     }

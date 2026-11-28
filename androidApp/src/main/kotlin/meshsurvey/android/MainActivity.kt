@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
 
     /** No unattended transmission: leaving the screen stops automated tests. Passive logging continues. */
     override fun onStop() { super.onStop(); app.station.onAppBackground() }
+    override fun onStart() { super.onStart(); app.station.onAppForeground() }
 }
 
 /**

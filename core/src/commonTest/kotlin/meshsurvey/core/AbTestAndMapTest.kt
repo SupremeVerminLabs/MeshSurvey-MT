@@ -136,8 +136,21 @@ class AbTestAndMapTest {
     @Test fun autoSessionStopsOnDisconnectAndBackground() {
         val h = Harness(myNode = me)
         h.engine.ab.setPeer(peer, confirmed = true)
-        h.engine.ab.startAuto(60, 600); h.engine.onAppBackground()
-        assertEquals("app moved to background", h.store.testSessions().first().endReason)
+        // background (screen off): the session keeps running for 15 minutes, then stops (user decision 2026-11-28)
+        h.engine.ab.startAuto(60, 1800); h.engine.onAppBackground()
+        repeat(14 * 60) { h.clock.advance(1000); h.engine.tick() }
+        assertTrue(h.engine.ab.state.autoRunning)
+        repeat(61) { h.clock.advance(1000); h.engine.tick() }
+        assertEquals("app in the background for 15 min", h.store.testSessions().first().endReason)
+        // returning to the app cancels the countdown
+        h.engine.onAppForeground()
+        h.clock.advance(200_000)
+        h.engine.ab.startAuto(60, 1800); h.engine.onAppBackground()
+        repeat(60) { h.clock.advance(1000); h.engine.tick() }
+        h.engine.onAppForeground()
+        repeat(20 * 60) { h.clock.advance(1000); h.engine.tick() }
+        assertTrue(h.engine.ab.state.autoRunning)
+        h.engine.ab.stop()
         h.clock.advance(200_000)
         h.engine.ab.startAuto(60, 600); h.engine.disconnect()
         assertTrue(h.store.testSessions().any { it.endReason == "radio connection lost" })

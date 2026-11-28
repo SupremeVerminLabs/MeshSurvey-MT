@@ -133,7 +133,10 @@ class AdaptiveEngineTest {
         val b = Harness(myNode = peer).also { it.engine.shared.setExperimentalTx(true) }
         b.engine.reference.start(600); assertNull(b.engine.reference.setAckDms(true))
         b.engine.onAppBackground()
-        assertEquals(false, b.engine.referenceState.value.ackDms)
+        assertEquals(true, b.engine.referenceState.value.ackDms)                 // keeps answering for 15 minutes …
+        repeat(15 * 60) { b.clock.advance(1000); b.engine.tick() }
+        assertEquals(false, b.engine.referenceState.value.ackDms)                // … then stops
+        b.engine.onAppForeground()
         b.engine.shared.setExperimentalTx(false)
         assertNotNull(b.engine.reference.setAckDms(true))
         text(b, 0x123, peer, 70, "ping test 70")
