@@ -89,22 +89,22 @@ private fun ProfileDialog(start: EquipmentProfile, onSave: (EquipmentProfile) ->
                 Text("Everything is optional; leave unknown fields empty. Radio model, firmware, region, preset and transmit power " +
                     "are read from the radio for each session instead.", fontSize = 11.sp, color = Pal.muted)
                 @Composable fun field(label: String, v: String?, set: (String?) -> Unit) =
-                    OutlinedTextField(v ?: "", { set(it.ifEmpty { null }) }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(v ?: "", { set(it.ifEmpty { null }) }, label = { Text(label) }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                 field("Name (e.g. Rooftop base, Car)", p.name) { p = p.copy(name = it ?: "") }
                 field("Radio manufacturer", p.radioMake) { p = p.copy(radioMake = it) }
                 field("Radio model", p.radioModel) { p = p.copy(radioModel = it) }
                 field("Radio chipset (e.g. SX1262)", p.chipset) { p = p.copy(chipset = it) }
                 field("Antenna manufacturer", p.antennaMake) { p = p.copy(antennaMake = it) }
                 field("Antenna model", p.antennaModel) { p = p.copy(antennaModel = it) }
-                OutlinedTextField(gain, { gain = it }, label = { Text("Antenna gain, dBi (if known)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(gain, { gain = it }, label = { Text("Antenna gain, dBi (if known)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                 Text("Antenna", fontSize = 12.sp)
                 Choice(p.antennaType, AntennaType.entries) { p = p.copy(antennaType = it) }
                 Text("Installation", fontSize = 12.sp)
                 Choice(p.placement, Placement.entries) { p = p.copy(placement = it) }
                 Choice(p.mounting, Mounting.entries) { p = p.copy(mounting = it) }
-                OutlinedTextField(height, { height = it }, label = { Text("Antenna height above ground, m (approx.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(height, { height = it }, label = { Text("Antenna height above ground, m (approx.)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                 field("Feedline type (e.g. LMR-400)", p.feedlineType) { p = p.copy(feedlineType = it) }
-                OutlinedTextField(feedLen, { feedLen = it }, label = { Text("Feedline length, m (approx.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(feedLen, { feedLen = it }, label = { Text("Feedline length, m (approx.)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                 field("Enclosure", p.enclosure) { p = p.copy(enclosure = it) }
                 field("Notes (surroundings, obstructions…)", p.notes) { p = p.copy(notes = it) }
                 error?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }

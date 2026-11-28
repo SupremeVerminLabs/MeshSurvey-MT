@@ -49,7 +49,7 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
                 val m by e.radioMetrics.collectAsState()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable { model.engine = e }) {
-                        Text((if (e === model.engine) "▸ " else "") + e.radioLabel() + " · " + radioLabel(st.state) + batteryShort(m),
+                        Text((if (e === model.engine) "▸ " else "") + e.radioLabel() + " · " + radioLabel(st.state) + batteryLabel(m),
                             fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(st.info.preset, st.info.linkKind?.label, st.detail.takeIf { st.state != RadioState.READY })
                             .joinToString(" · "), fontSize = 12.sp, color = Pal.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)

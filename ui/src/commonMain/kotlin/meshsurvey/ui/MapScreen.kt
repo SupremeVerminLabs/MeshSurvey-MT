@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
@@ -336,6 +337,7 @@ fun MapScreen(model: UiModel) {
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
+                MapModeBar(model, Modifier.padding(bottom = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend },
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
@@ -770,4 +772,46 @@ private fun MapStatusPill(model: UiModel) {
     Text(text, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = Modifier.widthIn(max = 220.dp).background(radioColor(state), RoundedCornerShape(10.dp))
             .clickable { model.tabRequest = Tab.SETUP }.padding(horizontal = 8.dp, vertical = 4.dp))
+}
+
+/**
+ * Mode bar on the map (like MeshMapper's): Passive (listen only), Send ping (one test to the target set in the Test tab, with all
+ * the usual checks), Hybrid (adaptive pings — coming in the next update), and a big STOP whenever this app is sending anything.
+ * STOP ends automated sessions and DM answers on every radio; the radios stay connected and keep logging.
+ */
+@Composable
+fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
+    val receivers by model.station.receivers.collectAsState()
+    val abStates = receivers.map { it.abState.collectAsState().value }
+    val refStates = receivers.map { it.referenceState.collectAsState().value }
+    val sending = abStates.any { it.autoRunning } || refStates.any { it.ackDms }
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    val ab by model.engine.abState.collectAsState()
+    var msg by remember { mutableStateOf<String?>(null) }
+    Column(modifier) {
+        Row(Modifier.background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(!sending, { stopAll(model); msg = null }, { Text("Passive") })
+            FilterChip(false, {
+                msg = if (rxOnly) "RX-only is on: tap the RX-only chip to allow sending"
+                    else if (ab.peer == null || !ab.peerConfirmed) { model.tabRequest = Tab.TEST; "Choose a target device in the Test tab first" }
+                    else model.engine.ab.sendSingle() ?: "Ping sent"
+            }, { Text("Send ping") }, enabled = !rxOnly)
+            FilterChip(false, {}, { Text("Hybrid · soon") }, enabled = false)
+            if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+                Text("STOP", fontWeight = FontWeight.Bold)
+            }
+        }
+        msg?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+    }
+}
+
+/** Stops everything this app transmits on every radio (automated tests, adaptive pings, beacon, DM answers). Logging continues. */
+fun stopAll(model: UiModel) {
+    model.station.receivers.value.forEach { e ->
+        if (e.ab.state.autoRunning) e.ab.stop()
+        if (e.reference.state.ackDms) e.reference.setAckDms(false)
+    }
 }

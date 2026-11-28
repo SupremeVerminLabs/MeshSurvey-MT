@@ -120,7 +120,7 @@ private fun TargetCard(model: UiModel) {
                 }, color = if (ab.peerConfirmed) Pal.ok else Pal.bad)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(idText, { idText = it }, label = { Text("B's node ID") }, placeholder = { Text("!a1b2c3d4") }, singleLine = true, modifier = Modifier.width(200.dp))
+                OutlinedTextField(idText, { idText = it }, label = { Text("B's node ID") }, placeholder = { Text("!a1b2c3d4") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(200.dp))
                 Menu("Pick heard node", nodes.values.filter { it.num != engine.radio.info.myNodeNum }.take(40).map { n ->
                     "${n.shortName ?: "?"} ${n.longName ?: ""} ${MeshEnums.nodeId(n.num)}" to { idText = MeshEnums.nodeId(n.num) }
                 })
@@ -132,7 +132,7 @@ private fun TargetCard(model: UiModel) {
             }
             if (!stockMode) {
                 OutlinedTextField(codeText, { codeText = it.filter(Char::isDigit).take(6) }, label = { Text("B's code") }, placeholder = { Text("6 digits") },
-                    singleLine = true, modifier = Modifier.width(220.dp))
+                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(220.dp))
                 Text("On Device B: Test → Receive tests → Start. B shows the code; its operator tells you (in person, phone, text).",
                     fontSize = 11.sp, color = Pal.muted)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -226,11 +226,11 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                     "while it learns how busy the channel is.", fontSize = 12.sp, color = Pal.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedTextField(aMin, { aMin = it.filter(Char::isDigit) }, label = { Text("Min s (≥ ${AdaptivePings.FLOOR_S})") },
-                        singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                     OutlinedTextField(aMax, { aMax = it.filter(Char::isDigit) }, label = { Text("Max s") },
-                        singleLine = true, modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
                     OutlinedTextField(hours, { hours = it.filter(Char::isDigit) }, label = { Text("Hours (≤ 8)") },
-                        singleLine = true, modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
                 }
             }
             if (kind == AdaptiveKind.BEACON) {
@@ -239,9 +239,9 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                     "within 24 h; other nodes are ignored).", fontSize = 12.sp, color = Pal.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedTextField(beaconS, { beaconS = it.filter(Char::isDigit) }, label = { Text("Every s (≥ 60)") },
-                        singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                     OutlinedTextField(beaconMin, { beaconMin = it.filter(Char::isDigit) }, label = { Text("Minutes (≤ 60)") },
-                        singleLine = true, modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                 }
             }
             if (kind != null && !expTx) Text("Experimental: turn on experimental transmit features in the Lab tab to use this.", fontSize = 12.sp, color = Pal.warn)
@@ -259,9 +259,9 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             ab.restartPin?.let { Text("Beacon restart PIN: $it" + (ab.restartsLeft?.let { n -> " · $n restarts left" } ?: ""), fontSize = 12.sp) }
             if (kind == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(interval, { interval = it.filter(Char::isDigit) }, label = { Text("Interval s (≥ ${budget?.minIntervalS ?: 30})") },
-                    singleLine = true, modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
+                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
                 OutlinedTextField(duration, { duration = it.filter(Char::isDigit) }, label = { Text("Duration min (≤ ${engine.ab.config.maxDurationS / 60})") },
-                    singleLine = true, modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
+                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
                 if (!ab.autoRunning) Button(enabled = ready && !rxOnly && ab.peer != null && ab.peerConfirmed, onClick = {
                     err = engine.ab.startAuto(interval.toIntOrNull() ?: 0, (duration.toIntOrNull() ?: 0) * 60)
                 }) { Text("Start session") }
@@ -479,7 +479,7 @@ private fun RemoteAdminCard(model: UiModel) {
                 val choices = nodes.values.filter { it.num != radio.info.myNodeNum }.sortedBy { it.longName ?: "" }.take(40)
                 Menu(ra.target?.let { t -> (nodes[t]?.longName ?: "") + " " + MeshEnums.nodeId(t) } ?: "Choose a node",
                     choices.map { n -> "${n.longName ?: n.shortName ?: ""} ${MeshEnums.nodeId(n.num)}" to { engine.remoteAdmin.setTarget(n.num); err = null } })
-                OutlinedTextField(idText, { idText = it.trim() }, label = { Text("or node ID (!abcd1234)") }, singleLine = true, modifier = Modifier.width(190.dp))
+                OutlinedTextField(idText, { idText = it.trim() }, label = { Text("or node ID (!abcd1234)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(190.dp))
                 OutlinedButton(enabled = idText.isNotEmpty(), onClick = {
                     val n = MeshEnums.parseNodeId(idText)
                     if (n == null) err = "Not a node ID" else { engine.remoteAdmin.setTarget(n); err = null }

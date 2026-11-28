@@ -45,6 +45,7 @@ import meshsurvey.core.engine.Station
 import meshsurvey.core.proto.MeshEnums
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.size
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.FixSource
@@ -203,7 +204,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     // use the radio's own position automatically. Android keeps the phone GPS, which suits driving.
 
     MeshSurveyTheme(model.theme, isSystemInDarkTheme()) {
-        Surface(Modifier.fillMaxSize()) {
+        // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        Surface(Modifier.fillMaxSize().pointerInput(Unit) {
+            androidx.compose.foundation.gestures.detectTapGestures(onTap = { focus.clearFocus() }) }) {
           BoxWithConstraints(Modifier.fillMaxSize()) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
            CompositionLocalProvider(LocalCompact provides (maxWidth < 600.dp)) {
@@ -255,14 +259,16 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
                 fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterVertically))
             val receivers = activeReceivers(model)
             val pm1 by engine.radioMetrics.collectAsState()
-            if (receivers.size <= 1) Chip(radioLabel(radio.state) + (if (radio.info.protocol == MeshProtocol.MESHCORE) " · MeshCore" else "") + batteryShort(pm1), radioColor(radio.state))
+            if (receivers.size <= 1) Chip(radioLabel(radio.state) + (if (radio.info.protocol == MeshProtocol.MESHCORE) " · MeshCore" else ""), radioColor(radio.state), pm1)
             else receivers.forEach { e ->
                 val st by e.radioStatus.collectAsState()
                 val pm by e.radioMetrics.collectAsState()
                 // one chip per radio; ▸ marks the one shown in the screens below; tap to switch
-                Text((if (e === engine) "▸ " else "") + "${e.radioLabel()} · ${radioLabel(st.state)}" + batteryShort(pm), color = Color.White, fontSize = 12.sp,
-                    maxLines = 1, modifier = Modifier.background(radioColor(st.state), RoundedCornerShape(10.dp)).clickable { model.engine = e }
-                        .padding(horizontal = 8.dp, vertical = 2.dp))
+                Row(Modifier.background(radioColor(st.state), RoundedCornerShape(10.dp)).clickable { model.engine = e }
+                    .padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text((if (e === engine) "▸ " else "") + "${e.radioLabel()} · ${radioLabel(st.state)}", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                    BatteryBadge(pm, Color.White)
+                }
             }
             Chip(gpsLabel(fix, engine, model), if (fix != null) ChipColors.good else ChipColors.idle)
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
@@ -283,6 +289,10 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
                 dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
             val tx by engine.appTx.collectAsState()
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
+            // reachable from every tab while this app is sending anything
+            val anySending = receivers.map { it.abState.collectAsState().value.autoRunning || it.referenceState.collectAsState().value.ackDms }.any { it }
+            if (anySending) Text("■ STOP", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                modifier = Modifier.background(ChipColors.alarm, RoundedCornerShape(10.dp)).clickable { stopAll(model) }.padding(horizontal = 10.dp, vertical = 2.dp))
         }
         // compact, so the bar is only as tall as its chips
         Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
@@ -291,10 +301,13 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
 }
 
 @Composable
-fun Chip(text: String, color: Color) {
+fun Chip(text: String, color: Color, battery: meshsurvey.core.radio.RadioMetrics? = null) {
     val c = LocalCompact.current
-    Text(text, color = Color.White, fontSize = if (c) 11.sp else 12.sp, maxLines = 1,
-        modifier = Modifier.background(color, RoundedCornerShape(10.dp)).padding(horizontal = if (c) 6.dp else 8.dp, vertical = 2.dp))
+    Row(Modifier.background(color, RoundedCornerShape(10.dp)).padding(horizontal = if (c) 6.dp else 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = Color.White, fontSize = if (c) 11.sp else 12.sp, maxLines = 1)
+        BatteryBadge(battery, Color.White, if (c) 11.sp else 12.sp)
+    }
 }
 
 fun radioLabel(s: RadioState) = when (s) {
@@ -414,4 +427,39 @@ private fun TabIcon(t: Tab) {
             }
         }
     }
+}
+
+/**
+ * The radio's battery as a small battery icon (fill = level) plus the value, so "31 %" doesn't read as a progress figure.
+ * External power shows a full battery with a plug mark; voltage-only radios show the voltage.
+ */
+@Composable
+fun BatteryBadge(m: meshsurvey.core.radio.RadioMetrics?, color: Color, size: androidx.compose.ui.unit.TextUnit = 12.sp) {
+    val lvl = m?.batteryLevel
+    val volts = m?.voltage?.takeIf { it > 0 }
+    if (lvl == null && volts == null) return
+    val external = lvl != null && lvl > 100
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 17.dp, height = 9.dp)) {
+            val bodyW = size.width * 0.86f; val sw = size.height * 0.14f
+            drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(sw / 2, sw / 2),
+                size = androidx.compose.ui.geometry.Size(bodyW - sw, size.height - sw), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(bodyW, size.height * 0.3f),
+                size = androidx.compose.ui.geometry.Size(size.width - bodyW, size.height * 0.4f))
+            val frac = when { external -> 1f; lvl != null -> (lvl / 100f).coerceIn(0f, 1f); else -> 0.5f }
+            val inset = sw * 1.6f
+            if (frac > 0f) drawRect(if (!external && lvl != null && lvl <= 15) Color(0xFFFF8A80) else color,
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size((bodyW - 2 * inset) * frac, size.height - 2 * inset))
+        }
+        Text(" " + when { external -> "ext"; lvl != null -> "$lvl %"; else -> "${fmt(volts!!, 2)} V" }, color = color, fontSize = size, maxLines = 1)
+    }
+}
+
+/** Text form for places that can't hold the icon (one-line chips listing several radios). */
+fun batteryLabel(m: meshsurvey.core.radio.RadioMetrics?): String = when {
+    m == null -> ""
+    m.batteryLevel != null -> if (m.batteryLevel!! > 100) " · battery: external power" else " · battery ${m.batteryLevel} %"
+    m.voltage != null && m.voltage!! > 0 -> " · battery ${fmt(m.voltage!!, 2)} V"
+    else -> ""
 }

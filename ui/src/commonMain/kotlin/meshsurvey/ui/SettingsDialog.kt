@@ -86,9 +86,9 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         }) { Text(if (model.gpsOption?.id == g.id) "Active" else "Use") }
                     }
                     if (g.needsManual) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(manualLat, { manualLat = it }, label = { Text("Lat") }, singleLine = true, modifier = Modifier.width(120.dp))
-                        OutlinedTextField(manualLon, { manualLon = it }, label = { Text("Lon") }, singleLine = true, modifier = Modifier.width(120.dp))
-                        OutlinedTextField(manualAcc, { manualAcc = it }, label = { Text("± m (optional)") }, singleLine = true, modifier = Modifier.width(130.dp))
+                        OutlinedTextField(manualLat, { manualLat = it }, label = { Text("Lat") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(120.dp))
+                        OutlinedTextField(manualLon, { manualLon = it }, label = { Text("Lon") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(120.dp))
+                        OutlinedTextField(manualAcc, { manualAcc = it }, label = { Text("± m (optional)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp))
                     }
                 }
                 if (model.gpsOption?.id == RADIO_GPS_ID) (model.radioGpsEngine ?: engine).radioGps.heldPosition()?.let { h ->

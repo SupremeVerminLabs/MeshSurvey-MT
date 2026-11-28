@@ -64,10 +64,10 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
             "(it can be on a different preset). Tap a radio's chip in the top bar to view it.", fontSize = 11.sp, color = Pal.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { scan() }, enabled = !scanning) { Text(if (scanning) "Searching…" else "Search again") }
-            if (options.any { it.needsHost }) OutlinedTextField(host, { host = it }, label = { Text("Network node host (TCP)") }, singleLine = true,
+            if (options.any { it.needsHost }) OutlinedTextField(host, { host = it }, label = { Text("Network node host (TCP)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(),
                 modifier = Modifier.width(220.dp))
             if (options.any { it.needsPin }) OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) },
-                label = { Text("Bluetooth PIN") }, singleLine = true, modifier = Modifier.width(150.dp))
+                label = { Text("Bluetooth PIN") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(150.dp))
         }
         if (options.any { it.needsPin }) Text("PIN is only needed the first time Windows pairs with a radio: radios with a screen show it; " +
             "screenless radios such as the RAK4631 use 123456 unless changed.", fontSize = 11.sp, color = Pal.muted)

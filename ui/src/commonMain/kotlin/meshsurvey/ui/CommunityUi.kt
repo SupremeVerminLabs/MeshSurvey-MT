@@ -131,7 +131,7 @@ fun ZoneEditor(model: UiModel, onChange: (meshsurvey.core.community.ShareSetting
     }
     val fix = model.engine.fix.collectAsState().value
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(label, { label = it.take(20) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1f))
+        OutlinedTextField(label, { label = it.take(20) }, label = { Text("Name") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.weight(1f))
         listOf(250.0, 500.0, 1000.0).forEach { r -> FilterChip(radius == r, { radius = r }, { Text("${r.toInt()} m", fontSize = 11.sp) }) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -202,7 +202,7 @@ fun CommunitySettings(model: UiModel) {
         FilterChip(s.destination == Destination.OFF, { set(s.copy(destination = Destination.OFF)) }, { Text("Off") })
     }
     if (s.destination == Destination.CUSTOM) OutlinedTextField(s.customEndpoint, { set(s.copy(customEndpoint = it.trim())) },
-        label = { Text("Compatible sheet address (Apps Script web-app URL)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        label = { Text("Compatible sheet address (Apps Script web-app URL)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
     if (s.destination != Destination.OFF) {
         SwitchLine("Show community coverage on the map (download only)", s.downloadMap) { set(s.copy(downloadMap = it)) }
         SwitchLine("Ask after each finished session whether to contribute it", s.promptAfterSession) { set(s.copy(promptAfterSession = it)) }
