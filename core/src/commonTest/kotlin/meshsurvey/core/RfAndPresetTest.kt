@@ -175,6 +175,41 @@ class PresetChangeTest {
         assertEquals("SHORT_FAST", restarted.presetChange.value!!.targetPreset)
     }
 
+    @Test fun disconnectSendsTheOriginalPresetBackFirst() {
+        val (engine, link, clock) = setup()
+        val original = link.loraRaw.copyOf()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = true)
+        run(engine, clock, 5)
+        assertEquals(PresetChangeStatus.ACTIVE, engine.presetChange.value!!.status)
+        engine.disconnect()
+        assertTrue(link.loraRaw.contentEquals(original))               // restore sent before the link closes
+        run(engine, clock, 3)
+        assertEquals(RadioState.DISCONNECTED, engine.radio.state)
+    }
+
+    @Test fun aTestPresetLeftFromAnEarlierConnectionIsRestoredOnTheNextConnect() {
+        val (engine, link, clock) = setup()
+        val original = link.loraRaw.copyOf()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = true)
+        run(engine, clock, 5)
+        link.close()                                                     // unplugged mid-test: nothing could be sent
+        run(engine, clock, 2)
+        assertEquals(8, link.currentPreset)
+        engine.connect(link)                                             // plugged in again later
+        run(engine, clock, 15)
+        assertTrue(link.loraRaw.contentEquals(original))
+        assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last().status)
+    }
+
+    @Test fun withoutAutoRestoreTheTestPresetStays() {
+        val (engine, link, clock) = setup()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = false)
+        run(engine, clock, 5)
+        engine.disconnect()
+        run(engine, clock, 3)
+        assertEquals(8, link.currentPreset)
+    }
+
     @Test fun unconfirmedApplyIsFlaggedNotAssumed() {
         val (engine, link, clock) = setup()
         engine.presets.apply(engine.presets.plan(8), autoRestore = false)

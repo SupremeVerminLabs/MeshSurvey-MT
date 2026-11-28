@@ -321,7 +321,9 @@ private fun PresetPlanDialog(model: UiModel, plan: PresetPlan, onClose: () -> Un
                 plan.blockers.forEach { Text("✗ $it", fontSize = 12.sp, color = Pal.bad) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(autoRestore, { autoRestore = it })
-                    Text("Restore the original configuration automatically when the timed test session ends", fontSize = 12.sp)
+                    Text("Go back to the radio's own preset automatically: when the timed test session ends, when you press Disconnect, " +
+                        "and when you next connect if the radio was unplugged while still on the test preset. (Meshtastic saves every " +
+                        "preset change in the radio, so a radio unplugged mid-test keeps the test preset until it is connected again.)", fontSize = 12.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(understood, { understood = it })

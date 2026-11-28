@@ -209,15 +209,33 @@ class SurveyEngine(
     val reconnectInS: Int? get() = reconnectAtMono?.let { ((it - clock.monotonicMs() + 999) / 1000).toInt().coerceAtLeast(0) }
 
     /** Connect a single-use link with no automatic reconnect (tests, one-off connections). */
-    fun connect(link: RadioLink) { linkFactory = null; reconnectAtMono = null; _wanted.value = true; switchTo(link) }
+    fun connect(link: RadioLink) { linkFactory = null; reconnectAtMono = null; _wanted.value = true; freshConnect = true; switchTo(link) }
 
     /** Connect and keep reconnecting (5 s doubling to 60 s) after unexpected drops until [disconnect]. */
     fun connect(factory: () -> RadioLink) {
-        linkFactory = factory; reconnectAtMono = null; backoffMs = 5_000; _wanted.value = true
+        linkFactory = factory; reconnectAtMono = null; backoffMs = 5_000; _wanted.value = true; freshConnect = true
         switchTo(factory())
     }
 
-    fun disconnect() { linkFactory = null; reconnectAtMono = null; _wanted.value = false; switchTo(null) }
+    /**
+     * Disconnect. If a temporary test preset with automatic restore is active, the original LoRa configuration is sent first
+     * and the link is closed [RESTORE_GRACE_MS] later (the radio reboots onto its own settings; the next connection confirms it).
+     */
+    fun disconnect() {
+        linkFactory = null; reconnectAtMono = null; _wanted.value = false
+        val open = presets.openFor(radio.info.myNodeNum)
+        if (open != null && open.autoRestore && open.status == PresetChangeStatus.ACTIVE && radio.isReady && presets.restore() == null) {
+            event("Restoring ${open.originalPreset ?: "the original preset"} before disconnecting")
+            disconnectAtMono = clock.monotonicMs() + RESTORE_GRACE_MS
+            return
+        }
+        disconnectAtMono = null
+        switchTo(null)
+    }
+    private var disconnectAtMono: Long? = null
+    private val RESTORE_GRACE_MS = 2_000L
+    /** Set by a user's Connect; a temporary preset left active by an earlier connection is then restored once ready. */
+    private var freshConnect = false
 
     private fun switchTo(link: RadioLink?) {
         switching = true
@@ -235,6 +253,7 @@ class SurveyEngine(
 
     fun tick() {
         checkTiming()
+        disconnectAtMono?.let { if (clock.monotonicMs() >= it) { disconnectAtMono = null; switchTo(null) } }
         val due = reconnectAtMono
         val f = linkFactory
         if (due != null && f != null && clock.monotonicMs() >= due) {
@@ -325,7 +344,17 @@ class SurveyEngine(
             event("Radio ${state.name.lowercase()}: $detail; logging session closed")
         }
         if (state == RadioState.READY) {
-            backoffMs = 5_000; presets.onConfig(radio.info)
+            backoffMs = 5_000
+            // A test preset still active from an earlier connection (radio unplugged or app closed mid-test) goes back to the
+            // radio's own setting when the user connects again. Not on automatic reconnects: a Bluetooth blip mid-test must not end it.
+            val left = presets.openFor(radio.info.myNodeNum)?.takeIf { freshConnect && it.autoRestore && it.status == PresetChangeStatus.ACTIVE }
+            freshConnect = false
+            presets.onConfig(radio.info)
+            if (left != null && presets.openFor(radio.info.myNodeNum)?.status == PresetChangeStatus.ACTIVE) {
+                val err = presets.restore()
+                event(if (err == null) "The radio was still on test preset ${left.targetPreset}: restoring ${left.originalPreset ?: "its original preset"}"
+                      else "Could not restore the original preset: $err")
+            }
             radio.info.myNodeNum?.let { n -> radioGps.restoreQuality(store.getMeta("gps_quality:$n")) }
         }
         if ((state == RadioState.DISCONNECTED || state == RadioState.FAILED) && !switching && linkFactory != null && reconnectAtMono == null)
