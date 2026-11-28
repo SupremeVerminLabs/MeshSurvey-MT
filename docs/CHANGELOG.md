@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Pre-test hardening (from the 2026-11-28 audit), 2026-11-28
+
+**193 Kotlin unit tests pass locally (kotlinc); CI compiles and renders. Not tested on real radios.** Audit IDs refer to the
+read-only audit doc of 2026-11-28.
+
+* **Crash / transmit safety:** side-by-side no longer crashes while a radio reconnects (FN-01); beacon DM restart disarmed by
+  STOP, background and lost radio, and only accepted as an end-to-end encrypted DM (TX-01, TX-03); automatic preset restore
+  only from the exact test configuration and never under RX-only (TX-02, TX-11); switching experimental features off stops
+  running sessions and DM answers, which also stop in the background and pause on a busy channel (TX-04, TX-05); turning RX-only
+  off asks first and blocked send/start buttons are greyed out (TX-06, TX-10).
+* **Test data:** map loads the newest 50k receptions and says when it is capped (GUI-01); track limited to the filtered radio or
+  protocol and de-duplicated (FN-03); cell dialog counts (GUI-02); Lab A/B/A times (GUI-03); side-by-side verdict only when the
+  radios were together and most packets agree (MI-02); direct-only and ACK delivery denominators (MI-05, MI-06).
+* **Long sessions:** reconnect after an immediate link failure (FN-04); removed radios close properly (FN-05); GPS source hands
+  over when its radio disconnects (FN-09); database indices, schema v10 (FN-12); malformed bundles no longer crash the import
+  (FN-07); exports/import off the UI thread (GUI-08); window close waits for a pending preset restore (GUI-14).
+
 ## Unreleased: Lab tab (experimental) and first review fixes, 2026-11-28
 
 **182 Kotlin unit tests pass locally; CI builds/renders. Not tested on real radios.**

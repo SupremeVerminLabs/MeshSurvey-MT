@@ -6,7 +6,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 * Versions come from CI: `0.1.<run number>` on `main`, tags `v*` make releases. Unsigned MSI (decision: stay unsigned for now).
 * CI (`.github/workflows/build.yml`): core tests (Gradle, real SQLite), Android APK, Windows MSI + installed-app self-test,
   **screens** (renders the real UI with simulated data at phone/desktop sizes, dark/light; PNGs as artifact and base64 in the log).
-* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 182 tests; `node tools/community/test.js` for the sheet script.
+* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 193 tests; `node tools/community/test.js` for the sheet script.
 
 ## Implemented
 * Passive logging (Meshtastic phone API) over USB serial, TCP, Android BLE, Windows BLE (own C++/WinRT helper); several radios
@@ -42,6 +42,9 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 ## Pending (agreed order)
 1. Live two-radio comparison view. 2. Drive workflow (QR pairing, Start drive, optional Google Sheet sharing with opt-in,
    oddity tags, never simulated data). 3. Real-radio guided test session. Then compare workspace, replay, HTML reports.
+* **Pre-test hardening done (2026-11-28)** — audit steps 1–3 (see CHANGELOG). Still open from the audit: signing-key migration
+  (PS-05), community sheet atomicity/retries/privacy (PS-01…04, 07–10), statistics rework (MI-01, 03, 07–09), Android lifecycle
+  (GUI-04, 16, 17), remaining P2/P3.
 * **Independent code review remediation** (docs/REVIEW_REMEDIATION.md): first pass done (2, 5, 7, 12, 13 fixed); 1, 3, 4, 6, 8, 9,
   10, 11, 14 open for the higher-effort pass.
 * Lab tab (2026-11-28): before/after, link margin advisor, A/B/A experiment, antenna pattern, site scout, mesh doctor, group
