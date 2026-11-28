@@ -71,6 +71,9 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
         }
         if (options.any { it.needsPin }) Text("PIN is only needed the first time Windows pairs with a radio: radios with a screen show it; " +
             "screenless radios such as the RAK4631 use 123456 unless changed.", fontSize = 11.sp, color = Pal.muted)
+        if (options.any { it.needsPin } && pin == "123456") Text("123456 is the factory PIN: anyone nearby can pair with a radio that " +
+            "still uses it. Consider changing it in the radio's own settings (Meshtastic: Bluetooth config; MeshCore: companion settings).",
+            fontSize = 11.sp, color = Pal.warn)
         options.forEach { o ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

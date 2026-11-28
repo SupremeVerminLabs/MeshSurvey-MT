@@ -108,6 +108,9 @@ USB GPS receiver with NMEA output.
 | ID | Procedure | Evidence |
 |---|---|---|
 | HV-70 | Run a Site Planner prediction for one of your nodes, Export → GeoJSON, import it under Map → Prediction…, choose that node as transmitter after a drive or walk: bands line up with the planner's map; cells show agree/stronger/weaker; the summary's counts match the map | Screenshot of map + summary |
+| HV-72 | Two radios: A in the car with *Adaptive (moving)*, B at home in a reference session. Drive 15 min, park 10 min, drive on: pings at new squares, gaps 30/45/60/90… while parked, an immediate ping when moving again; the Test card's "next ping" note matches | Screenshot + exported bundle |
+| HV-73 | Beacon on the fixed node (60 s, 10 min): ends on its own; a DM "restart <PIN>" from the target restarts it; the same text from another node does not | Screenshots of both phones |
+| HV-74 | Device B with *Answer direct messages* on: a DM "ping test 42" from a stock app gets "st 42" back; a DM "ok" gets nothing | Screenshot of the stock app |
 
 ## Results table
 | ID | Date | Firmware | Hardware | Transport/OS | Result (pass/fail/n.a.) | Evidence link | Notes |

@@ -34,6 +34,7 @@ to collect evidence rather than the only point:
 | **Map** | SNR/RSSI tiles (37 m to 2 km), points, tracks, known nodes, per-node "heard from" layers, filters by protocol, preset, time, signal, receiver. |
 | **Validation** | Import a Site Planner GeoJSON prediction; per cell: agrees / stronger / weaker / heard where nothing was predicted / passed through without hearing it, with denominators. |
 | **Hardware testing** | Consent-based A/B link tests between radios you control (participation codes, ACK vs direct-only), temporary test presets with byte-exact restore, equipment profiles, two-radio comparison, RF health rules. |
+| **Adaptive pings** | Test pings that follow you: one on entering each untested ≈37 m square, backing off (30 s → 2 h) when you stop; a beacon mode for a fixed node (≥ 60 s, ≤ 1 h, restartable by DM); optional 5-character DM answers for senders without MeshSurvey. Airtime-capped. See [ADAPTIVE_PINGS.md](docs/ADAPTIVE_PINGS.md). |
 | **History** | Every survey day named by date and place (offline), opens the map for just that day. |
 | **Community (optional)** | Per-session, explicitly approved, pseudonymous contributions of ≈37 m squares to a Google Sheet; privacy zones; receipts and withdrawal; a community coverage layer you can view without contributing. See [COMMUNITY.md](docs/COMMUNITY.md). |
 | **Export** | CSV, GeoJSON, JSON bundle (import on another device without duplicates). |
@@ -45,7 +46,10 @@ rendered screenshots of the UI).
 * Checked on hardware so far: Windows with a LilyGO T-Echo (USB, radio GPS) and a T-Beam Supreme (USB and Bluetooth), two
   radios at once. Android and many newer features are **not yet hardware-validated**; see
   [HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md) and the open items in [UNVERIFIED.md](docs/UNVERIFIED.md).
-* The Windows build is not code-signed yet, so SmartScreen may warn on first run (More info → Run anyway).
+* The Windows build is not code-signed yet, so SmartScreen may warn on first run (More info → Run anyway). Tagged releases
+  include `SHA256SUMS.txt` to check the downloads.
+* Your survey database stays on your device and is **not encrypted** (it holds your tracks). Android backups are turned off for
+  it; protect the device, and delete sessions you don't want kept (Settings → Data).
 * Current state, decisions and pending work: [PROJECT_STATUS.md](PROJECT_STATUS.md). Changes: [CHANGELOG](docs/CHANGELOG.md).
 
 ## Get it
@@ -64,8 +68,9 @@ hardware. Guide: [USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ## Network etiquette (enforced in code)
 Passive by default. No public-channel messages, discovery pings, traceroutes, node-info requests, role changes, MQTT or
-routing changes. The radio layer refuses broadcasts and anything but test payloads to a target you confirmed; RX-only mode
-blocks even those. MeshCore radios only ever receive local requests that do not transmit. The only configuration change is a
+routing changes. The radio layer refuses broadcasts and anything but test payloads to a target you confirmed (plus, only if you turn
+it on, ≤ 5-character answers to direct messages during a reference session); RX-only mode blocks all of it. Automated tests
+are finite, capped at 3 % airtime in any 10 minutes, and pause when the channel is over 25 % busy. MeshCore radios only ever receive local requests that do not transmit. The only configuration change is a
 user-approved temporary test preset, which is restored byte-for-byte.
 
 ## Documentation

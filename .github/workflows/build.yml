@@ -129,13 +129,17 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
+      - name: SHA-256 checksums
+        run: cd dist && sha256sum *.apk *.msi > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.apk
             dist/*.msi
             dist/selftest.json
+            dist/SHA256SUMS.txt
           body: |
             MeshSurvey Lite ${{ github.ref_name }} — Android APK and Windows installer.
             Hardware compatibility is NOT yet verified; see docs/HARDWARE_VALIDATION.md.
             The APK is signed with a public test key (fine for sideloading, not for app stores).
+            Check downloads against SHA256SUMS.txt (e.g. `certutil -hashfile <file> SHA256` on Windows).

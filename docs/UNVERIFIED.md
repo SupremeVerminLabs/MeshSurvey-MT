@@ -86,3 +86,7 @@ Everything below is not yet verified. Each item names the check that closes it.
 | U-71 | MeshCore SELF_INFO / CONTACT / DEVICE_INFO field offsets match the firmware version in use (built from the published companion protocol, not captured traffic) | HV-66 — name, frequency and contact positions shown correctly |
 | U-72 | The Site Planner's current GeoJSON export has nested MultiPolygon bands with a numeric `dbm` property, as in its source (`src/map/contours.ts`) | HV-70 |
 | U-73 | The community script (schema 2) behaves on Google's servers as in the Node stand-in: POST redirect handling, LockService, batched writes, `since` caching, withdrawal | HV-71 |
+| U-74 | Adaptive pings on real radios: new-square pings while driving, back-off when parked, pause on a busy channel, airtime caps match the estimate | HV-72 |
+| U-75 | Beacon restart by DM from a stock Meshtastic app (PKI DM reaches the beacon's phone API as TEXT to its node number) | HV-73 |
+| U-76 | Observer DM answers arrive on a stock sender's app as a normal DM; no loops between two observers | HV-74 |
+| U-77 | Community script hardening on Google's servers (formula text shown as text; caps; masked heard-from) | HV-71 |

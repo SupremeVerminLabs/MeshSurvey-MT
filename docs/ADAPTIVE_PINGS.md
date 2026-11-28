@@ -1,4 +1,8 @@
-# Adaptive pings — agreed design for the next major update (not implemented)
+# Adaptive pings
+
+**Implemented 2026-11-28** (Test tab → Device A → *Adaptive (moving)* / *Beacon (fixed node)*; Device B → *Answer direct
+messages*). Logic and engine tests pass locally (`AdaptivePingsTest`, `AdaptiveEngineTest`); **not yet tested with real radios**
+(HV-72…HV-74). Implementation notes are at the end.
 
 Recorded 2026-11-28 from the user's decisions. Part of the "test suite" direction (solo → busy mesh, every test ends in a verdict).
 
@@ -30,3 +34,27 @@ Recorded 2026-11-28 from the user's decisions. Part of the "test suite" directio
 * Two-way results from one ping (forward delivery via ACK or the other end's log; return-link SNR/RSSI from the ACK).
 * Either end can be the beacon: fixed home node or the mobile node.
 * Activity = max(app-estimated airtime of heard packets, radio-reported channel utilisation).
+
+## Implementation notes (2026-11-28)
+* Code: `core/abtest/AdaptivePings.kt` (scheduler, activity meter, beacon restart, observer ack rules) and
+  `AbTestController.startAdaptive`. Pings are the existing A/B test packets to a confirmed target (participation code or
+  "I control this radio"), with ACK or direct-only as chosen; every existing block still applies (RX-only, radio refuses
+  broadcasts, preset change in progress, full transmit queue, background → stop, disconnect → stop).
+* **Moving** = more than 25 m from where the node was 30 s earlier (parked GPS jitter does not count). Leaving a square while
+  stationary-jittering does not trigger "new square" pings; the first square of a session does.
+* **Moving interval:** unknown activity or the first 5 minutes → no faster than 30 s; activity ≤ 10 % → your minimum;
+  10–25 % → scaled towards your maximum; > 25 % → paused (re-checked every 30 s).
+* **Activity** = the higher of the app's estimate (airtime of the packets this radio heard in the last 10 minutes, by preset)
+  and the radio's own reported channel use (if reported in the last 20 minutes). The app's estimate needs a full 10 minutes.
+* **Caps** are worst-case: with *ACK requested* the firmware may transmit 3 times, so on LONG_FAST (~2 s per ping worst case)
+  3 % of 10 minutes allows about 9 pings per 10 minutes; *direct only* allows about three times more.
+* **Session length:** sessions stay finite. Adaptive (moving): 2 h by default, up to 8 h (a forgotten node backs off to one ping
+  per 2 h and then stops). Beacon: up to 1 h per session.
+* **Beacon restart:** "restart <PIN>" (6 digits, shown on the beacon) as a direct message from the node the beacon pings; each
+  packet once; up to 6 restarts within 24 h of starting it by hand. Meshtastic direct messages between nodes with current
+  firmware are end-to-end encrypted and authenticated (PKI), which is what makes "from the approved node" meaningful.
+* **Observer acknowledgement:** Device B's *Answer direct messages* (off by default; only during a reference session): a direct
+  text message longer than 5 characters is answered with its last 5 characters; ≥ 30 s apart per sender, ≥ 15 s overall,
+  ≤ 60 per hour. Messages of 5 characters or fewer are never answered, so two observers cannot answer each other in a loop.
+  This is the only text the app can send (`RadioClient.sendAckText`: ≤ 5 characters, one node, never broadcast).
+* Not done: "no relaying unless the channel is quiet" (the app does not relay at all); EU duty-cycle mode.

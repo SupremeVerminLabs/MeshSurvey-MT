@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Adaptive pings and community hardening, 2026-11-28
+
+**Kotlin unit tests (162) and Node script tests pass locally. UI compiled by CI only. Not tested with real radios; the new
+sheet script is not yet deployed.**
+
+* **Adaptive pings** (docs/ADAPTIVE_PINGS.md): *Adaptive (moving)* — a ping on entering each untested ≈37 m square, between
+  your min (≥ 15 s) and max depending on channel activity, backing off 30 s → 2 h when stopped or in tested squares; *Beacon* —
+  a fixed node every ≥ 60 s for ≤ 1 h, restartable by a "restart <PIN>" DM from its target only. Paused above 25 % channel use;
+  ≤ 3 % of any 10 minutes; ≤ 240 per hour.
+* Device B can answer direct messages with their last 5 characters (manual ACK for stock senders); off by default.
+* Community sheet script: formula-injection fix; rows whose position doesn't match their square or with future days are
+  refused; best-below-median and widely spread upload parts held for review; per-contributor/square/day weight cap; a
+  contributor far from the others' median held for review; other people's node ids published only as their last byte;
+  global daily row cap and sheet-full guard. One contributor still publishes a square. "Anonymous" → "pseudonymous".
+* Releases carry `SHA256SUMS.txt`; Connect warns when the factory Bluetooth PIN 123456 is in use; README notes the local
+  database is not encrypted.
+
 ## Unreleased: Community sharing v2 — per-session contributions, receipts, review, 2026-11-27
 
 **Kotlin unit tests (149) and Node script tests pass locally; compiled by CI. Not verified against the live Google deployment.**
