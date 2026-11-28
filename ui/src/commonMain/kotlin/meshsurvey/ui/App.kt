@@ -51,7 +51,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test") }
+enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), LAB("Lab") }
 
 /** UI-wide state that outlives tab switches. */
 class UiModel(val station: Station, val platform: PlatformServices, scope: CoroutineScope) {
@@ -74,6 +74,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var wizardKind by mutableStateOf<meshsurvey.core.abtest.AdaptiveKind?>(null)
     /** Set by the test wizard: show the side-by-side comparison even before a second radio is connected. */
     var wizardRadios by mutableStateOf(false)
+    /** Lab experiment runs (A / B segments) of this app session. */
+    val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
     /** Dark by default; stored with the app's settings. */
     var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
@@ -213,6 +215,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.MONITOR -> MonitorScreen(model)
                         Tab.HISTORY -> HistoryScreen(model)
                         Tab.TEST -> TestScreen(model)
+                        Tab.LAB -> LabScreen(model)
                     }
                 }
                 NavigationBar {
@@ -377,6 +380,13 @@ private fun TabIcon(t: Tab) {
             }
             Tab.MONITOR -> listOf(0.35f, 0.6f, 0.45f, 0.8f).forEachIndexed { i, v -> val x = 0.17f + i * 0.22f; line(x, 0.9f, x, 0.9f - v) }
             Tab.HISTORY -> { drawCircle(c, w * 0.4f, center, style = stroke); line(0.5f, 0.5f, 0.5f, 0.24f); line(0.5f, 0.5f, 0.7f, 0.6f) }
+            Tab.LAB -> { // flask
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0.38f * w, 0.1f * h); lineTo(0.38f * w, 0.42f * h); lineTo(0.14f * w, 0.88f * h); lineTo(0.86f * w, 0.88f * h)
+                    lineTo(0.62f * w, 0.42f * h); lineTo(0.62f * w, 0.1f * h)
+                }
+                drawPath(p, c, style = stroke); line(0.3f, 0.1f, 0.7f, 0.1f); line(0.25f, 0.66f, 0.75f, 0.66f)
+            }
             Tab.TEST -> {
                 drawCircle(c, w * 0.08f, center)
                 for (r in listOf(0.24f, 0.4f)) {

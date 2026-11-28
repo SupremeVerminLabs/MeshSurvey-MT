@@ -56,7 +56,7 @@ data class RemoteAdminState(
  * read status/config and reboot. Nothing else is ever sent (enforced again in [RadioClient.sendAdminRemote]).
  * Every request is an explicit user action; reads are spaced ≥ 60 s per node, reboots ≥ 10 min.
  */
-class RemoteAdmin(private val radio: RadioClient, private val clock: Clock) {
+class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, private val experimentalAllowed: () -> Boolean = { false }) {
     companion object {
         const val REQUEST_TIMEOUT_MS = 90_000L
         /** The firmware's session key lasts 300 s; use it for at most 240 s. */
@@ -96,6 +96,7 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock) {
 
     /** Reads metadata, LoRa, device and position settings (4 small requests). Returns an error or null. */
     fun read(): String? {
+        if (!experimentalAllowed()) return "Remote admin is experimental: turn on experimental transmit features in the Lab tab first"
         val t = state.target ?: return "Choose a node"
         if (radio.state != RadioState.READY) return "Radio not connected"
         if (t == radio.info.myNodeNum) return "This is your own radio — its settings are already shown under Setup"
@@ -117,6 +118,7 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock) {
 
     /** Reboots [node] (must be the current target, confirmed by the user). Needs a fresh key from [read]. */
     fun reboot(node: Long): String? {
+        if (!experimentalAllowed()) return "Remote admin is experimental: turn on experimental transmit features in the Lab tab first"
         val t = state.target ?: return "Choose a node"
         if (node != t) return "The target changed; confirm again"
         if (radio.state != RadioState.READY) return "Radio not connected"

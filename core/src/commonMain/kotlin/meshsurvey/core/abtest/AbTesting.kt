@@ -152,6 +152,8 @@ class AbTestController(
     val config: AbConfig = AbConfig(),
     /** Latest radio-reported airtime, if any. */
     private val metrics: () -> meshsurvey.core.radio.RadioMetrics? = { null },
+    /** Experimental (not hardware-validated) automated modes — adaptive pings and beacon — need this; off unless the user enabled them. */
+    private val experimentalAllowed: () -> Boolean = { false },
 ) {
     companion object {
         /** Refuse automated sessions when the radio reports the channel busier than this (all traffic). */
@@ -316,6 +318,7 @@ class AbTestController(
      * off when stationary; BEACON: a fixed node pinging every [minS] (≥ 60 s) for at most 1 hour. Same checks as [startAuto].
      */
     fun startAdaptive(kind: AdaptiveKind, minS: Int, maxS: Int, durationS: Int, byRestart: Boolean = false): String? {
+        if (!experimentalAllowed()) return "Adaptive pings and beacon are experimental: turn on experimental transmit features in the Lab tab first"
         val peer = state.peer ?: return "Choose a target device"
         radio.transmitBlock()?.let { return it }
         if (state.autoRunning) return "Already running"

@@ -24,7 +24,7 @@ class AdaptiveEngineTest {
         h.rx(FromRadioEncoder.packet(from, to, id, Port.TEXT, t.encodeToByteArray(), snr = 3f, rssi = -100, rxTime = h.liveTime()))
 
     @Test fun stationaryAdaptiveSessionBacksOff() {
-        val h = Harness(myNode = me)
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
         h.engine.ab.setPeer(peer, confirmed = true); h.fix()
         assertNull(h.engine.ab.startAdaptive(AdaptiveKind.MOBILE, 15, 60, 3600))
         step(h, 400)
@@ -35,7 +35,7 @@ class AdaptiveEngineTest {
     }
 
     @Test fun beaconRunsAtMostOneHourAndRestartsOnlyFromItsPeerWithThePin() {
-        val h = Harness(myNode = me)
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
         h.engine.ab.setPeer(peer, confirmed = true); h.fix()
         assertNotNull(h.engine.ab.startAdaptive(AdaptiveKind.BEACON, 30, 30, 600))       // faster than once a minute
         assertNotNull(h.engine.ab.startAdaptive(AdaptiveKind.BEACON, 60, 60, 7200))      // longer than an hour
@@ -59,7 +59,7 @@ class AdaptiveEngineTest {
     }
 
     @Test fun observerAnswersDirectMessagesOnlyWhenOnAndDuringASession() {
-        val b = Harness(myNode = peer)
+        val b = Harness(myNode = peer).also { it.engine.shared.setExperimentalTx(true) }
         text(b, 0x123, peer, 1, "ping test 1")
         b.engine.reference.setAckDms(true)
         text(b, 0x123, peer, 2, "ping test 2")                                           // no reference session
@@ -71,5 +71,18 @@ class AdaptiveEngineTest {
         assertEquals(1, acks.size)
         assertEquals(0x123L, acks[0].to); assertEquals("st 42", acks[0].payload!!.decodeToString())
         assertEquals(1, b.engine.referenceState.value.acksSent)
+    }
+
+    @Test fun experimentalTransmitFeaturesAreOffByDefault() {
+        val h = Harness(myNode = me)
+        h.engine.ab.setPeer(peer, confirmed = true); h.fix()
+        assertTrue(h.engine.ab.startAdaptive(AdaptiveKind.MOBILE, 15, 60, 3600)!!.contains("experimental"))
+        h.engine.remoteAdmin.setTarget(peer)
+        assertTrue(h.engine.remoteAdmin.read()!!.contains("experimental"))
+        val b = Harness(myNode = peer)
+        b.engine.reference.start(600); b.engine.reference.setAckDms(true)
+        text(b, 0x123, peer, 4, "ping test 42")
+        assertTrue(sent(b).none { it.portnum == Port.TEXT })
+        assertTrue(sent(h).isEmpty())
     }
 }

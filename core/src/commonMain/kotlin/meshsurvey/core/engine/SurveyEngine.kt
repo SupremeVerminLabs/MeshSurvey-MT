@@ -126,12 +126,12 @@ class SurveyEngine(
     /** Airtime/channel use REPORTED by the connected radio about itself (not estimated by the app). */
     val radioMetrics: StateFlow<RadioMetrics?> = _metrics
     val ab = AbTestController(store, radio, clock, { logger.lastFix }, logger::fixAgeMs, ::source, { presets.sendBlocker() },
-        metrics = { _metrics.value })
+        metrics = { _metrics.value }, experimentalAllowed = { shared.experimentalTx.value })
     /** Remote admin (read status, reboot) for nodes that list this radio as an admin. */
-    val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock)
+    val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock) { shared.experimentalTx.value }
     private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())
     val remoteAdminState: StateFlow<meshsurvey.core.admin.RemoteAdminState> = _remote
-    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> radio.sendAckText(to, t) })
+    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> if (shared.experimentalTx.value) radio.sendAckText(to, t) else null })
     private val _ref = MutableStateFlow(ReferenceState())
     val referenceState: StateFlow<ReferenceState> = _ref
 

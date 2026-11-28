@@ -23,7 +23,7 @@ class RemoteAdminTest {
         h.rx(FromRadioEncoder.packet(node, me, 700 + reqId % 97, Port.ADMIN, admin, snr = 2f, rssi = -100, requestId = reqId, rxTime = h.liveTime()))
 
     @Test fun readsStatusThenRebootsWithTheSessionKeyOnly() {
-        val h = Harness(myNode = me)
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
         val ra = h.engine.remoteAdmin
         assertNotNull(ra.read())                                         // no target
         ra.setTarget(node)
@@ -57,7 +57,7 @@ class RemoteAdminTest {
     }
 
     @Test fun keyExpiresAndErrorsExplainThemselves() {
-        val h = Harness(myNode = me)
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
         val ra = h.engine.remoteAdmin
         ra.setTarget(node); ra.read()
         val ids = sent(h).map { Wire.parse(it).f(6)!!.u32 }
@@ -73,7 +73,7 @@ class RemoteAdminTest {
     }
 
     @Test fun radioRefusesAnythingButReadsAndReboot() {
-        val h = Harness(myNode = me)
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
         assertFailsWith<IllegalArgumentException> { h.engine.radio.sendAdminRemote(node, MeshProto.adminSetLora(byteArrayOf(8, 1))) }
         assertFailsWith<IllegalArgumentException> { h.engine.radio.sendAdminRemote(0xffffffffL, MeshProto.adminGetMetadata()) }
         assertFailsWith<IllegalArgumentException> { h.engine.radio.sendAdminRemote(me, MeshProto.adminGetMetadata()) }
