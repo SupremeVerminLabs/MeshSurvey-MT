@@ -46,6 +46,8 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
   icon (drawn, with fill level; charging/external-power variant) before the percentage.
 * Queued UI fix (user, 2026-11-28, Android): pressing Enter/Done on the keyboard should close it — it currently stays up.
   Single-line fields need imeAction = Done + keyboardActions { clear focus / hide keyboard }; also tap-outside to dismiss.
+* Requested (user, 2026-11-28, later): a mode bar at the bottom of the map like MeshMapper's iOS app — Passive / Hybrid /
+  Send ping — so pinging doesn't need the Test tab. (Sending pings is currently too convoluted.)
 * **Pre-test hardening done (2026-11-28)** — audit steps 1–3 (see CHANGELOG). Still open from the audit: signing-key migration
   (PS-05), community sheet atomicity/retries/privacy (PS-01…04, 07–10), statistics rework (MI-01, 03, 07–09), Android lifecycle
   (GUI-04, 16, 17), remaining P2/P3.
