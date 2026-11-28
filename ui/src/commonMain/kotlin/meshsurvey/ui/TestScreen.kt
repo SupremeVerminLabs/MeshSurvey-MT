@@ -131,7 +131,7 @@ private fun TargetCard(model: UiModel) {
                 FilterChip(stockMode, { stockMode = true }, { Text("B is a stock radio I control") })
             }
             if (!stockMode) {
-                OutlinedTextField(codeText, { codeText = it.filter(Char::isDigit).take(6) }, label = { Text("B's 6-digit participation code") },
+                OutlinedTextField(codeText, { codeText = it.filter(Char::isDigit).take(6) }, label = { Text("B's code") }, placeholder = { Text("6 digits") },
                     singleLine = true, modifier = Modifier.width(220.dp))
                 Text("On Device B: Test → Receive tests → Start. B shows the code; its operator tells you (in person, phone, text).",
                     fontSize = 11.sp, color = Pal.muted)

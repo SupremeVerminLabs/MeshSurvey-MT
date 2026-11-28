@@ -6,7 +6,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 * Versions come from CI: `0.1.<run number>` on `main`, tags `v*` make releases. Unsigned MSI (decision: stay unsigned for now).
 * CI (`.github/workflows/build.yml`): core tests (Gradle, real SQLite), Android APK, Windows MSI + installed-app self-test,
   **screens** (renders the real UI with simulated data at phone/desktop sizes, dark/light; PNGs as artifact and base64 in the log).
-* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 168 tests; `node tools/community/test.js` for the sheet script.
+* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 171 tests; `node tools/community/test.js` for the sheet script.
 
 ## Implemented
 * Passive logging (Meshtastic phone API) over USB serial, TCP, Android BLE, Windows BLE (own C++/WinRT helper); several radios
@@ -21,6 +21,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 * History tab: days named by date + main place (offline GeoNames, CC BY 4.0); a day opens the map limited to that day.
 * Community sharing v2 (docs/COMMUNITY.md): per-session explicit contributions to a Google Sheet (default destination built in),
   statuses/receipts/withdrawal, privacy zones, review-safe sheet layout, cached community map layer. Not yet run against the live sheet.
+* Result cards, side-by-side live view, guided test, drive replay, logo + FDE tan theme, map loading off the UI thread (2026-11-28).
 * Remote admin (read status, reboot) for own nodes; temporary test preset restores on Disconnect / next connect. Not hardware tested.
 * Adaptive pings (docs/ADAPTIVE_PINGS.md): moving and beacon modes, DM restart, observer DM answers. Not hardware tested.
 * Community hardening (2026-11-28): see docs/COMMUNITY.md "Protection against bad data". Script must be redeployed.
@@ -36,8 +37,6 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 
 ## Known issues / limits
 * MeshCore BLE on Windows: connection stalls before "connected" (needs a log from the helper's new step messages).
-* Map data is loaded on the UI thread every ≤3 s while data changes; fine at current volumes, revisit (single JDBC connection
-  shared with writes) if large datasets lag.
 * Packet ids/"heard from" for relayed packets are 1-byte prefixes and may be ambiguous; shown as "possibly".
 
 ## Pending (agreed order)

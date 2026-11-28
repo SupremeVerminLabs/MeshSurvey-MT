@@ -3,6 +3,24 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Result cards, side by side, guided tests, replay, new look, 2026-11-28
+
+**Kotlin unit tests (171 local; plus a desktop concurrency test in CI) pass; UI compiled and rendered by CI. Not tested on
+real radios.**
+
+* **Result cards**: a verdict (Good / Mixed / Poor / About the same / Not enough data), a headline, the numbers with their
+  denominators and the caveats, with *Copy result*. For link tests (Test tab, after a session), for every logging session
+  (History → day → Sessions) and for side-by-side comparisons. "No ACK" is never counted as lost.
+* **Side by side** (Test tab, with two radios connected): which radio hears better and by how many dB (median over packets
+  both heard), packets only one heard, and a live chart of the SNR difference; 10 min / 30 min / 2 h.
+* **Guided test** (Test tab): "What do you want to know?" — radio/antenna, coverage, one link, prediction, just listen —
+  with the steps for each; it prepares the right controls but never transmits by itself.
+* **Drive replay** (History → day): Replay / Pause and a time slider; idle gaps are skipped; 30×/120×/600×.
+* **Look**: app icon from the MeshSurvey logo (Windows window + installer, Android adaptive icon); Flat Dark Earth tan
+  theme with signal green; drawn tab icons; shorter top bar; compact guided-test picker.
+* **Map housekeeping**: map data is read and built off the UI thread; the desktop database driver serialises callers so a
+  background read never interleaves with a write transaction (`ConcurrentReadTest`).
+
 ## Unreleased: Remote admin (read + reboot) and a test preset that goes back on its own, 2026-11-28
 
 **Kotlin unit tests (168) pass locally; UI compiled by CI. Not tested with real radios.**
