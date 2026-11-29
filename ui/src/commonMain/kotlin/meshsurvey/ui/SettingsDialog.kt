@@ -41,6 +41,7 @@ import meshsurvey.core.radio.LinkKind
 import meshsurvey.core.radio.RadioLink
 import meshsurvey.core.radio.RadioState
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
     val engine = model.engine
@@ -181,7 +182,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         platform.saveText(name, mime, text) { msg = it?.let { p -> "Saved $p" } ?: "Not saved" }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // wraps onto a second line in narrow windows/phones (the last button used to be cut off)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = { export("meshsurvey-observations.csv", "text/csv") { Csv.observations(engine.store.observations()) } }) { Text("CSV") }
                     OutlinedButton(onClick = { export("meshsurvey-tests.csv", "text/csv") { Csv.tests(engine.store.testTx()) } }) { Text("Tests CSV") }
                     OutlinedButton(onClick = { export("meshsurvey.geojson", "application/geo+json") {
