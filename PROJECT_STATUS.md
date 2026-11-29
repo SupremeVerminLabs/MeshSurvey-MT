@@ -44,6 +44,10 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
    oddity tags, never simulated data). 3. Real-radio guided test session. Then compare workspace, replay, HTML reports.
 * Done 2026-11-28: battery icon on the radio chip; Enter/tap-outside closes the keyboard; map mode bar (Passive / Send ping /
   STOP; STOP also in the top bar while sending). Hybrid wired 2026-11-28 (adaptive pings, experimental, default 15–60 s, 2 h).
+* Queued (user, 2026-11-28): **sender position in pings** — add the sender's position (phone/station GPS, ~8 bytes: lat/lon
+  as scaled int32, coarsened to the ≈37 m square for privacy) to the test payload (v3, airtime +8 bytes, airtime budget updated),
+  so Device B can paint live "heard a ping from an emitter here" tiles on its map without a bundle import. Older receivers
+  must keep decoding v2. Respect privacy zones (no position inside a zone). Later, for normal use: watching the PC remotely.
 * **Pre-test hardening done (2026-11-28)** — audit steps 1–3 (see CHANGELOG). Still open from the audit: signing-key migration
   (PS-05), community sheet atomicity/retries/privacy (PS-01…04, 07–10), statistics rework (MI-01, 03, 07–09), Android lifecycle
   (GUI-04, 16, 17), remaining P2/P3.
