@@ -72,15 +72,6 @@ fun LabScreen(model: UiModel) {
         Text("Tools here are newer and less tested. Analyses only read your log (nothing transmits). Each result states what it rests on.",
             fontSize = 12.sp, color = Pal.muted)
 
-        val expTx by model.station.shared.experimentalTx.collectAsState()
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(expTx, { model.station.shared.setExperimentalTx(it) })
-                Text("Experimental transmit features: adaptive pings, beacon (and its DM restart), answering DMs as Device B, remote admin. " +
-                    "Not yet validated on hardware; off by default. RX-only still blocks all of them.", fontSize = 12.sp)
-            }
-        }
-
         Section("1 · Before / after", "Same route or area, before and after a change (antenna, mast, firmware).") {
             var before by remember { mutableStateOf<SurveySession?>(null) }
             var after by remember { mutableStateOf<SurveySession?>(null) }

@@ -126,26 +126,17 @@ private fun TargetCard(model: UiModel) {
                 })
                 if (remembered.isNotEmpty()) Menu("Remembered", remembered.map { d -> "${d.label} ${MeshEnums.nodeId(d.nodeNum)}" to { idText = MeshEnums.nodeId(d.nodeNum) } })
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(!stockMode, { stockMode = false }, { Text("B runs MeshSurvey") })
-                FilterChip(stockMode, { stockMode = true }, { Text("B is a stock radio I control") })
-            }
-            if (!stockMode) {
-                OutlinedTextField(codeText, { codeText = it.filter(Char::isDigit).take(6) }, label = { Text("B's code") }, placeholder = { Text("6 digits") },
-                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(220.dp))
-                Text("On Device B: Test → Receive tests → Start. B shows the code; its operator tells you (in person, phone, text).",
-                    fontSize = 11.sp, color = Pal.muted)
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(ownsB, { ownsB = it })
-                Text("I own or control this radio. (ACK mode only; B's firmware acknowledges, so its participation can't be verified.)", fontSize = 12.sp)
-            }
+            // A participation code is optional now: B records tests addressed to it with or without one.
+            OutlinedTextField(codeText, { codeText = it.filter(Char::isDigit).take(6) }, label = { Text("B's code (optional)") }, placeholder = { Text("6 digits") },
+                singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(220.dp))
+            Text("Only send tests to radios you own or have permission to test.", fontSize = 11.sp, color = Pal.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(enabled = if (stockMode) ownsB else codeText.length == 6, onClick = {
+                Button(enabled = idText.isNotBlank() && (codeText.isEmpty() || codeText.length == 6), onClick = {
                     val n = MeshEnums.parseNodeId(idText)
                     err = when {
                         n == null -> "Not a valid node ID"
                         n == engine.radio.info.myNodeNum -> "That is the radio connected to this app"
-                        stockMode -> { engine.ab.setPeer(n, confirmed = true); null }
+                        codeText.isEmpty() -> { engine.ab.setPeer(n, confirmed = true); null }
                         else -> engine.ab.setTargetWithCode(n, codeText.toInt())
                     }
                 }) { Text("Use as Device B") }

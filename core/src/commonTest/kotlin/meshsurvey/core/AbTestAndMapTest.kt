@@ -156,28 +156,21 @@ class AbTestAndMapTest {
         assertTrue(h.store.testSessions().any { it.endReason == "radio connection lost" })
     }
 
-    @Test fun referenceRecordsOnlyDuringExplicitSessionWithMatchingCode() {
+    /** User decision 2026-11-28: B records tests addressed to it with or without a code; the first one starts a reference session. */
+    @Test fun referenceRecordsTestsAddressedToItWithOrWithoutCode() {
         val b = Harness(myNode = peer)
         fun send(id: Long, code: Int?, to: Long = peer) = b.rx(FromRadioEncoder.packet(me, to, id, Port.PRIVATE,
             TestPayload("aabbccddeeff0011", id.toInt(), b.liveTime(), code).encode(), snr = -4f, rssi = -115, rxTime = b.liveTime(), hopLimit = 0, hopStart = 0))
-        send(1, 111111)                                   // no reference session -> not recorded
-        assertEquals(0, b.store.testRx().size); assertEquals(1, b.engine.referenceState.value.ignoredNoSession)
-        assertNull(b.engine.reference.start(600))
-        val code = b.engine.referenceState.value.session!!.refCode!!
-        send(2, if (code == 999_999) 100_000 else code + 1) // wrong code
-        send(3, null)                                     // v1 payload without a code
-        assertEquals(2, b.engine.referenceState.value.ignoredWrongCode)
-        send(4, code)                                     // participating
-        send(5, code, to = 0x123)                         // not addressed to B
-        val r = b.store.testRx().single()
+        send(1, null)                                     // no session running: one starts, the test is recorded
+        assertNotNull(b.engine.referenceState.value.session)
+        assertEquals(1, b.store.testRx().size)
+        send(2, 123456)                                   // any code
+        send(3, 111111, to = 0x123)                       // not addressed to B: ignored
+        assertEquals(2, b.store.testRx().size)
+        val r = b.store.testRx().first()
         assertEquals(-115, r.rssi); assertEquals("LONG_FAST", r.preset)
         assertEquals(b.engine.referenceState.value.session!!.id, r.refSessionId)
-        // session ends by itself
-        b.clock.advance(601_000); b.engine.tick()
-        assertNull(b.engine.referenceState.value.session)
-        send(6, code)
-        assertEquals(1, b.store.testRx().size)
-        assertTrue(b.store.observations().any { it.type.name == "SURVEY_TEST" }) // still an RF observation
+        assertTrue(sentPackets(b).none { it.portnum == Port.PRIVATE })   // B only listens
     }
 
     @Test fun endToEndCompareViaBundles() {

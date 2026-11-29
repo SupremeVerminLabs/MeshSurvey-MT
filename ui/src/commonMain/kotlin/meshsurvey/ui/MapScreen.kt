@@ -807,7 +807,9 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
                     !expTx -> { model.tabRequest = Tab.LAB; "Hybrid is experimental: turn on experimental transmit features (Lab tab)" }
                     ab.peer == null || !ab.peerConfirmed -> { model.tabRequest = Tab.TEST; "Choose a target device in the Test tab first" }
                     ab.autoRunning -> "Another automated session is running: STOP it first"
-                    else -> model.engine.startHybrid() ?: "Hybrid on: a ping on each new square, slower when stopped (ends in 2 h)"
+                    // Windows: no stationary ramp-up (steady ≥ 30 s when not moving); phones keep the back-off
+                    else -> model.engine.startHybrid(stationaryBackoff = model.platform.platformName.contains("Android", ignoreCase = true))
+                        ?: "Hybrid on: a ping on each new square (ends in 2 h)"
                 }
             }, { Text(if (hybridOn) "Hybrid ●" else "Hybrid") }, enabled = !rxOnly)
             if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },

@@ -3,6 +3,16 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Simpler pinging for field tests, 2026-11-28 (user decisions)
+
+* **Device B records every test addressed to it**, with or without a participation code; if no reference session is running,
+  the first test starts one (B only listens). The code is optional on Device A; direct-only no longer needs a code.
+* **Experimental transmit switch removed from the Lab tab; those features are on by default.** RX-only remains the master switch.
+* **Windows: no stationary ramp-up** for Hybrid/adaptive pings — a steady interval (≥ 30 s, by channel activity) while parked.
+  Phones keep the 30 s → 2 h back-off.
+* Adaptive pings now say why they wait ("LoRa settings not known yet", "transmit queue full") instead of stalling silently.
+* Airtime caps (3 % per 10 min, 240/h), the 15 s floor and the busy-channel pause are kept: they were not what stopped pings.
+
 ## Unreleased: Map mode bar, battery icon, keyboard, 2026-11-28
 
 * **Map mode bar:** Passive · Send ping (one test to the Test-tab target, usual checks) · **Hybrid** (passive logging + adaptive

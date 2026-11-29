@@ -35,7 +35,8 @@ class MapBarTest {
 
     @Test fun hybridNeedsExperimentalAndRespectsRxOnly() {
         val (st, _, _) = station()
-        assertNotNull(st.primary.startHybrid())                          // experimental off by default
+        st.shared.setExperimentalTx(false)
+        assertNotNull(st.primary.startHybrid())                          // the gate still works when switched off
         st.shared.setExperimentalTx(true); st.setRxOnly(true)
         assertNotNull(st.primary.startHybrid())                          // RX-only blocks it
         st.setRxOnly(false)
@@ -59,5 +60,18 @@ class MapBarTest {
         assertNull(st.primary.ab.state.restartPin)
         assertFalse(st.primary.reference.state.ackDms)
         assertTrue(st.primary.radio.state == meshsurvey.core.radio.RadioState.READY)   // still connected and logging
+    }
+
+    /** Windows: no stationary ramp — a steady ≥ 30 s interval while parked (user decision 2026-11-28). */
+    @Test fun noStationaryRampWhenDisabled() {
+        val s = meshsurvey.core.abtest.AdaptiveScheduler(AdaptiveKind.MOBILE, 15, 60, stationaryBackoff = false)
+        val sends = ArrayList<Int>()
+        for (t in 0..1200) {
+            s.onPosition(t * 1000L, 45.0, -75.0)
+            val d = s.decide(t * 1000L, 1.0, 400.0)
+            if (d.send) { s.recordSend(t * 1000L, 400.0, d); sends += t }
+        }
+        val gaps = sends.zipWithNext { a, b -> b - a }
+        assertTrue(gaps.isNotEmpty() && gaps.all { it in 30..60 }, gaps.toString())
     }
 }

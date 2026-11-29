@@ -249,8 +249,6 @@ class AbTestController(
         if (peer == BROADCAST || peer == 0L) return "Tests are only sent to a specific device"
         if (peer == radio.info.myNodeNum) return "Cannot test against your own radio"
         if (state.participation == null) return "Enter Device B's participation code, or confirm that you control ${MeshEnums.nodeId(peer)} (stock radio)"
-        if (state.participation == Participation.OPERATOR_CONTROLS_B && state.mode == DeliveryMode.DIRECT_ONLY)
-            return "Direct-only needs Device B running MeshSurvey"
         if (queueFree == 0) return "The radio's transmit queue is full; wait for it to drain"
         if (radio.info.txEnabled == false) return "Transmit is disabled in the radio's LoRa config"
         blocker()?.let { return it }
@@ -319,7 +317,7 @@ class AbTestController(
      * Starts a finite adaptive session (docs/ADAPTIVE_PINGS.md). MOBILE: [minS]–[maxS] while moving into new squares, backing
      * off when stationary; BEACON: a fixed node pinging every [minS] (≥ 60 s) for at most 1 hour. Same checks as [startAuto].
      */
-    fun startAdaptive(kind: AdaptiveKind, minS: Int, maxS: Int, durationS: Int, byRestart: Boolean = false): String? {
+    fun startAdaptive(kind: AdaptiveKind, minS: Int, maxS: Int, durationS: Int, byRestart: Boolean = false, stationaryBackoff: Boolean = true): String? {
         if (!experimentalAllowed()) return "Adaptive pings and beacon are experimental: turn on experimental transmit features in the Lab tab first"
         val peer = state.peer ?: return "Choose a target device"
         radio.transmitBlock()?.let { return it }
@@ -340,7 +338,7 @@ class AbTestController(
         if (m?.airUtilTxPct != null && region != null && region.dutyCyclePct < 100 && m.airUtilTxPct > region.dutyCyclePct * 0.5)
             return "Your radio reports ${m.airUtilTxPct.toInt()} % transmit airtime, over half of ${region.name}'s ${region.dutyCyclePct} % duty-cycle limit"
         endManualSession()
-        val sch = AdaptiveScheduler(kind, minS, maxS)
+        val sch = AdaptiveScheduler(kind, minS, maxS, stationaryBackoff = stationaryBackoff)
         sch.start(clock.monotonicMs())
         activity.start(clock.monotonicMs())
         scheduler = sch
@@ -364,9 +362,11 @@ class AbTestController(
     private fun adaptiveTick(now: Long) {
         val sch = scheduler ?: return
         fix()?.let { f -> if ((fixAgeMs(f) ?: Long.MAX_VALUE) <= 30_000) sch.onPosition(now, f.lat, f.lon) }
-        val air = budget()?.worstCaseMsPerTest ?: return
+        val air = budget()?.worstCaseMsPerTest
+            ?: run { publish(state.copy(adaptiveNote = "waiting: the radio's LoRa settings are not known yet")); return }
         val d = sch.decide(now, activityPct(), air)
-        if (d.send && queueFree != 0) {
+        if (d.send && queueFree == 0) { publish(state.copy(adaptiveNote = "waiting: the radio's transmit queue is full")); return }
+        if (d.send) {
             state.session?.let { transmit(it) }
             sch.recordSend(now, air, d)
         }
@@ -675,9 +675,9 @@ class ReferenceController(
         if (p.portnum != Port.PRIVATE) return null
         val tp = TestPayload.decode(p.payload) ?: return null
         if (myNode != null && (p.to != myNode || p.from == myNode)) return null
-        val s = state.session
-        if (s == null) { publish(state.copy(ignoredNoSession = state.ignoredNoSession + 1)); return null }
-        if (tp.refCode == null || tp.refCode != s.refCode) { publish(state.copy(ignoredWrongCode = state.ignoredWrongCode + 1)); return null }
+        // Tests addressed to this radio are recorded with or without a participation code (user decision 2026-11-28): a test
+        // arriving with no reference session running starts one (receiving and logging only — nothing is transmitted).
+        val s = state.session ?: run { start(); state.session } ?: run { publish(state.copy(ignoredNoSession = state.ignoredNoSession + 1)); return null }
         val info = radioInfo()
         val f = fix()
         val fq = FrequencyCalc.from(info)

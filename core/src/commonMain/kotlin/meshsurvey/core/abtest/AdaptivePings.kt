@@ -70,6 +70,8 @@ class AdaptiveScheduler(
     minS: Int = AdaptivePings.DEFAULT_MIN_S,
     maxS: Int = AdaptivePings.DEFAULT_MAX_S,
     cellM: Double = 36.7,
+    /** false = no 30 s → 2 h ramp when stationary: a steady interval (≥ 30 s) instead (Windows, user decision 2026-11-28). */
+    val stationaryBackoff: Boolean = true,
 ) {
     val minS: Int = when (kind) {
         AdaptiveKind.BEACON -> minS.coerceIn(AdaptivePings.BEACON_MIN_S, AdaptivePings.CAP_S)
@@ -139,6 +141,7 @@ class AdaptiveScheduler(
         val (interval, why, fresh) = when {
             kind == AdaptiveKind.BEACON -> Triple(minS, "beacon every ${AdaptivePings.label(minS)}", false)
             pendingNewSquare -> Triple(movingIntervalS(nowMs, activityPct), "new square", true)
+            !stationaryBackoff -> Triple(maxOf(30, movingIntervalS(nowMs, activityPct)), if (moving) "tested square" else "stationary, steady interval", false)
             else -> Triple(AdaptivePings.LADDER[ladder], if (moving) "tested square, backing off" else "stationary, backing off", false)
         }
         val gap = maxOf(interval, AdaptivePings.FLOOR_S)

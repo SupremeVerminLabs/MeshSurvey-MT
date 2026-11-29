@@ -73,13 +73,14 @@ class AdaptiveEngineTest {
         assertEquals(1, b.engine.referenceState.value.acksSent)
     }
 
-    @Test fun experimentalTransmitFeaturesAreOffByDefault() {
-        val h = Harness(myNode = me)
+    /** The switch is gone from the UI and defaults on (user decision 2026-11-28); the gate itself still works when off. */
+    @Test fun experimentalTransmitFeaturesCanStillBeSwitchedOff() {
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(false) }
         h.engine.ab.setPeer(peer, confirmed = true); h.fix()
         assertTrue(h.engine.ab.startAdaptive(AdaptiveKind.MOBILE, 15, 60, 3600)!!.contains("experimental"))
         h.engine.remoteAdmin.setTarget(peer)
         assertTrue(h.engine.remoteAdmin.read()!!.contains("experimental"))
-        val b = Harness(myNode = peer)
+        val b = Harness(myNode = peer).also { it.engine.shared.setExperimentalTx(false) }
         b.engine.reference.start(600); b.engine.reference.setAckDms(true)
         text(b, 0x123, peer, 4, "ping test 42")
         assertTrue(sent(b).none { it.portnum == Port.TEXT })
