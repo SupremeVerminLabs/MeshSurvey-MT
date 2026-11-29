@@ -55,6 +55,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
     var manualAcc by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var summaries by remember { mutableStateOf(engine.logger.config.storeSummaries) }
+    var importMsg by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<String?>(null) }
 
@@ -204,15 +205,18 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                                 Bundle.export(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs()) } }
                         }
                     })
-                OutlinedButton(onClick = { platform.openText { t -> if (t != null) {
-                    msg = "Importing…"
+                OutlinedButton(onClick = { platform.openText { t ->
+                  if (t == null) importMsg = "No file chosen (or it could not be read)"
+                  else {
+                    importMsg = "Importing…"
                     scope.launch {
-                        msg = try {
+                        importMsg = try {
                             val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(t, engine.store, engine.deviceId, engine.clock.wallMs()) }
                             r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
                         } catch (e: Exception) { "Import failed: ${e.message}" }
                     }
-                } } }) { Text("Import JSON bundle…") }
+                  } } }) { Text("Import JSON bundle…") }
+                importMsg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
                 SessionList(model)
                 var contrib by remember { mutableStateOf(false) }
                 TextButton(onClick = { contrib = !contrib }) { Text(if (contrib) "Hide community status" else "Community upload status…") }

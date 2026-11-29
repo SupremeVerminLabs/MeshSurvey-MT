@@ -209,7 +209,9 @@ object Bundle {
         val root: JsonObject = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) {
             return ImportResult(false, false, null, error = "Not valid JSON: ${e.message}")
         }
-        if (root.s("format") != FORMAT) return ImportResult(false, false, null, error = "Not a MeshSurvey bundle")
+        if (root.s("format") != FORMAT) return ImportResult(false, false, null, error =
+            if (root.s("type") == "FeatureCollection") "This is a GeoJSON map export, which cannot be imported. On the other device use Export… → Full bundle (JSON)."
+            else "Not a MeshSurvey bundle")
         val ver = root.i("version") ?: 0
         if (ver > VERSION) return ImportResult(false, false, null, error = "Bundle version $ver is newer than this app supports")
         val origin = root.s("origin_device") ?: return ImportResult(false, false, null, error = "Bundle has no origin_device")
