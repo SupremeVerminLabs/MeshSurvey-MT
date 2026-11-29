@@ -81,3 +81,6 @@ Round A, Opus 5.5 at high effort, one item per request:
 Done 2026-11-28 (user request): radio settings editor with per-radio saved copy and Restore last save; Bluetooth PIN asked for during pairing (HV-78, HV-79 pending).
 Round B, Sonnet 5 at medium effort: shareable result card, farthest heard, silence alert, hop breakdown, noise-floor plot, time-of-day heatmap, antenna notes on the card.
 Optional before a tagged release: one independent review on Fable 5.2 (needs usage credits).
+
+## 2026-11-29 overnight checkpoint
+See docs/HANDOFF.md for what was done, what is next and which model to use for each item.

@@ -92,6 +92,8 @@ Everything below is not yet verified. Each item names the check that closes it.
 | U-77 | Community script hardening on Google's servers (formula text shown as text; caps; masked heard-from) | HV-71 |
 | U-78 | Remote admin requests (PKI, want_response) are answered by a real node with this radio's key as admin key; responses carry request_id and session_passkey as the code expects; reboot with that key works | HV-75 |
 | U-81 | Real firmware 2.3–2.7 accepts begin_edit_settings / set_config (device, position, lora) / commit_edit_settings from the local client, applies them with one restart, and reports them back unchanged | HV-78 |
+| U-83 | Firmware 2.3–2.7 answers a heartbeat (with or without nonce) with a queue-status frame over USB and Bluetooth; if not, the link watch's own-info fallback is used (bench B3 reports which) | bench B3, HV-77 |
+| U-84 | v3 test pings (30 B) are sent, received and mapped between two radios; the sender square appears on B's map | HV-80 |
 | U-82 | Windows raises PairingRequested with ProvidePin for a random-PIN Meshtastic radio, accepts the deferred answer typed in the dialog, and pairs | HV-79 |
 | U-80 | Link watch: real Meshtastic firmware answers the nonce-only want_config poll every 20 s on USB and Bluetooth (so a healthy link is never marked silent), and a stalled Bluetooth link is caught within about 45 s | HV-77 |
 | U-79 | Test preset restore before Disconnect reaches the radio over USB and Bluetooth before the link closes (2 s grace) | HV-76 |

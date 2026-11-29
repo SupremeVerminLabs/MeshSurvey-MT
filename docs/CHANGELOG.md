@@ -3,6 +3,29 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Hardware-readiness pass, 2026-11-29 (overnight, unattended; nothing transmitted, no hardware used)
+
+* **Bench runner** (`MeshSurvey --bench --ports COM3,COM5`, see docs/HARDWARE_SESSION.md): listen-only checks by default;
+  `--allow-tx` sends one test ping A → B; `--allow-config` runs settings and test-preset round trips and restores them.
+  Own temporary database. **Simulated run passes in CI (proves the runner only); Hardware: not run.**
+* **Link reliability** (protocol facts from meshtastic-sdk docs/protocol.md, GPL-3.0 — facts only, no code copied):
+  heartbeat nonce changes every time and is never 1 (1 makes the firmware broadcast NodeInfo); serial/TCP heartbeat every
+  30 s (was 300 s); the two-radio link watch probes with a heartbeat (one queue-status frame back) and falls back to the
+  own-info config dump only when unanswered (the dump every 20 s could itself congest Bluetooth). **U-83, bench B3.**
+* **Managed-mode radios** (DeviceConfig.is_managed = 9, checked against the published config.proto) are refused up front by
+  the settings editor and test presets: the firmware would silently ignore the changes.
+* **Ping location:** v3 test payload (30 B) carries the sender's ≈37 m square (never inside privacy zones, nothing with a
+  poor fix or unreadable zones; switch on the Test screen). Receiver stores it (schema v11) and the map has a
+  "Pings heard (sender squares)" layer. Decoder is now forward compatible. **Builds before this ignore v3 tests: update
+  both devices. U-84, HV-80.**
+* **Android:** community auto-upload now runs on Android (GUI-04); edge-to-edge with system-bar/keyboard insets and
+  status-bar icons matched to the app theme (GUI-16); rotation, keyboard and theme changes no longer recreate the screen
+  (GUI-17/FN-14). **Compiled in CI; device: unverified (HV-81).**
+* **Result cards:** "Farthest heard directly" (direct receptions to the node's advertised position, ≤ 400 km), "Save as
+  image" (PNG of the card text only); a notice when a connected radio has heard nothing for 10 minutes.
+* **Tests:** serial framer property test (random frames, noise, random splits), oversized header, heartbeat nonce,
+  managed mode, ping position (6), farthest heard. 227 core tests pass.
+
 ## Unreleased: Radio settings editor and Bluetooth PIN prompt, 2026-11-28
 
 * **Settings → Radio settings** (selected radio, Meshtastic 2.3–2.7): shows preset, region, transmit power, hop limit,
