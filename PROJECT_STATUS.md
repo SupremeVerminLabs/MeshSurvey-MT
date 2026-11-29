@@ -70,3 +70,13 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
   answers, opt-in, during a reference session. Community tiles: one contributor may publish valid-looking data.
 * Remote admin limited to read + reboot (user decision 2026-11-28); remote preset changes over the mesh: not now (stranding risk).
 * Protocol tag on every session and reception; comparisons stay within one protocol.
+
+## Queued work and model plan (2026-11-28)
+Round A, Opus 5.5 at high effort, one item per request:
+1. Field-test fixes and Android lifecycle (GUI-04, GUI-16, GUI-17/FN-14).
+2. Dual-radio tab with setup checklist and link-gap exclusion from scoring (+1/-1 score, line-graph export, device model).
+3. Sender position in ping payload (v3, +8 bytes, coarsened, none inside privacy zones).
+4. Statistics rework (MI-01, 03, 07-09), then signing-key migration and community sheet hardening (PS-01..05, 07-10, 13).
+5. LAN transfer to the PC (mDNS discovery, pairing code, receive switch off by default), later live remote view.
+Round B, Sonnet 5 at medium effort: shareable result card, farthest heard, silence alert, hop breakdown, noise-floor plot, time-of-day heatmap, antenna notes on the card.
+Optional before a tagged release: one independent review on Fable 5.2 (needs usage credits).
