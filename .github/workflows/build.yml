@@ -44,6 +44,11 @@ jobs:
       - name: Render screens
         env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true }
         run: bash ./gradlew :desktopApp:run --args="--render-screens $GITHUB_WORKSPACE/screens" --stacktrace
+      - name: Bench runner on a simulated radio (proves the runner only, nothing about hardware)
+        env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true }
+        run: |
+          bash ./gradlew :desktopApp:run --args="--bench --sim --allow-tx --allow-config --out $GITHUB_WORKSPACE/bench-sim.md" --stacktrace
+          cat "$GITHUB_WORKSPACE/bench-sim.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ui-screens, path: screens/ }

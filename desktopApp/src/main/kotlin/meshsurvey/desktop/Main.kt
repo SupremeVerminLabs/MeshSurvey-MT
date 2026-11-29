@@ -31,6 +31,8 @@ fun main(args: Array<String>) {
     // Used by CI to render the UI with simulated data for layout and contrast review.
     val rs = args.indexOf("--render-screens")
     if (rs >= 0) exitProcess(Screens.run(File(args.getOrNull(rs + 1) ?: "screens")))
+    // Bench checks of USB-connected radios for the hardware validation list (see Bench.kt and docs/HARDWARE_SESSION.md)
+    if ("--bench" in args) exitProcess(Bench.run(args.toList()))
 
     val home = File(System.getProperty("meshsurvey.home") ?: (System.getProperty("user.home") + File.separator + ".meshsurvey")).apply { mkdirs() }
     // The Windows launcher has no console, so write any crash to a file the user can send us.

@@ -1,0 +1,230 @@
+package meshsurvey.desktop
+
+import com.fazecast.jSerialComm.SerialPort
+import meshsurvey.core.analysis.LiveCompare
+import meshsurvey.core.analysis.DualScoring
+import meshsurvey.core.abtest.TestRole
+import meshsurvey.core.engine.Edition
+import meshsurvey.core.engine.Station
+import meshsurvey.core.engine.SurveyEngine
+import meshsurvey.core.model.PresetChangeStatus
+import meshsurvey.core.preset.ConfigEdit
+import meshsurvey.core.preset.ConfigEditor
+import meshsurvey.core.preset.ConfigWriteStatus
+import meshsurvey.core.preset.FileBackupStore
+import meshsurvey.core.proto.MeshEnums
+import meshsurvey.core.proto.Wire
+import meshsurvey.core.radio.RadioState
+import meshsurvey.core.sim.SimWorld
+import meshsurvey.core.sim.SimulatedLink
+import meshsurvey.core.store.SqlStore
+import java.io.File
+import java.nio.file.Files
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import javax.swing.SwingUtilities
+
+/**
+ * Bench checks for radios connected over USB (or one simulated radio with --sim), for the hardware validation list.
+ *
+ *   MeshSurvey --bench --ports COM3,COM5 [--allow-tx] [--allow-config] [--out report.md]
+ *   MeshSurvey --bench --sim --allow-tx --allow-config            (CI: proves the runner itself, says nothing about hardware)
+ *
+ * Uses its own temporary database; the user's survey data is never touched. Listen-only by default:
+ *  --allow-tx      sends ONE test ping from the first radio to the second (or to the simulated peer)
+ *  --allow-config  changes settings and restores them: hop limit edit + Restore last save (U-81), and a temporary
+ *                  test preset change + restore. Every change is restored before the run ends, and the report says
+ *                  if anything could not be confirmed.
+ * Writes a Markdown report; exit code 0 = no FAIL.
+ */
+object Bench {
+    private class Check(val id: String, val title: String) { var status = "SKIP"; var detail = "" }
+
+    private fun <T> edt(block: () -> T): T {
+        var r: Result<T>? = null
+        SwingUtilities.invokeAndWait { r = runCatching(block) }
+        return r!!.getOrThrow()
+    }
+
+    fun run(args: List<String>): Int {
+        fun value(flag: String) = args.indexOf(flag).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+        val sim = "--sim" in args
+        val allowTx = "--allow-tx" in args
+        val allowConfig = "--allow-config" in args
+        val ports = value("--ports")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+        val out = File(value("--out") ?: "meshsurvey-bench-$stamp.md")
+        if (!sim && ports.isEmpty()) {
+            println("Usage: --bench --ports COM3[,COM5] [--allow-tx] [--allow-config] [--out report.md]   (or --bench --sim)")
+            println("Serial ports now: " + SerialPort.getCommPorts().joinToString { "${it.systemPortName} (${it.descriptivePortName})" }.ifEmpty { "none" })
+            return 2
+        }
+
+        val dir = Files.createTempDirectory("meshsurvey-bench").toFile()
+        val clock = JvmClock()
+        val store = SqlStore(JdbcSqlDriver("jdbc:sqlite:" + File(dir, "bench.db").absolutePath))
+        val station = edt { Station(store, clock, Edition.LITE, APP_VERSION, configBackups = FileBackupStore(File(dir, "backups"))) }
+        val world = SimWorld(seed = 3)
+        val engines = edt {
+            if (sim) listOf(station.primary.also { it.connect(SimulatedLink(world, clock, { world.centerLat to world.centerLon })) })
+            else ports.mapIndexed { i, p -> (if (i == 0) station.primary else station.addReceiver()).also { it.connect(SerialLink(p)) } }
+        }
+        val names = if (sim) listOf("SIM") else ports
+        val checks = ArrayList<Check>()
+        fun check(id: String, title: String, block: (Check) -> Unit) {
+            val c = Check(id, title); checks += c
+            print("$id $title … "); System.out.flush()
+            try { block(c) } catch (t: Throwable) { c.status = "FAIL"; c.detail = "${t::class.simpleName}: ${t.message}" }
+            println("${c.status}${if (c.detail.isNotEmpty()) " — ${c.detail}" else ""}")
+        }
+        /** Ticks the station once a second (on the UI thread, like the app) until [done] or [seconds] pass. */
+        fun runFor(seconds: Int, done: () -> Boolean = { false }): Boolean {
+            repeat(seconds) {
+                edt { station.tick() }
+                if (edt(done)) return true
+                Thread.sleep(1000)
+            }
+            return edt(done)
+        }
+
+        try {
+            // B1: each radio connects and finishes its config download
+            engines.forEachIndexed { i, e ->
+                check("B1.${i + 1}", "${names[i]}: connect and read configuration") { c ->
+                    if (!runFor(45) { e.radio.state == RadioState.READY }) { c.status = "FAIL"; c.detail = "state ${e.radio.state}"; return@check }
+                    val inf = e.radio.info
+                    c.status = "PASS"
+                    c.detail = "${inf.myNodeNum?.let(MeshEnums::nodeId)} · ${inf.hwModel?.let(MeshEnums::hwModelName) ?: "model ?"} · " +
+                        "firmware ${inf.firmware ?: "?"} · ${inf.preset ?: "?"} · ${inf.region ?: "?"} · ${inf.linkKind}"
+                }
+            }
+            val ready = engines.filter { edt { it.radio.state == RadioState.READY } }
+
+            // B2: the settings editor's three sections arrive (exact bytes)
+            ready.forEachIndexed { i, e ->
+                check("B2.${i + 1}", "${names[engines.indexOf(e)]}: LoRa, device and position sections received") { c ->
+                    val inf = edt { e.radio.info }
+                    val missing = listOfNotNull("LoRa".takeIf { inf.loraRaw == null }, "device".takeIf { inf.deviceRaw == null },
+                        "position".takeIf { inf.positionRaw == null })
+                    c.status = if (missing.isEmpty()) "PASS" else "FAIL"
+                    c.detail = if (missing.isEmpty()) "role ${ConfigEditor.roleName(ConfigEditor.field(inf.deviceRaw, ConfigEditor.DEVICE_ROLE).toInt())}"
+                        else "missing: ${missing.joinToString()}"
+                }
+            }
+
+            // B3 (U-80): the radio answers the link-watch poll (own-info request, local only, no RF)
+            ready.forEachIndexed { i, e ->
+                check("B3.${i + 1}", "${names[engines.indexOf(e)]}: answers the link check within 10 s") { c ->
+                    val before = edt { e.radio.lastFromRadioMono }
+                    edt { e.radio.requestOwnInfo() }
+                    val t0 = System.currentTimeMillis()
+                    val ok = runFor(10) { e.radio.lastFromRadioMono > before }
+                    c.status = if (ok) "PASS" else "FAIL"
+                    c.detail = if (ok) "answered in about ${(System.currentTimeMillis() - t0) / 1000} s" else "no frame from the radio after the request"
+                }
+            }
+
+            // B4 (U-80): two radios idle for 2 minutes: no false "link silent" on healthy USB links
+            if (ready.size >= 2) check("B4", "two radios, 2 minutes: no false link stalls") { c ->
+                runFor(120)
+                val h = ready.map { edt { it.linkHealth.value } }
+                c.status = if (h.all { it.stalls == 0 && it.drops == 0 }) "PASS" else "FAIL"
+                c.detail = h.mapIndexed { i, x -> "${names[engines.indexOf(ready[i])]}: ${x.stalls} stall(s), ${x.drops} drop(s)" }.joinToString("; ")
+            }
+
+            // B5: one test ping A → B (needs --allow-tx)
+            check("B5", "one test ping from the first radio to the second") { c ->
+                if (!allowTx) { c.detail = "needs --allow-tx"; return@check }
+                val a = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
+                val b = ready.getOrNull(1)
+                val peer = if (sim) world.peerNodeNum else b?.radio?.info?.myNodeNum ?: run { c.detail = "needs two radios"; return@check }
+                val err = edt {
+                    a.ab.setRole(TestRole.A_SURVEY)
+                    a.ab.setPeer(peer, confirmed = true)
+                    a.ab.sendSingle()
+                }
+                if (err != null) { c.status = "FAIL"; c.detail = "not sent: $err"; return@check }
+                val got = runFor(60) {
+                    val tx = store.testTx().lastOrNull()
+                    val heard = b != null && store.testRx(null).any { it.toNode == b.radio.info.myNodeNum }
+                    (tx != null && tx.status.name != "SENT") && (b == null || heard)
+                }
+                val tx = store.testTx().lastOrNull()
+                val rx = b?.let { bb -> store.testRx(null).lastOrNull { it.toNode == bb.radio.info.myNodeNum } }
+                c.status = if (got) "PASS" else "FAIL"
+                c.detail = "sender status ${tx?.status ?: "none"}" + (if (b != null) "; receiver " + (rx?.let { "heard it (RSSI ${it.rssi}, SNR ${it.snr})" } ?: "did not log it") else "")
+            }
+
+            // B6 (U-81): settings editor round trip on the first radio (needs --allow-config)
+            check("B6", "settings editor: change hop limit, confirm, Restore last save, confirm") { c ->
+                if (!allowConfig) { c.detail = "needs --allow-config"; return@check }
+                val e = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
+                val ed = e.configEditor
+                edt { ed.save() }?.let { c.status = "FAIL"; c.detail = "save: $it"; return@check }
+                val saved = edt { ed.savedFor(e.radio.info.myNodeNum)!! }
+                val hops = edt { e.radio.info.hopLimit ?: 3 }
+                val target = if (hops == 3) 4 else 3
+                edt { ed.apply(ed.plan(ConfigEdit(hopLimit = target))) }?.let { c.status = "FAIL"; c.detail = "edit refused: $it"; return@check }
+                runFor(200) { ed.write.value?.status != ConfigWriteStatus.WRITING }
+                val w1 = edt { ed.write.value }
+                edt { ed.apply(ed.planRestore()) }?.let { c.status = "FAIL"; c.detail = "edit ${w1?.status}; restore refused: $it"; return@check }
+                runFor(200) { ed.write.value?.status != ConfigWriteStatus.WRITING }
+                val w2 = edt { ed.write.value }
+                val back = edt { e.radio.info.loraRaw?.let { Wire.sameFields(it, saved.lora) } == true }
+                c.status = if (w1?.status == ConfigWriteStatus.CONFIRMED && w2?.status == ConfigWriteStatus.CONFIRMED && back) "PASS" else "FAIL"
+                c.detail = "hops $hops → $target: ${w1?.status}${w1?.note?.let { " ($it)" } ?: ""}; restore: ${w2?.status}${w2?.note?.let { " ($it)" } ?: ""}; " +
+                    "LoRa matches saved copy: $back"
+            }
+
+            // B7 (U-79): temporary test preset and restore on the first radio (needs --allow-config)
+            check("B7", "temporary test preset, then restore") { c ->
+                if (!allowConfig) { c.detail = "needs --allow-config"; return@check }
+                val e = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
+                val cur = edt { e.radio.info.modemPreset ?: 0 }
+                val target = if (cur == 8) 6 else 8      // SHORT_TURBO ↔ SHORT_FAST: different from the current preset
+                val plan = edt { e.presets.plan(target) }
+                if (plan.blockers.isNotEmpty()) { c.detail = "not possible on this radio: ${plan.blockers.first()}"; return@check }
+                edt { e.presets.apply(plan, autoRestore = false) }?.let { c.status = "FAIL"; c.detail = "apply refused: $it"; return@check }
+                val active = runFor(120) { e.presetChange.value?.status == PresetChangeStatus.ACTIVE }
+                edt { e.presets.restore() }?.let { c.status = "FAIL"; c.detail = "restore refused: $it (RESTORE BY HAND)"; return@check }
+                val restored = runFor(120) { e.presetChange.value == null }
+                c.status = if (active && restored) "PASS" else "FAIL"
+                c.detail = "changed to ${MeshEnums.preset(target)}: ${if (active) "confirmed" else "NOT confirmed"}; restore: " +
+                    if (restored) "confirmed" else "NOT confirmed — check the radio's preset by hand"
+            }
+
+            // B8: two radios side by side for 5 minutes: packets heard by both are matched (Dual tab scoring)
+            if (ready.size >= 2) check("B8", "two radios, 5 minutes of listening: Dual tab score") { c ->
+                val start = clock.wallMs()
+                runFor(300)
+                val (a, b) = ready[0] to ready[1]
+                val s = edt {
+                    val now = clock.wallMs()
+                    DualScoring.score(LiveCompare.compare(store, "A" to a.radio.info.myNodeNum!!, "B" to b.radio.info.myNodeNum!!, start, now,
+                        a.openWindow(now), b.openWindow(now)))
+                }
+                c.status = if (s.comparable > 0) "PASS" else "INFO"
+                c.detail = "${s.both} heard by both, ${s.aOnly} only A, ${s.bOnly} only B, ${s.excludedLinkGaps} left out for link gaps" +
+                    if (s.comparable == 0) " (no traffic heard; a quiet mesh is not a failure)" else ""
+            }
+        } finally {
+            edt { engines.forEach { runCatching { it.disconnect() } } }
+        }
+
+        val fails = checks.count { it.status == "FAIL" }
+        out.writeText(buildString {
+            appendLine("# MeshSurvey bench report")
+            appendLine()
+            appendLine("${LocalDateTime.now()} · MeshSurvey $APP_VERSION · ${if (sim) "SIMULATED radio (proves the runner, not hardware)" else "ports ${ports.joinToString()}"}")
+            appendLine("Options: ${listOfNotNull("--allow-tx".takeIf { allowTx }, "--allow-config".takeIf { allowConfig }).ifEmpty { listOf("listen-only") }.joinToString()}")
+            appendLine()
+            appendLine("| Check | Result | Detail |")
+            appendLine("|---|---|---|")
+            checks.forEach { appendLine("| ${it.id} ${it.title} | ${it.status} | ${it.detail.replace("|", "/")} |") }
+            appendLine()
+            appendLine(if (fails == 0) "No failures." else "$fails failure(s).")
+        })
+        println("Report: ${out.absolutePath}")
+        return if (fails == 0) 0 else 1
+    }
+}
