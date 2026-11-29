@@ -193,6 +193,11 @@ object Schema {
             "CREATE INDEX IF NOT EXISTS test_rx_session ON test_rx(test_session_id)",
             "CREATE INDEX IF NOT EXISTS test_rx_ref_session ON test_rx(ref_session_id)",
         ),
+        // v11 — sender's coarse position from v3 test pings (centre of its ≈37 m square), for "ping heard from here" tiles
+        listOf(
+            "ALTER TABLE test_rx ADD COLUMN sender_lat REAL",
+            "ALTER TABLE test_rx ADD COLUMN sender_lon REAL",
+        ),
     )
     val version get() = migrations.size
 }
@@ -547,21 +552,22 @@ class SqlStore(private val db: SqlDriver) : Store {
 
     override fun insertTestRx(r: TestRx): Boolean = db.execute(
         """INSERT OR IGNORE INTO test_rx(test_session_id,seq,from_node,to_node,packet_id,rx_ms,sender_time_s,rssi,snr,hop_start,hop_limit,relay_byte,lat,lon,accuracy_m,source,origin_device,
-            preset,frequency_mhz,frequency_source,ref_session_id)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            preset,frequency_mhz,frequency_source,ref_session_id,sender_lat,sender_lon)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         listOf(r.testSessionId, r.seq, r.fromNode, r.toNode, r.packetId, r.rxMs, r.senderTimeS, r.rssi, r.snr, r.hopStart, r.hopLimit, r.relayByte,
-            r.lat, r.lon, r.accuracyM, r.source.name, o(r.originDevice), r.preset, r.frequencyMhz, r.frequencySource, r.refSessionId)
+            r.lat, r.lon, r.accuracyM, r.source.name, o(r.originDevice), r.preset, r.frequencyMhz, r.frequencySource, r.refSessionId,
+            r.senderLat, r.senderLon)
     ) > 0
 
     override fun testRx(sessionId: String?): List<TestRx> {
         val a = ArrayList<Any?>()
         val w = sessionId?.let { a += it; "WHERE test_session_id=?" } ?: ""
         return db.query("""SELECT id,test_session_id,seq,from_node,to_node,packet_id,rx_ms,sender_time_s,rssi,snr,hop_start,hop_limit,relay_byte,lat,lon,accuracy_m,source,origin_device,
-            preset,frequency_mhz,frequency_source,ref_session_id
+            preset,frequency_mhz,frequency_source,ref_session_id,sender_lat,sender_lon
             FROM test_rx $w ORDER BY rx_ms""", a) { r ->
             TestRx(r.long(0)!!, r.string(1)!!, r.int(2)!!, r.long(3)!!, r.long(4), r.long(5)!!, r.long(6)!!, r.long(7), r.int(8), r.double(9),
                 r.int(10), r.int(11), r.int(12), r.double(13), r.double(14), r.double(15), Source.valueOf(r.string(16)!!), un(r.string(17)),
-                r.string(18), r.double(19), r.string(20), r.string(21))
+                r.string(18), r.double(19), r.string(20), r.string(21), r.double(22), r.double(23))
         }
     }
 

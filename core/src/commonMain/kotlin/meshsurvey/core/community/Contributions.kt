@@ -76,6 +76,21 @@ data class SessionSummary(
 class Contributions(private val store: SqlStore, private val appVersion: String) {
     companion object {
         const val KEY_SETTINGS = "community_settings_v2"
+
+        /**
+         * Privacy zones for other features (sender position in test pings), read without changing anything. Null when they
+         * cannot be read for sure (older settings not migrated yet, or unreadable): callers then share no position at all.
+         */
+        fun zonesIn(store: SqlStore): List<PrivacyZone>? {
+            val text = store.getMeta(KEY_SETTINGS) ?: return if (store.getMeta(KEY_SETTINGS_V1) == null) emptyList() else null
+            val o = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return null
+            val arr = o["zones"] ?: return emptyList()
+            return (arr as? JsonArray)?.map { e ->
+                val z = e as? JsonObject ?: return null
+                fun d(k: String) = (z[k] as? JsonPrimitive)?.doubleOrNull
+                PrivacyZone(d("lat") ?: return null, d("lon") ?: return null, d("radius_m") ?: 250.0)
+            }
+        }
         const val KEY_SETTINGS_V1 = "community_settings"
         const val KEY_SUBMITTER = "community_submitter"
         const val FIRST_RETRY_MS = 30 * 60_000L

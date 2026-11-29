@@ -186,8 +186,8 @@ object FrequencyCalc {
 object Airtime {
     const val PREAMBLE_SYMBOLS = 16
     const val MESH_HEADER_BYTES = 16
-    /** Data{portnum=256, payload=18 B} ≈ 23 B, plus up to 2 B bitfield. */
-    const val TEST_DATA_BYTES = 25
+    /** Data{portnum=256, payload up to 30 B (v3 test payload)} ≈ 35 B, plus up to 2 B bitfield. */
+    const val TEST_DATA_BYTES = 37
     /** PKI-encrypted DMs add an 8-byte MAC and 4-byte extra nonce. */
     const val PKI_OVERHEAD = 12
 

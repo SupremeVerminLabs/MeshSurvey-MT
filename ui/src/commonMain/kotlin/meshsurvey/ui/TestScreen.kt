@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material3.Switch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -192,6 +193,12 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             Text(m?.let { "Reported by your radio (all its traffic, its own averaging window): transmitting ${it.airUtilTxPct?.let { v -> fmt(v, 1) } ?: "?"} % · " +
                 "channel busy ${it.channelUtilPct?.let { v -> fmt(v, 1) } ?: "?"} % (all nodes it hears), as of ${model.platform.formatTime(it.wallMs)}" }
                 ?: "Your radio has not reported its airtime yet (it does so with its device telemetry).", fontSize = 12.sp)
+            var withPos by remember(engine) { mutableStateOf(engine.pingPositionOn) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(withPos, { withPos = it; engine.pingPositionOn = it })
+                Text("  Include my rough position (its ≈37 m square, never inside privacy zones) so Device B can map where each ping came from. " +
+                    "Device B needs this version of MeshSurvey.", fontSize = 12.sp)
+            }
             Button(enabled = ready && !rxOnly && ab.peer != null && ab.peerConfirmed && !ab.autoRunning && ab.cooldownRemainingS == 0,
                 onClick = { err = engine.ab.sendSingle() }) {
                 Text(if (ab.cooldownRemainingS > 0) "Wait ${ab.cooldownRemainingS} s" else "Send one test")

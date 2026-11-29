@@ -305,6 +305,9 @@ data class TestRx(
     val frequencySource: String? = null,
     /** B's reference session in which this test was accepted. */
     val refSessionId: String? = null,
+    /** Where the sender was, as the centre of its ≈37 m square (v3 payload); null when the sender did not include it. */
+    val senderLat: Double? = null,
+    val senderLon: Double? = null,
 )
 
 /** Interval during which a device's app was connected to its radio (used to judge "missing" receptions). */

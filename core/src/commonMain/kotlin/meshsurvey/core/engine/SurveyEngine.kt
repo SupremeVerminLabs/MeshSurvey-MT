@@ -135,7 +135,12 @@ class SurveyEngine(
     /** Airtime/channel use REPORTED by the connected radio about itself (not estimated by the app). */
     val radioMetrics: StateFlow<RadioMetrics?> = _metrics
     val ab = AbTestController(store, radio, clock, { logger.lastFix }, logger::fixAgeMs, ::source, { presets.sendBlocker() },
-        metrics = { _metrics.value }, experimentalAllowed = { shared.experimentalTx.value })
+        metrics = { _metrics.value }, experimentalAllowed = { shared.experimentalTx.value },
+        pingPosition = { f -> if (pingPositionOn) meshsurvey.core.abtest.PingPosition.coarse(f, meshsurvey.core.community.Contributions.zonesIn(store)) else null })
+    /** Include this device's coarse position (its ≈37 m square, never inside privacy zones) in test pings. On by default. */
+    var pingPositionOn: Boolean
+        get() = store.getMeta("ping_position") != "0"
+        set(v) { store.setMeta("ping_position", if (v) "1" else "0") }
     /** Remote admin (read status, reboot) for nodes that list this radio as an admin. */
     val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock) { shared.experimentalTx.value }
     private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())

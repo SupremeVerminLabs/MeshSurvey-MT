@@ -50,6 +50,7 @@ import meshsurvey.core.map.Coverage
 import meshsurvey.core.map.Grid
 import meshsurvey.core.map.Scales
 import meshsurvey.core.model.Observation
+import meshsurvey.core.model.TestRx
 import meshsurvey.core.model.TestTx
 import meshsurvey.core.model.TrackPoint
 import meshsurvey.core.proto.MeshEnums
@@ -77,6 +78,8 @@ data class MapFilter(
     val showPoints: Boolean = false,
     val showTrack: Boolean = true,
     val showTests: Boolean = true,
+    /** Receiver side: squares where test pings heard by this device were sent from (v3 pings carry the sender's square). */
+    val showPingSenders: Boolean = true,
     val showAccuracy: Boolean = false,
     val cellM: Int = 250,
     val range: TimeRange = TimeRange.ALL,
@@ -122,6 +125,8 @@ private class MapData(
     val cmp: PredictionCompare.Summary? = null,
     /** Only the most recent [MAP_OBS_LIMIT] receptions were loaded (the time range holds more). */
     val truncated: Boolean = false,
+    /** Test pings this device received that carried the sender's square. */
+    val pingSenders: List<TestRx> = emptyList(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
@@ -283,6 +288,16 @@ fun MapScreen(model: UiModel) {
                         val path = Path().apply { moveTo(p.x, p.y - 8); lineTo(p.x + 8, p.y); lineTo(p.x, p.y + 8); lineTo(p.x - 8, p.y); close() }
                         drawPath(path, col); drawPath(path, Color.Black, style = Stroke(1.5f))
                     }
+                    if (f.showPingSenders) for (t in d.pingSenders) {
+                        // "a ping sent from this square was heard here": the sender's ≈37 m square, coloured by how this device heard it
+                        val la = t.senderLat ?: continue; val lo = t.senderLon ?: continue
+                        val p = proj.toOffset(la, lo)
+                        if (p.x < -40 || p.y < -40 || p.x > size.width + 40 || p.y > size.height + 40) continue
+                        val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(la)).toFloat().coerceAtLeast(5f)
+                        val col = when (f.metric) { Metric.SNR -> t.snr?.let { argb(Scales.snr(it)) }; Metric.RSSI -> t.rssi?.let { argb(Scales.rssi(it)) } } ?: Color.Gray
+                        drawRect(col.copy(alpha = 0.8f), Offset(p.x - half, p.y - half), androidx.compose.ui.geometry.Size(half * 2, half * 2))
+                        drawRect(Color.White, Offset(p.x - half, p.y - half), androidx.compose.ui.geometry.Size(half * 2, half * 2), style = Stroke(2f))
+                    }
                     if (f.showHeard) {
                         // where each node was heard directly; with one node selected, lines to its advertised position
                         val single = f.heardGroups?.singleOrNull()?.let { g -> Heard.candidates(g, d.known).singleOrNull()?.takeIf { it.lat != null } }
@@ -404,15 +419,17 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated)
+    val ps = if (!f.showPingSenders) emptyList() else store.testRx(null).filter { it.senderLat != null && it.senderLon != null &&
+        (from == null || it.rxMs >= from) && (to == null || it.rxMs < to) }.takeLast(5000)
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
         PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
     }
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated)
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps)
 }
 
 @Composable
@@ -431,6 +448,7 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
             Triple("Known nodes", f.showKnown) { set(model.mapFilter.copy(showKnown = !model.mapFilter.showKnown)) },
             Triple("Heard from (per node)", f.showHeard) { set(model.mapFilter.copy(showHeard = !model.mapFilter.showHeard)) },
             Triple("Tests", f.showTests) { set(model.mapFilter.copy(showTests = !model.mapFilter.showTests)) },
+            Triple("Pings heard (sender squares)", f.showPingSenders) { set(model.mapFilter.copy(showPingSenders = !model.mapFilter.showPingSenders)) },
             Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
             Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
             Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },

@@ -36,22 +36,36 @@ import meshsurvey.core.util.toHex
 /**
  * v2 (22 bytes) appends B's 6-digit participation code (u32 BE). v1 (18 bytes, no code) is still decoded
  * but never accepted by a reference session.
+ * v3 (30 bytes) = v2 (code 0 when none) + the sender's position as signed 32-bit 1e-7 degrees (lat, lon), already
+ * coarsened to the centre of its community square ([PingPosition]); sent only when the sender allows it.
+ * Forward compatible from this version on: any version ≥ 2 of at least 22 bytes is decoded and unknown extra bytes are
+ * ignored. Builds before v3 accept only exactly 18 or 22 bytes, so they ignore v3 tests: update both devices.
  */
-data class TestPayload(val sessionId: String, val seq: Int, val senderTimeS: Long, val refCode: Int? = null) {
+data class TestPayload(val sessionId: String, val seq: Int, val senderTimeS: Long, val refCode: Int? = null,
+                       val senderLat: Double? = null, val senderLon: Double? = null) {
     companion object {
         private val MAGIC = byteArrayOf('M'.code.toByte(), 'S'.code.toByte(), 'T'.code.toByte())
         const val SIZE = 18
         const val SIZE_V2 = 22
+        const val SIZE_V3 = 30
+        /** Larger payloads are not ours (or are malformed). */
+        const val MAX_SIZE = 64
 
         fun decode(b: ByteArray?): TestPayload? {
-            if (b == null || (b.size != SIZE && b.size != SIZE_V2)) return null
+            if (b == null || b.size < SIZE || b.size > MAX_SIZE) return null
             if (b[0] != MAGIC[0] || b[1] != MAGIC[1] || b[2] != MAGIC[2]) return null
-            val ver = b[3].toInt()
-            if (!((ver == 1 && b.size == SIZE) || (ver == 2 && b.size == SIZE_V2))) return null
+            val ver = b[3].toInt() and 0xff
+            if (!((ver == 1 && b.size == SIZE) || (ver >= 2 && b.size >= SIZE_V2))) return null
             val sid = b.copyOfRange(4, 12).toHex()
             val seq = ((b[12].toInt() and 0xff) shl 8) or (b[13].toInt() and 0xff)
             fun u32(o: Int): Long { var t = 0L; for (i in o until o + 4) t = (t shl 8) or (b[i].toLong() and 0xff); return t }
-            return TestPayload(sid, seq, u32(14), if (ver == 2) u32(18).toInt() else null)
+            val code = if (ver >= 2) u32(18).toInt().takeIf { ver == 2 || it != 0 } else null
+            var lat: Double? = null; var lon: Double? = null
+            if (ver >= 3 && b.size >= SIZE_V3) {
+                val la = u32(22).toInt() / 1e7; val lo = u32(26).toInt() / 1e7
+                if (la in -90.0..90.0 && lo in -180.0..180.0 && !(la == 0.0 && lo == 0.0)) { lat = la; lon = lo }
+            }
+            return TestPayload(sid, seq, u32(14), code, lat, lon)
         }
     }
 
@@ -59,8 +73,35 @@ data class TestPayload(val sessionId: String, val seq: Int, val senderTimeS: Lon
         val sid = sessionId.hexToBytes() ?: error("session id must be 16 hex chars")
         require(sid.size == 8 && seq in 0..0xffff)
         fun u32(v: Long) = byteArrayOf((v shr 24).toByte(), (v shr 16).toByte(), (v shr 8).toByte(), v.toByte())
-        val head = MAGIC + byteArrayOf(if (refCode != null) 2 else 1) + sid + byteArrayOf((seq shr 8).toByte(), seq.toByte()) + u32(senderTimeS and 0xffffffffL)
-        return if (refCode != null) head + u32(refCode.toLong() and 0xffffffffL) else head
+        val pos = if (senderLat != null && senderLon != null) senderLat to senderLon else null
+        val ver = when { pos != null -> 3; refCode != null -> 2; else -> 1 }
+        val head = MAGIC + byteArrayOf(ver.toByte()) + sid + byteArrayOf((seq shr 8).toByte(), seq.toByte()) + u32(senderTimeS and 0xffffffffL)
+        return when (ver) {
+            1 -> head
+            2 -> head + u32(refCode!!.toLong() and 0xffffffffL)
+            else -> head + u32((refCode ?: 0).toLong() and 0xffffffffL) +
+                u32(kotlin.math.round(pos!!.first * 1e7).toLong() and 0xffffffffL) + u32(kotlin.math.round(pos.second * 1e7).toLong() and 0xffffffffL)
+        }
+    }
+}
+
+/**
+ * The sender position carried in v3 test pings: the centre of the sender's community square (about 37 m, the same grid
+ * the community map uses), never the real point. Nothing is sent when the fix is not accurate to [MAX_ACCURACY_M],
+ * when the point or the square's centre is inside a privacy zone, or when the zones could not be read (null).
+ */
+object PingPosition {
+    const val MAX_ACCURACY_M = 100.0
+    fun coarse(f: Fix?, zones: List<meshsurvey.core.community.PrivacyZone>?): Pair<Double, Double>? {
+        f ?: return null
+        zones ?: return null
+        if ((f.accuracyM ?: Double.MAX_VALUE) > MAX_ACCURACY_M) return null
+        fun inZone(la: Double, lo: Double) = zones.any { z -> meshsurvey.core.util.Geo.distanceM(la, lo, z.lat, z.lon) <= z.radiusM }
+        if (inZone(f.lat, f.lon)) return null
+        val g = meshsurvey.core.map.Grid(meshsurvey.core.community.Community.CELL_M)
+        val b = g.bounds(g.key(f.lat, f.lon))
+        if (inZone(b.centerLat, b.centerLon)) return null
+        return b.centerLat to b.centerLon
     }
 }
 
@@ -154,6 +195,8 @@ class AbTestController(
     private val metrics: () -> meshsurvey.core.radio.RadioMetrics? = { null },
     /** Experimental (not hardware-validated) automated modes — adaptive pings and beacon — need this; off unless the user enabled them. */
     private val experimentalAllowed: () -> Boolean = { false },
+    /** Coarse sender position for v3 pings ([PingPosition]); null = send without position. */
+    private val pingPosition: (Fix) -> Pair<Double, Double>? = { null },
 ) {
     companion object {
         /** Refuse automated sessions when the radio reports the channel busier than this (all traffic). */
@@ -554,10 +597,11 @@ class AbTestController(
 
     private fun transmit(s: TestSession) {
         val thisSeq = seq++
-        val payload = TestPayload(s.id, thisSeq, clock.wallMs() / 1000, s.refCode).encode()
         val f = fix()
         val age = fixAgeMs(f)
         val pos = f?.takeIf { (age ?: Long.MAX_VALUE) <= 10_000 }
+        val sp = pos?.let(pingPosition)
+        val payload = TestPayload(s.id, thisSeq, clock.wallMs() / 1000, s.refCode, sp?.first, sp?.second).encode()
         val acked = state.mode == DeliveryMode.ACKED
         // DIRECT_ONLY: hop_limit 0 without want_ack is left at 0 by the firmware (Router::sendLocal only
         // substitutes the default when want_ack is set and hop_limit == 0).
@@ -685,7 +729,8 @@ class ReferenceController(
             rxMs = rx.phoneTimeMs, senderTimeS = tp.senderTimeS, rssi = p.rssi, snr = p.snr?.toDouble(),
             hopStart = p.hopStart, hopLimit = p.hopLimit, relayByte = p.relayByte,
             lat = f?.lat, lon = f?.lon, accuracyM = f?.accuracyM, source = source(),
-            preset = info.preset, frequencyMhz = fq.mhz, frequencySource = fq.source.name, refSessionId = s.id)
+            preset = info.preset, frequencyMhz = fq.mhz, frequencySource = fq.source.name, refSessionId = s.id,
+            senderLat = tp.senderLat, senderLon = tp.senderLon)
         if (store.insertTestRx(r)) { publish(state.copy(received = state.received + 1)); listeners.forEach { it(r) } }
         return r
     }
