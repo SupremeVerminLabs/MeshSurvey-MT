@@ -64,7 +64,8 @@ class DualScoreTest {
         val early = run(both = 10, aOnly = 8, bOnly = 0)
         assertEquals(DualLeader.NONE, early.leader); assertTrue(early.verdict.startsWith("Too early"))
         val close = run(both = 60, aOnly = 9, bOnly = 6)
-        assertEquals(DualLeader.NONE, close.leader); assertTrue(close.verdict.startsWith("Too close"))
+        assertEquals(DualLeader.NONE, close.leader); assertTrue(close.verdict.contains("could be chance"))
+        assertNull(close.dependsOnOneSender)                             // a weak lead is chance, not blamed on one sender
         val clear = run(both = 60, aOnly = 25, bOnly = 3)
         assertEquals(DualLeader.A, clear.leader)
         assertTrue(clear.pValue!! < 0.001)

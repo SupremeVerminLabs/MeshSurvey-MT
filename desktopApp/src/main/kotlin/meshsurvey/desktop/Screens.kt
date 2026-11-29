@@ -19,6 +19,11 @@ import meshsurvey.core.store.JdbcSqlDriver
 import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.ManualClock
 import meshsurvey.ui.DualRun
+import meshsurvey.ui.encodePng
+import meshsurvey.ui.radioLabel
+import meshsurvey.ui.renderRunPng
+import meshsurvey.core.analysis.DualScoring
+import meshsurvey.core.analysis.LiveCompare
 import meshsurvey.ui.MapFilter
 import meshsurvey.ui.MeshSurveyApp
 import meshsurvey.ui.PlatformServices
@@ -87,6 +92,17 @@ object Screens {
             Shot("desktop-dual-dark", 1280, 800, 1f, Tab.DUAL, ThemeMode.DARK),
         )
         val dual = dualStation(tmp)
+        // the video chart the Dual tab exports, drawn from the same scripted run
+        try {
+            val run = dual.second(dual.first)
+            val now = run.a.clock.wallMs()
+            val r = LiveCompare.compare(dual.first.store, run.a.radioLabel() to run.a.radio.info.myNodeNum!!, run.b.radioLabel() to run.b.radio.info.myNodeNum!!,
+                run.startMs, now, run.a.openWindow(now), run.b.openWindow(now))
+            val m = androidx.compose.ui.text.TextMeasurer(androidx.compose.ui.text.font.createFontFamilyResolver(), Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr)
+            val img = renderRunPng(m, DualScoring.score(r), run.startMs, now, "!1a2b3c4d (TBEAM)", "!5e6f7081 (HELTEC V3)", "LONG_FAST · 40 min · no link gaps detected")
+            File(out, "export-dual-run.png").writeBytes(encodePng(img)!!)
+            println("rendered export-dual-run")
+        } catch (e: Throwable) { System.err.println("FAILED export-dual-run: ${e.stackTraceToString()}"); return 1 }
         var failures = 0
         for (s in shots) {
             try {

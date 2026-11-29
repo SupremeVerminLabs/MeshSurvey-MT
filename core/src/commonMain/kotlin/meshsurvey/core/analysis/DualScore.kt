@@ -75,19 +75,21 @@ object DualScoring {
             DualLeader.NONE -> null
         }
         val comparable = aOnly + bOnly + both
-        val called = comparable >= MIN_COMPARABLE && n1 >= MIN_ONE_SIDED && p != null && p < 0.05 && oneSender == null && lead != DualLeader.NONE
+        val significant = comparable >= MIN_COMPARABLE && n1 >= MIN_ONE_SIDED && p != null && p < 0.05 && lead != DualLeader.NONE
+        val called = significant && oneSender == null
         val verdict = when {
             comparable < MIN_COMPARABLE -> "Too early to call: $comparable of $MIN_COMPARABLE packets so far"
             n1 == 0 -> "Even: both radios heard every one of $comparable packets"
             called -> "${if (lead == DualLeader.A) nameA else nameB} is hearing more packets " +
                 "(${max(aOnly, bOnly)} vs ${minOf(aOnly, bOnly)} heard by only one radio; sign test p = ${fmtP(p!!)})"
-            oneSender != null -> "Too close to call: the lead comes from one sender (${MeshEnums.nodeId(oneSender)}) alone"
+            significant && oneSender != null -> "Too close to call: the lead comes from one sender (${MeshEnums.nodeId(oneSender)}) alone"
             else -> "Too close to call: $aOnly vs $bOnly packets heard by only one radio could be chance" +
                 (p?.let { " (p = ${fmtP(it)})" } ?: "")
         }
         return DualScore(aOnly, bOnly, both,
             excludedLinkGaps = r.stats.excludedUnavailable, excludedOther = r.stats.excludedIncompatible + r.stats.ambiguous,
-            points = points, pValue = p, leader = if (called) lead else DualLeader.NONE, dependsOnOneSender = oneSender, verdict = verdict)
+            points = points, pValue = p, leader = if (called) lead else DualLeader.NONE,
+            dependsOnOneSender = oneSender.takeIf { significant }, verdict = verdict)
     }
 
     private fun fmtP(p: Double) = if (p < 0.001) "< 0.001" else ((p * 1000).toInt() / 1000.0).toString()

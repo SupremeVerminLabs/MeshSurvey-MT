@@ -230,7 +230,7 @@ private fun AntennaPanel(e: SurveyEngine, tag: String, color: Color, score: Int?
             Canvas(Modifier.size(110.dp)) { drawAntenna(color, muted, inward.value, outward.value) }
             Text(score?.let { if (it > 0) "+$it" else "$it" } ?: "–", fontSize = 30.sp, fontWeight = FontWeight.Bold,
                 color = when { score == null || score == 0 -> Color.Unspecified; score > 0 -> Pal.ok; else -> Pal.bad })
-            onlyAndMissed?.let { (only, missed) -> Text("only this radio $only · missed $missed", fontSize = 11.sp, color = muted) }
+            onlyAndMissed?.let { (only, missed) -> Text("alone $only · missed $missed", fontSize = 11.sp, color = muted) }
             Text((heard?.let { "heard $it this run · " } ?: "") + "sent ${tx.count}", fontSize = 10.sp, color = muted)
             health?.let { if (it.drops + it.stalls > 0 || it.stalledNow) Text(if (it.stalledNow) "link silent now" else "${it.drops} drop(s), ${it.stalls} stall(s)",
                 fontSize = 10.sp, color = Pal.warn) }
@@ -318,7 +318,7 @@ private fun ExportRow(model: UiModel, run: DualRun, v: DualView) {
 }
 
 /** 1920×1080 chart for video: running score on top, received signal strength of each packet below. */
-private fun renderRunPng(m: TextMeasurer, s: DualScore, startMs: Long, endMs: Long, nameA: String, nameB: String, subtitle: String): ImageBitmap {
+fun renderRunPng(m: TextMeasurer, s: DualScore, startMs: Long, endMs: Long, nameA: String, nameB: String, subtitle: String): ImageBitmap {
     val w = 1920f; val h = 1080f
     val img = ImageBitmap(w.toInt(), h.toInt())
     val bg = Color(0xFF15181C); val fg = Color(0xFFECE6DA); val muted = Color(0xFF9A948A); val grid = Color(0xFF3A3F45)

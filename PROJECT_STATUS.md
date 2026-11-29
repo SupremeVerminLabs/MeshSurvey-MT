@@ -74,7 +74,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
 ## Queued work and model plan (2026-11-28)
 Round A, Opus 5.5 at high effort, one item per request:
 1. Field-test fixes and Android lifecycle (GUI-04, GUI-16, GUI-17/FN-14).
-2. Dual-radio tab with setup checklist and link-gap exclusion from scoring (+1/-1 score, line-graph export, device model).
+2. ~~Dual-radio tab with setup checklist and link-gap exclusion~~ — done 2026-11-28 (core tests pass; UI compiled in CI; hardware unverified, HV-77).
 3. Sender position in ping payload (v3, +8 bytes, coarsened, none inside privacy zones).
 4. Statistics rework (MI-01, 03, 07-09), then signing-key migration and community sheet hardening (PS-01..05, 07-10, 13).
 5. LAN transfer to the PC (mDNS discovery, pairing code, receive switch off by default), later live remote view.

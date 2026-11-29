@@ -112,6 +112,7 @@ USB GPS receiver with NMEA output.
 | HV-73 | Beacon on the fixed node (60 s, 10 min): ends on its own; a DM "restart <PIN>" from the target restarts it; the same text from another node does not | Screenshots of both phones |
 | HV-74 | Device B with *Answer direct messages* on: a DM "ping test 42" from a stock app gets "st 42" back; a DM "ok" gets nothing | Screenshot of the stock app |
 | HV-75 | Remote admin: add this radio's public key to a second node's Admin keys; Read status shows its preset/role/firmware; Reboot… restarts it; a node without the key shows "does not list this radio's public key" | Screenshots |
+| HV-77 | Dual tab with two radios (one USB, one Bluetooth), same preset, 30 cm apart, 30 min: score moves, PNG and CSV save; turn the Bluetooth radio's phone link off for 2 min without disconnecting (or walk it out of range): "link silent" appears and the badge leaves "No link gaps detected"; swap antennas and repeat: the lead follows the antenna | Screenshots, PNG, CSV |
 | HV-76 | Test preset SHORT_TURBO with automatic restore, then Disconnect: radio comes back on LONG_FAST on its own (check its screen or the Meshtastic app); unplug mid-test and reconnect: app restores it | Screenshot / photo of the radio screen |
 
 ## Results table

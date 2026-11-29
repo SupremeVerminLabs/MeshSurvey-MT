@@ -3,6 +3,26 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Dual radio tab, 2026-11-28
+
+* **Dual tab** (appears while two or more radios are connected): both radios side by side with device model, antenna
+  pulses (green in = packet heard, amber out = packet this app sent), and a game-style score: a packet only one radio
+  heard is +1 for it and −1 for the other. Packets neither heard cannot be counted. **Implemented, core tests pass
+  (verify-core); UI compiled in CI; Hardware: unverified (U-80, HV-77).**
+* **No winner is called early or by chance:** under 30 comparable packets it says "too early"; otherwise an exact sign
+  test (p < 0.05, at least 10 one-sided packets) is needed, and a lead that disappears without its single best sender is
+  "too close to call". Packets are treated as independent, which bursts from one sender can violate.
+* **Silent links are excluded, not scored:** while two radios are ready, each link is asked for the radio's own info
+  every 20 s (local phone API, no RF). A Meshtastic link silent for 45 s (MeshCore 150 s) ends that radio's logging
+  window at its last frame; packets the other radio heard meanwhile are left out. A badge shows "No link gaps
+  detected" / "Some link gaps" / "Unreliable link" — never "no losses". Single-radio logging is unchanged.
+* **Setup checklist** with automatic checks (preset, region, frequency slot, transmit power, firmware, Bluetooth on one
+  or both) and things to confirm (antennas matched, spacing, battery setting, nothing else connected), plus the warning
+  that missed packets can be this app's fault.
+* **Exports:** 1920×1080 PNG chart (running score and per-packet RSSI) for videos, and CSV of every scored packet.
+* Live comparisons (side-by-side card and Dual tab) now include the still-open logging window, so the newest packets
+  are not left out for up to 30 s.
+
 ## Unreleased: Simpler pinging for field tests, 2026-11-28 (user decisions)
 
 * **Device B records every test addressed to it**, with or without a participation code; if no reference session is running,

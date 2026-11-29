@@ -237,9 +237,12 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 val allRx by station.receivers.collectAsState()
                 val readyCount = allRx.count { it.radioStatus.collectAsState().value.state == RadioState.READY }
                 NavigationBar {
-                    Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }.forEach { t ->
+                    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
+                    // seven tabs on a phone: labels stay on one line (they used to wrap mid-word)
+                    val labelSize = if (shown.size >= 7 && LocalCompact.current) 10.sp else androidx.compose.ui.unit.TextUnit.Unspecified
+                    shown.forEach { t ->
                         NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                            icon = { TabIcon(t) }, label = { Text(t.label) })
+                            icon = { TabIcon(t) }, label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = labelSize) })
                     }
                 }
             }
