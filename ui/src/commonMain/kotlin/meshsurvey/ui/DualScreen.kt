@@ -337,6 +337,10 @@ fun renderRunPng(m: TextMeasurer, s: DualScore, startMs: Long, endMs: Long, name
         text("Running score (+1 heard alone, −1 missed)", top.left, top.top - 38f, 24, muted)
         drawRect(grid, top.topLeft, top.size, style = Stroke(2f))
         drawScoreLines(s, startMs, top, grid, strokeW = 5f)
+        if (s.points.isNotEmpty()) {   // scale: the same span drawScoreLines uses
+            val span = maxOf(3, s.points.maxOf { kotlin.math.abs(it.scoreA) })
+            text("+$span", 8f, top.top - 6f, 18, muted); text("0", 8f, top.center.y - 12f, 18, muted); text("−$span", 8f, top.bottom - 22f, 18, muted)
+        }
         // RSSI panel
         val bot = Rect(60f, 680f, w - 60f, 960f)
         text("Signal strength of each packet (RSSI, dBm)", bot.left, bot.top - 38f, 24, muted)
