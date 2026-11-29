@@ -62,14 +62,16 @@ class EquipmentTest {
 
     @Test fun radioWithoutPositionIsAskedAgainEachMinuteUntilItHasOne() {
         val h = Harness()
-        val before = h.link.sent.size
+        // count config requests only (heartbeats on stream links are separate housekeeping)
+        fun wants() = h.link.sent.mapNotNull { meshsurvey.core.proto.Wire.parse(it).f(3)?.u32 }
+        val before = wants().size
         h.clock.advance(61_000); h.engine.tick()
-        assertEquals(69420L, meshsurvey.core.proto.Wire.parse(h.link.sent.last()).f(3)!!.u32)    // config-only request, no RF
-        assertEquals(before + 1, h.link.sent.size)
+        assertEquals(69420L, wants().last())                                                     // config-only request, no RF
+        assertEquals(before + 1, wants().size)
         h.rx(FromRadioEncoder.nodeInfo(0x0a0a0a0a, "Me", "M", 0, 45.0, -75.0))                     // first fix arrives
         assertTrue(h.engine.radioPosition.value != null)
         h.clock.advance(61_000); h.engine.tick()
-        assertEquals(before + 1, h.link.sent.size)                                               // known now, radio GPS not selected: stop asking
+        assertEquals(before + 1, wants().size)                                                   // known now, radio GPS not selected: stop asking
     }
 
     @Test fun bundleCarriesProfilesAndProvenance() {

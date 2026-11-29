@@ -212,4 +212,10 @@ class ProtocolTest {
         assertFailsWith<IllegalArgumentException> { rc.sendData(5, Port.TEXT, byteArrayOf(1), true) }
         assertNotNull(rc.sendData(5, Port.PRIVATE, byteArrayOf(1), true))
     }
+
+    @Test fun heartbeatNonceChangesAndNeverRequestsANodeInfoBroadcast() {
+        val hb = meshsurvey.core.proto.Wire.parse(MeshProto.heartbeat(2)).f(7)!!.bytes!!
+        assertEquals(2L, meshsurvey.core.proto.Wire.parse(hb).f(1)!!.raw)
+        kotlin.test.assertFailsWith<IllegalArgumentException> { MeshProto.heartbeat(1) }
+    }
 }

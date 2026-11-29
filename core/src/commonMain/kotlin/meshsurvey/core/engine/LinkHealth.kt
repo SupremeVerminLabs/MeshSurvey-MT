@@ -1,7 +1,9 @@
 package meshsurvey.core.engine
 
-/** How often a watched Meshtastic link is asked for the radio's own info (local phone API, never RF). */
+/** How often a watched Meshtastic link is checked with a heartbeat (local phone API, never RF). */
 const val LINK_POLL_MS = 20_000L
+/** No answer to the heartbeat within this long: ask for the radio's own info instead (heavier, but answered by all firmware). */
+const val LINK_FALLBACK_MS = 10_000L
 /** Nothing from a watched Meshtastic radio for this long (two polls missed) counts as a silent stall. */
 const val STALL_MS = 45_000L
 /** MeshCore radios answer a battery request once a minute, so their limit is longer. */

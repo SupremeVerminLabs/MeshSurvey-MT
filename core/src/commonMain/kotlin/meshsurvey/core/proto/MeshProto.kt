@@ -322,6 +322,15 @@ object MeshProto {
      */
     fun heartbeat(): ByteArray = ProtoWriter().messageAlways(7, ByteArray(0)).toByteArray()
 
+    /**
+     * ToRadio { heartbeat = Heartbeat { nonce } }. The nonce must change between heartbeats (firmware drops byte-identical
+     * consecutive ones) and must never be 1, which makes the firmware broadcast NodeInfo onto the mesh (a transmission).
+     */
+    fun heartbeat(nonce: Long): ByteArray {
+        require(nonce != 1L) { "heartbeat nonce 1 triggers a NodeInfo broadcast" }
+        return ProtoWriter().messageAlways(7, ProtoWriter().varint(1, nonce).toByteArray()).toByteArray()
+    }
+
     /** ToRadio { disconnect = 4 } */
     fun disconnect(): ByteArray = ProtoWriter().bool(4, true).toByteArray()
 

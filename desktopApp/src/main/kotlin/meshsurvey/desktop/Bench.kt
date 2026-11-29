@@ -116,13 +116,20 @@ object Bench {
 
             // B3 (U-80): the radio answers the link-watch poll (own-info request, local only, no RF)
             ready.forEachIndexed { i, e ->
-                check("B3.${i + 1}", "${names[engines.indexOf(e)]}: answers the link check within 10 s") { c ->
+                check("B3.${i + 1}", "${names[engines.indexOf(e)]}: answers a heartbeat (link check) within 10 s") { c ->
+                    runFor(3)    // let any config traffic settle so only the answer counts
                     val before = edt { e.radio.lastFromRadioMono }
-                    edt { e.radio.requestOwnInfo() }
+                    edt { e.radio.sendHeartbeat() }
                     val t0 = System.currentTimeMillis()
-                    val ok = runFor(10) { e.radio.lastFromRadioMono > before }
-                    c.status = if (ok) "PASS" else "FAIL"
-                    c.detail = if (ok) "answered in about ${(System.currentTimeMillis() - t0) / 1000} s" else "no frame from the radio after the request"
+                    val hb = runFor(10) { e.radio.lastFromRadioMono > before }
+                    if (hb) { c.status = "PASS"; c.detail = "heartbeat answered in about ${(System.currentTimeMillis() - t0) / 1000} s"; return@check }
+                    // fallback used by the link watch: the own-info request
+                    val before2 = edt { e.radio.lastFromRadioMono }
+                    edt { e.radio.requestOwnInfo() }
+                    val own = runFor(10) { e.radio.lastFromRadioMono > before2 }
+                    c.status = if (own) "PASS" else "FAIL"
+                    c.detail = if (own) "heartbeat NOT answered (this firmware relies on the slower fallback); own-info request answered"
+                        else "no answer to a heartbeat or to an own-info request"
                 }
             }
 

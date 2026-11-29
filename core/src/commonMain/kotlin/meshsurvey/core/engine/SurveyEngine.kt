@@ -196,6 +196,8 @@ class SurveyEngine(
      */
     var linkWatch: Boolean = false
     private var stalledSinceMono: Long? = null
+    private var lastLinkProbeMono = 0L
+    private var linkFallbackDue = false
     private val _linkHealth = MutableStateFlow(LinkHealth())
     /** Cumulative link drops and silent stalls of this radio since the app started. */
     val linkHealth: StateFlow<LinkHealth> = _linkHealth
@@ -211,8 +213,15 @@ class SurveyEngine(
             return
         }
         val meshcore = radio.info.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE
-        // Meshtastic: ask for the radio's own info (local phone API only). MeshCore already polls the battery once a minute.
-        if (!meshcore && mono - lastOwnInfoPollMono >= LINK_POLL_MS) { lastOwnInfoPollMono = mono; radio.requestOwnInfo() }
+        // Meshtastic: a heartbeat (local phone API only; answered with one queue-status frame). If nothing at all comes back
+        // within 10 s, fall back once to the own-info request (a full config dump). MeshCore already polls the battery each minute.
+        if (!meshcore) {
+            if (mono - lastLinkProbeMono >= LINK_POLL_MS) { lastLinkProbeMono = mono; linkFallbackDue = true; radio.sendHeartbeat() }
+            else if (linkFallbackDue && mono - lastLinkProbeMono >= LINK_FALLBACK_MS) {
+                linkFallbackDue = false
+                if (radio.lastFromRadioMono < lastLinkProbeMono) radio.requestOwnInfo()
+            }
+        }
         val last = radio.lastFromRadioMono
         val limit = if (meshcore) MESHCORE_STALL_MS else STALL_MS
         if (since == null && mono - last > limit) {

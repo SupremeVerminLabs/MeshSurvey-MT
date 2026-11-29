@@ -124,6 +124,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
          * but no other nodes. Local phone-API traffic only; nothing is transmitted over LoRa.
          */
         const val NONCE_ONLY_CONFIG = 69420L
+        const val STREAM_HEARTBEAT_MS = 30_000L
     }
 
     /**
@@ -141,6 +142,21 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
      * Quietly re-reads the radio's own info (used by radio GPS to get its current full-precision position).
      * Does not change [state]; returns false if not connected and ready.
      */
+    private var heartbeatNonce = 1L
+    /** Next heartbeat nonce: increments, wraps below 2^31, never 0 or 1 (1 = NodeInfo broadcast). */
+    private fun nextHeartbeatNonce(): Long { heartbeatNonce = if (heartbeatNonce >= 0x7fff_fff0L) 2L else heartbeatNonce + 1; return heartbeatNonce }
+
+    /**
+     * Liveness check over the local link only (no RF): firmware answers a heartbeat with a queue-status frame. Used by the
+     * link watch; [requestOwnInfo] (a full config dump, dozens of frames) is only the fallback when this gets no answer.
+     */
+    fun sendHeartbeat(): Boolean {
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return false
+        val l = link ?: return false
+        lastHeartbeatMs = clock.monotonicMs()
+        return l.send(MeshProto.heartbeat(nextHeartbeatNonce()))
+    }
+
     fun requestOwnInfo(): Boolean {
         if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return false
         val l = link ?: return false
@@ -195,8 +211,9 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
             }
             requestConfig("no response, asking again")
         }
-        if (l.kind.isStream && state == RadioState.READY && now - lastHeartbeatMs > 300_000) {
-            l.send(MeshProto.heartbeat())
+        // Serial/TCP API sessions need regular traffic (TCP closes after 15 min idle); official clients send every 15–30 s.
+        if (l.kind.isStream && state == RadioState.READY && protocol == MeshProtocol.MESHTASTIC && now - lastHeartbeatMs > STREAM_HEARTBEAT_MS) {
+            l.send(MeshProto.heartbeat(nextHeartbeatNonce()))
             lastHeartbeatMs = now
         }
     }
