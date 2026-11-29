@@ -394,6 +394,8 @@ object MeshEnums {
         9 to "DUTY_CYCLE_LIMIT", 32 to "BAD_REQUEST", 33 to "NOT_AUTHORIZED", 34 to "PKI_FAILED",
         35 to "PKI_UNKNOWN_PUBKEY", 36 to "ADMIN_BAD_SESSION_KEY", 37 to "ADMIN_PUBLIC_KEY_UNAUTHORIZED",
         38 to "RATE_LIMIT_EXCEEDED",
+        // checked against the published mesh.proto (Routing.Error): the sender has no public key for the destination
+        39 to "PKI_SEND_FAIL_PUBLIC_KEY",
     )
     fun preset(v: Int) = PRESETS[v] ?: "PRESET_$v"
     fun region(v: Int) = REGIONS.getOrNull(v) ?: "REGION_$v"

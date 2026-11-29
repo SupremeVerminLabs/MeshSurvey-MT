@@ -182,6 +182,23 @@ class AbHardeningTest {
         assertNull(h.engine.ab.sendSingle())
     }
 
+    /** Bench B5 (2026-11-29, firmware 2.7.26): queueStatus res 39 = PKI_SEND_FAIL_PUBLIC_KEY, radios on different presets. */
+    @Test fun noPublicKeyRefusalIsNamedAndExplained() {
+        assertEquals("PKI_SEND_FAIL_PUBLIC_KEY", meshsurvey.core.proto.MeshEnums.routingError(39))
+        assertEquals(TxStatus.NOT_TRANSMITTED, meshsurvey.core.abtest.RoutingOutcome.classify(0x0a0a0a0a, peer, 39))
+        val h = Harness(); h.engine.ab.setPeer(peer, confirmed = true); assertNull(h.engine.ab.sendSingle())
+        h.rx(FromRadioEncoder.queueStatus(res = 39, free = 16, maxLen = 16, packetId = sentIds(h).last()))
+        val t = h.store.testTx().last()
+        assertEquals(TxStatus.NOT_TRANSMITTED, t.status); assertEquals("QUEUE_REJECTED_39", t.routingError)
+        assertTrue(h.engine.abState.value.message!!.contains("public key"), h.engine.abState.value.message)
+        // the same refusal as a routing report from our own radio
+        h.clock.advance(200_000); assertNull(h.engine.ab.sendSingle())
+        ack(h, 0x0a0a0a0a, sentIds(h).last(), err = 39)
+        assertEquals(TxStatus.NOT_TRANSMITTED, h.store.testTx().last().status)
+        assertEquals("PKI_SEND_FAIL_PUBLIC_KEY", h.store.testTx().last().routingError)
+        assertTrue(h.engine.abState.value.message!!.contains("public key"))
+    }
+
     @Test fun radioReportedAirtimeIsSeparateAndGuardsSessions() {
         val h = Harness(); h.engine.ab.setPeer(peer, confirmed = true)
         fun telemetry(ch: Float, tx: Float) = h.rx(FromRadioEncoder.packet(0x0a0a0a0a, BROADCAST, h.clock.wallMs() % 100000 + 5, Port.TELEMETRY,

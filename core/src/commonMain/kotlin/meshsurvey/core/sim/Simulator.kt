@@ -149,8 +149,15 @@ class SimulatedLink(
     var peerSendsTests: Boolean = false,
     /** The participation code the simulated peer was "told" (normally read from this device's reference session). */
     private val peerRefCode: () -> Int? = { null },
+    /**
+     * Models a USB radio whose port goes away when it restarts after a settings commit (firmware reboots
+     * DEFAULT_REBOOT_SECONDS = 7 s after commit_edit_settings): the link closes instead of sending a "rebooted" frame,
+     * and only a new connection (reconnect) sees the radio again.
+     */
+    private val dropLinkOnRestart: Boolean = false,
 ) : RadioLink {
     override val kind = LinkKind.SIMULATED
+    private var dropAtMono: Long? = null
     override val description = "Simulator (not RF)"
     private var listener: RadioLink.Listener? = null
     private val outbox = ArrayList<Pair<Long, ByteArray>>() // due monotonic ms -> FromRadio
@@ -232,7 +239,8 @@ class SimulatedLink(
                 if (held.isEmpty()) return
                 held.forEach { (sec, raw) -> applySection(sec, raw) }; held.clear()
                 adminMessagesReceived++
-                queue(1_500, FromRadioEncoder.rebooted())
+                if (dropLinkOnRestart) dropAtMono = clock.monotonicMs() + 7_000
+                else queue(1_500, FromRadioEncoder.rebooted())
                 return
             }
             val cfg = admin.f(34)?.bytes?.let { Wire.parse(it) } ?: return
@@ -272,6 +280,11 @@ class SimulatedLink(
     override fun tick() {
         val l = listener ?: return
         val now = clock.monotonicMs()
+        dropAtMono?.let { if (now >= it) {
+            dropAtMono = null; connected = false; outbox.clear(); editOpen = false; held.clear()
+            l.onLinkState(LinkState.FAILED, "port closed (radio restarting)")
+            return
+        } }
         generate(now)
         val due = outbox.filter { it.first <= now }
         outbox.removeAll(due)

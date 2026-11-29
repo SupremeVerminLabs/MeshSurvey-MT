@@ -16,6 +16,7 @@ import meshsurvey.core.preset.ConfigWriteStatus
 import meshsurvey.core.preset.FileBackupStore
 import meshsurvey.core.proto.MeshEnums
 import meshsurvey.core.proto.Wire
+import meshsurvey.core.radio.RadioListener
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.sim.SimWorld
 import meshsurvey.core.sim.SimulatedLink
@@ -67,11 +68,23 @@ object Bench {
         val store = SqlStore(JdbcSqlDriver("jdbc:sqlite:" + File(dir, "bench.db").absolutePath))
         val station = edt { Station(store, clock, Edition.LITE, APP_VERSION, configBackups = FileBackupStore(File(dir, "backups"))) }
         val world = SimWorld(seed = 3)
-        val engines = edt {
-            if (sim) listOf(station.primary.also { it.connect(SimulatedLink(world, clock, { world.centerLat to world.centerLon })) })
-            else ports.mapIndexed { i, p -> (if (i == 0) station.primary else station.addReceiver()).also { it.connect(SerialLink(p)) } }
-        }
         val names = if (sim) listOf("SIM") else ports
+        // Radio state changes per port, with seconds since start, for the report: a failure shows where the radio went.
+        val t0 = System.currentTimeMillis()
+        val stateLog = ArrayList<String>()
+        fun watch(e: SurveyEngine, name: String) = e.radio.addListener(object : RadioListener {
+            override fun onRadioState(state: RadioState, detail: String) {
+                stateLog += "${(System.currentTimeMillis() - t0) / 1000} s · $name · $state · $detail"
+            }
+        })
+        val engines = edt {
+            // Reconnecting connections, as in the app: a radio restarts after every settings commit (firmware reboots 7 s
+            // later) and a USB port can close while it does. A single-use connection never came back (bench B6, 2026-11-29).
+            if (sim) listOf(station.primary.also { watch(it, "SIM"); it.connect(SimulatedLink(world, clock, { world.centerLat to world.centerLon })) })
+            else ports.mapIndexed { i, p -> (if (i == 0) station.primary else station.addReceiver()).also { watch(it, p); it.connect { SerialLink(p) } } }
+        }
+        /** Set when a settings restore was not confirmed: no further settings changes in this run. */
+        var restoreUnconfirmed: String? = null
         val checks = ArrayList<Check>()
         fun check(id: String, title: String, block: (Check) -> Unit) {
             val c = Check(id, title); checks += c
@@ -161,7 +174,10 @@ object Bench {
                 val tx = store.testTx().lastOrNull()
                 val rx = b?.let { bb -> store.testRx(null).lastOrNull { it.toNode == bb.radio.info.myNodeNum } }
                 c.status = if (got) "PASS" else "FAIL"
-                c.detail = "sender status ${tx?.status ?: "none"}" + (if (b != null) "; receiver " + (rx?.let { "heard it (RSSI ${it.rssi}, SNR ${it.snr})" } ?: "did not log it") else "")
+                c.detail = "sender status ${tx?.status ?: "none"}" + (tx?.routingError?.let { " ($it)" } ?: "") +
+                    (if (b != null) "; receiver " + (rx?.let { "heard it (RSSI ${it.rssi}, SNR ${it.snr})" } ?: "did not log it") else "") +
+                    (if (tx?.routingError?.endsWith("39") == true || tx?.routingError == "PKI_SEND_FAIL_PUBLIC_KEY")
+                        "; the first radio has no public key for the second: they have not heard each other's node info (same preset and channel needed)" else "")
             }
 
             // B6 (U-81): settings editor round trip on the first radio (needs --allow-config)
@@ -176,18 +192,28 @@ object Bench {
                 edt { ed.apply(ed.plan(ConfigEdit(hopLimit = target))) }?.let { c.status = "FAIL"; c.detail = "edit refused: $it"; return@check }
                 runFor(200) { ed.write.value?.status != ConfigWriteStatus.WRITING }
                 val w1 = edt { ed.write.value }
-                edt { ed.apply(ed.planRestore()) }?.let { c.status = "FAIL"; c.detail = "edit ${w1?.status}; restore refused: $it"; return@check }
+                edt { ed.apply(ed.planRestore()) }?.let {
+                    if (!it.contains("already matches")) restoreUnconfirmed = "${names[engines.indexOf(e)]}: hop limit was $hops before the test and may now be $target; " +
+                        "the restore was refused ($it). Check it by hand (official app or the radio's screen)"
+                    c.status = "FAIL"; c.detail = "edit ${w1?.status}; restore refused: $it"; return@check
+                }
                 runFor(200) { ed.write.value?.status != ConfigWriteStatus.WRITING }
                 val w2 = edt { ed.write.value }
                 val back = edt { e.radio.info.loraRaw?.let { Wire.sameFields(it, saved.lora) } == true }
                 c.status = if (w1?.status == ConfigWriteStatus.CONFIRMED && w2?.status == ConfigWriteStatus.CONFIRMED && back) "PASS" else "FAIL"
                 c.detail = "hops $hops → $target: ${w1?.status}${w1?.note?.let { " ($it)" } ?: ""}; restore: ${w2?.status}${w2?.note?.let { " ($it)" } ?: ""}; " +
                     "LoRa matches saved copy: $back"
+                if (w2?.status != ConfigWriteStatus.CONFIRMED || !back) {
+                    restoreUnconfirmed = "${names[engines.indexOf(e)]}: hop limit was $hops before the test and may now be $target; " +
+                        "radio state ${edt { e.radio.state }}. Check it by hand (official app or the radio's screen)"
+                    c.detail += ". RESTORE NOT CONFIRMED — $restoreUnconfirmed"
+                }
             }
 
             // B7 (U-79): temporary test preset and restore on the first radio (needs --allow-config)
             check("B7", "temporary test preset, then restore") { c ->
                 if (!allowConfig) { c.detail = "needs --allow-config"; return@check }
+                restoreUnconfirmed?.let { c.detail = "not run: B6's restore was not confirmed, so no further settings changes"; return@check }
                 val e = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
                 val cur = edt { e.radio.info.modemPreset ?: 0 }
                 val target = if (cur == 8) 6 else 8      // SHORT_TURBO ↔ SHORT_FAST: different from the current preset
@@ -232,7 +258,13 @@ object Bench {
             checks.forEach { appendLine("| ${it.id} ${it.title} | ${it.status} | ${it.detail.replace("|", "/")} |") }
             appendLine()
             appendLine(if (fails == 0) "No failures." else "$fails failure(s).")
+            restoreUnconfirmed?.let { appendLine(); appendLine("**Settings restore not confirmed:** $it.") }
+            appendLine()
+            appendLine("## Radio states")
+            appendLine()
+            stateLog.forEach { appendLine("- $it") }
         })
+        restoreUnconfirmed?.let { println("SETTINGS RESTORE NOT CONFIRMED: $it") }
         println("Report: ${out.absolutePath}")
         return if (fails == 0) 0 else 1
     }
