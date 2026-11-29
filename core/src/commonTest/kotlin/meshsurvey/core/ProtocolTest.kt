@@ -218,4 +218,33 @@ class ProtocolTest {
         assertEquals(2L, meshsurvey.core.proto.Wire.parse(hb).f(1)!!.raw)
         kotlin.test.assertFailsWith<IllegalArgumentException> { MeshProto.heartbeat(1) }
     }
+
+    /** Property test: random frames (0–512 B) with noise between them, fed in random chunk sizes, all come out intact. */
+    @Test fun framerRecoversEveryFrameFromNoisyRandomlySplitStreams() {
+        val rnd = kotlin.random.Random(20261128)
+        repeat(200) { round ->
+            val frames = List(rnd.nextInt(1, 12)) { ByteArray(rnd.nextInt(0, meshsurvey.core.radio.StreamFramer.MAX_LEN + 1)) { rnd.nextInt(256).toByte() } }
+            val stream = java.io.ByteArrayOutputStream()
+            frames.forEach { f ->
+                // boot/debug text between frames: printable bytes only (never 0x94, which starts a header)
+                repeat(rnd.nextInt(0, 40)) { stream.write(rnd.nextInt(0x20, 0x7f)) }
+                stream.write(meshsurvey.core.radio.StreamFramer.encode(f))
+            }
+            val all = stream.toByteArray()
+            val got = ArrayList<ByteArray>()
+            val fr = meshsurvey.core.radio.StreamFramer(onFrame = { got += it }, onText = { })
+            var pos = 0
+            while (pos < all.size) { val n = minOf(all.size - pos, rnd.nextInt(1, 300)); fr.feed(all.copyOfRange(pos, pos + n)); pos += n }
+            assertEquals(frames.size, got.size, "round $round")
+            frames.indices.forEach { k -> assertTrue(frames[k].contentEquals(got[k]), "round $round frame $k") }
+        }
+    }
+
+    @Test fun oversizedHeaderIsSkippedAndTheNextFrameStillArrives() {
+        val got = ArrayList<ByteArray>()
+        val fr = meshsurvey.core.radio.StreamFramer(onFrame = { got += it }, onText = { })
+        // header declaring 0x0201 = 513 bytes (> 512): must be discarded, scanning restarts
+        fr.feed(byteArrayOf(0x94.toByte(), 0xc3.toByte(), 0x02, 0x01) + meshsurvey.core.radio.StreamFramer.encode(byteArrayOf(1, 2, 3)))
+        assertEquals(1, got.size); assertTrue(got[0].contentEquals(byteArrayOf(1, 2, 3)))
+    }
 }

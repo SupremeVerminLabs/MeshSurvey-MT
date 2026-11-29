@@ -123,4 +123,14 @@ class ConfigEditorTest {
         r.run(6)
         assertTrue(r.ed.apply(p)!!.contains("changed since"))
     }
+
+    @Test fun managedRadioIsRefusedUpFront() {
+        val r = setup()
+        // a radio whose device config says is_managed (field 9): admin commands would be silently ignored
+        val managed = meshsurvey.core.proto.Wire.patchVarints(r.engine.radio.info.deviceRaw!!, mapOf(ConfigEditor.DEVICE_IS_MANAGED to 1L))
+        r.engine.radio.onFromRadio(meshsurvey.core.sim.FromRadioEncoder.deviceConfigRaw(managed))
+        assertTrue(ConfigEditor.isManaged(r.engine.radio.info))
+        assertTrue(r.ed.plan(ConfigEdit(hopLimit = 5)).blockers.any { it.contains("managed mode") })
+        assertTrue(r.engine.presets.plan(8).blockers.any { it.contains("managed mode") })
+    }
 }

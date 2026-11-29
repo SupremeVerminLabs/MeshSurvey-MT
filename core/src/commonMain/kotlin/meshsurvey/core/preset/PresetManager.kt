@@ -112,6 +112,7 @@ class PresetManager(
         if (radio.state != RadioState.READY) blockers += "Radio is not connected"
         if (raw == null) blockers += "The radio's LoRa configuration has not been received"
         if (info.myNodeNum == null) blockers += "Local node number unknown"
+        if (ConfigEditor.isManaged(info)) blockers += ConfigEditor.MANAGED_REASON
         openFor(info.myNodeNum)?.let { blockers += "A temporary preset (${it.targetPreset}) is still open — restore it first" }
         val targetName = MeshEnums.preset(target)
         val targetParams = Presets.params(target)

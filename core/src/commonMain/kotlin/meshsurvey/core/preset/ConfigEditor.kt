@@ -90,6 +90,11 @@ class ConfigEditor(
         const val LORA_TX_POWER = 10
         // DeviceConfig.role = 1; PositionConfig.position_broadcast_secs = 1, position_broadcast_smart_enabled = 2
         const val DEVICE_ROLE = 1
+        /** DeviceConfig.is_managed = 9: the firmware ignores admin commands from apps (checked against the published config.proto). */
+        const val DEVICE_IS_MANAGED = 9
+        const val MANAGED_REASON = "This radio is in managed mode (set by a mesh administrator): it ignores settings changes from apps, " +
+            "so nothing would take effect. Use the administrator's tools, or turn managed mode off first."
+        fun isManaged(i: RadioInfo) = field(i.deviceRaw, DEVICE_IS_MANAGED) != 0L
         const val POS_BROADCAST_SECS = 1; const val POS_SMART = 2
 
         /** Roles offered (values checked against the published DeviceConfig.Role enum). Others are shown but kept as they are. */
@@ -314,6 +319,7 @@ class ConfigEditor(
             fw == null -> blockers += "Firmware version unknown; editing is only offered for firmware 2.3–2.7"
             !PresetManager.firmwareSupported(fw) -> blockers += "Firmware ${i.firmware}: editing is only verified for 2.3–2.7"
         }
+        if (isManaged(i)) blockers += MANAGED_REASON
         blocker()?.let { blockers += it }
         _write.value?.takeIf { it.status == ConfigWriteStatus.WRITING && it.nodeNum == i.myNodeNum }?.let { blockers += "A write is still being confirmed" }
     }
