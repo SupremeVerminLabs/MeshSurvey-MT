@@ -1,5 +1,6 @@
 package meshsurvey.core.analysis
 
+import meshsurvey.core.util.Geo
 import meshsurvey.core.map.Grid
 import meshsurvey.core.model.DeliveryMode
 import meshsurvey.core.model.Observation
@@ -60,7 +61,19 @@ object Results {
     }
 
     /** A logging session (listening / driving). */
-    fun survey(session: SurveySession, obs: List<Observation>, track: List<TrackPoint>, names: (Long) -> String = MeshEnums::nodeId): ResultCard {
+    /** Farthest a node was heard directly (no relay): receiver position to the node's advertised position. */
+    data class Farthest(val node: Long, val km: Double, val snr: Double?, val rxMs: Long)
+
+    /** Direct receptions only (hop_start == hop_limit); distances over [MAX_FARTHEST_KM] are treated as bad positions. */
+    fun farthest(obs: List<Observation>, positions: (Long) -> Pair<Double, Double>?): Farthest? =
+        obs.asSequence().filter { it.lat != null && it.lon != null && it.hopStart != null && it.hopStart == it.hopLimit }
+            .mapNotNull { o -> positions(o.fromNode)?.let { p -> Farthest(o.fromNode, Geo.distanceM(o.lat!!, o.lon!!, p.first, p.second) / 1000.0, o.snr, o.rxMs) } }
+            .filter { it.km <= MAX_FARTHEST_KM }.maxByOrNull { it.km }
+
+    const val MAX_FARTHEST_KM = 400.0
+
+    fun survey(session: SurveySession, obs: List<Observation>, track: List<TrackPoint>, names: (Long) -> String = MeshEnums::nodeId,
+               positions: (Long) -> Pair<Double, Double>? = { null }): ResultCard {
         val heard = obs.filter { it.snr != null || it.rssi != null }
         val withPos = heard.filter { it.lat != null && it.lon != null }
         val grid = Grid(CELL_M)
@@ -70,6 +83,7 @@ object Results {
         val best = heard.filter { it.snr != null }.groupBy { it.fromNode }.mapValues { (_, v) -> v.size }.maxByOrNull { it.value }
         val end = session.endedMs ?: heard.maxOfOrNull { it.rxMs } ?: session.startedMs
         val km = distanceKm(track)
+        val far = farthest(heard, positions)
         val verdict = when {
             heard.size < MIN_SURVEY_RX || snr == null -> Verdict.INCONCLUSIVE
             snr.median >= 0 -> Verdict.GOOD
@@ -82,11 +96,13 @@ object Results {
             "Squares (≈37 m) with signal" to "$squares" + if (heard.isNotEmpty()) " · ${pct(withPos.size, heard.size)} of receptions had a position" else "",
             snr?.let { "SNR" to "median ${f1(it.median)} dB · middle half ${f1(it.p25)} to ${f1(it.p75)} dB · best ${f1(it.max)} dB" },
             best?.let { "Most heard" to "${names(it.key)} (${it.value}×)" },
+            far?.let { "Farthest heard directly" to "${names(it.node)} at ${f1(it.km)} km" + (it.snr?.let { s -> " (SNR ${f1(s)} dB)" } ?: "") },
             session.preset?.let { "Preset" to it },
         )
         val caveats = buildList {
             if (heard.size < MIN_SURVEY_RX) add("Fewer than $MIN_SURVEY_RX receptions: listen longer for a verdict.")
             if (heard.isNotEmpty() && withPos.size * 2 < heard.size) add("Most receptions had no position; the map will be sparse.")
+            if (far != null) add("Farthest uses the node's last advertised position; a node that moved or shares a rounded position makes it approximate.")
         }
         val headline = if (snr == null) "Nothing heard yet" else
             "Heard ${nodes.size} node${if (nodes.size == 1) "" else "s"} in $squares squares · median SNR ${f1(snr.median)} dB"

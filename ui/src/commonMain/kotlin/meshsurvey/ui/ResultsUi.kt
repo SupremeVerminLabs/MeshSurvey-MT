@@ -1,5 +1,6 @@
 package meshsurvey.ui
 
+import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +57,7 @@ private fun verdictColor(v: Verdict) = when (v) {
 }
 
 /** A result: verdict badge, headline, the numbers with their denominators, caveats, and a copy button. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ResultCardView(card: ResultCard, modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
@@ -76,7 +78,19 @@ fun ResultCardView(card: ResultCard, modifier: Modifier = Modifier) {
                 }
             }
             card.caveats.forEach { Text("• $it", fontSize = 11.sp, color = Pal.muted) }
-            TextButton(onClick = { clipboard.setText(AnnotatedString(card.text())) }) { Text("Copy result") }
+            val platform = LocalPlatform.current
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            var saved by remember { mutableStateOf<String?>(null) }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(card.text())) }) { Text("Copy result") }
+                // a picture of this card to share (no map, no position: only what the card shows)
+                if (platform != null) TextButton(onClick = {
+                    val png = encodePng(renderCardPng(measurer, card))
+                    if (png == null) saved = "Could not draw the card"
+                    else platform.saveBytes("meshsurvey-result.png", "image/png", png) { p -> saved = p?.let { "Saved $it" } ?: "Not saved" }
+                }) { Text("Save as image") }
+            }
+            saved?.let { Text(it, fontSize = 11.sp, color = Pal.muted) }
         }
     }
 }
@@ -238,13 +252,65 @@ fun SessionResults(model: UiModel, sessions: List<meshsurvey.core.model.SurveySe
     LaunchedEffect(sessions) {
         cards = withContext(Dispatchers.Default) {
             val names = store.nodeNames()
+            // advertised Meshtastic node positions, for "farthest heard directly"
+            val pos = store.knownNodes().filter { it.nodeId.startsWith("!") && it.lat != null && it.lon != null }
+                .mapNotNull { k -> k.nodeId.removePrefix("!").toLongOrNull(16)?.let { it to (k.lat!! to k.lon!!) } }.toMap()
             sessions.sortedBy { it.startedMs }.takeLast(8).map { s ->
-                Results.survey(s, store.observations(meshsurvey.core.store.ObsFilter(sessionId = s.id)), store.track(sessionId = s.id)) { n ->
-                    names[n]?.longName ?: meshsurvey.core.proto.MeshEnums.nodeId(n)
-                }.let { it.copy(title = model.platform.formatTime(s.startedMs) + " · " + it.title) }
+                Results.survey(s, store.observations(meshsurvey.core.store.ObsFilter(sessionId = s.id)), store.track(sessionId = s.id),
+                    { n -> names[n]?.longName ?: meshsurvey.core.proto.MeshEnums.nodeId(n) }, { n -> pos[n] }).let { it.copy(title = model.platform.formatTime(s.startedMs) + " · " + it.title) }
             }
         }
     }
     val c = cards
     if (c == null) Text("Summarising…", color = Pal.muted) else c.forEach { ResultCardView(it) }
+}
+
+/** The platform, for widgets deep in the tree (result cards' "Save as image"). Null in contexts without one. */
+val LocalPlatform = androidx.compose.runtime.staticCompositionLocalOf<PlatformServices?> { null }
+
+/** 1080-wide picture of a result card, for sharing. Only the card's own text: no map, no position. */
+fun renderCardPng(m: androidx.compose.ui.text.TextMeasurer, card: ResultCard): androidx.compose.ui.graphics.ImageBitmap {
+    val w = 1080f; val pad = 56f
+    val fg = androidx.compose.ui.graphics.Color(0xFFECE6DA); val muted = androidx.compose.ui.graphics.Color(0xFF9A948A)
+    val tan = androidx.compose.ui.graphics.Color(0xFFD4B483)
+    fun style(size: Int, c: androidx.compose.ui.graphics.Color, bold: Boolean = false) =
+        androidx.compose.ui.text.TextStyle(color = c, fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+    val c = androidx.compose.ui.unit.Constraints(maxWidth = (w - 2 * pad).toInt())
+    val keyW = 330
+    val blocks = buildList {
+        add(m.measure(card.title.uppercase() + "  ·  " + card.verdict.label, style(26, tan, true), constraints = c))
+        add(m.measure(card.headline, style(40, fg, true), constraints = c))
+        card.facts.forEach { (k, v) ->
+            add(m.measure(k, style(26, muted), constraints = androidx.compose.ui.unit.Constraints(maxWidth = keyW - 20)))
+            add(m.measure(v, style(26, fg), constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w - 2 * pad - keyW).toInt())))
+        }
+        card.caveats.forEach { add(m.measure("• $it", style(22, muted), constraints = c)) }
+        add(m.measure("MeshSurvey", style(22, tan, true), constraints = c))
+    }
+    // layout: title, headline, then key/value rows side by side, caveats, footer
+    var h = pad
+    h += blocks[0].size.height + 18; h += blocks[1].size.height + 28
+    var i = 2
+    repeat(card.facts.size) { h += maxOf(blocks[i].size.height, blocks[i + 1].size.height) + 14; i += 2 }
+    h += 14; repeat(card.caveats.size) { h += blocks[i].size.height + 8; i++ }
+    h += 24 + blocks[i].size.height + pad
+    val img = androidx.compose.ui.graphics.ImageBitmap(w.toInt(), h.toInt())
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr,
+        androidx.compose.ui.graphics.Canvas(img), androidx.compose.ui.geometry.Size(w, h.toFloat())) {
+        drawRect(androidx.compose.ui.graphics.Color(0xFF15181C))
+        drawRect(tan, size = androidx.compose.ui.geometry.Size(w, 8f))
+        var y = pad
+        fun put(t: androidx.compose.ui.text.TextLayoutResult, x: Float) = drawText(t, topLeft = androidx.compose.ui.geometry.Offset(x, y))
+        put(blocks[0], pad); y += blocks[0].size.height + 18
+        put(blocks[1], pad); y += blocks[1].size.height + 28
+        var j = 2
+        repeat(card.facts.size) {
+            put(blocks[j], pad); put(blocks[j + 1], pad + keyW)
+            y += maxOf(blocks[j].size.height, blocks[j + 1].size.height) + 14; j += 2
+        }
+        y += 14
+        repeat(card.caveats.size) { put(blocks[j], pad); y += blocks[j].size.height + 8; j++ }
+        y += 24; put(blocks[j], pad)
+    }
+    return img
 }

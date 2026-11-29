@@ -100,4 +100,17 @@ class ResultsReviewTest {
         assertEquals(Verdict.GOOD, card.verdict, card.text())
         assertTrue(card.caveats.any { it.contains("not logging") })
     }
+
+    @Test fun farthestHeardUsesDirectReceptionsAndAdvertisedPositions() {
+        val base = PredictionTest.obs(45.0, -75.0, -100, 2.0)
+        val direct = base.copy(fromNode = 7, hopStart = 3, hopLimit = 3)
+        val relayed = base.copy(fromNode = 8, hopStart = 3, hopLimit = 1)
+        val pos = mapOf(7L to (45.0 to -74.0), 8L to (46.0 to -70.0), 9L to (10.0 to 10.0))
+        val f = meshsurvey.core.analysis.Results.farthest(listOf(direct, relayed), { pos[it] })!!
+        assertEquals(7L, f.node)                                   // the relayed one is farther but not direct
+        assertTrue(f.km in 78.0..80.0, "${f.km}")                    // 1 degree of longitude at 45 N is about 78.7 km
+        val bogus = base.copy(fromNode = 9, hopStart = 3, hopLimit = 3)
+        assertEquals(null, meshsurvey.core.analysis.Results.farthest(listOf(bogus), { pos[it] }))   // > 400 km: bad position
+        assertEquals(null, meshsurvey.core.analysis.Results.farthest(listOf(direct.copy(hopStart = null, hopLimit = null)), { pos[it] }))
+    }
 }

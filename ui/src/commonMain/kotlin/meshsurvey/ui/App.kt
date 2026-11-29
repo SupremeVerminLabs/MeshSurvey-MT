@@ -237,11 +237,12 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
-           CompositionLocalProvider(LocalCompact provides (maxWidth < 600.dp)) {
+           CompositionLocalProvider(LocalCompact provides (maxWidth < 600.dp), LocalPlatform provides platform) {
             Column(Modifier.fillMaxSize()) {
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 if (tab != Tab.MAP) TopBar(model, onSettings = { showSettings = true })
                 PresetBanner(model)
+                SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
                         Tab.SETUP -> SetupScreen(model, onSettings = { showSettings = true }) { t, role ->
@@ -526,3 +527,26 @@ private fun PinDialog(req: PinRequest, close: () -> Unit) {
         confirmButton = { androidx.compose.material3.Button(enabled = pin.length >= 4, onClick = { answer(pin) }) { Text("Pair") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { answer(null) }) { Text("Cancel") } })
 }
+
+/**
+ * A connected radio that has heard nothing for [SILENCE_MS] usually means a loose antenna, a wrong preset or channel, or a
+ * stalled link; a quiet mesh is also possible. Shown, never acted on.
+ */
+@Composable
+private fun SilenceNotice(model: UiModel) {
+    val e = model.engine
+    val st by e.radioStatus.collectAsState()
+    val recent by e.recent.collectAsState()
+    var now by remember { mutableStateOf(e.clock.wallMs()) }
+    val readySince = remember(e, st.state) { if (st.state == RadioState.READY) e.clock.wallMs() else null }
+    LaunchedEffect(e) { while (true) { delay(30_000); now = e.clock.wallMs() } }
+    val since = readySince ?: return
+    val last = maxOf(since, recent.firstOrNull()?.rxMs ?: 0L)
+    val quiet = now - last
+    if (quiet < SILENCE_MS) return
+    Text("Nothing heard for ${quiet / 60_000} min on ${e.radioLabel()}. Check the antenna, that the radio is on the mesh's preset and channel, " +
+        "and the connection. A quiet mesh is also possible.", fontSize = 12.sp, color = Pal.warn,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp))
+}
+
+const val SILENCE_MS = 10 * 60_000L
