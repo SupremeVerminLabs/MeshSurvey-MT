@@ -65,7 +65,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 msg?.let { Text(it, color = Pal.warn, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
                 Fold("Appearance", model.theme.label, open, { open = it }) {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ThemeMode.entries.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }) }
                 }
                 }
@@ -88,7 +88,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                             model.startGps(g, manual)
                         }) { Text(if (model.gpsOption?.id == g.id) "Active" else "Use") }
                     }
-                    if (g.needsManual) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (g.needsManual) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedTextField(manualLat, { manualLat = it }, label = { Text("Lat") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(120.dp))
                         OutlinedTextField(manualLon, { manualLon = it }, label = { Text("Lon") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(120.dp))
                         OutlinedTextField(manualAcc, { manualAcc = it }, label = { Text("± m (optional)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp))
@@ -142,7 +142,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     Switch(model.tiles.offlineOnly, { model.tiles.offlineOnly = it; model.tiles.clearMemory() })
                     Text("  Offline only (use cached / local tiles, no network)", fontSize = 12.sp)
                 }
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = {
                         platform.pickMbtiles { path ->
                             if (path == null) return@pickMbtiles
