@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -93,6 +94,13 @@ class MainActivity : ComponentActivity() {
             }
             override fun open(done: (String?) -> Unit) { pendingOpen = done; openLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
             override fun copyIn(dest: java.io.File, done: (String?) -> Unit) { pendingCopy = dest to done; copyLauncher.launch(arrayOf("*/*")) }
+        }
+        // Android 15 draws apps edge to edge; the UI pads itself by the system bars and keyboard (WindowInsets.safeDrawing)
+        enableEdgeToEdge()
+        app.platform.barsUi = { dark ->
+            androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run {
+                isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
+            }
         }
         setContent { MeshSurveyApp(app.station, app.platform, runTickLoop = false) }
     }

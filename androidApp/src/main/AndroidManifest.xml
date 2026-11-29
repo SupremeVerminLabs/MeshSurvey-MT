@@ -22,7 +22,10 @@
         android:icon="@mipmap/ic_launcher"
         android:label="MeshSurvey Lite"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <!-- configChanges: rotation, keyboard, theme and size changes redraw in place instead of recreating the activity,
+             which used to reset the open tab, dialogs and GPS source (audit GUI-17 / FN-14). Compose handles these changes. -->
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

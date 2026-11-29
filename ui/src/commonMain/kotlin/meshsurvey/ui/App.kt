@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -162,6 +164,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
  */
 @Composable
 fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boolean, initialTab: Tab? = null,
+                  /** Community auto-upload loop (needs the user's standing permission too). Off only for screen renders. */
+                  allowAutoUpload: Boolean = true,
                   initialSettings: Boolean = false, onModel: (UiModel) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val model = remember { UiModel(station, platform, scope).also(onModel) }
@@ -208,8 +212,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 c.status(id) == null && model.promptSession == null) model.promptSession = id
         }
     }
-    // Auto-upload (only when the user gave the standing permission in Settings), off the UI thread.
-    if (runTickLoop) LaunchedEffect(Unit) {
+    // Auto-upload (only when the user gave the standing permission in Settings), off the UI thread. Independent of who
+    // ticks the engine: on Android a service ticks it, and this loop used to never start there (audit GUI-04).
+    if (allowAutoUpload) LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
             // only with the user's standing permission; one session per minute at most, failed ones wait for their retry time
@@ -221,12 +226,16 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     // No position source chosen (typical for a Windows base station) and the radio knows where it is:
     // use the radio's own position automatically. Android keeps the phone GPS, which suits driving.
 
-    MeshSurveyTheme(model.theme, isSystemInDarkTheme()) {
+    val systemDark = isSystemInDarkTheme()
+    val appDark = when (model.theme) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
+    LaunchedEffect(appDark) { platform.setDarkSystemBars(appDark) }
+    MeshSurveyTheme(model.theme, systemDark) {
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         Surface(Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures(onTap = { focus.clearFocus() }) }) {
-          BoxWithConstraints(Modifier.fillMaxSize()) {
+          // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
+          BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
            CompositionLocalProvider(LocalCompact provides (maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {

@@ -51,6 +51,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     private var locListener: LocationListener? = null
     /** Set by MainActivity: launches a document picker. */
     var fileUi: FileUi? = null
+    /** Set by the activity: status/navigation bar icons dark or light to match the app's theme (not the phone's). */
+    var barsUi: ((darkApp: Boolean) -> Unit)? = null
+    override fun setDarkSystemBars(dark: Boolean) { barsUi?.invoke(dark) }
 
     interface FileUi {
         fun save(name: String, mime: String, text: String, done: (String?) -> Unit) = saveBytes(name, mime, text.encodeToByteArray(), done)

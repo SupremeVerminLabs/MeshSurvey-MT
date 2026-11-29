@@ -50,6 +50,8 @@ interface PlatformServices {
      * gets the radio's name and an answer callback (null = cancel) and returns a function that closes the prompt.
      */
     fun setPinPrompt(prompt: ((radio: String, answer: (String?) -> Unit) -> (() -> Unit))?) {}
+    /** Android: light icons on the status and navigation bars for a dark app theme, dark icons for a light one. */
+    fun setDarkSystemBars(dark: Boolean) {}
     /** Lets the user pick a local .mbtiles file; returns a readable local path (Android copies it into app storage). */
     fun pickMbtiles(done: (String?) -> Unit)
     /** Opens an MBTiles file read-only (null if it can't be opened). */

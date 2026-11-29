@@ -111,7 +111,7 @@ object Screens {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density)) {
                     val st = if (s.tab == Tab.DUAL) dual.first else station
-                    MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, initialSettings = s.settings) { m ->
+                    MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings) { m ->
                         if (s.tab == Tab.DUAL) { m.dualRun = dual.second(st); m.dualChecklistOpen = false } else m.engine = sim
                         m.settingsFold = s.fold
                         m.theme = s.theme
