@@ -156,7 +156,17 @@ data class AbState(
 object RoutingOutcome {
     /** Errors the sending radio raises itself before/instead of transmitting. */
     val LOCAL_REFUSALS = setOf(4 /*NO_INTERFACE*/, 6 /*NO_CHANNEL*/, 7 /*TOO_LARGE*/, 9 /*DUTY_CYCLE_LIMIT*/,
-        32 /*BAD_REQUEST*/, 34 /*PKI_FAILED*/, 38 /*RATE_LIMIT_EXCEEDED*/)
+        32 /*BAD_REQUEST*/, 34 /*PKI_FAILED*/, 38 /*RATE_LIMIT_EXCEEDED*/, 39 /*PKI_SEND_FAIL_PUBLIC_KEY*/)
+
+    /** Routing.Error 39: firmware 2.7 refuses a direct message to a node whose public key it has not learned yet. */
+    const val NO_PUBLIC_KEY = 39
+
+    /** Plain-language reason for a refusal the user can act on, or null. Seen on hardware: bench B5, 2026-11-29. */
+    fun refusalNote(errorReason: Int): String? = when (errorReason) {
+        NO_PUBLIC_KEY -> "Not sent: your radio does not know the target's public key yet (it has never heard the target's node info). " +
+            "Put both radios on the same preset and channel and wait until the target appears in the node list, then try again."
+        else -> null
+    }
 
     fun classify(reportFrom: Long, destination: Long, errorReason: Int): TxStatus = when {
         reportFrom == destination && errorReason == 0 -> TxStatus.DELIVERED
@@ -507,6 +517,7 @@ class AbTestController(
         // Final states end tracking; NO_ACK and RELAY_OBSERVED keep waiting for a late destination ACK until the timeout.
         if (new == TxStatus.DELIVERED || new == TxStatus.REJECTED || new == TxStatus.NOT_TRANSMITTED) pending.remove(reqId)
         bump(new, prev)
+        if (new == TxStatus.NOT_TRANSMITTED) RoutingOutcome.refusalNote(r.errorReason)?.let { publish(state.copy(message = it)) }
     }
 
     /** A "restart <PIN>" direct message to a beacon whose session has ended. */
@@ -555,6 +566,8 @@ class AbTestController(
         if (!RoutingOutcome.canReplace(prev, TxStatus.NOT_TRANSMITTED)) return
         store.updateTestTx(row, TxStatus.NOT_TRANSMITTED, clock.wallMs(), "QUEUE_REJECTED_$res")
         bump(TxStatus.NOT_TRANSMITTED, prev)
+        // res is the firmware's ErrorCode; 32–35 are its own ERRNO_ values, but 39 only comes from Routing.Error
+        RoutingOutcome.refusalNote(res)?.let { publish(state.copy(message = it)) }
     }
 
     private fun bump(new: TxStatus, prev: TxStatus) {

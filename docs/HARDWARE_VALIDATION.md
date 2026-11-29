@@ -124,6 +124,17 @@ USB GPS receiver with NMEA output.
 |---|---|---|---|---|---|---|---|
 | HV-10 (partial) | 2026-11-27 | not recorded | LilyGO T-Echo | USB / Windows | pass (connect + packets logged) | user report | RSSI/SNR not yet compared with the official app |
 | HV-64 (partial) | 2026-11-27 | not recorded | LilyGO T-Echo (built-in GPS) | USB / Windows | pass (radio GPS used as position) | user report | build before the full-precision NodeInfo polling; re-test with current build |
+| Bench B1/B2, COM3 | 2026-11-29 | 2.7.26.54e0d8d | LilyGO T-Beam S3 Core, LONG_FAST, US | USB / Windows | pass | local bench report (not committed) | role CLIENT; listen-only |
+| Bench B1/B2, COM5 | 2026-11-29 | 2.7.26.54e0d8d | LilyGO T-Echo, MEDIUM_FAST, US | USB / Windows | pass | local bench report | role CLIENT; preset differs from COM3 |
+| Bench B3 / U-83, COM3 | 2026-11-29 | 2.7.26.54e0d8d | LilyGO T-Beam S3 Core | USB / Windows | heartbeat NOT answered within 10 s; own-info fallback answered (runner prints PASS because the fallback works) | local bench report | Bluetooth not tested |
+| Bench B3 / U-83, COM5 | 2026-11-29 | 2.7.26.54e0d8d | LilyGO T-Echo | USB / Windows | pass: heartbeat answered in about 1 s | local bench report | same firmware build as COM3 but different behaviour, so it depends on hardware or config, not only firmware version |
+| Bench B4 (two radios, 2 min) | 2026-11-29 | 2.7.26.54e0d8d | T-Beam S3 Core + T-Echo | USB x2 / Windows | pass: 0 stalls, 0 drops on both | local bench report | |
+| Bench B8 / Dual tab (5 min listening) | 2026-11-29 | 2.7.26.54e0d8d | T-Beam S3 Core + T-Echo | USB x2 / Windows | info only: nothing heard by either radio | local bench report | different presets, so no shared traffic expected; not scored. Re-run on one preset (HV-77) |
+| Bench B5, B6, B7 (listen-only runs) | 2026-11-29 | - | - | - | not run | - | B5 needs --allow-tx; B6/B7 need --allow-config |
+| Bench B5 (--allow-tx), COM3 → COM5 | 2026-11-29 | 2.7.26.54e0d8d | T-Beam S3 Core → T-Echo | USB x2 / Windows | fail: NOT_TRANSMITTED, queueStatus res 39 = PKI_SEND_FAIL_PUBLIC_KEY; nothing went on air | bench DB (local) | expected with the radios on different presets: COM3 had never heard COM5's node info, so firmware 2.7 refuses the DM. App now names the error and explains it. Re-test on one preset |
+| HV-78 / bench B6 (--allow-config), COM3 | 2026-11-29 | 2.7.26.54e0d8d | T-Beam S3 Core | USB / Windows | fail: hop limit 3 → 4 CONFIRMED; Restore last save UNCONFIRMED (no config reported within 180 s); radio never came back to READY in the remaining ~5.5 min | bench DB (local) | the bench used a single-use connection (no reconnect) and logged no radio states; most likely the connection was lost while the radio restarted after the restore commit. Hop limit on COM3 afterwards: not verified (original value 3). Bench now reconnects, logs radio states and skips B7 after an unconfirmed restore |
+| Bench B7 / B8 (same run) | 2026-11-29 | - | - | - | not recorded | - | run stopped by hand after B6; B7 had printed no result |
+| HV-79 (Bluetooth PIN pairing) | 2026-11-29 | - | - | - | not tested | - | |
 
 **Gate:** HV-01…08, HV-10…16, HV-19, HV-19c, HV-20, HV-30…37 (incl. 36b, 36c), HV-39…44 (incl. 40b, 40c) must pass on at least one ESP32 and one
 nRF52 radio, on Windows and on Android, before Advanced or community features begin.
