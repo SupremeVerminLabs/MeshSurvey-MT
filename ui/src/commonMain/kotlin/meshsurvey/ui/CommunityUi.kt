@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package meshsurvey.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -134,7 +135,7 @@ fun ZoneEditor(model: UiModel, onChange: (meshsurvey.core.community.ShareSetting
         OutlinedTextField(label, { label = it.take(20) }, label = { Text("Name") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.weight(1f))
         listOf(250.0, 500.0, 1000.0).forEach { r -> FilterChip(radius == r, { radius = r }, { Text("${r.toInt()} m", fontSize = 11.sp) }) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(enabled = fix != null, onClick = { fix?.let { set(s.copy(zones = s.zones + PrivacyZone(it.lat, it.lon, radius, label.ifBlank { "Zone" }), zonesConfirmed = true)) } }) {
             Text(if (fix != null) "Add zone here" else "Add zone (no position yet)")
         }
@@ -196,7 +197,7 @@ fun CommunitySettings(model: UiModel) {
         "Google can see the network address an upload comes from; the public map shows only combined squares.",
         fontSize = 11.sp, color = Pal.muted)
     Text("Destination", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterChip(s.destination == Destination.DEFAULT, { set(s.copy(destination = Destination.DEFAULT)) }, { Text("MeshSurvey community") })
         FilterChip(s.destination == Destination.CUSTOM, { set(s.copy(destination = Destination.CUSTOM)) }, { Text("Custom") })
         FilterChip(s.destination == Destination.OFF, { set(s.copy(destination = Destination.OFF)) }, { Text("Off") })

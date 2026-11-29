@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package meshsurvey.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,7 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
         }
         if (wanted) Text("Connecting another radio below adds it alongside this one; each radio logs separately " +
             "(it can be on a different preset). Tap a radio's chip in the top bar to view it.", fontSize = 11.sp, color = Pal.muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { scan() }, enabled = !scanning) { Text(if (scanning) "Searching…" else "Search again") }
             if (options.any { it.needsHost }) OutlinedTextField(host, { host = it }, label = { Text("Network node host (TCP)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(),
                 modifier = Modifier.width(220.dp))
