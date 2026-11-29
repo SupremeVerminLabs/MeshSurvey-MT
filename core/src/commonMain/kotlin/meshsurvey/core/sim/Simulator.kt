@@ -53,6 +53,9 @@ object FromRadioEncoder {
 
     /** FromRadio { config { lora = <raw LoRaConfig bytes> } } */
     fun loraConfigRaw(raw: ByteArray) = ProtoWriter().message(5, ProtoWriter().messageAlways(6, raw)).toByteArray()
+    /** FromRadio { config { device = <raw> } } and { config { position = <raw> } } */
+    fun deviceConfigRaw(raw: ByteArray) = ProtoWriter().message(5, ProtoWriter().messageAlways(1, raw)).toByteArray()
+    fun positionConfigRaw(raw: ByteArray) = ProtoWriter().message(5, ProtoWriter().messageAlways(2, raw)).toByteArray()
 
     /** FromRadio { channel { index, settings { name }, role } } */
     fun channel(index: Int, name: String, role: Int) = ProtoWriter().message(10,
@@ -166,6 +169,14 @@ class SimulatedLink(
         private set
     val currentPreset: Int get() = Wire.parse(loraRaw).f(2)?.int ?: 0
     var adminMessagesReceived = 0; private set
+    /** DeviceConfig (role CLIENT, node info every 3 h, an unmodelled field 12) and PositionConfig (smart broadcast on). */
+    var deviceRaw: ByteArray = ProtoWriter().varint(7, 10_800).varint(12, 1).toByteArray()
+        private set
+    var positionRaw: ByteArray = ProtoWriter().bool(2, true).varint(13, 1).toByteArray()
+        private set
+    /** begin_edit_settings received: set_config is held until commit_edit_settings (one save, one reboot), as in firmware. */
+    private var editOpen = false
+    private val held = HashMap<Int, ByteArray>()
 
     override fun start(listener: RadioLink.Listener) {
         this.listener = listener
@@ -188,6 +199,8 @@ class SimulatedLink(
             val now = clock.monotonicMs()
             queue(0, FromRadioEncoder.myInfo(world.myNodeNum))
             queue(0, FromRadioEncoder.metadata("2.7.15-sim", 43))
+            queue(0, FromRadioEncoder.deviceConfigRaw(deviceRaw))
+            queue(0, FromRadioEncoder.positionConfigRaw(positionRaw))
             queue(0, FromRadioEncoder.loraConfigRaw(loraRaw))
             queue(0, FromRadioEncoder.channel(0, "", 1))
             queue(0, FromRadioEncoder.nodeInfo(world.myNodeNum, "Sim Survey A", "SA", 0, null, null))
@@ -200,16 +213,34 @@ class SimulatedLink(
         return true
     }
 
+    private fun applySection(section: Int, raw: ByteArray) {
+        when (section) { 1 -> deviceRaw = raw; 2 -> positionRaw = raw; 6 -> loraRaw = raw }
+    }
+
     private fun handleOutgoing(p: List<meshsurvey.core.proto.PField>) {
         val to = p.f(2)?.u32 ?: return
         val id = p.f(6)?.u32 ?: return
         val data = p.f(4)?.bytes?.let { Wire.parse(it) }
         if (to == world.myNodeNum && data?.f(1)?.int == Port.ADMIN) {
-            // AdminMessage.set_config(34).lora(6): apply and simulate the firmware reboot
+            // AdminMessage: begin_edit (64) / set_config (34: device 1, position 2, lora 6) / commit_edit (65).
+            // Outside an edit each set_config is saved and the radio reboots; inside, changes wait for commit.
             val admin = Wire.parse(data.f(2)?.bytes ?: return)
-            val lora = admin.f(34)?.bytes?.let { Wire.parse(it).f(6)?.bytes } ?: return
+            if (admin.f(64) != null) { editOpen = true; held.clear(); return }
+            if (admin.f(65) != null) {
+                if (!editOpen) return
+                editOpen = false
+                if (held.isEmpty()) return
+                held.forEach { (sec, raw) -> applySection(sec, raw) }; held.clear()
+                adminMessagesReceived++
+                queue(1_500, FromRadioEncoder.rebooted())
+                return
+            }
+            val cfg = admin.f(34)?.bytes?.let { Wire.parse(it) } ?: return
+            val section = listOf(1, 2, 6).firstOrNull { cfg.f(it) != null } ?: return
+            val raw = cfg.f(section)!!.bytes ?: ByteArray(0)
+            if (editOpen) { held[section] = raw; return }
             adminMessagesReceived++
-            loraRaw = lora
+            applySection(section, raw)
             queue(1_500, FromRadioEncoder.rebooted())
             return
         }

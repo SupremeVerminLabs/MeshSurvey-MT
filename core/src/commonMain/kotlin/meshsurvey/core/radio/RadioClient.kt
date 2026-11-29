@@ -31,6 +31,9 @@ data class RadioInfo(
     val regionCode: Int? = null,
     /** Exact LoRaConfig bytes from the radio (for safe, byte-exact restore of temporary preset changes). */
     val loraRaw: ByteArray? = null,
+    /** Exact Config.DeviceConfig / Config.PositionConfig bytes (settings editor; null until the radio sent them). */
+    val deviceRaw: ByteArray? = null,
+    val positionRaw: ByteArray? = null,
     /** Primary channel name ("" = default, i.e. the preset's display name is used for the slot hash). */
     val primaryChannelName: String? = null,
     val frequencyOffsetMhz: Double? = null,
@@ -296,6 +299,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 }
             }
             is FromRadioMsg.LoraConfig -> updateInfo(applyLora(msg.cfg))
+            is FromRadioMsg.DeviceConfig -> updateInfo(info.copy(deviceRaw = msg.raw))
+            is FromRadioMsg.PositionConfig -> updateInfo(info.copy(positionRaw = msg.raw))
             is FromRadioMsg.Metadata -> updateInfo(applyMeta(msg.meta))
             is FromRadioMsg.Channel -> if (msg.role == 1) updateInfo(info.copy(primaryChannelName = msg.name))
             is FromRadioMsg.ConfigComplete -> if (msg.nonce == nonce) setState(RadioState.READY, "config received ($configItems items)")

@@ -123,6 +123,9 @@ sealed class FromRadioMsg {
     class Node(val node: NodeRecord, val raw: ByteArray? = null) : FromRadioMsg()
     class Packet(val packet: MeshPacketRx) : FromRadioMsg()
     class LoraConfig(val cfg: LoraConfigInfo) : FromRadioMsg()
+    /** Config.device (1) / Config.position (2), kept as exact bytes for the settings editor's byte-exact restore. */
+    class DeviceConfig(val raw: ByteArray) : FromRadioMsg()
+    class PositionConfig(val raw: ByteArray) : FromRadioMsg()
     /** Channel name and role only. The PSK is deliberately not decoded or kept. */
     class Channel(val index: Int, val name: String, val role: Int) : FromRadioMsg()
     class Metadata(val meta: DeviceMetadataInfo) : FromRadioMsg()
@@ -142,6 +145,8 @@ object MeshProto {
         f.f(5)?.bytes?.let { cfg ->
             val c = Wire.parse(cfg)
             c.f(6)?.bytes?.let { return FromRadioMsg.LoraConfig(decodeLora(it)) }
+            c.f(1)?.bytes?.let { return FromRadioMsg.DeviceConfig(it) }
+            c.f(2)?.bytes?.let { return FromRadioMsg.PositionConfig(it) }
             return FromRadioMsg.Other
         }
         f.f(6)?.bytes?.let { return FromRadioMsg.Log(Wire.parse(it).f(1)?.str ?: "") }
@@ -288,8 +293,21 @@ object MeshProto {
      * Firmware (AdminModule) skips the session-passkey check for messages from the local client
      * (from == 0) and reboots the node when preset/bandwidth fields change.
      */
-    fun adminSetLora(loraRaw: ByteArray): ByteArray =
-        ProtoWriter().messageAlways(34, ProtoWriter().messageAlways(6, loraRaw).toByteArray()).toByteArray()
+    fun adminSetLora(loraRaw: ByteArray): ByteArray = adminSetConfig(CONFIG_LORA, loraRaw)
+
+    /** Config oneof field numbers (config.proto): device = 1, position = 2, lora = 6. */
+    const val CONFIG_DEVICE = 1
+    const val CONFIG_POSITION = 2
+    const val CONFIG_LORA = 6
+
+    /** AdminMessage { set_config (34) : Config { <section> : <raw> } } */
+    fun adminSetConfig(section: Int, raw: ByteArray): ByteArray =
+        ProtoWriter().messageAlways(34, ProtoWriter().messageAlways(section, raw).toByteArray()).toByteArray()
+
+    /** AdminMessage { begin_edit_settings (64) = true }: the radio holds config changes until commit (one save, one reboot). */
+    fun adminBeginEdit(): ByteArray = ProtoWriter().bool(64, true).toByteArray()
+    /** AdminMessage { commit_edit_settings (65) = true } */
+    fun adminCommitEdit(): ByteArray = ProtoWriter().bool(65, true).toByteArray()
 
     /** ToRadio { packet = MeshPacket { to = local node, decoded { portnum = ADMIN_APP, payload } } } */
     fun sendAdminLocal(myNode: Long, adminPayload: ByteArray, id: Long): ByteArray {

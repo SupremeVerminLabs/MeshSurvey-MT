@@ -78,5 +78,6 @@ Round A, Opus 5.5 at high effort, one item per request:
 3. Sender position in ping payload (v3, +8 bytes, coarsened, none inside privacy zones).
 4. Statistics rework (MI-01, 03, 07-09), then signing-key migration and community sheet hardening (PS-01..05, 07-10, 13).
 5. LAN transfer to the PC (mDNS discovery, pairing code, receive switch off by default), later live remote view.
+Done 2026-11-28 (user request): radio settings editor with per-radio saved copy and Restore last save; Bluetooth PIN asked for during pairing (HV-78, HV-79 pending).
 Round B, Sonnet 5 at medium effort: shareable result card, farthest heard, silence alert, hop breakdown, noise-floor plot, time-of-day heatmap, antenna notes on the card.
 Optional before a tagged release: one independent review on Fable 5.2 (needs usage credits).

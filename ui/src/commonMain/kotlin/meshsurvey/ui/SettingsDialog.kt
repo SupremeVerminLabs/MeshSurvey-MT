@@ -57,7 +57,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
     var summaries by remember { mutableStateOf(engine.logger.config.storeSummaries) }
     var importMsg by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf(model.settingsFold) }
 
 
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
@@ -72,6 +72,10 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
                 ConnectionSection(model)
+                }
+                Fold("Radio settings", (if (engine.configEditor.savedFor(radio.info.myNodeNum) != null) "saved copy kept" else "no saved copy") +
+                    " · edit preset, region, power, role", open, { open = it }) {
+                RadioSettingsSection(model)
                 }
                 Fold("Position source", (model.gpsOption?.label ?: "off") + " · " + gpsLabel(engine.fix.collectAsState().value, engine, model), open, { open = it }) {
                 Text(model.gpsStatus, fontSize = 13.sp)

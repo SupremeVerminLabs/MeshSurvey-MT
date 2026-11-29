@@ -122,6 +122,15 @@ class SurveyEngine(
     }
     val logger = ReceptionLogger(store, clock, loggerConfig)
     val presets = PresetManager(store, radio, clock, configBackups)
+    /** Local radio settings editor with one saved copy per radio (see ConfigEditor). Writes are user-confirmed plans only. */
+    val configEditor = meshsurvey.core.preset.ConfigEditor(radio, clock, store::getMeta, store::setMeta) {
+        when {
+            shared.rxOnly.value -> "RX-only mode is on: turn it off to change the radio's settings"
+            presets.openFor(radio.info.myNodeNum) != null -> "A temporary test preset is still open: restore it first"
+            ab.state.autoRunning -> "An automated test is running: stop it first (the radio restarts to apply settings)"
+            else -> null
+        }
+    }
     private val _metrics = MutableStateFlow<RadioMetrics?>(null)
     /** Airtime/channel use REPORTED by the connected radio about itself (not estimated by the app). */
     val radioMetrics: StateFlow<RadioMetrics?> = _metrics
@@ -371,6 +380,7 @@ class SurveyEngine(
         reference.tick()
         remoteAdmin.tick()
         presets.tick()
+        configEditor.tick()
         tickLinkWatch()
         val ws = windowStart
         val now = clock.wallMs()
@@ -445,6 +455,7 @@ class SurveyEngine(
             val left = presets.openFor(radio.info.myNodeNum)?.takeIf { freshConnect && it.autoRestore && it.status == PresetChangeStatus.ACTIVE }
             freshConnect = false
             presets.onConfig(radio.info)
+            configEditor.onConfig(radio.info)
             if (left != null && presets.openFor(radio.info.myNodeNum)?.let { autoRestoreOk(it) } == true) {
                 val err = presets.restore()
                 event(if (err == null) "The radio was still on test preset ${left.targetPreset}: restoring ${left.originalPreset ?: "its original preset"}"

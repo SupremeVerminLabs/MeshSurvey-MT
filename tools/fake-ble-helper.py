@@ -5,7 +5,8 @@ Speaks the same line protocol (see desktopApp/native/windows-ble/meshsurvey-ble.
 minimal Meshtastic node: answers want_config with my_info + config_complete. It is NOT a Bluetooth
 implementation and proves nothing about real radios.
 
-Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash
+Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash | random-pin
+  random-pin: the radio shows PIN 482913 for this pairing attempt; "pair <addr> -" asks for it ("pin-request")
 """
 import sys
 
@@ -66,6 +67,8 @@ out("ready meshsurvey-ble fake")
 if mode == "crash":
     sys.exit(3)
 connected = False
+waiting_pin = False
+RANDOM_PIN = "482913"
 for line in sys.stdin:
     parts = line.strip().split(" ")
     cmd = parts[0]
@@ -76,10 +79,22 @@ for line in sys.stdin:
         out("dev AA:BB:CC:DD:EE:02 - 1 RAK4631 base")
         out("scan-done")
     elif cmd == "pair":
-        if mode == "bad-pin" or len(parts) < 3 or parts[2] != "123456":
+        expected = RANDOM_PIN if mode == "random-pin" else "123456"
+        given = parts[2] if len(parts) >= 3 else "-"
+        if given == "-":
+            waiting_pin = True          # the radio wants a PIN: ask the app, same pairing attempt
+            out("pin-request")
+        elif mode == "bad-pin" or given != expected:
             out("error pair status 19 (wrong PIN, or the radio rejected pairing)")
         else:
             out("paired")
+    elif cmd in ("pin", "pin-cancel") and waiting_pin:
+        waiting_pin = False
+        expected = RANDOM_PIN if mode == "random-pin" else "123456"
+        if cmd == "pin" and len(parts) >= 2 and parts[1] == expected and mode != "bad-pin":
+            out("paired")
+        else:
+            out("error pair status 19 (wrong PIN, or the radio rejected pairing)")
     elif cmd == "connect":
         connected = True
         out("connected 247")

@@ -56,6 +56,10 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         list
     }
 
+    /** Set by the UI: shows "enter the PIN on the radio's screen"; returns a function that closes the prompt. */
+    private var pinPrompt: ((String, (String?) -> Unit) -> (() -> Unit))? = null
+    override fun setPinPrompt(prompt: ((radio: String, answer: (String?) -> Unit) -> (() -> Unit))?) { pinPrompt = prompt }
+
     override fun openLink(option: ConnectionOption, host: String?): RadioLink = when (option.kind) {
         LinkKind.SERIAL -> SerialLink(option.id.removePrefix("serial:"))
         LinkKind.TCP -> {
@@ -65,10 +69,14 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         }
         LinkKind.BLE -> {
             val cmd = WindowsBle.command() ?: throw IllegalArgumentException(WindowsBle.unavailableReason())
-            // MeshCore companion radios only accept bonded (PIN-paired) connections; without a PIN, Windows waits for a pairing
-            // that never comes. Their default PIN is 123456 (radios with a screen show theirs); an already paired radio skips this.
-            val pin = host?.trim()?.ifEmpty { null } ?: if (option.label.contains(", MeshCore")) "123456" else null
-            HelperBleLink(cmd, option.id.removePrefix("ble:"), option.label.substringBefore(" ("), pin, post)
+            // Pairs first (radios need an encrypted, paired link). A PIN typed in advance is used as is; otherwise the user is
+            // asked for it only if the radio wants one, during the same pairing attempt (random-PIN radios show a new one each time).
+            // An already paired radio skips all of this.
+            val pin = host?.trim()?.ifEmpty { null }
+            val name = option.label.substringBefore(" (")
+            val prompt = pinPrompt
+            HelperBleLink(cmd, option.id.removePrefix("ble:"), name, pin, post,
+                askPin = prompt?.let { p -> { answer -> p(name, answer) } })
         }
         else -> throw IllegalArgumentException("${option.kind.label} is not supported on desktop")
     }

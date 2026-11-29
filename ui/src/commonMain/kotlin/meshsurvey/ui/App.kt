@@ -79,6 +79,10 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** The current dual-radio run (score counts from its start). */
     var dualRun by mutableStateOf<DualRun?>(null)
     var dualChecklistOpen by mutableStateOf(true)
+    /** A radio asking for its Bluetooth PIN during pairing (Windows). */
+    var pinRequest by mutableStateOf<PinRequest?>(null)
+    /** Settings group to show open when the Settings dialog opens (screen renders). */
+    var settingsFold: String? = null
     /** Lab experiment runs (A / B segments) of this app session. */
     val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
     /** Dark by default; stored with the app's settings. */
@@ -166,6 +170,16 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) Tab.MAP else Tab.SETUP) }
     LaunchedEffect(model.tabRequest) { model.tabRequest?.let { tab = it; model.tabRequest = null } }
     var showSettings by remember { mutableStateOf(initialSettings) }
+    // Bluetooth pairing asks for the PIN only when the radio wants one (Windows; Android shows its own dialog)
+    androidx.compose.runtime.DisposableEffect(platform) {
+        platform.setPinPrompt { radio, answer ->
+            val req = PinRequest(radio, answer)
+            model.pinRequest = req
+            val close: () -> Unit = { if (model.pinRequest === req) model.pinRequest = null }
+            close
+        }
+        onDispose { platform.setPinPrompt(null) }
+    }
 
     // 1 Hz engine tick (heartbeats, test scheduling, ACK timeouts, simulator) on the UI thread.
     if (runTickLoop) LaunchedEffect(Unit) {
@@ -247,6 +261,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 }
             }
             if (showSettings) SettingsDialog(model) { showSettings = false }
+            model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
            }
           }
@@ -478,4 +493,27 @@ fun batteryLabel(m: meshsurvey.core.radio.RadioMetrics?): String = when {
     m.batteryLevel != null -> if (m.batteryLevel!! > 100) " · battery: external power" else " · battery ${m.batteryLevel} %"
     m.voltage != null && m.voltage!! > 0 -> " · battery ${fmt(m.voltage!!, 2)} V"
     else -> ""
+}
+
+class PinRequest(val radio: String, val answer: (String?) -> Unit)
+
+/** "Enter the PIN shown on the radio's screen" during Bluetooth pairing. Answers exactly once. */
+@Composable
+private fun PinDialog(req: PinRequest, close: () -> Unit) {
+    var pin by remember(req) { mutableStateOf("") }
+    var answered by remember(req) { mutableStateOf(false) }
+    fun answer(v: String?) { if (!answered) { answered = true; req.answer(v) }; close() }
+    androidx.compose.material3.AlertDialog(onDismissRequest = { answer(null) },
+        title = { Text("Bluetooth PIN for ${req.radio}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Enter the PIN the radio shows on its screen now. Radios set to a random PIN show a new one for each pairing " +
+                    "attempt; radios without a screen usually use 123456 unless changed.", fontSize = 12.sp)
+                androidx.compose.material3.OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("PIN") },
+                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions())
+                Text("Pairing waits about a minute for this.", fontSize = 11.sp, color = Pal.muted)
+            }
+        },
+        confirmButton = { androidx.compose.material3.Button(enabled = pin.length >= 4, onClick = { answer(pin) }) { Text("Pair") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { answer(null) }) { Text("Cancel") } })
 }

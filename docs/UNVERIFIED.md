@@ -91,5 +91,7 @@ Everything below is not yet verified. Each item names the check that closes it.
 | U-76 | Observer DM answers arrive on a stock sender's app as a normal DM; no loops between two observers | HV-74 |
 | U-77 | Community script hardening on Google's servers (formula text shown as text; caps; masked heard-from) | HV-71 |
 | U-78 | Remote admin requests (PKI, want_response) are answered by a real node with this radio's key as admin key; responses carry request_id and session_passkey as the code expects; reboot with that key works | HV-75 |
+| U-81 | Real firmware 2.3–2.7 accepts begin_edit_settings / set_config (device, position, lora) / commit_edit_settings from the local client, applies them with one restart, and reports them back unchanged | HV-78 |
+| U-82 | Windows raises PairingRequested with ProvidePin for a random-PIN Meshtastic radio, accepts the deferred answer typed in the dialog, and pairs | HV-79 |
 | U-80 | Link watch: real Meshtastic firmware answers the nonce-only want_config poll every 20 s on USB and Bluetooth (so a healthy link is never marked silent), and a stalled Bluetooth link is caught within about 45 s | HV-77 |
 | U-79 | Test preset restore before Disconnect reaches the radio over USB and Bluetooth before the link closes (2 s grace) | HV-76 |

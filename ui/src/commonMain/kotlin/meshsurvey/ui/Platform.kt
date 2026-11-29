@@ -45,6 +45,11 @@ interface PlatformServices {
     /** Binary save (PNG charts). Platforms without a file dialog report "not saved". */
     fun saveBytes(suggestedName: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) = done(null)
     fun openText(done: (String?) -> Unit)
+    /**
+     * Lets the UI answer Bluetooth PIN requests during pairing (Windows; Android shows its own system dialog). [prompt]
+     * gets the radio's name and an answer callback (null = cancel) and returns a function that closes the prompt.
+     */
+    fun setPinPrompt(prompt: ((radio: String, answer: (String?) -> Unit) -> (() -> Unit))?) {}
     /** Lets the user pick a local .mbtiles file; returns a readable local path (Android copies it into app storage). */
     fun pickMbtiles(done: (String?) -> Unit)
     /** Opens an MBTiles file read-only (null if it can't be opened). */

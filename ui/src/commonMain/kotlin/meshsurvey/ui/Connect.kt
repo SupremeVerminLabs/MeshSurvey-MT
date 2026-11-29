@@ -43,7 +43,8 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
     var options by remember { mutableStateOf<List<ConnectionOption>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
     var host by remember { mutableStateOf("meshtastic.local") }
-    var pin by remember { mutableStateOf("123456") }
+    // Empty by default: the app asks for the PIN when the radio wants one (a pre-filled 123456 broke random-PIN radios)
+    var pin by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf<String?>(null) }
 
     fun scan() {
@@ -68,10 +69,11 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
             if (options.any { it.needsHost }) OutlinedTextField(host, { host = it }, label = { Text("Network node host (TCP)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(),
                 modifier = Modifier.width(220.dp))
             if (options.any { it.needsPin }) OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) },
-                label = { Text("Bluetooth PIN") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(150.dp))
+                label = { Text("Bluetooth PIN (optional)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(150.dp))
         }
-        if (options.any { it.needsPin }) Text("PIN is only needed the first time Windows pairs with a radio: radios with a screen show it; " +
-            "screenless radios such as the RAK4631 use 123456 unless changed.", fontSize = 11.sp, color = Pal.muted)
+        if (options.any { it.needsPin }) Text("Leave the PIN empty: if the radio asks for one while pairing, you will be asked for the PIN " +
+            "on its screen. Only needed the first time Windows pairs with a radio; screenless radios such as the RAK4631 use 123456 unless changed.",
+            fontSize = 11.sp, color = Pal.muted)
         if (options.any { it.needsPin } && pin == "123456") Text("123456 is the factory PIN: anyone nearby can pair with a radio that " +
             "still uses it. Consider changing it in the radio's own settings (Meshtastic: Bluetooth config; MeshCore: companion settings).",
             fontSize = 11.sp, color = Pal.warn)

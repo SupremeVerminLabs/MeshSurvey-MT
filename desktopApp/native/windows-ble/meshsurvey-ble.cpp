@@ -12,7 +12,11 @@
 //   adapter                     -> "adapter ok" | "adapter off" | "adapter none" | "adapter nole"
 //   scan <seconds>              -> "dev <address> <rssi|-> <paired 0|1> <name>"... then "scan-done"
 //                                  ("devmc ..." for radios advertising the Nordic UART service used by MeshCore)
-//   pair <address> <pin>        -> "paired" | "error pair <reason>"
+//   pair <address> <pin|->      -> "paired" | "error pair <reason>". With "-" (PIN not known yet) and the radio asking for
+//                                  one, emits "pin-request" and waits up to 75 s for "pin <digits>" or "pin-cancel" within
+//                                  the same pairing attempt (radios in random-PIN mode show a new PIN for every attempt).
+//                                  Pairing runs on its own thread so these answers can be read meanwhile.
+//   pin <digits> / pin-cancel   -> answer to "pin-request" (ignored when nothing is waiting)
 //   connect <address>           -> "connected <mtu> meshtastic|meshcore" | "error connect <reason>"
 //                                  (Meshtastic service first; otherwise the Nordic UART service = MeshCore companion radio)
 //   tx <hex>                    -> nothing on success | "error tx <reason>"
@@ -290,6 +294,18 @@ static void cmdScan(int seconds) {
     emit("scan-done");
 }
 
+// PIN typed by the user while a pairing attempt waits (see cmdPair)
+static std::mutex pinMx;
+static std::condition_variable pinCv;
+static std::string pinValue;
+static bool pinAnswered = false;
+static bool pinWaiting = false;
+
+static void answerPin(const std::string& p) {
+    { std::lock_guard<std::mutex> g(pinMx); if (!pinWaiting) return; pinValue = p; pinAnswered = true; }
+    pinCv.notify_all();
+}
+
 static void cmdPair(uint64_t addr, const std::string& pin) {
     try {
         auto dev = waitOp(BluetoothLEDevice::FromBluetoothAddressAsync(addr), 15, "finding the device");
@@ -297,12 +313,28 @@ static void cmdPair(uint64_t addr, const std::string& pin) {
         auto pairing = dev.DeviceInformation().Pairing();
         if (pairing.IsPaired()) { emit("paired"); dev.Close(); return; }
         auto custom = pairing.Custom();
-        hstring hpin = to_hstring(pin);
+        hstring hpin = pin == "-" ? hstring() : to_hstring(pin);
         auto token = custom.PairingRequested([hpin](const DeviceInformationCustomPairing&, const DevicePairingRequestedEventArgs& a) {
-            if (a.PairingKind() == DevicePairingKinds::ProvidePin) a.Accept(hpin); else a.Accept();
+            if (a.PairingKind() != DevicePairingKinds::ProvidePin) { a.Accept(); return; }
+            if (!hpin.empty()) { a.Accept(hpin); return; }
+            // PIN not known: ask the app and keep this attempt open (a new attempt would make the radio show a new PIN)
+            auto deferral = a.GetDeferral();
+            std::string typed;
+            {
+                std::unique_lock<std::mutex> lk(pinMx);
+                pinValue.clear(); pinAnswered = false; pinWaiting = true;
+                lk.unlock();
+                emit("pin-request");
+                lk.lock();
+                pinCv.wait_for(lk, std::chrono::seconds(75), [] { return pinAnswered; });
+                if (pinAnswered) typed = pinValue;
+                pinWaiting = false;
+            }
+            if (!typed.empty()) a.Accept(to_hstring(typed));
+            deferral.Complete();
         });
         auto res = waitOp(custom.PairAsync(DevicePairingKinds::ConfirmOnly | DevicePairingKinds::ProvidePin,
-                                    DevicePairingProtectionLevel::Encryption), 40, "pairing");
+                                    DevicePairingProtectionLevel::Encryption), 100, "pairing");
         custom.PairingRequested(token);
         auto st = res.Status();
         if (st == DevicePairingResultStatus::Paired || st == DevicePairingResultStatus::AlreadyPaired) emit("paired");
@@ -446,6 +478,8 @@ static void cmdLocation() {
     } catch (const hresult_error& e) { emit("error location " + err(e)); }
 }
 
+static std::thread pairThread;
+
 int main() {
     init_apartment(apartment_type::multi_threaded);
     std::thread drainer(drainLoop);
@@ -459,8 +493,20 @@ int main() {
         else if (cmd == "scan") { int s = 5; in >> s; cmdScan(s); }
         else if (cmd == "pair") {
             std::string a, pin; in >> a >> pin; uint64_t addr;
-            if (!parseAddr(a, addr)) emit("error pair bad address"); else cmdPair(addr, pin);
+            if (pin.empty()) pin = "-";
+            if (!parseAddr(a, addr)) emit("error pair bad address");
+            else {
+                // on its own thread, so "pin" answers can be read while Windows waits for one
+                if (pairThread.joinable()) pairThread.join();
+                pairThread = std::thread([addr, pin] { init_apartment(apartment_type::multi_threaded); cmdPair(addr, pin); });
+            }
         }
+        else if (cmd == "pin") {
+            std::string p; in >> p;
+            std::string digits; for (char c : p) if (c >= '0' && c <= '9') digits += c;
+            answerPin(digits);
+        }
+        else if (cmd == "pin-cancel") answerPin("");
         else if (cmd == "connect") {
             std::string a; in >> a; uint64_t addr;
             if (!parseAddr(a, addr)) emit("error connect bad address"); else cmdConnect(addr);
@@ -478,6 +524,8 @@ int main() {
         else if (!cmd.empty()) emit("error unknown command " + cmd);
     }
     quitting = true;
+    answerPin("");                                  // a pairing still waiting for a PIN gives up
+    if (pairThread.joinable()) pairThread.join();
     cmdLocationStop();
     drainCv.notify_all();
     closeDevice();

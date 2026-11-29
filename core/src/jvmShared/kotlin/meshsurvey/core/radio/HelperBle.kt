@@ -126,6 +126,12 @@ class HelperBleLink(
     private val name: String,
     private val pin: String?,
     private val post: (Runnable) -> Unit,
+    /**
+     * Asks the user for the PIN the radio shows, when Windows needs one during pairing and none was entered. Called with
+     * the answer callback (null = cancelled); returns a function that closes the prompt (pairing finished or failed).
+     * Without it, a link with no PIN connects without pairing first (older behaviour).
+     */
+    private val askPin: ((answer: (String?) -> Unit) -> (() -> Unit))? = null,
 ) : RadioLink {
     override val kind = LinkKind.BLE
     override val description = "Bluetooth $name"
@@ -139,7 +145,10 @@ class HelperBleLink(
     /** When pairing/connecting was requested; the link fails if the helper has not answered within [CONNECT_TIMEOUT_MS]. */
     private var connectStartedMs: Long? = null
 
-    companion object { const val CONNECT_TIMEOUT_MS = 100_000L }
+    companion object { const val CONNECT_TIMEOUT_MS = 160_000L }
+    /** Closes an open PIN prompt (pairing finished, failed or the link closed). */
+    private var closePrompt: (() -> Unit)? = null
+    private fun endPrompt() { closePrompt?.let { closePrompt = null; it() } }
 
     override fun tick() {
         val t = connectStartedMs ?: return
@@ -168,13 +177,27 @@ class HelperBleLink(
         when {
             l.startsWith("ready") -> {
                 connectStartedMs = System.currentTimeMillis()
-                if (!pin.isNullOrBlank()) { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address ${pin.trim()}") }
-                else { ls.onLinkState(LinkState.CONNECTING, "$description: connecting"); h.send("connect $address") }
+                val p = pin?.trim()?.filter(Char::isDigit)?.ifEmpty { null }
+                when {
+                    p != null -> { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address $p") }
+                    // no PIN entered: pair, and ask the user only if the radio really wants one
+                    askPin != null -> { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address -") }
+                    else -> { ls.onLinkState(LinkState.CONNECTING, "$description: connecting"); h.send("connect $address") }
+                }
             }
-            l == "paired" -> { ls.onLinkState(LinkState.CONNECTING, "$description: connecting"); h.send("connect $address") }
-            l.startsWith("error pair") -> ls.onLinkState(LinkState.FAILED,
-                "Pairing failed: ${l.removePrefix("error pair").trim()}. Check the PIN: radios with a screen show it; " +
-                    "screenless radios such as the RAK4631 use 123456 unless changed.")
+            l == "pin-request" -> {
+                ls.onLinkState(LinkState.CONNECTING, "$description: enter the PIN shown on the radio's screen")
+                val ask = askPin
+                if (ask == null) h.send("pin-cancel")
+                else closePrompt = ask { answer ->
+                    val d = answer?.filter(Char::isDigit).orEmpty()
+                    helper?.send(if (d.isEmpty()) "pin-cancel" else "pin $d")
+                }
+            }
+            l == "paired" -> { endPrompt(); ls.onLinkState(LinkState.CONNECTING, "$description: connecting"); h.send("connect $address") }
+            l.startsWith("error pair") -> { endPrompt(); ls.onLinkState(LinkState.FAILED,
+                "Pairing failed: ${l.removePrefix("error pair").trim()}. Check the PIN: radios with a screen show it (a new one for " +
+                    "each pairing attempt in random-PIN mode); screenless radios such as the RAK4631 use 123456 unless changed.") }
             l.startsWith("connected") -> {
                 proto = if (l.split(" ").getOrNull(2) == "meshcore") MeshProtocol.MESHCORE else MeshProtocol.MESHTASTIC
                 connected = true; connectStartedMs = null; ls.onLinkState(LinkState.CONNECTED, description)
@@ -209,6 +232,7 @@ class HelperBleLink(
 
     override fun close() {
         if (closed) return
+        endPrompt()
         closed = true
         connected = false
         val h = helper

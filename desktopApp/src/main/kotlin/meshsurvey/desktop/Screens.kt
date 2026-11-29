@@ -42,7 +42,8 @@ import kotlin.math.sin
  */
 object Screens {
     private data class Shot(val name: String, val wDp: Int, val hDp: Int, val density: Float, val tab: Tab, val theme: ThemeMode,
-                            val startOpen: Boolean = false, val prediction: Boolean = false, val heard: Boolean = false, val settings: Boolean = false)
+                            val startOpen: Boolean = false, val prediction: Boolean = false, val heard: Boolean = false, val settings: Boolean = false,
+                            val fold: String? = null)
 
     fun run(out: File): Int {
         out.mkdirs()
@@ -86,6 +87,8 @@ object Screens {
             Shot("phone-history-dark", 412, 892, 2f, Tab.HISTORY, ThemeMode.DARK),
             Shot("desktop-history-light", 1280, 800, 1f, Tab.HISTORY, ThemeMode.LIGHT),
             Shot("phone-settings-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, settings = true),
+            Shot("phone-radio-settings-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, settings = true, fold = "Radio settings"),
+            Shot("phone-radio-settings-light", 412, 892, 2f, Tab.MAP, ThemeMode.LIGHT, settings = true, fold = "Radio settings"),
             Shot("phone-dual-dark", 412, 892, 2f, Tab.DUAL, ThemeMode.DARK),
             Shot("phone-dual-light", 412, 892, 2f, Tab.DUAL, ThemeMode.LIGHT),
             Shot("phone-dual-landscape-dark", 892, 412, 2f, Tab.DUAL, ThemeMode.DARK),
@@ -110,6 +113,7 @@ object Screens {
                     val st = if (s.tab == Tab.DUAL) dual.first else station
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, initialSettings = s.settings) { m ->
                         if (s.tab == Tab.DUAL) { m.dualRun = dual.second(st); m.dualChecklistOpen = false } else m.engine = sim
+                        m.settingsFold = s.fold
                         m.theme = s.theme
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)

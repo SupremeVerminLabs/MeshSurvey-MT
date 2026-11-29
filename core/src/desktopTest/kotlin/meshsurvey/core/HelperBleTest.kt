@@ -77,6 +77,39 @@ class HelperBleTest {
         h.close()
     }
 
+    @Test fun noPinEnteredAsksForTheOneOnTheScreenDuringThePairing() {
+        if (!available()) return
+        val h = Harness()
+        val asked = java.util.concurrent.atomic.AtomicInteger(0)
+        val closed = java.util.concurrent.atomic.AtomicInteger(0)
+        val ask: ((String?) -> Unit) -> (() -> Unit) = { answer -> asked.incrementAndGet(); answer("482913"); { closed.incrementAndGet(); Unit } }
+        h.ex.submit { h.rc.connect(HelperBleLink(cmd("random-pin"), "AA:BB:CC:DD:EE:01", "T-Beam", null, h.post, askPin = ask)) }.get()
+        assertTrue(h.waitFor { h.rc.state == RadioState.READY }, "states: ${h.states}")
+        assertEquals(1, asked.get())
+        assertEquals(1, closed.get())                    // prompt closed once pairing succeeded
+        assertTrue(h.states.any { it.second.contains("PIN shown on the radio") })
+        h.close()
+    }
+
+    @Test fun cancelledPinPromptFailsWithAUsefulMessage() {
+        if (!available()) return
+        val h = Harness()
+        val ask: ((String?) -> Unit) -> (() -> Unit) = { answer -> answer(null); { } }
+        h.ex.submit { h.rc.connect(HelperBleLink(cmd("random-pin"), "AA:BB:CC:DD:EE:01", "T-Beam", null, h.post, askPin = ask)) }.get()
+        assertTrue(h.waitFor { h.rc.state == RadioState.FAILED }, "states: ${h.states}")
+        assertTrue(h.states.last().second.contains("PIN"))
+        h.close()
+    }
+
+    @Test fun pinTypedInAdvanceIsUsedWithoutAsking() {
+        if (!available()) return
+        val h = Harness()
+        val ask: ((String?) -> Unit) -> (() -> Unit) = { _ -> throw AssertionError("must not ask") }
+        h.ex.submit { h.rc.connect(HelperBleLink(cmd("random-pin"), "AA:BB:CC:DD:EE:01", "T-Beam", "482913", h.post, askPin = ask)) }.get()
+        assertTrue(h.waitFor { h.rc.state == RadioState.READY }, "states: ${h.states}")
+        h.close()
+    }
+
     @Test fun lostLinkIsReportedAsDisconnected() {
         if (!available()) return
         val h = Harness()

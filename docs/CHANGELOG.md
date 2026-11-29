@@ -3,6 +3,29 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Radio settings editor and Bluetooth PIN prompt, 2026-11-28
+
+* **Settings → Radio settings** (selected radio, Meshtastic 2.3–2.7): shows preset, region, transmit power, hop limit,
+  role and position broadcast; **Save current settings** keeps one copy per radio (by node number, in the app database);
+  **Restore last save** writes the saved LoRa, device and position sections back byte for byte; **Edit settings** changes
+  only those fields. **Implemented; core tests pass against the simulator (verify-core); Hardware: unverified (U-81, HV-78).**
+* Safety rules as for test presets: every write is reviewed first (changes, warnings, reasons it cannot be done); the
+  current settings are saved automatically before the first edit of a radio with no saved copy; all changed sections go in
+  one edit transaction (begin_edit_settings → set_config… → commit_edit_settings: one save, one restart); every other
+  byte of each section is kept; the result is confirmed by reading the radio back (field by field for edits, exact bytes
+  for restores) and shown as confirmed / different / not confirmed. A plan is refused if the radio's settings changed
+  since it was reviewed.
+* Refused when: RX-only is on, a temporary test preset is open, an automated test is running, firmware is outside
+  2.3–2.7 or unknown, the radio uses a custom LoRa setup or a frequency override (preset not offered), the preset does not
+  fit the region, power is above the region limit, or a frequency slot would not exist. Roles offered: CLIENT, CLIENT_MUTE,
+  CLIENT_HIDDEN, TRACKER, SENSOR, ROUTER (values checked against the published DeviceConfig.Role enum). Channels, keys
+  and other settings are not edited.
+* **Bluetooth PIN (Windows) is asked for, not pre-filled.** The PIN box is empty; if the radio wants a PIN while pairing,
+  a dialog asks for the one on its screen and the answer goes into the same pairing attempt (radios in random-PIN mode
+  show a new PIN for every attempt, so the old pre-filled 123456 always failed for them). A PIN typed in advance is still
+  used directly. MeshCore radios no longer get 123456 by default. **Helper compiled in CI; fake-helper tests pass;
+  Hardware: unverified (U-82, HV-79).**
+
 ## Unreleased: Dual radio tab, 2026-11-28
 
 * **Dual tab** (appears while two or more radios are connected): both radios side by side with device model, antenna
