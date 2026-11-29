@@ -47,16 +47,16 @@ class MeshSurveyApplication : Application() {
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as MeshSurveyApplication
-    private var pendingSave: Pair<String, (String?) -> Unit>? = null
+    private var pendingSave: Pair<ByteArray, (String?) -> Unit>? = null
     private var pendingOpen: ((String?) -> Unit)? = null
     private var pendingCopy: Pair<java.io.File, (String?) -> Unit>? = null
 
     private val saveLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val (text, done) = pendingSave ?: return@registerForActivityResult
+        val (bytes, done) = pendingSave ?: return@registerForActivityResult
         pendingSave = null
         val uri: Uri? = r.data?.data
         if (uri == null) { done(null); return@registerForActivityResult }
-        contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(text) }
+        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
         done(uri.lastPathSegment ?: uri.toString())
     }
 
@@ -86,8 +86,8 @@ class MainActivity : ComponentActivity() {
         permLauncher.launch(perms.toTypedArray())
 
         app.platform.fileUi = object : AndroidPlatform.FileUi {
-            override fun save(name: String, mime: String, text: String, done: (String?) -> Unit) {
-                pendingSave = text to done
+            override fun saveBytes(name: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) {
+                pendingSave = bytes to done
                 saveLauncher.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(mime).putExtra(Intent.EXTRA_TITLE, name))
             }

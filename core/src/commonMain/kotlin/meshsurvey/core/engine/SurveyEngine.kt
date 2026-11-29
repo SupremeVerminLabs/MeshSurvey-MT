@@ -172,6 +172,57 @@ class SurveyEngine(
     private var windowStart: Long? = null
     private var lastWindowWrite = 0L
 
+    // ---------------- link watch (two or more radios being compared) ----------------
+    /**
+     * Set by [Station] while two or more radios are ready. A phone-to-radio link (Bluetooth especially) can stall without
+     * disconnecting: the radio keeps hearing packets but none reach the app. In a comparison that would count as the other
+     * radio "out-hearing" this one. While watching, the engine asks the radio for its own info over the local link every
+     * [LINK_POLL_MS] (no RF) and, if nothing at all arrives for the stall limit, ends this radio's logging window at the last
+     * frame received, so the silent stretch is excluded from comparisons instead of being scored as misses.
+     */
+    var linkWatch: Boolean = false
+    private var stalledSinceMono: Long? = null
+    private val _linkHealth = MutableStateFlow(LinkHealth())
+    /** Cumulative link drops and silent stalls of this radio since the app started. */
+    val linkHealth: StateFlow<LinkHealth> = _linkHealth
+
+    /** The logging window currently open, up to [nowMs] (it is only written to the database every 30 s). */
+    fun openWindow(nowMs: Long): LoggingWindow? = windowStart?.let { LoggingWindow(it, maxOf(it, nowMs), null, radio.info.myNodeNum) }
+
+    private fun tickLinkWatch() {
+        val mono = clock.monotonicMs()
+        val since = stalledSinceMono
+        if (!linkWatch || !radio.isReady || !logger.radioReady) {
+            if (since != null) endStall(mono, reopen = radio.isReady && logger.radioReady)
+            return
+        }
+        val meshcore = radio.info.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE
+        // Meshtastic: ask for the radio's own info (local phone API only). MeshCore already polls the battery once a minute.
+        if (!meshcore && mono - lastOwnInfoPollMono >= LINK_POLL_MS) { lastOwnInfoPollMono = mono; radio.requestOwnInfo() }
+        val last = radio.lastFromRadioMono
+        val limit = if (meshcore) MESHCORE_STALL_MS else STALL_MS
+        if (since == null && mono - last > limit) {
+            stalledSinceMono = last
+            val quiet = mono - last
+            windowStart?.let { ws -> store.insertWindow(LoggingWindow(ws, maxOf(ws, clock.wallMs() - quiet), null, radio.info.myNodeNum)) }
+            windowStart = null
+            _linkHealth.value = _linkHealth.value.let { it.copy(stalls = it.stalls + 1, stalledNow = true) }
+            event("Link to ${radio.info.myNodeNum?.let { meshsurvey.core.proto.MeshEnums.nodeId(it) } ?: "radio"} silent for ${quiet / 1000} s " +
+                "while still connected; that time is left out of comparisons")
+        } else if (since != null && last > since) endStall(mono, reopen = true)
+    }
+
+    private fun endStall(mono: Long, reopen: Boolean) {
+        val since = stalledSinceMono ?: return
+        stalledSinceMono = null
+        _linkHealth.value = _linkHealth.value.let { it.copy(stalledMs = it.stalledMs + (mono - since), stalledNow = false) }
+        if (reopen) {
+            windowStart = clock.wallMs(); lastWindowWrite = clock.wallMs()
+            store.insertWindow(LoggingWindow(windowStart!!, windowStart!!, null, radio.info.myNodeNum))
+            event("Link to radio responding again after ${(mono - since) / 1000} s")
+        }
+    }
+
     init {
         radio.transmitBlock = { if (shared.rxOnly.value) "RX-only mode is on" else null }
         radio.addListener(this)
@@ -320,6 +371,7 @@ class SurveyEngine(
         reference.tick()
         remoteAdmin.tick()
         presets.tick()
+        tickLinkWatch()
         val ws = windowStart
         val now = clock.wallMs()
         if (ws != null && now - lastWindowWrite >= 30_000) {
@@ -379,6 +431,8 @@ class SurveyEngine(
             logger.radioReady = false
             windowStart?.let { store.insertWindow(LoggingWindow(it, clock.wallMs(), null, radio.info.myNodeNum)) }
             windowStart = null
+            if (stalledSinceMono != null) endStall(clock.monotonicMs(), reopen = false)
+            _linkHealth.value = _linkHealth.value.let { it.copy(drops = it.drops + 1) }
             val endedId = logger.session?.id
             logger.endSession(if (state == RadioState.DISCONNECTED) SessionStatus.ENDED else SessionStatus.INTERRUPTED)
             endedId?.let { _ended.value = it }

@@ -42,6 +42,8 @@ interface PlatformServices {
     fun startGps(option: GpsOption, manual: Triple<Double, Double, Double?>?, onFix: (Fix) -> Unit, onStatus: (String) -> Unit)
     fun stopGps()
     fun saveText(suggestedName: String, mime: String, text: String, done: (String?) -> Unit)
+    /** Binary save (PNG charts). Platforms without a file dialog report "not saved". */
+    fun saveBytes(suggestedName: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) = done(null)
     fun openText(done: (String?) -> Unit)
     /** Lets the user pick a local .mbtiles file; returns a readable local path (Android copies it into app storage). */
     fun pickMbtiles(done: (String?) -> Unit)
@@ -77,6 +79,8 @@ interface PlatformServices {
 }
 
 expect fun decodeImage(bytes: ByteArray): ImageBitmap?
+/** PNG bytes of [img], or null if encoding failed. */
+expect fun encodePng(img: ImageBitmap): ByteArray?
 
 /** One simulated world shared by the simulated radio and the simulated GPS. */
 object SimSupport {

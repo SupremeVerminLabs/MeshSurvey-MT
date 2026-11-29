@@ -3,12 +3,22 @@ package meshsurvey.desktop
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import meshsurvey.core.engine.Edition
+import meshsurvey.core.engine.LinkHealth
+import meshsurvey.core.proto.BROADCAST
+import meshsurvey.core.proto.Port
+import meshsurvey.core.proto.Wire
+import meshsurvey.core.proto.f
+import meshsurvey.core.radio.LinkKind
+import meshsurvey.core.radio.LinkState
+import meshsurvey.core.radio.RadioLink
+import meshsurvey.core.sim.FromRadioEncoder
 import meshsurvey.core.engine.Station
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.FixSource
 import meshsurvey.core.store.JdbcSqlDriver
 import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.ManualClock
+import meshsurvey.ui.DualRun
 import meshsurvey.ui.MapFilter
 import meshsurvey.ui.MeshSurveyApp
 import meshsurvey.ui.PlatformServices
@@ -71,13 +81,19 @@ object Screens {
             Shot("phone-history-dark", 412, 892, 2f, Tab.HISTORY, ThemeMode.DARK),
             Shot("desktop-history-light", 1280, 800, 1f, Tab.HISTORY, ThemeMode.LIGHT),
             Shot("phone-settings-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, settings = true),
+            Shot("phone-dual-dark", 412, 892, 2f, Tab.DUAL, ThemeMode.DARK),
+            Shot("phone-dual-light", 412, 892, 2f, Tab.DUAL, ThemeMode.LIGHT),
+            Shot("phone-dual-landscape-dark", 892, 412, 2f, Tab.DUAL, ThemeMode.DARK),
+            Shot("desktop-dual-dark", 1280, 800, 1f, Tab.DUAL, ThemeMode.DARK),
         )
+        val dual = dualStation(tmp)
         var failures = 0
         for (s in shots) {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density)) {
-                    MeshSurveyApp(station, platform, runTickLoop = false, initialTab = s.tab, initialSettings = s.settings) { m ->
-                        m.engine = sim
+                    val st = if (s.tab == Tab.DUAL) dual.first else station
+                    MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, initialSettings = s.settings) { m ->
+                        if (s.tab == Tab.DUAL) { m.dualRun = dual.second(st); m.dualChecklistOpen = false } else m.engine = sim
                         m.theme = s.theme
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)
@@ -96,6 +112,58 @@ object Screens {
             }
         }
         return if (failures == 0) 0 else 1
+    }
+
+    /** A radio driven by hand (no simulator): the dual-radio shots feed both radios the same packets with their own signal levels. */
+    private class ScriptLink(val node: Long) : RadioLink {
+        override val kind = LinkKind.SERIAL
+        override val description = "screens"
+        var l: RadioLink.Listener? = null
+        var lastWant: Long? = null
+        /** A later want_config (the app's link poll) is answered on the next tick, like a real radio. */
+        var pending: Long? = null
+        override fun start(listener: RadioLink.Listener) { l = listener; listener.onLinkState(LinkState.CONNECTED) }
+        override fun send(toRadio: ByteArray): Boolean { Wire.parse(toRadio).f(3)?.let { lastWant = it.u32; pending = it.u32 }; return true }
+        override fun tick() {
+            val n = pending ?: return
+            pending = null
+            l?.onFromRadio(FromRadioEncoder.myInfo(node)); l?.onFromRadio(FromRadioEncoder.configComplete(n))
+        }
+        override fun close() { l?.onLinkState(LinkState.DISCONNECTED, "closed") }
+    }
+
+    /**
+     * Two radios (distinct node numbers and hardware) hearing 40 minutes of shared traffic: most packets by both, more
+     * heard by A alone than by B alone. Returns the station and the run to show (started when both were ready).
+     */
+    private fun dualStation(tmp: File): Pair<Station, (Station) -> DualRun> {
+        val clock = ManualClock(System.currentTimeMillis() - 3_600_000L, 5_000_000L)
+        val st = Station(SqlStore(JdbcSqlDriver("jdbc:sqlite:" + File(tmp, "dual.db").absolutePath)), clock, Edition.LITE, "screens")
+        val ea = st.primary; val eb = st.addReceiver()
+        val la = ScriptLink(0x1a2b3c4dL); val lb = ScriptLink(0x5e6f7081L)
+        ea.connect(la); eb.connect(lb)
+        for ((l, node, hw) in listOf(Triple(la, 0x1a2b3c4dL, 4), Triple(lb, 0x5e6f7081L, 43))) {
+            l.l!!.onFromRadio(FromRadioEncoder.myInfo(node))
+            l.l!!.onFromRadio(FromRadioEncoder.metadata("2.7.15", hw))
+            l.l!!.onFromRadio(FromRadioEncoder.loraConfig(0, 1, 20, 3, true))
+            l.l!!.onFromRadio(FromRadioEncoder.configComplete(l.lastWant!!))
+            l.pending = null
+        }
+        val start = clock.wallMs()
+        val rnd = java.util.Random(7)
+        val senders = listOf(0x11110001L, 0x11110002L, 0x11110003L, 0x11110004L, 0x11110005L, 0x11110006L)
+        for (i in 0 until 240) {
+            clock.advance(10_000); st.tick()
+            val from = senders[i % senders.size]
+            val base = -95 - rnd.nextInt(25)
+            val roll = rnd.nextInt(100)
+            val rx = clock.wallMs() / 1000
+            if (roll < 82 || roll >= 95) la.l!!.onFromRadio(FromRadioEncoder.packet(from, BROADCAST, 1000L + i, Port.TELEMETRY, byteArrayOf(),
+                snr = (base + 125) / 4f, rssi = base + 2, rxTime = rx))
+            if (roll < 82 || roll in 92..94) lb.l!!.onFromRadio(FromRadioEncoder.packet(from, BROADCAST, 1000L + i, Port.TELEMETRY, byteArrayOf(),
+                snr = (base + 122) / 4f, rssi = base - 1, rxTime = rx))
+        }
+        return st to { s -> DualRun(s.primary, s.receivers.value[1], start, LinkHealth(), LinkHealth()) }
     }
 
     /** Concentric square-ish rings (GeoJSON, Site Planner style) of predicted dBm around a point. */

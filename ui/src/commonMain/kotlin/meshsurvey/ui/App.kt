@@ -53,7 +53,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), LAB("Lab") }
+enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), DUAL("Dual"), LAB("Lab") }
 
 /** UI-wide state that outlives tab switches. */
 class UiModel(val station: Station, val platform: PlatformServices, scope: CoroutineScope) {
@@ -76,6 +76,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var wizardKind by mutableStateOf<meshsurvey.core.abtest.AdaptiveKind?>(null)
     /** Set by the test wizard: show the side-by-side comparison even before a second radio is connected. */
     var wizardRadios by mutableStateOf(false)
+    /** The current dual-radio run (score counts from its start). */
+    var dualRun by mutableStateOf<DualRun?>(null)
+    var dualChecklistOpen by mutableStateOf(true)
     /** Lab experiment runs (A / B segments) of this app session. */
     val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
     /** Dark by default; stored with the app's settings. */
@@ -227,10 +230,14 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.HISTORY -> HistoryScreen(model)
                         Tab.TEST -> TestScreen(model)
                         Tab.LAB -> LabScreen(model)
+                        Tab.DUAL -> DualScreen(model)
                     }
                 }
+                // The Dual tab appears while two or more radios are ready (and stays while it is open)
+                val allRx by station.receivers.collectAsState()
+                val readyCount = allRx.count { it.radioStatus.collectAsState().value.state == RadioState.READY }
                 NavigationBar {
-                    Tab.entries.forEach { t ->
+                    Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }.forEach { t ->
                         NavigationBarItem(selected = tab == t, onClick = { tab = t },
                             icon = { TabIcon(t) }, label = { Text(t.label) })
                     }
@@ -417,6 +424,10 @@ private fun TabIcon(t: Tab) {
                     lineTo(0.62f * w, 0.42f * h); lineTo(0.62f * w, 0.1f * h)
                 }
                 drawPath(p, c, style = stroke); line(0.3f, 0.1f, 0.7f, 0.1f); line(0.25f, 0.66f, 0.75f, 0.66f)
+            }
+            Tab.DUAL -> { // two masts
+                for (x in listOf(0.28f, 0.72f)) { line(x, 0.9f, x, 0.25f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(x * w, 0.2f * h)) }
+                line(0.12f, 0.9f, 0.88f, 0.9f)
             }
             Tab.TEST -> {
                 drawCircle(c, w * 0.08f, center)

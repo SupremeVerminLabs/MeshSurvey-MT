@@ -176,6 +176,13 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         thread { f.writeText(text); post(Runnable { done(f.absolutePath) }) }
     }
 
+    override fun saveBytes(suggestedName: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) {
+        val d = FileDialog(null as Frame?, "Save", FileDialog.SAVE).apply { file = suggestedName; isVisible = true }
+        val f = d.file?.let { File(d.directory, it) }
+        if (f == null) { done(null); return }
+        thread { f.writeBytes(bytes); post(Runnable { done(f.absolutePath) }) }
+    }
+
     override fun openText(done: (String?) -> Unit) {
         val d = FileDialog(null as Frame?, "Open", FileDialog.LOAD).apply { isVisible = true }
         val f = d.file?.let { File(d.directory, it) }

@@ -146,6 +146,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     fun removeListener(l: RadioListener) { listeners -= l }
 
     val isReady get() = state == RadioState.READY
+    /** Monotonic time of the last frame of any kind from the radio (link liveness; no RF involved). */
+    val lastFromRadioMono: Long get() = lastRxMs
     val linkKind get() = link?.kind
 
     fun connect(newLink: RadioLink) {

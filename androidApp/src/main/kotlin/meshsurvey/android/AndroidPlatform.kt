@@ -53,7 +53,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     var fileUi: FileUi? = null
 
     interface FileUi {
-        fun save(name: String, mime: String, text: String, done: (String?) -> Unit)
+        fun save(name: String, mime: String, text: String, done: (String?) -> Unit) = saveBytes(name, mime, text.encodeToByteArray(), done)
+        fun saveBytes(name: String, mime: String, bytes: ByteArray, done: (String?) -> Unit)
         fun open(done: (String?) -> Unit)
         /** Picks a document and copies it to [dest]; returns the destination path. */
         fun copyIn(dest: File, done: (String?) -> Unit)
@@ -155,6 +156,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
 
     override fun saveText(suggestedName: String, mime: String, text: String, done: (String?) -> Unit) =
         fileUi?.save(suggestedName, mime, text, done) ?: done(null)
+
+    override fun saveBytes(suggestedName: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) =
+        fileUi?.saveBytes(suggestedName, mime, bytes, done) ?: done(null)
 
     override fun openText(done: (String?) -> Unit) = fileUi?.open(done) ?: done(null)
 

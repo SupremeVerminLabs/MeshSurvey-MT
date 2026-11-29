@@ -1,0 +1,365 @@
+package meshsurvey.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import meshsurvey.core.analysis.CheckState
+import meshsurvey.core.analysis.DualLeader
+import meshsurvey.core.analysis.DualQuality
+import meshsurvey.core.analysis.DualScore
+import meshsurvey.core.analysis.DualScoring
+import meshsurvey.core.analysis.DualSetup
+import meshsurvey.core.analysis.LinkQuality
+import meshsurvey.core.analysis.LiveCompare
+import meshsurvey.core.analysis.PairClass
+import meshsurvey.core.analysis.Results
+import meshsurvey.core.engine.LinkHealth
+import meshsurvey.core.engine.SurveyEngine
+import meshsurvey.core.radio.RadioState
+
+/** Fixed colours that read on both themes and stay distinct for most colour-blind viewers. */
+object DualColors {
+    val a = Color(0xFF4E9AF1)
+    val b = Color(0xFFE0559A)
+    val rx = Color(0xFF3CC47C)
+    val tx = Color(0xFFFFB020)
+}
+
+/** A comparison run: the two radios, when it started and each link's trouble count at that moment. */
+class DualRun(val a: SurveyEngine, val b: SurveyEngine, val startMs: Long, val baseA: LinkHealth, val baseB: LinkHealth)
+
+private class DualView(val score: DualScore, val quality: LinkQuality, val healthA: LinkHealth, val healthB: LinkHealth,
+                       val card: meshsurvey.core.analysis.ResultCard)
+
+/**
+ * Two (or more) radios side by side, game style: +1 to a radio for each packet only it heard, −1 to the other. Packets
+ * heard while the other radio's link was down or silent are left out. Meant for antenna and radio comparisons.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DualScreen(model: UiModel) {
+    val receivers by model.station.receivers.collectAsState()
+    val states = receivers.map { it.radioStatus.collectAsState().value }
+    val live = receivers.filterIndexed { i, e -> states[i].state == RadioState.READY && e.radio.info.myNodeNum != null }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (live.size < 2) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Dual radio", fontWeight = FontWeight.Bold)
+                    Text("Connect a second radio (Setup → Radio → connect another) to compare two radios or antennas live. " +
+                        "This tab appears on its own while two radios are connected.", fontSize = 12.sp, color = Pal.muted)
+                }
+            }
+            return@Column
+        }
+        // the run follows the chosen pair; a new pair (or "New run") starts the score from zero
+        val run0 = model.dualRun
+        val a = run0?.a?.takeIf { it in live } ?: live[0]
+        val b = run0?.b?.takeIf { it in live && it !== a } ?: live.first { it !== a }
+        fun newRun(x: SurveyEngine, y: SurveyEngine) {
+            model.dualRun = DualRun(x, y, x.clock.wallMs(), x.linkHealth.value, y.linkHealth.value)
+        }
+        if (run0 == null || run0.a !== a || run0.b !== b) LaunchedEffect(a, b) { newRun(a, b) }
+        val run = model.dualRun?.takeIf { it.a === a && it.b === b } ?: return@Column
+
+        Checklist(model, a, b)
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Menu("A: ${a.radioLabel()}", live.filter { it !== b }.map { e -> e.radioLabel() to { newRun(e, b) } })
+            Menu("B: ${b.radioLabel()}", live.filter { it !== a }.map { e -> e.radioLabel() to { newRun(a, e) } })
+            OutlinedButton(onClick = { newRun(a, b) }) { Text("New run") }
+        }
+
+        var view by remember(run) { mutableStateOf<DualView?>(null) }
+        LaunchedEffect(run) {
+            while (true) {
+                val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
+                if (na != null && nb != null) {
+                    val now = a.clock.wallMs()
+                    val openA = a.openWindow(now); val openB = b.openWindow(now)
+                    val ha = a.linkHealth.value - run.baseA; val hb = b.linkHealth.value - run.baseB
+                    view = withContext(Dispatchers.Default) {
+                        val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, run.startMs, now, openA, openB)
+                        val s = DualScoring.score(r, "A", "B")
+                        DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B"))
+                    }
+                }
+                delay(3_000)
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AntennaPanel(a, "A", DualColors.a, view?.score?.scoreA, view?.score?.let { it.aOnly to it.bOnly }, view?.score?.let { it.both + it.aOnly },
+                view?.healthA, Modifier.weight(1f))
+            AntennaPanel(b, "B", DualColors.b, view?.score?.scoreB, view?.score?.let { it.bOnly to it.aOnly }, view?.score?.let { it.both + it.bOnly },
+                view?.healthB, Modifier.weight(1f))
+        }
+
+        val v = view
+        if (v == null) { Text("Comparing…", color = Pal.muted); return@Column }
+        val mins = (a.clock.wallMs() - run.startMs) / 60_000
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(v.score.verdict, fontWeight = FontWeight.Bold,
+                    color = when (v.score.leader) { DualLeader.A -> DualColors.a; DualLeader.B -> DualColors.b; else -> Pal.muted })
+                Text("Run: $mins min · ${v.score.both} heard by both · ${v.score.aOnly} only A · ${v.score.bOnly} only B", fontSize = 12.sp)
+                QualityBadge(v)
+                if (v.score.points.size >= 2) {
+                    ScoreChart(v.score, run.startMs, Modifier.fillMaxWidth().height(120.dp))
+                    Text("Running score of A (blue) and B (pink). Each packet only one radio heard moves the lines apart.", fontSize = 11.sp, color = Pal.muted)
+                }
+            }
+        }
+        ExportRow(model, run, v)
+        var details by remember { mutableStateOf(false) }
+        TextButton(onClick = { details = !details }) { Text(if (details) "Hide signal details" else "Signal details (SNR difference)…") }
+        if (details) ResultCardView(v.card)
+    }
+}
+
+@Composable
+private fun QualityBadge(v: DualView) {
+    val (c, extra) = when (v.quality) {
+        LinkQuality.CLEAN -> Pal.ok to "No drops or silent stretches seen on either link. Some losses leave no trace, so this is not a guarantee."
+        LinkQuality.GAPS -> Pal.warn to "${v.score.excludedLinkGaps} packet(s) left out because a link was down or silent " +
+            "(A: ${v.healthA.drops} drop(s), ${v.healthA.stalls} stall(s); B: ${v.healthB.drops} drop(s), ${v.healthB.stalls} stall(s))."
+        LinkQuality.UNRELIABLE -> Pal.bad to "A link kept dropping or going silent, so missed packets may be this app's fault, not the antenna's. " +
+            "Use USB if you can and start a new run."
+    }
+    Text("● ${v.quality.label}", color = c, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    Text(extra, fontSize = 11.sp, color = Pal.muted)
+}
+
+/** Setup advice, plus what the app can check itself. Stays open until the user has read it once per app run. */
+@Composable
+private fun Checklist(model: UiModel, a: SurveyEngine, b: SurveyEngine) {
+    val sa by a.radioStatus.collectAsState(); val sb by b.radioStatus.collectAsState()
+    val checks = remember(sa, sb) { DualSetup.checks(a.radio.info, b.radio.info, model.platform.platformName.contains("Android", ignoreCase = true)) }
+    val warns = checks.count { it.state == CheckState.WARN }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Setup for a fair comparison" + if (warns > 0) " · $warns to fix" else "", fontWeight = FontWeight.Bold,
+                    color = if (warns > 0) Pal.warn else Color.Unspecified, modifier = Modifier.weight(1f))
+                TextButton(onClick = { model.dualChecklistOpen = !model.dualChecklistOpen }) { Text(if (model.dualChecklistOpen) "Hide" else "Show") }
+            }
+            if (!model.dualChecklistOpen) return@Column
+            Text("Missed packets can be this app's fault: a Bluetooth or USB link can drop or delay packets without any sign. " +
+                "The app leaves out times it knows a link was down or silent, but it cannot catch every loss.", fontSize = 12.sp, color = Pal.warn)
+            checks.forEach { c ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(when (c.state) { CheckState.OK -> "✓"; CheckState.WARN -> "!"; CheckState.ASK -> "?" },
+                        color = when (c.state) { CheckState.OK -> Pal.ok; CheckState.WARN -> Pal.warn; CheckState.ASK -> Pal.muted },
+                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 6.dp))
+                    Column(Modifier.weight(1f)) { Text(c.title, fontSize = 13.sp); Text(c.detail, fontSize = 11.sp, color = Pal.muted) }
+                }
+            }
+            Text("For the fairest result, swap the antennas (or the radios) and run again: a real difference follows the equipment.",
+                fontSize = 11.sp, color = Pal.muted)
+        }
+    }
+}
+
+/** One radio: antenna with inward pulses for each packet heard and outward pulses for each packet this app sent. */
+@Composable
+private fun AntennaPanel(e: SurveyEngine, tag: String, color: Color, score: Int?, onlyAndMissed: Pair<Int, Int>?, heard: Int?, health: LinkHealth?, modifier: Modifier) {
+    val recent by e.recent.collectAsState()
+    val tx by e.appTx.collectAsState()
+    val rxKey = recent.firstOrNull()?.let { it.rxMs to it.packetId }
+    val inward = remember { Animatable(1f) }
+    val outward = remember { Animatable(1f) }
+    val firstRx = remember { mutableStateOf(rxKey) }
+    val firstTx = remember { mutableStateOf(tx.count) }
+    LaunchedEffect(rxKey) { if (rxKey != firstRx.value) { inward.snapTo(0f); inward.animateTo(1f, tween(900, easing = LinearEasing)) } }
+    LaunchedEffect(tx.count) { if (tx.count != firstTx.value) { outward.snapTo(0f); outward.animateTo(1f, tween(1100, easing = LinearEasing)) } }
+    val muted = Pal.muted
+    Card(modifier) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("$tag · ${e.radioLabel()}", fontWeight = FontWeight.Bold, color = color, fontSize = 13.sp, maxLines = 1)
+            DualSetup.modelName(e.radio.info)?.let { Text(it, fontSize = 11.sp, color = muted, maxLines = 1) }
+            Canvas(Modifier.size(110.dp)) { drawAntenna(color, muted, inward.value, outward.value) }
+            Text(score?.let { if (it > 0) "+$it" else "$it" } ?: "–", fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                color = when { score == null || score == 0 -> Color.Unspecified; score > 0 -> Pal.ok; else -> Pal.bad })
+            onlyAndMissed?.let { (only, missed) -> Text("only this radio $only · missed $missed", fontSize = 11.sp, color = muted) }
+            Text((heard?.let { "heard $it this run · " } ?: "") + "sent ${tx.count}", fontSize = 10.sp, color = muted)
+            health?.let { if (it.drops + it.stalls > 0 || it.stalledNow) Text(if (it.stalledNow) "link silent now" else "${it.drops} drop(s), ${it.stalls} stall(s)",
+                fontSize = 10.sp, color = Pal.warn) }
+        }
+    }
+}
+
+/** A radio box with a mast; inward rings converge on the tip (packet heard), outward rings leave it (packet sent). */
+private fun DrawScope.drawAntenna(color: Color, base: Color, inward: Float, outward: Float) {
+    val w = size.width; val h = size.height
+    val tip = Offset(w * 0.5f, h * 0.22f)
+    // radio body and mast
+    drawRoundRectSimple(base, Offset(w * 0.32f, h * 0.68f), Size(w * 0.36f, h * 0.24f))
+    drawLine(color, Offset(w * 0.5f, h * 0.68f), tip, strokeWidth = w * 0.05f, cap = StrokeCap.Round)
+    drawCircle(color, w * 0.045f, tip)
+    val maxR = w * 0.42f
+    if (inward < 1f) for (k in 0..1) {
+        val t = (inward + k * 0.35f).coerceAtMost(1f)
+        drawCircle(DualColors.rx.copy(alpha = (1f - t) * 0.9f), maxR * (1f - t) + w * 0.05f, tip, style = Stroke(w * 0.03f))
+    }
+    if (outward < 1f) for (k in 0..1) {
+        val t = (outward - k * 0.3f).coerceAtLeast(0f)
+        if (t > 0f) drawCircle(DualColors.tx.copy(alpha = (1f - t) * 0.9f), maxR * t + w * 0.05f, tip, style = Stroke(w * 0.03f))
+    }
+}
+
+private fun DrawScope.drawRoundRectSimple(c: Color, topLeft: Offset, s: Size) =
+    drawRoundRect(c, topLeft, s, androidx.compose.ui.geometry.CornerRadius(s.height * 0.2f), style = Stroke(size.width * 0.03f))
+
+@Composable
+private fun ScoreChart(score: DualScore, startMs: Long, modifier: Modifier) {
+    val grid = Pal.divider
+    Canvas(modifier) { drawScoreLines(score, startMs, Rect(0f, 0f, size.width, size.height), grid, strokeW = 3f) }
+}
+
+/** Running score lines of A and B (mirror images around zero) over the run. Shared by the screen and the PNG export. */
+private fun DrawScope.drawScoreLines(score: DualScore, startMs: Long, area: Rect, grid: Color, strokeW: Float) {
+    val pts = score.points
+    if (pts.isEmpty()) return
+    val span = maxOf(3, pts.maxOf { kotlin.math.abs(it.scoreA) }).toFloat()
+    val t1 = maxOf(pts.last().ms, startMs + 1)
+    fun x(t: Long) = area.left + ((t - startMs).toFloat() / (t1 - startMs)) * area.width
+    fun y(v: Int) = area.center.y - (v / span) * (area.height / 2 - strokeW * 2)
+    drawLine(grid, Offset(area.left, area.center.y), Offset(area.right, area.center.y), strokeWidth = strokeW / 2)
+    for ((c, sign) in listOf(DualColors.a to 1, DualColors.b to -1)) {
+        val p = Path().apply {
+            moveTo(x(startMs), y(0))
+            var last = 0
+            pts.forEach { q -> val v = q.scoreA * sign; lineTo(x(q.ms), y(last)); lineTo(x(q.ms), y(v)); last = v }
+            lineTo(area.right, y(last))
+        }
+        drawPath(p, c, style = Stroke(strokeW))
+    }
+}
+
+/** PNG and CSV of the run, for videos and spreadsheets. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExportRow(model: UiModel, run: DualRun, v: DualView) {
+    val measurer = rememberTextMeasurer()
+    val scope = rememberCoroutineScope()
+    var msg by remember { mutableStateOf<String?>(null) }
+    val nameA = run.a.radioLabel() + (DualSetup.modelName(run.a.radio.info)?.let { " ($it)" } ?: "")
+    val nameB = run.b.radioLabel() + (DualSetup.modelName(run.b.radio.info)?.let { " ($it)" } ?: "")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = {
+            msg = "Drawing chart…"
+            val sub = buildString {
+                append(run.a.radio.info.preset ?: "preset unknown"); append(" · ")
+                append(model.platform.formatDateTime(run.startMs)); append(" · ")
+                append("${(run.a.clock.wallMs() - run.startMs) / 60_000} min · ${v.quality.label.lowercase()}")
+            }
+            val png = encodePng(renderRunPng(measurer, v.score, run.startMs, run.a.clock.wallMs(), nameA, nameB, sub))
+            if (png == null) msg = "Could not draw the chart"
+            else model.platform.saveBytes("meshsurvey-dual-run.png", "image/png", png) { p -> msg = p?.let { "Saved $it" } ?: "Not saved" }
+        }) { Text("Chart (PNG)") }
+        OutlinedButton(onClick = {
+            scope.launch {
+                val text = withContext(Dispatchers.Default) { DualScoring.csv(v.score, run.startMs, nameA, nameB) }
+                model.platform.saveText("meshsurvey-dual-run.csv", "text/csv", text) { p -> msg = p?.let { "Saved $it" } ?: "Not saved" }
+            }
+        }) { Text("Data (CSV)") }
+    }
+    msg?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
+}
+
+/** 1920×1080 chart for video: running score on top, received signal strength of each packet below. */
+private fun renderRunPng(m: TextMeasurer, s: DualScore, startMs: Long, endMs: Long, nameA: String, nameB: String, subtitle: String): ImageBitmap {
+    val w = 1920f; val h = 1080f
+    val img = ImageBitmap(w.toInt(), h.toInt())
+    val bg = Color(0xFF15181C); val fg = Color(0xFFECE6DA); val muted = Color(0xFF9A948A); val grid = Color(0xFF3A3F45)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w, h)) {
+        drawRect(bg)
+        fun text(t: String, x: Float, y: Float, size: Int, c: Color = fg, bold: Boolean = false) =
+            drawText(m, t, Offset(x, y), TextStyle(color = c, fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal))
+        text("$nameA  vs  $nameB", 60f, 40f, 44, bold = true)
+        text(subtitle, 60f, 104f, 26, muted)
+        // score headline
+        text("A  ${signed(s.scoreA)}", 60f, 160f, 40, DualColors.a, bold = true)
+        text("B  ${signed(s.scoreB)}", 380f, 160f, 40, DualColors.b, bold = true)
+        text(s.verdict, 700f, 172f, 26, fg)
+        // score panel
+        val top = Rect(60f, 250f, w - 60f, 600f)
+        text("Running score (+1 heard alone, −1 missed)", top.left, top.top - 38f, 24, muted)
+        drawRect(grid, top.topLeft, top.size, style = Stroke(2f))
+        drawScoreLines(s, startMs, top, grid, strokeW = 5f)
+        // RSSI panel
+        val bot = Rect(60f, 680f, w - 60f, 960f)
+        text("Signal strength of each packet (RSSI, dBm)", bot.left, bot.top - 38f, 24, muted)
+        drawRect(grid, bot.topLeft, bot.size, style = Stroke(2f))
+        val rs = s.points.flatMap { listOfNotNull(it.rssiA, it.rssiB) }
+        if (rs.isNotEmpty()) {
+            val lo = rs.min() - 3; val hi = rs.max() + 3
+            val t1 = maxOf(endMs, startMs + 1)
+            fun x(t: Long) = bot.left + ((t - startMs).toFloat() / (t1 - startMs)) * bot.width
+            fun y(v: Int) = bot.bottom - ((v - lo).toFloat() / (hi - lo)) * bot.height
+            s.points.forEach { p ->
+                p.rssiA?.let { drawCircle(DualColors.a, if (p.cls == PairClass.MOBILE_ONLY) 7f else 4f, Offset(x(p.ms), y(it))) }
+                p.rssiB?.let { drawCircle(DualColors.b, if (p.cls == PairClass.REFERENCE_ONLY) 7f else 4f, Offset(x(p.ms), y(it))) }
+            }
+            text("$hi", 8f, bot.top - 6f, 18, muted); text("$lo", 8f, bot.bottom - 22f, 18, muted)
+        }
+        text("0", top.left, h - 108f, 20, muted)
+        text("${(endMs - startMs) / 60_000} min", top.right - 90f, h - 108f, 20, muted)
+        text("${s.both} packets heard by both · ${s.aOnly} only A · ${s.bOnly} only B · ${s.excludedLinkGaps + s.excludedOther} left out " +
+            "(link gaps, different settings). Large dots: heard by that radio alone.", 60f, h - 76f, 20, muted)
+        text("MeshSurvey · packets neither radio heard cannot be counted · a link can lose packets without any sign", 60f, h - 44f, 18, muted)
+    }
+    return img
+}
+
+private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
