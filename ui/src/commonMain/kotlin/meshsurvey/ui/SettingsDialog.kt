@@ -119,7 +119,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     Text("RX-only mode", modifier = Modifier.weight(1f))
                     Switch(rxOnly, { model.station.setRxOnly(it) })
                 }
-                Text("On: this app sends nothing on any connected radio (no tests, no temporary preset changes). " +
+                Text("On: this app sends nothing on any connected radio (no tests, no temporary preset changes), and sends still waiting " +
+                    "in the app are dropped. A packet the radio already accepted may still be transmitted by its firmware. " +
                     "Restoring a radio's original settings stays possible. Radios still transmit by themselves as configured " +
                     "(node info, telemetry, position, relaying others' packets): that is firmware behaviour, not this app.", fontSize = 11.sp, color = Pal.muted)
                 val tx by engine.appTx.collectAsState()
@@ -128,7 +129,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("Background logging", "screen-off logging, battery", open, { open = it }) {
                 Text("While a radio is connected, logging continues with the screen locked (Android shows a notification). " +
-                    "Automated test sessions stop when the app leaves the screen.", fontSize = 12.sp)
+                    "Automated test sessions and DM answers keep going for up to ${meshsurvey.core.abtest.AbTestController.BACKGROUND_GRACE_MS / 60_000} min after the app " +
+                    "leaves the screen, then stop. Use STOP to end them at once.", fontSize = 12.sp)
                 OutlinedButton(onClick = { if (!platform.openBatterySettings()) msg = "Not needed on this platform" }) {
                     Text("Battery settings (allow unrestricted background use)")
                 }

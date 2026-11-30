@@ -64,6 +64,8 @@ interface RadioListener {
     fun onNode(node: NodeRecord) {}
     fun onPacket(rx: ReceivedPacket) {}
     fun onDebugText(text: String) {}
+    /** A radiating send ([RadioClient.sendData] etc.) was dropped from a link's queue before it was written (RF-01). */
+    fun onTransmitCancelled(packetId: Long) {}
     /** FromRadio.queueStatus: res 0 = accepted; free/maxLen = radio TX queue slots; meshPacketId = packet it refers to (0 = none). */
     fun onQueueStatus(res: Int, free: Int, maxLen: Int, meshPacketId: Long) {}
     /**
@@ -135,6 +137,27 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
 
     /** Transmissions this app asked the radio to make (test packets). Firmware's own traffic is not counted. */
     var appTransmissions = 0; private set
+
+    /**
+     * Generation of transmit authorization. Every radiating send captures it in its [TxPermit]; [revokeTransmissions] moves
+     * it on, so a send still waiting in a link's queue is dropped instead of written (RF-01). Read from writer threads.
+     */
+    @kotlin.concurrent.Volatile private var txEpoch = 0
+
+    /**
+     * Withdraws authorization for every radiating send that a link accepted but has not written yet (RX-only on, STOP).
+     * What already reached the radio cannot be recalled: its firmware may still transmit it. Receive-side requests and
+     * local settings restores are not affected.
+     */
+    fun revokeTransmissions() { txEpoch++ }
+
+    private fun permit(packetId: Long, what: String): TxPermit {
+        val epoch = txEpoch
+        return TxPermit({ txEpoch == epoch && transmitBlock() == null }) {
+            appTransmissions--
+            listeners.forEach { it.onDebugText("$what cancelled before it reached the radio"); it.onTransmitCancelled(packetId) }
+        }
+    }
 
     fun addListener(l: RadioListener) { listeners += l }
 
@@ -230,7 +253,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         require(port == Port.PRIVATE) { "only A/B test payloads may be sent" }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
-        return if (l.send(MeshProto.sendPacket(to, port, payload, id, wantAck, channel, hopLimit))) { appTransmissions++; id } else null
+        return if (l.send(MeshProto.sendPacket(to, port, payload, id, wantAck, channel, hopLimit), permit(id, "test packet"))) { appTransmissions++; id } else null
     }
 
     /**
@@ -245,7 +268,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         require(text.length in 1..5) { "acknowledgements are at most 5 characters" }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
-        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, text.encodeToByteArray(), id, false, 0, null))) { appTransmissions++; id } else null
+        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, text.encodeToByteArray(), id, false, 0, null), permit(id, "DM answer"))) { appTransmissions++; id } else null
     }
 
     /**
@@ -260,7 +283,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         require(meshsurvey.core.proto.Wire.parse(adminPayload).all { it.num in MeshProto.REMOTE_ADMIN_FIELDS }) { "only read requests and reboot are allowed" }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
-        return if (l.send(MeshProto.sendAdminRemote(to, adminPayload, id))) { appTransmissions++; id } else null
+        return if (l.send(MeshProto.sendAdminRemote(to, adminPayload, id), permit(id, "remote admin request"))) { appTransmissions++; id } else null
     }
 
     // ---------------- RadioLink.Listener ----------------

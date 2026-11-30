@@ -3,6 +3,29 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Transmit-safety fixes from the independent audit, 2026-11-30 (offline only; nothing transmitted)
+
+Audit reports: docs/audit/. Each finding was checked against the source first. **Simulator/unit tested** (239 core tests,
+`TransmitSafetyTest`, `StreamWriterPermitTest`; each new test fails with its fix removed). **Hardware: not run.**
+
+* **RF-01: RX-only and STOP now cancel sends still waiting in the app.** Every radiating send (test packet, DM answer, remote
+  admin) carries a permit that the stream writer thread and the Android Bluetooth queue check again right before writing.
+  RX-only or STOP withdraws it; dropped tests are recorded as *not transmitted* (`CANCELLED_BEFORE_RADIO`) and the app's
+  transmission count is corrected. Settings restores, config reads and heartbeats are not affected. A packet already handed to
+  the radio, or to the Windows Bluetooth helper, can still go out; the RX-only text now says so. Android BLE path: compiled in
+  CI only, not unit tested.
+* **RF-02: timed sessions pause above 25 % channel use** (reported or estimated) or with a full radio queue, before every
+  test including the first, as the README already promised. Starting is still refused above 40 %.
+* **RF-03: adaptive ping limits survive session changes and app restarts.** A new scheduler is seeded with this radio's tests
+  from the last hour (from the database), so the 15 s floor, 3 %/10 min and 240/hour caps count earlier sessions.
+* **RF-04: DM answers end with the reference session.** Stop or expiry turns them off; a session started automatically by an
+  incoming test never answers; a different radio on the same slot ends the session.
+* **RF-05: RX-only is a full STOP**: it also disarms a finished beacon's DM restart and DM answers on every radio, so turning
+  RX-only off again revives nothing.
+* **RF-06: background behaviour documented as it is**: automated sessions and DM answers continue up to 15 minutes after the
+  app leaves the screen (Settings, Test tab, user guide previously said they stop at once). Behaviour unchanged.
+* **VER-01 noted**: bench B3 evidence from 2026-11-29 is weaker than labelled (any frame counts as an answer). Not fixed yet.
+
 ## Unreleased: Hardware-readiness pass, 2026-11-29 (overnight, unattended; nothing transmitted, no hardware used)
 
 * **Bench runner** (`MeshSurvey --bench --ports COM3,COM5`, see docs/HARDWARE_SESSION.md): listen-only checks by default;

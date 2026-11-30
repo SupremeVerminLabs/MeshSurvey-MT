@@ -72,6 +72,12 @@ class AdaptiveScheduler(
     cellM: Double = 36.7,
     /** false = no 30 s → 2 h ramp when stationary: a steady interval (≥ 30 s) instead (Windows, user decision 2026-11-28). */
     val stationaryBackoff: Boolean = true,
+    /**
+     * This radio's recent pings (monotonic ms, airtime ms) from before this scheduler existed: earlier sessions of any mode
+     * and, via the database, before an app restart. The rolling caps and minimum spacing count them, so stopping and
+     * restarting a session does not reset the limits (RF-03).
+     */
+    history: List<Pair<Long, Double>> = emptyList(),
 ) {
     val minS: Int = when (kind) {
         AdaptiveKind.BEACON -> minS.coerceIn(AdaptivePings.BEACON_MIN_S, AdaptivePings.CAP_S)
@@ -83,8 +89,8 @@ class AdaptiveScheduler(
     private var cell: Long? = null
     private var pendingNewSquare = false
     private var ladder = 0
-    private val sends = ArrayDeque<Pair<Long, Double>>()
-    private var lastSend: Long? = null
+    private val sends = ArrayDeque(history.sortedBy { it.first })
+    private var lastSend: Long? = sends.lastOrNull()?.first
     private var startMs: Long? = null
     private val track = ArrayDeque<Triple<Long, Double, Double>>()
     var moving = false; private set
