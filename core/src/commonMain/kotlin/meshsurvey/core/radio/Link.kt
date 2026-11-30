@@ -15,6 +15,16 @@ enum class LinkKind(val label: String, val isStream: Boolean) {
 
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, FAILED }
 
+/**
+ * Authorization for one radiating command (test packet, DM answer, remote admin). [allowed] may be called from a link's
+ * writer thread and must be cheap and thread-safe. [cancelled] is called (on any thread) when a queuing link drops the
+ * message because [allowed] turned false before it was written.
+ */
+class TxPermit(private val check: () -> Boolean, private val onCancel: () -> Unit = {}) {
+    fun allowed(): Boolean = check()
+    fun cancelled() = onCancel()
+}
+
 /** Which firmware family a radio runs. Everything a radio logs is tagged with it. */
 enum class MeshProtocol(val label: String, val tag: String) {
     MESHTASTIC("Meshtastic", "meshtastic"),
@@ -28,6 +38,13 @@ interface RadioLink {
     fun start(listener: Listener)
     /** Send one encoded ToRadio message. Returns false if it could not be queued. */
     fun send(toRadio: ByteArray): Boolean
+    /**
+     * Send a message that makes the radio transmit over the air. A link that queues writes (stream writer thread, Bluetooth
+     * operation queue) must ask [permit] again just before the bytes leave the app and drop the message if it says no, so
+     * RX-only and STOP also cancel sends that were accepted earlier but not yet written. This default suits links that
+     * write synchronously.
+     */
+    fun send(toRadio: ByteArray, permit: TxPermit): Boolean = permit.allowed() && send(toRadio)
     fun close()
     /** Called about once per second from RadioClient.tick(); used by the simulator. */
     fun tick() {}

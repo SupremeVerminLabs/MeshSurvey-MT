@@ -204,7 +204,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                 Text(if (ab.cooldownRemainingS > 0) "Wait ${ab.cooldownRemainingS} s" else "Send one test")
             }
             HorizontalDivider()
-            Text("Timed session — finite; stops on its own, on disconnect, when the app is backgrounded, or with STOP", fontSize = 13.sp)
+            Text("Timed session — finite; stops on its own, on disconnect, 15 min after the app leaves the screen, or with STOP; pauses while the channel is over 25 % busy", fontSize = 13.sp)
             var kind by remember { mutableStateOf(model.wizardKind) }
             LaunchedEffect(model.wizardKind) { if (!ab.autoRunning) kind = model.wizardKind }
             var aMin by remember { mutableStateOf(AdaptivePings.DEFAULT_MIN_S.toString()) }
@@ -387,7 +387,7 @@ private fun ReferenceRole(model: UiModel) {
                 val expTxB by model.station.shared.experimentalTx.collectAsState()
                 Checkbox(ref.ackDms, { msg = engine.reference.setAckDms(it) }, enabled = expTxB)
                 Text("Answer direct messages with their last 5 characters (manual ACK for senders without MeshSurvey). Only while a session " +
-                    "runs; messages of 5 characters or fewer are never answered; ≥ 30 s apart per sender, ≤ 60 an hour. Each answer is a " +
+                    "runs, and turned off when it ends (a session started by an incoming test never answers); messages of 5 characters or fewer are never answered; ≥ 30 s apart per sender, ≤ 60 an hour. Each answer is a " +
                     "transmission. Off by default." + if (ref.acksSent > 0) " Sent: ${ref.acksSent}" else "", fontSize = 12.sp)
             }
             if (engine.source().name == "SIMULATED") {

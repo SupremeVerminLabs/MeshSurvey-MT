@@ -21,7 +21,8 @@ When the app opens, it shows three steps: **Connect radio**, **GPS**, and what y
 On Android, logging continues with the **screen locked** while a radio is connected (a notification
 shows it). For best results, set the app's battery usage to *Unrestricted* (Settings → Background
 logging). If Android still pauses the app, the Monitor reports how often and for how long, and those
-gaps are saved with your data. Automated tests stop as soon as the app leaves the screen.
+gaps are saved with your data. Automated tests and DM answers keep going for up to 15 minutes after
+the app leaves the screen, then stop; use **STOP NOW** to end them at once.
 
 ## 2. Monitor
 Live list of receptions: time, sender, packet type, RSSI, SNR, hops (hop_start − hop_limit),
@@ -87,9 +88,10 @@ that chat apps ignore, so nobody's chat fills with "test" spam.
      not included.
    * *Reported by your radio*: its own transmit share and how busy it hears the channel (all
      traffic), when the radio reports them. Automated sessions are refused when the channel is
-     reported over 40 % busy, or above half a regional duty-cycle limit.
-4. **Send one test**, or a **timed session** (≤ 30 min). It stops by itself, on disconnect, when the
-   app is backgrounded or minimised, or with **STOP NOW**.
+     reported over 40 % busy, or above half a regional duty-cycle limit. A running session pauses
+     while the channel is over 25 % busy (reported or estimated) or the radio's queue is full.
+4. **Send one test**, or a **timed session** (≤ 30 min). It stops by itself, on disconnect, 15 minutes
+   after the app is backgrounded or minimised, or with **STOP NOW**.
 5. "Sent" means handed to your radio. On a busy channel the radio may transmit later, or reject it
    (shown as *not transmitted*). An ACK that arrives late, even after a reconnect or an app
    restart, still counts and is marked late.

@@ -486,6 +486,7 @@ class SurveyEngine(
     override fun onRadioInfo(info: RadioInfo) { _radio.value = _radio.value.copy(info = info) }
 
     override fun onQueueStatus(res: Int, free: Int, maxLen: Int, meshPacketId: Long) = ab.onQueueStatus(res, free, maxLen, meshPacketId)
+    override fun onTransmitCancelled(packetId: Long) = ab.onTransmitCancelled(packetId)
 
     override fun onOwnPosition(pos: PositionInfo, fromConfig: Boolean) {
         _radioPosition.value = pos

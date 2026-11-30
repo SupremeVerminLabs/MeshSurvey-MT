@@ -15,6 +15,7 @@ import android.os.Looper
 import meshsurvey.core.radio.LinkKind
 import meshsurvey.core.radio.LinkState
 import meshsurvey.core.radio.RadioLink
+import meshsurvey.core.radio.TxPermit
 import java.util.UUID
 
 /**
@@ -43,7 +44,7 @@ class BleLink(private val ctx: Context, private val address: String, private val
     private var closed = false
     private var connectedSignalled = false
 
-    private sealed class Op { class Write(val b: ByteArray) : Op(); object Read : Op(); object Subscribe : Op() }
+    private sealed class Op { class Write(val b: ByteArray, val permit: TxPermit? = null) : Op(); object Read : Op(); object Subscribe : Op() }
     private val queue = ArrayDeque<Op>()
     private var busy = false
     private var readPending = false
@@ -84,6 +85,12 @@ class BleLink(private val ctx: Context, private val address: String, private val
         enqueue(Op.Write(toRadio)); return true
     }
 
+    /** Radiating send: the permit is asked again when the write reaches the front of the queue (RF-01). */
+    override fun send(toRadio: ByteArray, permit: TxPermit): Boolean {
+        if (closed || this.toRadio == null || !permit.allowed()) return false
+        enqueue(Op.Write(toRadio, permit)); return true
+    }
+
     override fun close() {
         closed = true
         h.removeCallbacksAndMessages(null)
@@ -101,6 +108,8 @@ class BleLink(private val ctx: Context, private val address: String, private val
         if (busy || closed) return
         val g = gatt ?: return
         val op = queue.removeFirstOrNull() ?: return
+        // A queued radiating write whose permit was withdrawn (RX-only, STOP) is dropped, not written; also on retries.
+        if (op is Op.Write && op.permit?.allowed() == false) { op.permit.cancelled(); pump(); return }
         busy = true
         val ok = when (op) {
             is Op.Write -> write(g, toRadio!!, op.b)

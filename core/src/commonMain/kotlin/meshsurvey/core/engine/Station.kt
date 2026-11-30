@@ -108,10 +108,14 @@ class Station(
     fun onAppBackground() = _receivers.value.forEach { it.onAppBackground() }
     fun onAppForeground() = _receivers.value.forEach { it.onAppForeground() }
 
-    /** Turns RX-only on/off for every radio; turning it on stops any running automated test session. */
+    /**
+     * Turns RX-only on/off for every radio. Turning it on is a full STOP ([stopAllTransmissions]): running sessions end,
+     * a beacon's DM restart and DM answers are disarmed, and sends still waiting in a link queue are dropped, so turning
+     * RX-only off again re-enables nothing without a new action by the user (RF-05).
+     */
     fun setRxOnly(on: Boolean) {
         shared.setRxOnly(on)
-        if (on) _receivers.value.forEach { e -> if (e.ab.state.autoRunning) e.ab.stop("RX-only mode turned on") }
+        if (on) stopAllTransmissions("RX-only mode turned on")
     }
 
     /** Something this app transmits on its own is running or armed: automated session, beacon restart, DM answers. */
@@ -119,11 +123,13 @@ class Station(
         e.ab.state.autoRunning || e.ab.state.restartPin != null || e.reference.state.ackDms }
 
     /**
-     * STOP: ends automated sessions (timed, adaptive, beacon), disarms beacon restarts and turns DM answers off on every radio.
-     * Radios stay connected and keep logging. Manual single tests are one-shot and need no stopping.
+     * STOP: ends automated sessions (timed, adaptive, beacon), disarms beacon restarts, turns DM answers off and drops sends
+     * still queued in a link on every radio. Radios stay connected and keep logging. What a radio already accepted may still
+     * be transmitted by its firmware.
      */
     fun stopAllTransmissions(reason: String = "stopped by user") {
         _receivers.value.forEach { e ->
+            e.radio.revokeTransmissions()           // queued but unwritten sends are dropped (RF-01)
             e.ab.stop(reason)                       // also disarms an armed beacon restart, running or not
             if (e.reference.state.ackDms) e.reference.setAckDms(false)
         }

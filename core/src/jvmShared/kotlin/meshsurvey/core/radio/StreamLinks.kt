@@ -80,6 +80,18 @@ abstract class StreamLinkBase(private val post: (Runnable) -> Unit) : RadioLink 
         return true
     }
 
+    /** Radiating send: the permit is asked again on the writer thread, right before the bytes go out (RF-01). */
+    override fun send(toRadio: ByteArray, permit: TxPermit): Boolean {
+        val o = out ?: return false
+        if (closed || framing == MeshProtocol.MESHCORE || !permit.allowed()) return false
+        val frame = StreamFramer.encode(toRadio)
+        writer.execute {
+            if (closed || !permit.allowed()) { post.invoke(Runnable { permit.cancelled() }); return@execute }
+            try { o.write(frame); o.flush() } catch (_: Exception) {}
+        }
+        return true
+    }
+
     override fun sendMeshCore(frame: ByteArray): Boolean {
         val o = out ?: return false
         if (closed || framing == MeshProtocol.MESHTASTIC) return false

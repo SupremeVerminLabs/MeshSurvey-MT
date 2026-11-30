@@ -216,6 +216,8 @@ class AbTestController(
         const val LATE_ACK_WINDOW_MS = 2 * 3600_000L
         /** How long an automated session keeps running while the app is in the background (screen off). */
         const val BACKGROUND_GRACE_MS = 15 * 60_000L
+        /** test_tx.routing_error for a test dropped from the link queue by RX-only or STOP before it was written. */
+        const val CANCELLED_BEFORE_RADIO = "CANCELLED_BEFORE_RADIO"
     }
     /** Radio TX queue slots free, from the latest QueueStatus (null = not reported). */
     var queueFree: Int? = null; private set
@@ -360,8 +362,7 @@ class AbTestController(
         }
         val busyNote = m?.channelUtilPct?.takeIf { it > WARN_CHANNEL_UTIL }?.let { " · channel reported ${it.toInt()} % busy" } ?: ""
         publish(state.copy(autoRunning = true, effectiveIntervalS = effInterval, message = note + busyNote))
-        transmit(s)
-        nextSendMono = clock.monotonicMs() + autoIntervalMs
+        nextSendMono = clock.monotonicMs()      // first test now, through the same busy/queue checks as every later one (RF-02)
         tick()
         return null
     }
@@ -391,7 +392,7 @@ class AbTestController(
         if (m?.airUtilTxPct != null && region != null && region.dutyCyclePct < 100 && m.airUtilTxPct > region.dutyCyclePct * 0.5)
             return "Your radio reports ${m.airUtilTxPct.toInt()} % transmit airtime, over half of ${region.name}'s ${region.dutyCyclePct} % duty-cycle limit"
         endManualSession()
-        val sch = AdaptiveScheduler(kind, minS, maxS, stationaryBackoff = stationaryBackoff)
+        val sch = AdaptiveScheduler(kind, minS, maxS, stationaryBackoff = stationaryBackoff, history = recentSends())
         sch.start(clock.monotonicMs())
         activity.start(clock.monotonicMs())
         scheduler = sch
@@ -410,6 +411,20 @@ class AbTestController(
             message = (if (byRestart) "Restarted by DM. " else "") + note))
         tick()
         return null
+    }
+
+    /**
+     * This radio's tests from the last hour that may have been transmitted (everything but NOT_TRANSMITTED), as monotonic
+     * timestamps with worst-case airtime, read from the database so they survive session changes and app restarts (RF-03).
+     * Wall-clock times are mapped back to the monotonic clock; a later clock correction can shift them slightly.
+     */
+    private fun recentSends(): List<Pair<Long, Double>> {
+        val me = radio.info.myNodeNum ?: return emptyList()
+        val worst = budget()?.worstCaseMsPerTest ?: return emptyList()
+        val wall = clock.wallMs(); val mono = clock.monotonicMs()
+        return store.testTx().filter { it.fromNode == me && it.originDevice == null && it.status != TxStatus.NOT_TRANSMITTED &&
+            it.sentMs in (wall - 3600_000L)..wall }
+            .map { (mono - (wall - it.sentMs)) to maxOf(worst, it.airtimeMs ?: 0.0) }
     }
 
     private fun adaptiveTick(now: Long) {
@@ -487,8 +502,18 @@ class AbTestController(
                 adaptiveTick(now); return
             }
             if (now >= nextSendMono) {
-                state.session?.let { transmit(it) }
-                nextSendMono = now + autoIntervalMs
+                // Each timed send gets the same checks as adaptive pings: paused while the channel is over 25 % busy or the
+                // radio's queue is full, resumed when eligible (no catch-up burst; the session still ends on time). RF-02.
+                val busy = activityPct()?.takeIf { it > AdaptivePings.BUSY_PAUSE_PCT }
+                val pause = when {
+                    busy != null -> "Paused: channel ${busy.toInt()} % busy (limit ${AdaptivePings.BUSY_PAUSE_PCT.toInt()} %)"
+                    queueFree == 0 -> "Paused: the radio's transmit queue is full"
+                    else -> null
+                }
+                if (pause == null) {
+                    state.session?.let { transmit(it) }
+                    nextSendMono = now + autoIntervalMs
+                } else if (state.message != pause) publish(state.copy(message = pause))
             }
             publish(state.copy(nextSendInS = ((nextSendMono - now + 999) / 1000).toInt(),
                 remainingS = ((autoEndMono - now + 999) / 1000).toInt(), cooldownRemainingS = ((cooldownRemainingMs() + 999) / 1000).toInt()))
@@ -561,13 +586,23 @@ class AbTestController(
     fun onQueueStatus(res: Int, free: Int, maxLen: Int, meshPacketId: Long) {
         queueFree = free
         if (res == 0 || meshPacketId == 0L) return
-        val row = recentSent.remove(meshPacketId) ?: return
-        val prev = pending.remove(meshPacketId)?.status ?: TxStatus.UNKNOWN
-        if (!RoutingOutcome.canReplace(prev, TxStatus.NOT_TRANSMITTED)) return
-        store.updateTestTx(row, TxStatus.NOT_TRANSMITTED, clock.wallMs(), "QUEUE_REJECTED_$res")
-        bump(TxStatus.NOT_TRANSMITTED, prev)
+        if (!markNotTransmitted(meshPacketId, "QUEUE_REJECTED_$res")) return
         // res is the firmware's ErrorCode; 32–35 are its own ERRNO_ values, but 39 only comes from Routing.Error
         RoutingOutcome.refusalNote(res)?.let { publish(state.copy(message = it)) }
+    }
+
+    /** A test packet was dropped from the link's queue before it reached the radio (RX-only or STOP, RF-01). */
+    fun onTransmitCancelled(packetId: Long) {
+        if (markNotTransmitted(packetId, CANCELLED_BEFORE_RADIO)) publish(state.copy(message = "A queued test was cancelled before it reached the radio"))
+    }
+
+    private fun markNotTransmitted(packetId: Long, reason: String): Boolean {
+        val row = recentSent.remove(packetId) ?: return false
+        val prev = pending.remove(packetId)?.status ?: TxStatus.UNKNOWN
+        if (!RoutingOutcome.canReplace(prev, TxStatus.NOT_TRANSMITTED)) return false
+        store.updateTestTx(row, TxStatus.NOT_TRANSMITTED, clock.wallMs(), reason)
+        bump(TxStatus.NOT_TRANSMITTED, prev)
+        return true
     }
 
     private fun bump(new: TxStatus, prev: TxStatus) {
@@ -698,7 +733,11 @@ class ReferenceController(
     val received get() = state.received
     private fun publish(s: ReferenceState) { state = s; stateListeners.forEach { it(s) } }
 
-    fun start(durationS: Int = DEFAULT_DURATION_S): String? {
+    /**
+     * Starts a reference session. DM answers armed by the user beforehand carry over to a session the user starts; a session
+     * started automatically by an incoming test ([autoStarted]) always starts with answers off (RF-04).
+     */
+    fun start(durationS: Int = DEFAULT_DURATION_S, autoStarted: Boolean = false): String? {
         if (state.session != null) return "A reference session is already running"
         if (durationS !in 60..MAX_DURATION_S) return "Duration must be 1 min – ${MAX_DURATION_S / 3600} h"
         val info = radioInfo()
@@ -707,20 +746,25 @@ class ReferenceController(
         val s = TestSession(newId(random), TestRole.B_REFERENCE, TestMode.MANUAL, 0L, info.myNodeNum, now, null, null, durationS, null,
             source(), preset = info.preset, participation = Participation.CODE, refCode = code, plannedEndMs = now + durationS * 1000L)
         store.insertTestSession(s)
-        publish(ReferenceState(session = s, remainingS = durationS, ackDms = state.ackDms))
+        publish(ReferenceState(session = s, remainingS = durationS, ackDms = state.ackDms && !autoStarted))
         return null
     }
 
+    /** Ends the session. DM answers are an authorization for that session only: they are turned off too (RF-04). */
     fun stop(reason: String = "stopped by user") {
-        val s = state.session ?: return
+        val s = state.session
+        if (s == null) { if (state.ackDms) publish(state.copy(ackDms = false)); return }
         store.endTestSession(s.id, clock.wallMs(), reason)
-        publish(state.copy(session = null, remainingS = null))
+        publish(state.copy(session = null, remainingS = null, ackDms = false))
     }
 
     fun tick() {
         if (state.ackDms && !experimentalAllowed()) publish(state.copy(ackDms = false))
         backgroundSinceMono?.let { if (state.ackDms && clock.monotonicMs() - it >= AbTestController.BACKGROUND_GRACE_MS) publish(state.copy(ackDms = false)) }
         val s = state.session ?: return
+        // A different radio on this slot (engine reused) does not inherit the previous radio's session or DM answers.
+        val node = radioInfo().myNodeNum
+        if (node != null && s.localNode != null && node != s.localNode) { stop("radio changed"); return }
         val end = s.plannedEndMs ?: return
         val now = clock.wallMs()
         if (now >= end) stop("duration reached") else publish(state.copy(remainingS = ((end - now + 999) / 1000).toInt()))
@@ -734,7 +778,7 @@ class ReferenceController(
         if (myNode != null && (p.to != myNode || p.from == myNode)) return null
         // Tests addressed to this radio are recorded with or without a participation code (user decision 2026-11-28): a test
         // arriving with no reference session running starts one (receiving and logging only — nothing is transmitted).
-        val s = state.session ?: run { start(); state.session } ?: run { publish(state.copy(ignoredNoSession = state.ignoredNoSession + 1)); return null }
+        val s = state.session ?: run { start(autoStarted = true); state.session } ?: run { publish(state.copy(ignoredNoSession = state.ignoredNoSession + 1)); return null }
         val info = radioInfo()
         val f = fix()
         val fq = FrequencyCalc.from(info)
