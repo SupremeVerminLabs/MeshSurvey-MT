@@ -216,6 +216,8 @@ class SimulatedLink(
             world.nodes.forEach { nextDue[it.num] = now + r.nextLong(2_000, it.periodS * 1000L) }
             nextPeerTest = now + 20_000
         }
+        // A heartbeat is answered with a queue-status frame that refers to no packet, like the firmware does (bench B3 needs a real reply).
+        if (f.f(7) != null) queue(0, FromRadioEncoder.queueStatus(0, 16, 16, 0))
         f.f(1)?.bytes?.let { pkt -> handleOutgoing(Wire.parse(pkt)) }
         return true
     }

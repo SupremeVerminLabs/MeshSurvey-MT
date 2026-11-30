@@ -44,6 +44,20 @@ Audit reports: docs/audit/. Each finding was checked against the source first. *
   app leaves the screen (Settings, Test tab, user guide previously said they stop at once). Behaviour unchanged.
 * **VER-01 noted**: bench B3 evidence from 2026-11-29 is weaker than labelled (any frame counts as an answer). Not fixed yet.
 
+## Unreleased: Bench evidence (audit VER-01, VER-02), 2026-11-30
+
+Offline tests only; nothing was run on a radio, and Bench.kt itself is compiled by CI, not by the offline script.
+
+* **VER-01: B3 counts only a real reply.** It used to pass when *any* frame arrived after the probe, so mesh traffic could pass it.
+  `RadioClient` now counts heartbeat replies (a queue-status frame that refers to no packet; the firmware does not echo the
+  heartbeat nonce, so this proves a reply arrived, not which heartbeat) and own-info replies (config_complete with the request's
+  own id). Answering only the own-info fallback is now **INFO**, not PASS. The simulated radio now answers a heartbeat.
+* **VER-02: B5 proves delivery of its own ping.** The second radio's logging is armed first. A reception counts only with the
+  same test session, sequence, packet id and sender. The result separates "first radio refused it", "destination ACK" and
+  "second radio logged it"; ACK without a log at an armed B is a FAIL, and a refused send never passes.
+* The rules live in `BenchEvidence` (core) with `BenchEvidenceTest` (11 tests; the three that guard against unrelated traffic fail if the matching is removed).
+* Earlier B3 results (2026-11-29) stay weak evidence until rerun; see HARDWARE_VALIDATION.md.
+
 ## Unreleased: Hardware-readiness pass, 2026-11-29 (overnight, unattended; nothing transmitted, no hardware used)
 
 * **Bench runner** (`MeshSurvey --bench --ports COM3,COM5`, see docs/HARDWARE_SESSION.md): listen-only checks by default;

@@ -190,6 +190,15 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     val isReady get() = state == RadioState.READY
     /** Monotonic time of the last frame of any kind from the radio (link liveness; no RF involved). */
     val lastFromRadioMono: Long get() = lastRxMs
+
+    /**
+     * Frames that can only be an answer to a local probe, counted so a check can compare before and after (VER-01):
+     * a queue-status frame that refers to no packet (the firmware's reply to a heartbeat; it does not echo the nonce, so this
+     * shows "a heartbeat reply arrived", not which heartbeat), and the config_complete of the own-info request (exact nonce).
+     * Ordinary mesh traffic and everything else from the radio count for neither.
+     */
+    var heartbeatReplies = 0; private set
+    var ownInfoReplies = 0; private set
     val linkKind get() = link?.kind
 
     fun connect(newLink: RadioLink) {
@@ -344,7 +353,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
             is FromRadioMsg.Metadata -> updateInfo(applyMeta(msg.meta))
             is FromRadioMsg.Channel -> if (msg.role == 1) updateInfo(info.copy(primaryChannelName = msg.name))
             is FromRadioMsg.ConfigComplete -> if (msg.nonce == nonce) setState(RadioState.READY, "config received ($configItems items)")
-                else if (msg.nonce != NONCE_ONLY_CONFIG) listeners.forEach { it.onDebugText("ignored config_complete_id ${msg.nonce} (waiting for $nonce)") }
+                else if (msg.nonce == NONCE_ONLY_CONFIG) ownInfoReplies++
+                else listeners.forEach { it.onDebugText("ignored config_complete_id ${msg.nonce} (waiting for $nonce)") }
             is FromRadioMsg.Packet -> {
                 val rx = ReceivedPacket(msg.packet, clock.wallMs(), clock.monotonicMs(), state != RadioState.READY)
                 learnFromPacket(msg.packet)
@@ -356,7 +366,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 requestConfig("radio rebooted")
             }
             is FromRadioMsg.Log -> listeners.forEach { it.onDebugText(msg.text) }
-            is FromRadioMsg.QueueStatus -> listeners.forEach { it.onQueueStatus(msg.res, msg.free, msg.maxLen, msg.meshPacketId) }
+            is FromRadioMsg.QueueStatus -> { if (msg.meshPacketId == 0L) heartbeatReplies++; listeners.forEach { it.onQueueStatus(msg.res, msg.free, msg.maxLen, msg.meshPacketId) } }
             else -> {}
         }
     }
