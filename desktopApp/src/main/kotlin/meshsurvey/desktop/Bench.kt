@@ -2,7 +2,9 @@ package meshsurvey.desktop
 
 import com.fazecast.jSerialComm.SerialPort
 import meshsurvey.core.analysis.LiveCompare
+import meshsurvey.core.analysis.BenchEvidence
 import meshsurvey.core.analysis.DualScoring
+import meshsurvey.core.model.TxStatus
 import meshsurvey.core.model.TestRole
 import meshsurvey.core.store.JdbcSqlDriver
 import meshsurvey.ui.JvmClock
@@ -127,22 +129,26 @@ object Bench {
                 }
             }
 
-            // B3 (U-80): the radio answers the link-watch poll (own-info request, local only, no RF)
+            // B3 (U-80, VER-01): the radio answers the link-watch probes (heartbeat, then own-info request; local only, no RF).
+            // Only a frame that can be a reply to the probe counts (RadioClient.heartbeatReplies / ownInfoReplies); other traffic does not.
             ready.forEachIndexed { i, e ->
                 check("B3.${i + 1}", "${names[engines.indexOf(e)]}: answers a heartbeat (link check) within 10 s") { c ->
-                    runFor(3)    // let any config traffic settle so only the answer counts
-                    val before = edt { e.radio.lastFromRadioMono }
+                    runFor(3)    // let any config traffic settle
+                    val hb0 = edt { e.radio.heartbeatReplies }
                     edt { e.radio.sendHeartbeat() }
                     val t0 = System.currentTimeMillis()
-                    val hb = runFor(10) { e.radio.lastFromRadioMono > before }
-                    if (hb) { c.status = "PASS"; c.detail = "heartbeat answered in about ${(System.currentTimeMillis() - t0) / 1000} s"; return@check }
-                    // fallback used by the link watch: the own-info request
-                    val before2 = edt { e.radio.lastFromRadioMono }
-                    edt { e.radio.requestOwnInfo() }
-                    val own = runFor(10) { e.radio.lastFromRadioMono > before2 }
-                    c.status = if (own) "PASS" else "FAIL"
-                    c.detail = if (own) "heartbeat NOT answered (this firmware relies on the slower fallback); own-info request answered"
-                        else "no answer to a heartbeat or to an own-info request"
+                    val hb = runFor(10) { e.radio.heartbeatReplies > hb0 }
+                    val secs = (System.currentTimeMillis() - t0) / 1000
+                    var own = false
+                    if (!hb) {
+                        // fallback used by the link watch: the own-info request
+                        val own0 = edt { e.radio.ownInfoReplies }
+                        edt { e.radio.requestOwnInfo() }
+                        own = runFor(10) { e.radio.ownInfoReplies > own0 }
+                    }
+                    val v = BenchEvidence.linkProbe(hb, own)
+                    c.status = v.result.name
+                    c.detail = v.detail + if (hb) " in about $secs s" else ""
                 }
             }
 
@@ -154,30 +160,33 @@ object Bench {
                 c.detail = h.mapIndexed { i, x -> "${names[engines.indexOf(ready[i])]}: ${x.stalls} stall(s), ${x.drops} drop(s)" }.joinToString("; ")
             }
 
-            // B5: one test ping A → B (needs --allow-tx)
+            // B5 (VER-02): one test ping A → B (needs --allow-tx). B is armed with a reference session first, and only a
+            // reception with this test's session, sequence and packet id counts; refusal, ACK and reception at B are reported apart.
             check("B5", "one test ping from the first radio to the second") { c ->
                 if (!allowTx) { c.detail = "needs --allow-tx"; return@check }
                 val a = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
                 val b = ready.getOrNull(1)
                 val peer = if (sim) world.peerNodeNum else b?.radio?.info?.myNodeNum ?: run { c.detail = "needs two radios"; return@check }
+                val aNode = edt { a.radio.info.myNodeNum }
+                val bNode = b?.let { edt { it.radio.info.myNodeNum } }
+                if (b != null) edt { b.reference.start() }?.let { c.status = "FAIL"; c.detail = "could not arm the second radio's logging: $it"; return@check }
+                val firstNew = (store.testTx().maxOfOrNull { it.id } ?: 0L) + 1
                 val err = edt {
                     a.ab.setRole(TestRole.A_SURVEY)
                     a.ab.setPeer(peer, confirmed = true)
                     a.ab.sendSingle()
                 }
                 if (err != null) { c.status = "FAIL"; c.detail = "not sent: $err"; return@check }
-                val got = runFor(60) {
-                    val tx = store.testTx().lastOrNull()
-                    val heard = b != null && store.testRx(null).any { it.toNode == b.radio.info.myNodeNum }
-                    (tx != null && tx.status.name != "SENT") && (b == null || heard)
+                fun verdict() = BenchEvidence.ping(store.testTx().lastOrNull { it.id >= firstNew }, if (b != null) store.testRx(null) else emptyList(), aNode, bNode)
+                runFor(60) {
+                    val t = store.testTx().lastOrNull { it.id >= firstNew }
+                    t != null && (t.status == TxStatus.NOT_TRANSMITTED || (t.status != TxStatus.SENT && verdict().result == BenchEvidence.Result.PASS))
                 }
-                val tx = store.testTx().lastOrNull()
-                val rx = b?.let { bb -> store.testRx(null).lastOrNull { it.toNode == bb.radio.info.myNodeNum } }
-                c.status = if (got) "PASS" else "FAIL"
-                c.detail = "sender status ${tx?.status ?: "none"}" + (tx?.routingError?.let { " ($it)" } ?: "") +
-                    (if (b != null) "; receiver " + (rx?.let { "heard it (RSSI ${it.rssi}, SNR ${it.snr})" } ?: "did not log it") else "") +
-                    (if (tx?.routingError?.endsWith("39") == true || tx?.routingError == "PKI_SEND_FAIL_PUBLIC_KEY")
-                        "; the first radio has no public key for the second: they have not heard each other's node info (same preset and channel needed)" else "")
+                val v = verdict()
+                c.status = v.result.name
+                val tx = store.testTx().lastOrNull { it.id >= firstNew }
+                c.detail = v.detail + (if (tx?.routingError?.endsWith("39") == true || tx?.routingError == "PKI_SEND_FAIL_PUBLIC_KEY")
+                    "; the first radio has no public key for the second: they have not heard each other's node info (same preset and channel needed)" else "")
             }
 
             // B6 (U-81): settings editor round trip on the first radio (needs --allow-config)
