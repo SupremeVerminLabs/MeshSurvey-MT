@@ -94,3 +94,133 @@ All platforms below means the shared Android and desktop production paths. Condi
 The summary requires at least one received row to consider B's evidence. With a complete imported B reference session and logging windows covering every transmission, zero receptions still displays “unknown”. Conversely, with one received row and no windows, the fallback divides by *all* sends. With one eligible success and nine sends outside any eligible window, the minimum-sample check can label 1/1 “Good” because it checks ten sends. The detailed Compare action derives B's origins and eligible reference sessions from receptions, so a fully missed run cannot select its own evidence there either. Build one eligibility table from the identified peer, its reference sessions, connected intervals and positive reception evidence. Use eligible trials for the minimum and denominator and show excluded trials separately. Test complete 0/10, 1/1 with nine uncovered, partial imports, and a connected peer without an active reference session. [Results.kt 119–151](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/core/src/commonMain/kotlin/meshsurvey/core/analysis/Results.kt#L119-L151) · [ResultsUi.kt 110–114](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/ResultsUi.kt#L110-L114) · [TestScreen.kt 436–442](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/TestScreen.kt#L436-L442)
 
 ### MET-02 · P1 · Radios on different frequencies contribute to the same equipment score · Both · Confirmed
+
+> **Gap in the received copy:** the text from MET-02 through the end of the GUI/COM/PERF sections (MET-02 to MET-10, GUI-01 to GUI-09, COM-01 to COM-11, PERF-01 to PERF-03, and the opening of the finding whose sources line follows) was not received. Second part follows.
+
+Sources [JvmSupport.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/jvmShared/kotlin/meshsurvey/ui/JvmSupport.kt#L26) · [SettingsDialog.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/SettingsDialog.kt#L152) · [AndroidPlatform.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/androidApp/src/main/kotlin/meshsurvey/android/AndroidPlatform.kt#L168).
+
+## Release integrity, verification and documentation
+
+### REL-01 · P1 · The public Android signing key signs normal releases
+
+**Platform** Android. **Status** Confirmed in build configuration. **Evidence and reproduction** The same tracked test keystore signs debug and release variants for application ID meshsurvey.lite. A matching signing identity cannot distinguish an official APK from another APK signed with that key. An installed app trusts this identity for update continuity. This weakens the authenticity of releases distributed to users. Inspect the signing configuration and release artifact inputs.
+
+**Correction** Reserve the public key and application ID for development builds. Establish a distinct controlled production signing identity. Plan explicit migration or export/import for existing public-key installations before changing package/signing identity. **Regression** Verify protected release CI fails without production signing and checks the expected certificate and package. Exercise the migration against a disposable existing installation with data.
+
+Sources [androidApp/build.gradle.kts](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/androidApp/build.gradle.kts#L16) · [build.yml](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/.github/workflows/build.yml#L148).
+
+### REL-02 · P2 · Tag publication can proceed despite failed screenshot and simulator bench checks
+
+**Platform** Releases. **Status** Confirmed by workflow dependency inspection. **Evidence and reproduction** The release job depends on core, Android and Windows. The separate screens job runs both rendering and the simulator bench. A failed screens job leaves release dependencies satisfied if the three named jobs pass.
+
+**Correction** Gate publication on required UI and simulation checks, explicitly configure read-only default token permissions and keep write scope on the release job. **Regression** Validate the job graph in a workflow test or disposable tag simulation that fails a required check and observes release skipped.
+
+Sources [build.yml screens](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/.github/workflows/build.yml#L34) · [build.yml release](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/.github/workflows/build.yml#L131).
+
+### REL-03 · P2 · Windows upgrade and database retention are advertised without an upgrade test
+
+**Platform** Windows. **Status** Confirmed verification gap. **Evidence and reproduction** The workflow installs one current MSI, runs a self-test in a temporary home, and uninstalls. The docs promise replacement and preservation. The fixed upgrade UUID and data folder separate from binaries support that design, but neither validates WiX upgrade behavior, app startup migration, or profile/measurement retention.
+
+**Correction** Exercise an upgrade from a supported predecessor using a standard user and a disposable populated data directory. Verify migrations and launch after upgrade. **Regression** Check that one installed product remains and that the same surveys, profiles and settings open after the transition.
+
+Sources [build.yml](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/.github/workflows/build.yml#L99) · [desktopApp/build.gradle.kts](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/desktopApp/build.gradle.kts#L43) · [GET_THE_APP.md](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/docs/GET_THE_APP.md#L39).
+
+### VER-01 · P2 · The hardware bench attributes unrelated traffic to probe responses
+
+**Platform** Windows bench and desktop simulator. **Status** Confirmed source assertion gap. **Evidence and reproduction** B3 checks only whether the latest inbound frame timestamp moved after sending a heartbeat or fallback request. Any mesh reception or other inbound frame satisfies the check. A busy stock radio can be labeled heartbeat-responsive without the expected reply. The published hardware observations remain evidence of frame arrival under those conditions.
+
+**Correction** Distinguish a correlated probe response from ordinary liveness. Label fallback evidence and unavailable correlation explicitly. **Regression** A fake link should deliver unrelated traffic without answering, then a matching response in a separate case. Only the matching response qualifies as a probe pass.
+
+Source [Bench.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/desktopApp/src/main/kotlin/meshsurvey/desktop/Bench.kt#L130).
+
+### VER-02 · P2 · The hardware bench does not prove delivery of its own test ping
+
+**Platform** Windows bench and desktop simulator. **Status** Confirmed source assertion gap. **Evidence and reproduction** B5 matches a B row by destination only and accepts any Tx status other than SENT. It does not explicitly arm B to record this run. A terminal refusal can satisfy the sender condition in simulation, and an unrelated B reception can satisfy the receiver condition on the bench. Therefore the check can both miss a successful link that lacked B logging and report false success with unrelated evidence.
+
+**Correction** Arm the intended B reference workflow and correlate on the exact test-session and sequence or packet identity. Report request refusal, ACK and B-side receipt as distinct results. **Regression** Run simulated success, immediate local refusal, and an unrelated B reception. Verify only the matching delivery satisfies the delivery criterion.
+
+Source [Bench.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/desktopApp/src/main/kotlin/meshsurvey/desktop/Bench.kt#L157).
+
+### VER-03 · P2 · The offline verifier can obscure compile failures
+
+**Platform** Developer tooling. **Status** Confirmed by shell source. **Evidence and reproduction** Both compile pipelines end with an unconditional success fallback. Source compiler failures first surface to automation as a later missing-class or JUnit problem. A partial test compile can be undercounted if JUnit discovers only the emitted classes. The script also depends on a specific compiler distro and a Python SQLite bridge, and excludes ConcurrentReadTest.
+
+**Correction** Preserve compiler exit status, explicitly assert discovery succeeded and label the fallback driver in the summary. **Regression** Invoke through an isolated fake compiler that prints a diagnostic and fails, and check the script exits before test discovery.
+
+Source [verify-core.sh](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/tools/verify-core.sh#L13).
+
+### DOC-01 · P2 · Status pages disagree on features, builds and hardware validation
+
+**Platform** Both and documentation. **Status** Confirmed. **Evidence and reproduction** LIMITATIONS says the UI has never built, hardware has never been tested, and profiles, multi-radio and community are unavailable. These conflict with the checked-in implementations, the exact-revision green CI run and the dated Windows bench results. PROJECT_STATUS still lists the Dual view and ping sender position in its pending section despite code and the later handoff documenting them. Its foreground and airtime language needs alignment with the RF findings.
+
+**Correction** Maintain one capability matrix with platform, exercised environment and latest date. Archive historical limitations or give them a stated version. **Regression** At each tag, check capability claims against the current CI artifacts and named hardware evidence.
+
+Sources [LIMITATIONS.md](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/docs/LIMITATIONS.md#L17) · [PROJECT_STATUS.md](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/PROJECT_STATUS.md#L49) · [HARDWARE_VALIDATION.md](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/docs/HARDWARE_VALIDATION.md#L127).
+
+## Additional cross-platform checks
+
+### RAD-05 · P1 · Denied Bluetooth permission can hide USB and TCP
+
+**Platform** Android 12+. **Status** Confirmed source exception path. **Evidence and reproduction** Deny nearby-device permissions during first launch and open connection discovery. Bluetooth adapter properties and paired devices are accessed outside the guarded scanner block. A permission exception reaches the shared UI catch, which substitutes an empty list, so it never lists the independent transports.
+
+**Correction** Guard the full Bluetooth discovery block and return a permission-specific Bluetooth row while completing USB and TCP discovery. **Regression** With Bluetooth permission denied on an API 31+ fixture, verify USB and TCP remain selectable.
+
+Sources [AndroidPlatform.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/androidApp/src/main/kotlin/meshsurvey/android/AndroidPlatform.kt#L66) · [Connect.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/Connect.kt#L53).
+
+### RAD-06 · P2 · USB index changes can select a different radio
+
+**Platform** Android. **Status** Confirmed source identity defect. **Evidence and reproduction** Discover two USB adapters and change the attachment list before pressing Connect. The selected index is resolved against a freshly probed driver list. The app can select another attached device at the same index.
+
+**Correction** Use the Android USB device identity for connection selection, and reject attachment changes where continuity cannot be established. **Regression** Reorder and remove synthetic drivers between discovery and connect. Require the selected adapter or a clear disconnect error.
+
+Source [AndroidPlatform.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/androidApp/src/main/kotlin/meshsurvey/android/AndroidPlatform.kt#L90).
+
+### MET-11 · P1 · Simulator GPS attaches synthetic coordinates to real receiver logs
+
+**Platform** Both. **Status** Confirmed in source. **Evidence and reproduction** With a real receiver logging, choose Simulated position in shared Settings. Simulated fix callbacks go to the whole station. The real logger stores track points with its session source and attaches the simulated position to live observations. A quality rule and the community builder reject observations explicitly tagged with simulated positions, but the map includes these positioned real observations and TrackPoint has no fix-source field. The separate simulator database therefore protects simulated radios while real maps and tracks can still show invented positions.
+
+**Correction** Route simulated position only to simulated engines, clear previous fixes on source switches, and preserve position provenance on track as well as observations. **Regression** In a fake station use one real-path engine and one simulator. Start simulated position, generate live-path and simulated receptions, export, and assert real data never receives synthetic coordinates.
+
+Sources [SettingsDialog.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/SettingsDialog.kt#L80) · [App.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/App.kt#L128) · [Station.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/core/src/commonMain/kotlin/meshsurvey/core/engine/Station.kt#L105) · [ReceptionLogger.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/core/src/commonMain/kotlin/meshsurvey/core/log/ReceptionLogger.kt#L106).
+
+### GUI-10 · P2 · Windows I/O errors can strand the file workflow
+
+**Platform** Windows desktop. **Status** Confirmed source exception path. **Evidence and reproduction** Choose a destination whose write fails after selection. The worker exception exits before invoking done, so Settings can remain on “Preparing”. Open a slow or unreadable file, and openText performs the blocking read and lets an I/O exception escape on the UI thread.
+
+**Correction** Complete every result path on the UI thread with success, cancellation or explained failure, and perform document reads off-thread. **Regression** Exercise read and write failure, cancellation and success with injected platform file operations on both platforms.
+
+Sources [DesktopPlatform.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/desktopApp/src/main/kotlin/meshsurvey/desktop/DesktopPlatform.kt#L180) · [SettingsDialog.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/SettingsDialog.kt#L184).
+
+### COM-12 · P2 · Public aggregate counts conflate sessions, contributors and sample weight
+
+**Platform** Apps Script and both clients. **Status** Confirmed in source. **Evidence and reproduction** Two sessions from one contributor in one cell produce two in the contributor field. The exported n is a rounded, capped sum rather than the number of receptions. The map calls its weighted median of submitted medians “trusted median SNR”. A weighted median of summaries cannot recover a pooled per-reception median in general. Under repeat sampling, these labels can overstate independence and understate the actual sample size.
+
+**Correction** Expose accurately named session count, unique submitting pseudonyms, uncapped contributing reception count and capped weight. Label the numeric summary a weighted median of submitted cell medians. **Regression** Use two sessions from one contributor and one session from another, include enough samples to reach the cap, and verify every field and label.
+
+The default destination is the project sheet. Session prompts and downloads are enabled in baseline preferences, but community map layers and auto-upload start disabled. Manual consent and privacy confirmation normally precede first upload. Aggregation rebuilds the full summary table and every bounded GET scans aggregate rows in sheet order until 5,000 matches, which can omit later cells without a truncation indicator. Profile these paths in a staging or local adapter before growth. Public GET does not return receipt tokens or submitter identifiers. Posted coarse location, day and radio metadata remain sensitive when combined with other records.
+
+Sources [Code.gs aggregate](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/tools/community/Code.gs#L304) · [MapScreen.kt legend](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/MapScreen.kt#L539) · [Community.kt defaults](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/core/src/commonMain/kotlin/meshsurvey/core/community/Community.kt#L30).
+
+### GUI-11 · P3 · Nearby map labels overlap at normal phone zoom
+
+**Platform** Both. **Status** Reproduced in the shared Compose phone-width render. **Evidence and reproduction** In the 412 dp wide map fixture, the Hill Repeater and Foxtrot labels crowd the same cluster and the Foxtrot marker sits against the adjacent label. Each label is placed to the right of its marker with a fixed offset. There is no collision handling, and the right-edge check tests only the start position. With dense nodes or long names, labels or neighboring markers can become hard to identify.
+
+**Correction** Reserve bounds for displayed labels, keep the chosen node's label visible, and show crowded labels on selection or at higher zoom. **Regression** Render clustered nodes and a long name on the right edge at phone width. Verify selected labels remain legible and labels avoid markers and the canvas edge.
+
+Sources [MapScreen.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/MapScreen.kt#L314) · [local phone map](screens-readable/phone-map-dark.png).
+
+### VER-04 · P3 · Successful screenshot jobs can produce unreadable artifacts
+
+**Platform** Headless Linux fixture. **Status** Reproduced locally. **Evidence and reproduction** The first render wrote PNGs and logged individual success despite missing most text. With the same application and fixture, a controlled TrueType Fontconfig configuration produced readable controls. The runner treats file encoding as success, so a green image-generation step alone cannot detect missing text or other layout regressions.
+
+**Correction** Pin a CI font profile and add a known-text raster sanity check or controlled screenshot comparison. **Regression** Render a label-bearing screen in the supported headless environment and fail the check if the expected text region is blank.
+
+Sources [Screens.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/desktopApp/src/main/kotlin/meshsurvey/desktop/Screens.kt#L124) · [first render](screens/phone-map-dark.png) · [controlled-font render](screens-readable/phone-map-dark.png).
+
+### GUI-12 · P2 · Dual receiver names have low contrast in Light mode
+
+**Platform** Both. **Status** Reproduced in the shared phone-width light render and measured against the panel fill. **Evidence and reproduction** Dual uses fixed blue and pink for 13 sp bold receiver names in both themes. Against the rendered light panel fill, the two foregrounds have contrast ratios of 2.25:1 and 2.73:1, below the 4.5:1 criterion for these labels. Open Light mode and compare two radios to see the affected names.
+
+**Correction** Define light-theme text variants for A and B. Keep the A/B text association and use distinct chart styling where needed. **Regression** Verify semantic foreground/background combinations at 4.5:1 in both themes and render the light Dual panel.
+
+Sources [DualScreen.kt colors](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/DualScreen.kt#L71) · [DualScreen.kt label](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/DualScreen.kt#L225) · [render](screens-readable/phone-dual-light.png) · [measurements](recovered/dual-contrast.txt).
