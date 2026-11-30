@@ -11,6 +11,7 @@ import meshsurvey.core.log.LoggerConfig
 import meshsurvey.core.log.LoggerStats
 import meshsurvey.core.log.ReceptionLogger
 import meshsurvey.core.model.Fix
+import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.LoggingWindow
 import meshsurvey.core.model.Observation
 import meshsurvey.core.model.PresetChange
@@ -93,6 +94,8 @@ class SurveyEngine(
     private val _activeProfileId = MutableStateFlow(if (primary) store.getMeta("active_profile_id")?.ifEmpty { null } else null)
     /** Profile recorded with new survey sessions (null = none). */
     val activeProfileId: StateFlow<String?> = _activeProfileId
+    /** Radio whose remembered profile [_activeProfileId] is; null = not tied to a radio yet (chosen before connecting). */
+    private var profileNode: Long? = null
 
     fun saveProfile(p: EquipmentProfile) {
         val now = clock.wallMs()
@@ -114,6 +117,7 @@ class SurveyEngine(
         if (id == _activeProfileId.value) return
         _activeProfileId.value = id
         store.setMeta(profileKey(radio.info.myNodeNum), id ?: "")
+        radio.info.myNodeNum?.let { profileNode = it }
         if (logger.session != null && radio.isReady) {
             logger.endSession()
             val s = logger.startSession(radio.info, source(), id)
@@ -348,10 +352,15 @@ class SurveyEngine(
     val isClosing: Boolean get() = disconnectAtMono != null
 
     fun onFix(f: Fix) {
+        // A simulated position never reaches a real radio's log, tracks or observations (MET-11).
+        if (f.source == FixSource.SIMULATED && source() != Source.SIMULATED) return
         logger.onFix(f)
         _fix.value = logger.lastFix
         _stats.value = logger.stats
     }
+
+    /** The position source changed: forget the last fix so nothing from the old source is attached to new receptions. */
+    fun clearFix() { logger.clearFix(); _fix.value = null }
 
     fun onAppBackground() { ab.onAppBackground(); reference.onAppBackground() }
     fun onAppForeground() { ab.onAppForeground(); reference.onAppForeground() }
@@ -444,8 +453,19 @@ class SurveyEngine(
         val wasReady = logger.radioReady
         if (state == RadioState.READY && !wasReady) {
             logger.radioReady = true
-            // this radio's own remembered profile, if one was set for its node number
-            store.getMeta(profileKey(radio.info.myNodeNum))?.let { _activeProfileId.value = it.ifEmpty { null } }
+            // This radio's own remembered profile. A profile chosen before any radio connected (or the single profile setting
+            // of older versions) goes to the first radio and is remembered for it; another radio on this slot never inherits
+            // the previous radio's profile (RAD-02).
+            val n = radio.info.myNodeNum
+            if (n != null && n != profileNode) {
+                val stored = store.getMeta(profileKey(n))
+                _activeProfileId.value = when {
+                    stored != null -> stored.ifEmpty { null }
+                    profileNode == null -> _activeProfileId.value.also { store.setMeta(profileKey(n), it ?: "") }
+                    else -> null
+                }
+                profileNode = n
+            }
             val s = logger.startSession(radio.info, source(), _activeProfileId.value)
             windowStart = clock.wallMs(); lastWindowWrite = 0
             store.insertWindow(LoggingWindow(windowStart!!, clock.wallMs(), null, radio.info.myNodeNum))
@@ -518,7 +538,7 @@ class SurveyEngine(
             onPositionHeard?.let { cb -> p.payload?.let { pl -> meshsurvey.core.proto.MeshProto.decodePositionInfo(pl)?.let { cb(p.from, it) } } }
         logger.onPacket(rx, radio.info)
         ab.onPacket(rx)
-        reference.onPacket(rx, radio.info.myNodeNum)
+        reference.onPacket(rx, radio.info.myNodeNum, late = logger.isLate(rx))
         remoteAdmin.onPacket(rx)
         _stats.value = logger.stats
     }

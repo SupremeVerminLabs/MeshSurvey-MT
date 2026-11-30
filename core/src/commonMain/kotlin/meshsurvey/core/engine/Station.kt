@@ -102,8 +102,11 @@ class Station(
         closing.toList().forEach { e -> e.tick(); if (!e.isClosing) closing.remove(e) }
     }
 
-    /** A position for the whole station: every receiver logs with it. */
+    /** A position for the whole station: every receiver logs with it, except that a simulated position only reaches simulated radios (MET-11). */
     fun onFix(f: Fix) = _receivers.value.forEach { it.onFix(f) }
+
+    /** The position source changed (or stopped): every receiver forgets the last fix. */
+    fun clearFix() = _receivers.value.forEach { it.clearFix() }
 
     fun onAppBackground() = _receivers.value.forEach { it.onAppBackground() }
     fun onAppForeground() = _receivers.value.forEach { it.onAppForeground() }

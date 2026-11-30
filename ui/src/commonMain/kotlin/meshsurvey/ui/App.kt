@@ -128,6 +128,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     fun startGps(opt: GpsOption, manual: Triple<Double, Double, Double?>? = null) {
         platform.stopGps()
         station.receivers.value.forEach { it.radioGps.stop() }
+        if (gpsOption?.id != opt.id) station.clearFix()       // nothing from the previous source is attached to new data (MET-11)
         gpsOption = opt
         // The station has one position; it applies to every connected radio. Radio GPS uses the selected radio's GPS
         // (or the first radio that reports a position).
@@ -141,7 +142,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** The radio whose GPS is the station position (when radio GPS is chosen). */
     var radioGpsEngine: SurveyEngine? = null
 
-    fun stopGps() { platform.stopGps(); station.receivers.value.forEach { it.radioGps.stop() }; gpsOption = null; gpsStatus = "GPS off" }
+    fun stopGps() { platform.stopGps(); station.receivers.value.forEach { it.radioGps.stop() }; station.clearFix(); gpsOption = null; gpsStatus = "GPS off" }
 
     /** Disconnects the selected radio; additional radios are removed, the first one stays as the empty slot. */
     fun disconnectSelected() {
