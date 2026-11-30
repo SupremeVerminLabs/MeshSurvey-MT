@@ -3,6 +3,24 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Receiver identity and position provenance (audit batch 6), 2026-11-30 (offline only)
+
+Checked against the source first; all four confirmed. **Unit tested** (245 core tests, `ReceiverIntegrityTest`; each new test
+fails with its fix removed). **Hardware: not run.**
+
+* **RAD-01: only real RF receptions count as test evidence on Device B.** Test packets that arrived through MQTT are ignored
+  (they no longer start a reference session or count as delivered). Tests the radio queued while the app was away are kept
+  but without a position, using the same lateness rule as the passive log. DM answers ignore messages that came via MQTT.
+* **RAD-02: equipment profile per radio.** A second radio on the same slot no longer inherits the first radio's profile. A
+  profile picked before any radio connects (or the old single setting) goes to the first radio and is remembered for it.
+* **RAD-03: GPS quality per radio.** The DOP/satellite estimate is cleared when the connection changes; a radio only gets its
+  own saved estimate back.
+* **MET-11: a simulated position never reaches a real radio.** The engine drops simulated fixes unless the radio itself is
+  simulated, and the last fix is cleared when the position source changes or stops.
+* **Not done:** existing databases are not cleaned. Older MQTT-derived test rows can't be told apart. Real observations that
+  got a simulated position can be found by `fix_source = SIMULATED`; track points have no fix-source column (adding one is a
+  schema change, deferred).
+
 ## Unreleased: Transmit-safety fixes from the independent audit, 2026-11-30 (offline only; nothing transmitted)
 
 Audit reports: docs/audit/. Each finding was checked against the source first. **Simulator/unit tested** (239 core tests,

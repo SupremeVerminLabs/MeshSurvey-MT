@@ -93,6 +93,9 @@ class ReceptionLogger(
     /** Current fix if fresh enough to attach to a measurement, else null. */
     fun freshFix(): Fix? = lastFix?.takeIf { (fixAgeMs(it) ?: Long.MAX_VALUE) <= config.maxFixAgeMs }
 
+    /** Forget the current fix and track anchor (position source changed). */
+    fun clearFix() { lastFix = null; lastTrack = null }
+
     fun onFix(fix: Fix) {
         val invalid = !Geo.validLatLon(fix.lat, fix.lon) ||
             fix.monotonicMs > clock.monotonicMs() + 1_000 ||                     // a fix from the future
@@ -212,6 +215,9 @@ class ReceptionLogger(
      * Timestamp validation. A node clock that is ahead of the phone, or more than a day behind,
      * is treated as unsynchronised and not used; then only "arrived during config download" counts as late.
      */
+    /** Was this packet queued in the radio while the app was not connected (so phone time and current fix don't apply)? */
+    fun isLate(rx: ReceivedPacket): Boolean = isLate(rx.packet, rx)
+
     private fun isLate(p: MeshPacketRx, rx: ReceivedPacket): Boolean {
         val nodeT = p.rxTime?.takeIf { it > 1_600_000_000L }?.let { it * 1000 }
         if (nodeT != null) {

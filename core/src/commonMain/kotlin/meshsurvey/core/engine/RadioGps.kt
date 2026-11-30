@@ -82,7 +82,12 @@ class RadioGpsSource(private val clock: Clock) {
     fun stop() { enabled = false; onFix = null; onStatus = null }
 
     /** Forget everything about the previous radio (call on connect/disconnect). */
-    fun reset() { held = null; heldAccuracy = null; heldReceivedWallMs = null; lastReport = null; lastReportWallMs = null; moving = false; status() }
+    fun reset() {
+        held = null; heldAccuracy = null; heldReceivedWallMs = null; lastReport = null; lastReportWallMs = null; moving = false
+        // GPS quality belongs to one radio too: the next radio starts unknown and only gets its own saved quality back (RAD-03)
+        lastDopX100 = null; lastSats = null; lastQualityWallMs = null
+        status()
+    }
 
     /** Accuracy estimate from the DOP in the radio's last position broadcast, if within [QUALITY_MAX_AGE_MS] (null otherwise). */
     private fun dopAccuracy(): Double? {

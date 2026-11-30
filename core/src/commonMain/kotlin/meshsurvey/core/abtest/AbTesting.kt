@@ -770,8 +770,15 @@ class ReferenceController(
         if (now >= end) stop("duration reached") else publish(state.copy(remainingS = ((end - now + 999) / 1000).toInt()))
     }
 
-    fun onPacket(rx: ReceivedPacket, myNode: Long?): TestRx? {
+    /**
+     * A packet from this radio. Only real RF receptions count as test evidence: packets that arrived through MQTT are
+     * ignored (they prove nothing about the radio link), and [late] ones (queued in the radio while the app was not
+     * connected, see [meshsurvey.core.log.ReceptionLogger.isLate]) are kept as receptions but without a position, because
+     * the current fix is not where they were heard (RAD-01).
+     */
+    fun onPacket(rx: ReceivedPacket, myNode: Long?, late: Boolean = false): TestRx? {
         val p = rx.packet
+        if (p.viaMqtt) return null
         if (p.portnum == Port.TEXT) { onText(p, myNode); return null }
         if (p.portnum != Port.PRIVATE) return null
         val tp = TestPayload.decode(p.payload) ?: return null
@@ -780,7 +787,7 @@ class ReferenceController(
         // arriving with no reference session running starts one (receiving and logging only — nothing is transmitted).
         val s = state.session ?: run { start(autoStarted = true); state.session } ?: run { publish(state.copy(ignoredNoSession = state.ignoredNoSession + 1)); return null }
         val info = radioInfo()
-        val f = fix()
+        val f = if (late) null else fix()
         val fq = FrequencyCalc.from(info)
         val r = TestRx(testSessionId = tp.sessionId, seq = tp.seq, fromNode = p.from, toNode = p.to, packetId = p.id,
             rxMs = rx.phoneTimeMs, senderTimeS = tp.senderTimeS, rssi = p.rssi, snr = p.snr?.toDouble(),
