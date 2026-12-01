@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import meshsurvey.core.history.DayRecord
 import meshsurvey.core.history.History
+import meshsurvey.core.history.HistoryPage
 import meshsurvey.core.proto.MeshEnums
 import kotlin.math.ln
 import kotlin.math.max
@@ -42,18 +43,19 @@ import kotlin.math.max
  */
 @Composable
 fun HistoryScreen(model: UiModel) {
-    var days by remember { mutableStateOf<List<DayRecord>?>(null) }
-    var refresh by remember { mutableStateOf(0) }
-    var open by remember { mutableStateOf<DayRecord?>(null) }
-    var sessionsOpen by remember { mutableStateOf(false) }
     val store = model.engine.store
+    var refresh by remember { mutableStateOf(0) }
+    var page by remember(store, refresh, model.bundleImportVersion) { mutableStateOf<HistoryPage?>(null) }
+    var beforeMs by remember(store, refresh, model.bundleImportVersion) { mutableStateOf<Long?>(null) }
+    var open by remember(store) { mutableStateOf<DayRecord?>(null) }
+    var sessionsOpen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(store, refresh) {
-        days = null
-        // reading every row and naming places takes a moment: off the UI thread
-        days = withContext(Dispatchers.Default) {
-            History.days(store.track(), store.historyObservations(), model.platform::utcOffsetMs, model.places())
+    LaunchedEffect(store, refresh, model.bundleImportVersion, beforeMs) {
+        val cursor = beforeMs
+        val next = withContext(Dispatchers.Default) {
+            store.historyPage(cursor, model.platform::localDayStart, model.platform::utcOffsetMs, model.places())
         }
+        page = if (cursor == null) next else next.copy(days = page?.days.orEmpty() + next.days)
     }
     // the day window applies only inside History
     DisposableEffect(Unit) { onDispose { model.mapFilter = model.mapFilter.copy(window = null) } }
@@ -90,12 +92,12 @@ fun HistoryScreen(model: UiModel) {
             Text("Survey history", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = { refresh++ }) { Text("Refresh") }
         }
-        val list = days
+        val list = page?.days
         when {
             list == null -> Text("Reading the log…", color = Pal.muted)
             list.isEmpty() -> Text("Nothing logged yet. Connect a radio and survey; each day then appears here.", color = Pal.muted)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(list) { day ->
+                items(list, key = { it.dayKey }) { day ->
                     Card(Modifier.fillMaxWidth().clickable {
                         open = day
                         model.mapFilter = model.mapFilter.copy(window = day.firstMs..day.lastMs, range = TimeRange.ALL)
@@ -106,6 +108,13 @@ fun HistoryScreen(model: UiModel) {
                             Text(dayTitle(model, day), fontWeight = FontWeight.Bold)
                             Text(daySummary(model, day), fontSize = 12.sp, color = Pal.muted)
                             if (day.places.size > 1) Text("Also: " + day.places.drop(1).take(4).joinToString(", ") { it.first }, fontSize = 11.sp, color = Pal.muted)
+                        }
+                    }
+                }
+                page?.olderBeforeMs?.let { cursor ->
+                    item {
+                        TextButton(enabled = beforeMs != cursor, onClick = { beforeMs = cursor }) {
+                            Text(if (beforeMs == cursor) "Reading older days…" else "Load older days")
                         }
                     }
                 }

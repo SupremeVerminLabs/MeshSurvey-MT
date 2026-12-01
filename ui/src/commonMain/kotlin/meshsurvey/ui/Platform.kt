@@ -56,6 +56,9 @@ interface PlatformServices {
     fun pickMbtiles(done: (String?) -> Unit)
     /** Opens an MBTiles file read-only (null if it can't be opened). */
     fun openMbtiles(path: String): meshsurvey.core.map.MbTiles?
+    fun retainMbtiles(path: String?) {}
+    val managesMbtilesCopies: Boolean get() = false
+    fun removeUnusedMbtiles(activePath: String?): Int = 0
     /**
      * Fetches (or reads from the tile cache) one map tile. offlineOnly = never touch the network.
      * URLs of the form "mbtiles:<path>#z/x/y" are served from a local MBTiles file.
@@ -77,6 +80,8 @@ interface PlatformServices {
     fun httpGet(url: String): String = throw UnsupportedOperationException("network not available on this platform")
     /** The local time zone's offset from UTC at [ms] (for grouping history by calendar day). */
     fun utcOffsetMs(ms: Long): Long = 0
+    fun localDayStart(ms: Long, daysBack: Long): Long =
+        (ms.floorDiv(meshsurvey.core.history.History.DAY_MS) - daysBack) * meshsurvey.core.history.History.DAY_MS
     /** "Sat 27 Nov 2026" in local time. */
     fun formatDay(ms: Long): String = formatDateTime(ms).take(10)
     /** Offline place names (bundled GeoNames extract) for naming history days; null if unavailable. Slow: call off the UI thread. */

@@ -54,11 +54,18 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
     var manualLon by remember { mutableStateOf("") }
     var manualAcc by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmRemoveMaps by remember { mutableStateOf(false) }
+    var pickingMap by remember { mutableStateOf(false) }
     var summaries by remember { mutableStateOf(engine.logger.config.storeSummaries) }
     var importMsg by remember { mutableStateOf<String?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(model.settingsFold) }
 
+    val tileTemplate = model.tiles.urlTemplate
+    val activeMap = tileTemplate.takeIf { it.startsWith("mbtiles:") }?.removePrefix("mbtiles:")?.substringBefore('#')
+    LaunchedEffect(activeMap) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { platform.retainMbtiles(activeMap) }
+    }
 
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
         title = { Text("Settings") },
@@ -150,8 +157,10 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     Text("  Offline only (use cached / local tiles, no network)", fontSize = 12.sp)
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(onClick = {
+                    OutlinedButton(enabled = !pickingMap, onClick = {
+                        pickingMap = true
                         platform.pickMbtiles { path ->
+                            pickingMap = false
                             if (path == null) return@pickMbtiles
                             val m = platform.openMbtiles(path)
                             when {
@@ -172,7 +181,19 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         model.tiles.urlTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                         model.tiles.attribution = "© OpenStreetMap contributors"; model.tiles.clearMemory()
                     }) { Text("Online OSM tiles") }
+                    if (platform.managesMbtilesCopies) TextButton(enabled = !pickingMap, onClick = { confirmRemoveMaps = true }) {
+                        Text("Remove unused map copies…")
+                    }
                 }
+                if (confirmRemoveMaps) AlertDialog(onDismissRequest = { confirmRemoveMaps = false },
+                    title = { Text("Remove unused map copies?") },
+                    text = { Text("This removes the app’s inactive MBTiles copies. Your original files and the active map are kept.") },
+                    dismissButton = { TextButton(onClick = { confirmRemoveMaps = false }) { Text("Cancel") } },
+                    confirmButton = { TextButton(onClick = {
+                        confirmRemoveMaps = false
+                        msg = runCatching { platform.removeUnusedMbtiles(activeMap) }
+                            .fold({ "Removed $it unused map copies" }, { "Could not remove map copies: ${it.message}" })
+                    }) { Text("Remove copies") } })
                 Text("Viewed online tiles are cached for offline use. Bulk downloading from tile.openstreetmap.org is not allowed by its usage policy. " +
                     "For offline areas use a raster MBTiles file (PNG/JPEG/WebP; vector .pbf MBTiles are not supported), your own tile server, " +
                     "or a local file:// {z}/{x}/{y} folder.", fontSize = 11.sp, color = Pal.muted)
@@ -218,6 +239,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     scope.launch {
                         importMsg = try {
                             val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(t, engine.store, engine.deviceId, engine.clock.wallMs()) }
+                            if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
                             r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
                         } catch (e: Exception) { "Import failed: ${e.message}" }
                     }

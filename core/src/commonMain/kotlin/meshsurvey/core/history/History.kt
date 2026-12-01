@@ -8,6 +8,8 @@ import meshsurvey.core.util.Geo
 data class HistObs(val rxMs: Long, val lat: Double?, val lon: Double?, val fromNode: Long, val snr: Double?, val receiverNode: Long?,
                    val preset: String?, val protocol: String, val source: Source)
 
+data class HistoryPage(val days: List<DayRecord>, val olderBeforeMs: Long?)
+
 /** One calendar day (local time) of survey activity. */
 data class DayRecord(
     val dayKey: Long,

@@ -73,6 +73,7 @@ class PredictionTest {
         assertEquals(CellClass.WEAKER, byPos(45.06, -75.0))
         assertEquals(CellClass.STRONGER, byPos(45.04, -75.04))
         assertEquals(CellClass.PREDICTED_NOT_HEARD, byPos(44.95, -74.95))
+        assertEquals("not heard", s.cells.getValue(g.key(44.95, -74.95)).missingRssiDetail())
         assertEquals(-15.0, s.cells[g.key(45.06, -75.0)]!!.residualDb)
         assertEquals(5, s.heardCells); assertEquals(5, s.heardPredictedCells); assertEquals(0, s.heardNotPredictedCells)
         assertEquals(1, s.nearNoiseCells); assertEquals(1, s.outsideReceptions); assertEquals(6, s.receptionsUsed)
@@ -88,6 +89,7 @@ class PredictionTest {
         val s = PredictionCompare.compare(p, g, listOf(noRssi), track, 6.0)
         val c = s.cells[g.key(45.0, -75.0)]!!
         assertEquals(CellClass.HEARD_NO_RSSI, c.cls)
+        assertEquals("heard, no RSSI recorded", c.missingRssiDetail())
         assertEquals(1, c.receptions); assertNull(c.medianRssi); assertNull(c.residualDb); assertEquals(1, c.trackPoints)
         assertEquals(0, s.predictedNotHeard)
         // it is not an RSSI comparison: no agree/stronger/weaker, and not counted as a measured cell

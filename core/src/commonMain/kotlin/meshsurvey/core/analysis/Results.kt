@@ -74,16 +74,15 @@ object Results {
 
     fun survey(session: SurveySession, obs: List<Observation>, track: List<TrackPoint>, names: (Long) -> String = MeshEnums::nodeId,
                positions: (Long) -> Pair<Double, Double>? = { null }): ResultCard {
-        val heard = obs.filter { it.snr != null || it.rssi != null }
-        val withPos = heard.filter { it.lat != null && it.lon != null }
+        val withPos = obs.filter { it.lat != null && it.lon != null }
         val grid = Grid(CELL_M)
         val squares = withPos.map { grid.key(it.lat!!, it.lon!!) }.toSet().size
-        val snr = Stats.summary(heard.mapNotNull { it.snr })
-        val nodes = heard.map { it.fromNode }.toSet()
-        val best = heard.filter { it.snr != null }.groupBy { it.fromNode }.mapValues { (_, v) -> v.size }.maxByOrNull { it.value }
-        val end = session.endedMs ?: heard.maxOfOrNull { it.rxMs } ?: session.startedMs
+        val snr = Stats.summary(obs.mapNotNull { it.snr })
+        val nodes = obs.map { it.fromNode }.toSet()
+        val best = obs.filter { it.snr != null }.groupBy { it.fromNode }.mapValues { (_, v) -> v.size }.maxByOrNull { it.value }
+        val end = session.endedMs ?: obs.maxOfOrNull { it.rxMs } ?: session.startedMs
         val km = distanceKm(track)
-        val far = farthest(heard, positions)
+        val far = farthest(obs, positions)
         val verdict = when {
             snr == null || snr.n < MIN_SURVEY_RX -> Verdict.INCONCLUSIVE       // SNR samples, not receptions: RSSI-only ones say nothing about SNR (review MET-07)
             snr.median >= 0 -> Verdict.GOOD
@@ -92,8 +91,8 @@ object Results {
         }
         val facts = listOfNotNull(
             "Duration" to dur(end - session.startedMs) + (if (km >= 0.1) " · ${(km * 10).roundToInt() / 10.0} km moved" else ""),
-            "Receptions" to "${heard.size} from ${nodes.size} nodes",
-            "Squares (≈37 m) with signal" to "$squares" + if (heard.isNotEmpty()) " · ${pct(withPos.size, heard.size)} of receptions had a position" else "",
+            "Receptions" to "${obs.size} from ${nodes.size} nodes",
+            "Squares (≈37 m) with receptions" to "$squares" + if (obs.isNotEmpty()) " · ${pct(withPos.size, obs.size)} of receptions had a position" else "",
             snr?.let { "SNR" to "median ${f1(it.median)} dB · middle half ${f1(it.p25)} to ${f1(it.p75)} dB · best ${f1(it.max)} dB" },
             best?.let { "Most heard" to "${names(it.key)} (${it.value}×)" },
             far?.let { "Farthest heard directly" to "${names(it.node)} at ${f1(it.km)} km" + (it.snr?.let { s -> " (SNR ${f1(s)} dB)" } ?: "") },
@@ -101,15 +100,15 @@ object Results {
         )
         val caveats = buildList {
             val snrN = snr?.n ?: 0
-            if (heard.size < MIN_SURVEY_RX) add("Fewer than $MIN_SURVEY_RX receptions: listen longer for a verdict.")
-            if (heard.isNotEmpty() && snrN < heard.size) add("Only $snrN of ${heard.size} receptions carried an SNR value" +
-                if (snrN < MIN_SURVEY_RX && heard.size >= MIN_SURVEY_RX) "; fewer than $MIN_SURVEY_RX SNR samples, so no verdict is given." else ".")
-            if (heard.isNotEmpty() && withPos.size * 2 < heard.size) add("Most receptions had no position; the map will be sparse.")
+            if (obs.size < MIN_SURVEY_RX) add("Fewer than $MIN_SURVEY_RX receptions: listen longer for a verdict.")
+            if (obs.isNotEmpty() && snrN < obs.size) add("Only $snrN of ${obs.size} receptions carried an SNR value" +
+                if (snrN < MIN_SURVEY_RX && obs.size >= MIN_SURVEY_RX) "; fewer than $MIN_SURVEY_RX SNR samples, so no verdict is given." else ".")
+            if (obs.isNotEmpty() && withPos.size * 2 < obs.size) add("Most receptions had no position; the map will be sparse.")
             if (far != null) add("Farthest uses the node's last advertised position; a node that moved or shares a rounded position makes it approximate.")
         }
         val heardText = "Heard ${nodes.size} node${if (nodes.size == 1) "" else "s"} in $squares squares"
         val headline = when {
-            heard.isEmpty() -> "Nothing heard yet"
+            obs.isEmpty() -> "Nothing heard yet"
             snr == null -> "$heardText · no SNR values recorded"
             else -> "$heardText · median SNR ${f1(snr.median)} dB" + if (snr.n < MIN_SURVEY_RX) " (from ${snr.n} SNR samples)" else ""
         }

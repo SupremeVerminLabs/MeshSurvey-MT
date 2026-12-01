@@ -90,11 +90,14 @@ private class MapData(
     val truncated: Boolean = false,
     /** Test pings this device received that carried the sender's square. */
     val pingSenders: List<TestRx> = emptyList(),
+    val testsTruncated: Boolean = false,
     /** Per-send evidence for [tests] (GUI-02): the same table Results and Compare use, so B's log colours the map too. */
     val testOutcomes: Map<Long, meshsurvey.core.abtest.Outcome> = emptyMap(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
+private const val MAP_TEST_LIMIT = 50_000
+private const val MAP_PING_LIMIT = 5_000
 
 fun argb(v: Long) = Color(v.toInt())
 
@@ -106,8 +109,8 @@ fun MapScreen(model: UiModel) {
     var selected by remember { mutableStateOf<Pair<Long, Grid>?>(null) }
     val fix by engine.fix.collectAsState()
 
-    // Reload from the database when filters change, and at most every 3 s while data changes.
-    LaunchedEffect(f) {
+    // Reload after imports or filter changes, and at most every 3 s while live data changes.
+    LaunchedEffect(engine, f, model.bundleImportVersion) {
         var loaded = -1L
         while (true) {
             if (loaded != engine.dataVersion.value) {
@@ -318,6 +321,8 @@ fun MapScreen(model: UiModel) {
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
+                if (data?.testsTruncated == true) Text("Showing the newest 50,000 map tests. Narrow the time filter for older tests.",
+                    modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 11.sp)
                 MapModeBar(model, Modifier.padding(bottom = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend },
@@ -363,9 +368,9 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val store = model.engine.store
     val now = model.engine.clock.wallMs()
     // The newest receptions when the range holds more than the limit (review GUI-01), oldest first again for drawing.
-    val newest = store.observations(obsFilter(model, f))
-    val truncated = newest.size >= MAP_OBS_LIMIT
-    val obs = newest.asReversed()
+    val newest = store.observations(obsFilter(model, f).copy(limit = MAP_OBS_LIMIT + 1))
+    val truncated = newest.size > MAP_OBS_LIMIT
+    val obs = (if (truncated) newest.take(MAP_OBS_LIMIT) else newest).asReversed()
     // When truncated, the track starts where the loaded receptions start, so older places aren't shown as "nothing heard".
     val (intervalFrom, to) = MapTime.interval(f.window, f.range.ms, now)
     val from = if (truncated) obs.first().rxMs else intervalFrom
@@ -377,7 +382,9 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val track = store.track(fromMs = from, toMs = to)
         .filter { t -> (f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM!!)) && (trackSessions == null || t.sessionId in trackSessions) }
         .distinctBy { it.ms / 1000 }
-    val tests = store.testTx().filter { (from == null || it.sentMs >= from) && (to == null || it.sentMs < to) && (f.maxAccuracyM == null || (it.accuracyM ?: 1e9) <= f.maxAccuracyM!!) }
+    val newestTests = store.mapTestTx(from, to, f.receiverNode, f.maxAccuracyM, MAP_TEST_LIMIT + 1)
+    val testsTruncated = newestTests.size > MAP_TEST_LIMIT
+    val tests = if (testsTruncated) newestTests.drop(1) else newestTests
     val grid = Grid(f.cellM.toDouble())
     // When filtering by signal quality or device, "nothing heard" cells would be misleading; omit track then.
     val trackForCells = if (f.minSnr != null || f.onlyMyDevices || f.preset != null || f.heardGroups != null) emptyList() else track
@@ -386,17 +393,16 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
-    val ps = if (!f.showPingSenders) emptyList() else store.testRx(null).filter { it.senderLat != null && it.senderLon != null &&
-        (from == null || it.rxMs >= from) && (to == null || it.rxMs < to) }.takeLast(5000)
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testOutcomes = outcomes)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testOutcomes = outcomes)
+    val ps = if (f.showPingSenders) store.mapPingSenders(from, to, f.receiverNode, MAP_PING_LIMIT) else emptyList()
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
         PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
     }
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, outcomes)
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, testsTruncated, outcomes)
 }
 
 @Composable
@@ -556,7 +562,7 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                 if (cmp != null) {
                     Text("Prediction: ${cmp.cls.label}", color = argb(PredictionCompare.color(cmp.cls)), fontSize = 13.sp)
                     Text("Predicted ${cmp.predLo?.let { lo -> "${lo.toInt()}" + (cmp.predHi?.let { " to ${it.toInt()}" } ?: " or more") + " dBm" } ?: "nothing (below the planner's floor)"}" +
-                        (cmp.medianRssi?.let { " · measured median ${fmt(it, 0)} dBm from ${cmp.receptions} direct receptions" } ?: " · not heard") +
+                        " · " + (cmp.medianRssi?.let { "measured median ${fmt(it, 0)} dBm from ${cmp.receptions} direct receptions" } ?: cmp.missingRssiDetail()) +
                         (cmp.residualDb?.let { " · difference ${if (it > 0) "+" else ""}${fmt(it, 1)} dB" } ?: "") +
                         (if (cmp.trackPoints > 0) " · ${cmp.trackPoints} track points while logging" else ""), fontSize = 12.sp)
                     if (cmp.nearNoise) Text("Median SNR ${fmt(cmp.medianSnr!!, 1)} dB: near the noise floor, RSSI reads higher than the signal.", fontSize = 11.sp, color = Pal.warn)

@@ -420,6 +420,7 @@ private fun CompareCard(model: UiModel) {
                     model.platform.openText { text ->
                         if (text == null) return@openText
                         val r = Bundle.import(text, engine.store, engine.deviceId, engine.clock.wallMs())
+                        if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
                         status = when {
                             r.error != null -> r.error
                             r.duplicateFile -> "This file was already imported"

@@ -3,6 +3,7 @@ package meshsurvey.ui
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import meshsurvey.core.map.MbTiles
+import meshsurvey.core.map.MbTilesCache
 import meshsurvey.core.model.Fix
 import meshsurvey.core.util.Clock
 import java.io.File
@@ -25,15 +26,17 @@ class JvmClock : Clock {
  */
 class TileDiskCache(private val dir: File, private val userAgent: String, private val openMbtiles: (String) -> MbTiles?) {
     private val maxAgeMs = 7L * 24 * 3600 * 1000
-    private val mbtiles = HashMap<String, MbTiles?>()
+    private val mbtiles = MbTilesCache(openMbtiles)
+
+    fun retainMbtiles(path: String?) = mbtiles.retain(path)
+    fun removeMbtiles(file: File): Boolean = mbtiles.remove(file.absolutePath, file::delete)
 
     /** "mbtiles:/path/to/file.mbtiles#z/x/y" -> tile from the local file (never touches the network). */
     private fun fromMbtiles(url: String): ByteArray? {
         val path = url.removePrefix("mbtiles:").substringBefore('#')
         val zxy = url.substringAfter('#', "").split('/').mapNotNull { it.toIntOrNull() }
         if (zxy.size != 3) return null
-        val m = synchronized(mbtiles) { mbtiles.getOrPut(path) { openMbtiles(path) } } ?: return null
-        return synchronized(m) { m.tile(zxy[0], zxy[1], zxy[2]) }
+        return mbtiles.tile(path, zxy[0], zxy[1], zxy[2])
     }
 
     suspend fun bytes(url: String, offlineOnly: Boolean): ByteArray? = withContext(Dispatchers.IO) {
@@ -65,6 +68,11 @@ object Formats {
     private val day = ThreadLocal.withInitial { SimpleDateFormat("EEE d MMM yyyy", Locale.US) }
     fun day(ms: Long): String = day.get().format(Date(ms))
     fun utcOffsetMs(ms: Long): Long = java.util.TimeZone.getDefault().getOffset(ms).toLong()
+    fun localDayStart(ms: Long, daysBack: Long): Long {
+        val zone = java.time.ZoneId.systemDefault()
+        return java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().minusDays(daysBack)
+            .atStartOfDay(zone).toInstant().toEpochMilli()
+    }
     /** Reads the bundled places file (gzip TSV). */
     fun places(input: java.io.InputStream?): meshsurvey.core.history.Places? = input?.use { s ->
         java.util.zip.GZIPInputStream(s).bufferedReader().useLines { meshsurvey.core.history.Places.parse(it) }

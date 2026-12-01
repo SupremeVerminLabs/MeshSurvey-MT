@@ -66,6 +66,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     val tiles = TileLoader(platform, scope)
     val map = MapState()
     var mapFilter by mutableStateOf(MapFilter())
+    var bundleImportVersion by mutableStateOf(0)
     var gpsOption by mutableStateOf<GpsOption?>(null)
     var gpsStatus by mutableStateOf("GPS off")
     var peerSendsTests by mutableStateOf(false)

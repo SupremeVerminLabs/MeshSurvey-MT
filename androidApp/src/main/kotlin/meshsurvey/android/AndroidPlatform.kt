@@ -174,6 +174,20 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override fun openMbtiles(path: String): MbTiles? =
         try { if (File(path).isFile) MbTiles(AndroidSqlDriver.openReadOnly(path)) else null } catch (_: Exception) { null }
 
+    override fun retainMbtiles(path: String?) = tiles.retainMbtiles(path)
+    override val managesMbtilesCopies = true
+    override fun removeUnusedMbtiles(activePath: String?): Int {
+        val active = activePath?.let { File(it).canonicalFile }
+        val dir = File(app.filesDir, "maps")
+        val canonicalDir = dir.canonicalFile
+        val managedName = Regex("map-[0-9]+\\.mbtiles")
+        return dir.listFiles().orEmpty().count { file ->
+            if (!managedName.matches(file.name) || !file.isFile) return@count false
+            val canonical = file.canonicalFile
+            canonical == File(canonicalDir, file.name) && canonical != active && tiles.removeMbtiles(file)
+        }
+    }
+
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
     override fun formatTime(ms: Long) = Formats.time(ms)
     override fun formatDateTime(ms: Long) = Formats.dateTime(ms)
@@ -181,6 +195,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override fun httpPost(url: String, body: String) = meshsurvey.ui.Http.post(url, body)
     override fun httpGet(url: String) = meshsurvey.ui.Http.get(url)
     override fun utcOffsetMs(ms: Long) = Formats.utcOffsetMs(ms)
+    override fun localDayStart(ms: Long, daysBack: Long) = Formats.localDayStart(ms, daysBack)
     override fun loadPlaces() = runCatching { Formats.places(app.assets.open("places/places.tsv.gz")) }.getOrNull()
 
     /** Started on the user's Connect (app visible, so Android allows it) and kept through reconnects until Disconnect. */
