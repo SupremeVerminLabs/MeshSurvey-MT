@@ -109,29 +109,31 @@ object Results {
         return ResultCard("Survey ${session.preset ?: ""}".trim(), headline, verdict, facts, caveats)
     }
 
-    /** An A/B test session (Device A's sends, plus Device B's log if imported). */
     /**
-     * @param cmp Device B's log compared with these tests ([meshsurvey.core.abtest.SessionCompare]); for direct-only tests the
-     * delivery rate then counts only tests sent while B was logging (review MI-05) — a gap in B's log is not a lost test.
+     * An A/B test session: Device A's sends, judged with Device B's evidence where there is some.
+     * @param cmp the per-send evidence table ([meshsurvey.core.abtest.SessionCompare.forTests]). Direct-only tests (MET-01): only
+     * trials B observed count — B logged it, or B's radio was logging with a reference session running — for both the rate and
+     * the minimum sample; the others are shown as left out, never as lost. Without [cmp] there is no denominator: delivery unknown.
+     * ACK mode: a destination ACK proves delivery; the rate stays a lower bound and missing ACKs stay unknown, not lost.
      */
     fun test(session: TestSession, tx: List<TestTx>, rx: List<TestRx>, peerName: String = MeshEnums.nodeId(session.peerNode),
              cmp: meshsurvey.core.abtest.CompareResult? = null): ResultCard {
         val sent = tx.filter { it.status != TxStatus.NOT_TRANSMITTED }
         val acked = session.deliveryMode != DeliveryMode.DIRECT_ONLY
-        // ACK mode: only a destination ACK proves delivery; everything else is unknown, not lost. Direct-only: Device B's log decides.
-        val byLog = !acked && cmp != null && rx.isNotEmpty()
-        val delivered = when {
-            acked -> sent.count { it.status == TxStatus.DELIVERED }
-            byLog -> cmp!!.count(meshsurvey.core.abtest.Outcome.RECEIVED_AT_B) + cmp.count(meshsurvey.core.abtest.Outcome.ACK_BUT_NOT_LOGGED)
-            else -> rx.map { it.seq }.toSet().size
-        }
-        val denominator = if (byLog) delivered + cmp!!.count(meshsurvey.core.abtest.Outcome.NOT_RECEIVED) else sent.size
-        val decided = acked || rx.isNotEmpty()
-        val share = if (decided && denominator > 0) delivered.toDouble() / denominator else null
+        val sentIds = sent.map { it.id }.toSet()
+        val rows = cmp?.rows?.filter { it.tx.id in sentIds }.orEmpty()
+        fun n(o: meshsurvey.core.abtest.Outcome) = rows.count { it.outcome == o }
+        val received = n(meshsurvey.core.abtest.Outcome.RECEIVED_AT_B) + n(meshsurvey.core.abtest.Outcome.ACK_BUT_NOT_LOGGED)
+        val eligible = received + n(meshsurvey.core.abtest.Outcome.NOT_RECEIVED)
+        val delivered = if (acked) sent.count { it.status == TxStatus.DELIVERED } else received
+        val denominator = if (acked) sent.size else eligible
+        val leftOut = if (acked) 0 else sent.size - eligible
+        val share = if (denominator > 0) delivered.toDouble() / denominator else null
         val unknown = if (acked) sent.count { it.status != TxStatus.DELIVERED && it.status != TxStatus.REJECTED } else 0
+        val loggedAtB = rx.map { it.seq }.toSet().size
         val snrB = Stats.summary(rx.mapNotNull { it.snr })
         val verdict = when {
-            sent.size < MIN_TESTS || share == null -> Verdict.INCONCLUSIVE
+            denominator < MIN_TESTS || share == null -> Verdict.INCONCLUSIVE
             share >= 0.9 -> Verdict.GOOD
             share >= 0.5 -> Verdict.MIXED
             unknown * 2 > sent.size -> Verdict.INCONCLUSIVE
@@ -139,18 +141,22 @@ object Results {
         }
         val facts = listOfNotNull(
             "Sent" to "${sent.size} tests to $peerName (${if (acked) "ACK requested" else "direct only"})" + (session.preset?.let { " on $it" } ?: ""),
-            "Delivered" to if (share != null) pct(delivered, denominator) + (if (acked) " confirmed by the destination's ACK" else " found in Device B's log") else "unknown",
+            "Delivered" to if (share != null) pct(delivered, denominator) + (if (acked) " confirmed by the destination's ACK" else " found in Device B's log, of the tests B was logging")
+                else if (!acked && loggedAtB > 0) "unknown ($loggedAtB found in Device B's log, but B's logging coverage is not known)" else "unknown",
+            leftOut.takeIf { it > 0 }?.let { "Not covered by B's log" to "$it (sent while Device B was not logging; left out of the rate)" },
             unknown.takeIf { it > 0 }?.let { "No ACK" to "$it (may still have arrived — not counted as lost)" },
             snrB?.let { "At Device B" to "SNR median ${f1(it.median)} dB (${it.n} tests)" },
             tx.count { it.status == TxStatus.NOT_TRANSMITTED }.takeIf { it > 0 }?.let { "Not transmitted" to "$it (refused by the radio)" },
         )
         val caveats = buildList {
-            if (sent.size < MIN_TESTS) add("Fewer than $MIN_TESTS tests: run more for a verdict.")
-            if (!acked && rx.isEmpty()) add("Direct-only tests need Device B's log: export it on B and import it here.")
-            if (byLog && denominator < sent.size) add("${sent.size - denominator} tests were sent while Device B was not logging: left out of the rate.")
+            if (denominator < MIN_TESTS) add(if (!acked && leftOut > 0) "Fewer than $MIN_TESTS tests that Device B was logging: run more for a verdict."
+                else "Fewer than $MIN_TESTS tests: run more for a verdict.")
+            if (leftOut > 0 && eligible > 0) add("$leftOut tests were sent while Device B was not logging: left out of the rate.")
+            if (!acked && eligible == 0) add("Direct-only tests need Device B's log (with its reference session): export it on B and import it here.")
             if (acked) add("Delivered means the destination received it by some path (possibly relayed); the rate is a lower bound.")
         }
-        val headline = share?.let { (if (acked) "At least " else "") + "${(it * 100).roundToInt()} % of tests reached $peerName" } ?: "Delivery unknown so far"
+        val headline = share?.let { (if (acked) "At least " else "") + "${(it * 100).roundToInt()} % of tests reached $peerName" +
+            (if (leftOut > 0) " (of ${denominator} that B was logging)" else "") } ?: "Delivery unknown so far"
         return ResultCard("Link test", headline, verdict, facts, caveats)
     }
 

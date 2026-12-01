@@ -44,6 +44,23 @@ Audit reports: docs/audit/. Each finding was checked against the source first. *
   app leaves the screen (Settings, Test tab, user guide previously said they stop at once). Behaviour unchanged.
 * **VER-01 noted**: bench B3 evidence from 2026-11-29 is weaker than labelled (any frame counts as an answer). Not fixed yet.
 
+## Unreleased: Trial evidence and Map agreement (audit MET-01, GUI-02), 2026-11-30 (offline only)
+
+Both confirmed in source first. **Unit tested** (268 core tests, `TrialEvidenceTest`; the result-card and evidence tests failed
+before the fix). The screen wiring (Results card, Compare, Map) is compiled by CI only. **Hardware: not run.**
+
+* **One evidence table for every view.** `SessionCompare.forTests` finds Device B's evidence from B's radio (the test's
+  destination): its logging windows and its reference sessions, imported or on a second radio of this app. It used to be found
+  only through B's receptions, so a run B fully missed could never be judged, and the result card's lookup saw only this
+  device's own windows, never an imported B log (new `Store.allWindows`).
+* **MET-01, direct-only rate.** Only trials B observed count (B logged it, or B's radio was logging with a reference session
+  covering it), for the rate *and* the minimum of 5. A complete 0/10 is now Poor, not "unknown"; 1/1 with nine uncovered is
+  "Not enough data"; tests sent while B was not logging are shown as left out. Without B's evidence the rate is unknown (it
+  used to divide receptions by every send). A connected B with no reference session leaves its tests unknown. ACK mode is
+  unchanged: a lower bound, with missing ACKs unknown.
+* **GUI-02, Map.** Test diamonds, cell counts and cell details now use the same per-send evidence, so tests in B's log show
+  blue and tests B was logging but missed show purple.
+
 ## Unreleased: RF-01 follow-up (Codex review of 2b519bd), 2026-11-30 (offline only)
 
 Both gaps confirmed in source. **Unit tested** (259 core tests; each new test fails with its fix removed). The Windows helper

@@ -127,6 +127,8 @@ private class MapData(
     val truncated: Boolean = false,
     /** Test pings this device received that carried the sender's square. */
     val pingSenders: List<TestRx> = emptyList(),
+    /** Per-send evidence for [tests] (GUI-02): the same table Results and Compare use, so B's log colours the map too. */
+    val testOutcomes: Map<Long, meshsurvey.core.abtest.Outcome> = emptyMap(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
@@ -278,7 +280,7 @@ fun MapScreen(model: UiModel) {
                     if (f.showTests) for (t in d.tests) {
                         val lat = t.lat ?: continue
                         val p = proj.toOffset(lat, t.lon!!)
-                        val col = when (Coverage.classify(t, null)) {
+                        val col = when (Coverage.classify(t, d.testOutcomes[t.id])) {
                             Coverage.TestClass.REACHED_B -> argb(Scales.TEST_OK)
                             Coverage.TestClass.CONFIRMED_NOT_RECEIVED -> argb(Scales.TEST_NOT_RECEIVED)
                             Coverage.TestClass.NO_ACK -> argb(Scales.TEST_NO_ACK)
@@ -415,21 +417,22 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val grid = Grid(f.cellM.toDouble())
     // When filtering by signal quality or device, "nothing heard" cells would be misleading; omit track then.
     val trackForCells = if (f.minSnr != null || f.onlyMyDevices || f.preset != null || f.heardGroups != null) emptyList() else track
-    val cells = Coverage.aggregate(grid, obs, trackForCells, if (f.heardGroups != null || f.protocol == "meshcore") emptyList() else tests)
+    val outcomes = meshsurvey.core.abtest.SessionCompare.forTests(store, tests, model.engine.ab.config.ackTimeoutS * 1000L).byTxId()
+    val cells = Coverage.aggregate(grid, obs, trackForCells, if (f.heardGroups != null || f.protocol == "meshcore") emptyList() else tests) { outcomes[it.id] }
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
     val ps = if (!f.showPingSenders) emptyList() else store.testRx(null).filter { it.senderLat != null && it.senderLon != null &&
         (from == null || it.rxMs >= from) && (to == null || it.rxMs < to) }.takeLast(5000)
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps)
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testOutcomes = outcomes)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testOutcomes = outcomes)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
         PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
     }
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps)
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, outcomes)
 }
 
 @Composable
@@ -584,7 +587,8 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, cmp:
     val range = remember(f) { val now = engine.clock.wallMs(); (f.window?.first ?: f.range.ms?.let { now - it }) to f.window?.let { it.last + 1 } }
     val tests = remember(key, f) { engine.store.testTx().filter { t -> t.lat != null && grid.key(t.lat!!, t.lon!!) == key &&
         (range.first == null || t.sentMs >= range.first!!) && (range.second == null || t.sentMs < range.second!!) } }
-    val cell = remember(key, obs) { Coverage.aggregate(grid, obs, engine.store.track(range.first, range.second).filter { grid.key(it.lat, it.lon) == key }, tests)[key] }
+    val outcomes = remember(tests) { meshsurvey.core.abtest.SessionCompare.forTests(engine.store, tests, engine.ab.config.ackTimeoutS * 1000L).byTxId() }
+    val cell = remember(key, obs, outcomes) { Coverage.aggregate(grid, obs, engine.store.track(range.first, range.second).filter { grid.key(it.lat, it.lon) == key }, tests) { outcomes[it.id] }[key] }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}") },
         text = {

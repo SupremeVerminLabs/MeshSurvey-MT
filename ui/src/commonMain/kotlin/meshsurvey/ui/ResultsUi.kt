@@ -108,9 +108,8 @@ fun LastTestResult(model: UiModel) {
                 .maxByOrNull { it.startedMs } ?: return@withContext null
             val names = engine.nodes.value
             val tx = engine.store.testTx(s.id); val rx = engine.store.testRx(s.id)
-            // B's logging windows (imported with B's log) decide which direct-only tests count (review MI-05)
-            val bWin = engine.store.windows().filter { it.receiverNode == s.peerNode }
-            val cmp = if (rx.isNotEmpty() && bWin.isNotEmpty()) meshsurvey.core.abtest.SessionCompare.compare(tx, rx, bWin) else null
+            // B's evidence, found from B's radio (its logging windows and reference sessions), decides which direct-only tests count (MET-01)
+            val cmp = meshsurvey.core.abtest.SessionCompare.forTests(engine.store, tx, engine.ab.config.ackTimeoutS * 1000L)
             Results.test(s, tx, rx, names[s.peerNode]?.longName ?: meshsurvey.core.proto.MeshEnums.nodeId(s.peerNode), cmp)
         }
     }

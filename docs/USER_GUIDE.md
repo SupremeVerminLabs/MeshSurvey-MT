@@ -39,7 +39,8 @@ LoRa parameters, frequency (marked *calculated* or *configured override*), GPS s
 * **Grid** cells are coloured by the best SNR (or RSSI) measured in them.
   * Grey: you passed through with the radio connected and heard nothing.
   * Blue: a test reached B (ACK, B's NAK, or B's log).
-  * Purple: a test was **confirmed not received** (needs B's imported log).
+  * Purple: a test was **confirmed not received** (needs B's imported log, or B on a second radio here, logging with a
+    reference session when the test was sent). Map, Results and Compare use the same rule.
   * Orange: no ACK after retries (delivery unknown, not proven lost).
   * No colour: no data.
   * A dark outline means at least one packet came straight from its sender (0 hops).
@@ -81,7 +82,9 @@ that chat apps ignore, so nobody's chat fills with "test" spam.
    * **ACK requested**: works with a stock B. Up to 3 transmissions per test (firmware retries),
      relays may rebroadcast. Hop limit selectable.
    * **Direct only**: one transmission, never relayed, no ACK. Least airtime, and it measures the
-     direct A↔B link only. Needs B's MeshSurvey log to know the result.
+     direct A↔B link only. Needs B's MeshSurvey log to know the result: only tests B was logging (its radio connected
+     and a reference session running, or B logged the test) count toward the rate and the minimum of 5. Tests sent while
+     B was not logging are shown as left out, not as lost.
 3. **Airtime, two separate figures**:
    * *Estimated*: calculated airtime of your test packets only (per transmission, worst case per
      test), which sets the minimum spacing (≥ 30 s) and the per-session cap. Relays' rebroadcasts are

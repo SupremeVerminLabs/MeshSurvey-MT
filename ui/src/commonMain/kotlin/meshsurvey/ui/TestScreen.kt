@@ -433,13 +433,9 @@ private fun CompareCard(model: UiModel) {
                     sessions.map { s -> "${model.platform.formatDateTime(s.startedMs)} · ${s.mode} · ${s.preset ?: "?"} · ${s.deliveryMode ?: ""} · to ${MeshEnums.nodeId(s.peerNode)}" to { chosen = s.id } })
                 Button(enabled = chosen != null, onClick = {
                     val sid = chosen!!
-                    val tx = engine.store.testTx(sid)
-                    val rx = engine.store.testRx(sid).filter { it.originDevice != null }
-                    val origins = rx.mapNotNull { it.originDevice }.toSet()
-                    val windows = origins.flatMap { engine.store.windows(it) }
-                    val refIds = rx.mapNotNull { it.refSessionId }.toSet()
-                    val refs = engine.store.testSessions().filter { it.role == TestRole.B_REFERENCE && it.originDevice in origins && it.id in refIds }
-                    result = SessionCompare.compare(tx, rx, windows, engine.ab.config.ackTimeoutS * 1000L, refs.ifEmpty { null })
+                    // B's windows and reference sessions are found from B's radio, not from its receptions, so a run B
+                    // fully missed is still judged (MET-01); the same table colours the Map (GUI-02)
+                    result = SessionCompare.forTests(engine.store, engine.store.testTx(sid), engine.ab.config.ackTimeoutS * 1000L)
                 }) { Text("Compare") }
             }
             status?.let { Text(it, fontSize = 12.sp) }
