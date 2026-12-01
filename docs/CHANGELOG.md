@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Reset filters resets only filters (GUI-08), 2026-11-30 (offline only)
+
+Checked against source first: confirmed. "Reset filters" rebuilt the Map settings from a short list of fields, so it also turned
+off the ping-sender and community layers, and cleared an active replay window (History).
+
+* `MapFilter.withFiltersCleared()` clears only time range, preset, signal, GPS accuracy, own devices, receiver, protocol and the
+  node selection. `MapFilter`, `Metric` and `TimeRange` moved to core (`meshsurvey.core.map`) so this is testable; the UI keeps
+  the same names through type aliases.
+* **Tests:** `MapFilterResetTest` (2 cases; clearing the window makes one fail). Standalone Kotlin compile run; full Gradle suite not
+  re-run here; the UI wiring (type aliases, button) is compiled by CI only. Not run on a device.
+
 ## Unreleased: Lab antenna plot survives a receiver switch (GUI-07), 2026-11-30 (offline only)
 
 Checked against source first: confirmed. The plot kept its chosen node across radio switches, and Plot ran

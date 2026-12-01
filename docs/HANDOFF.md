@@ -17,7 +17,7 @@ before building on those areas.
 
 ## Next for Sonnet 5.5 medium (routine; no design decisions, no transmit-path changes)
 Check each finding against current source first; one focused commit per group; offline test per fix; keep docs current.
-1. **GUI-08** (GUI-04..07 done) (summaries in docs/audit/CODEX_REVIEW.md): Reset filters resets only filter fields.
+1. GUI-04..08 are done (see CHECKPOINT.md).
 2. **PERF-01..03**: page or aggregate History; push Map time bounds and limits into the test-row query; bound MBTiles
    handles and retire Android copies.
 3. **MET-07** (History counts samples per metric) and **MET-03** (missing RSSI is reception evidence, not "not heard").
