@@ -7,6 +7,7 @@ import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.RadioListener
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.util.ManualClock
+import meshsurvey.core.util.hexToBytes
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -123,6 +124,50 @@ class HelperBleTest {
         val h = Harness()
         h.ex.submit { h.rc.connect(HelperBleLink(cmd("crash"), "AA:BB:CC:DD:EE:01", "x", null, h.post)) }.get()
         assertTrue(h.waitFor { h.rc.state == RadioState.FAILED && h.states.last().second.contains("helper stopped") }, "states: ${h.states}")
+        h.close()
+    }
+
+    /** Test packets the fake helper actually received ("log got-tx <hex>", slow-tx mode). */
+    private fun privateTxSeen(debug: List<String>) = debug.filter { it.startsWith("Bluetooth: got-tx ") }
+        .mapNotNull { it.removePrefix("Bluetooth: got-tx ").trim().hexToBytes() }
+        .mapNotNull { meshsurvey.core.proto.Wire.parse(it).let { f -> f.firstOrNull { x -> x.num == 1 }?.bytes } }
+        .count { meshsurvey.core.proto.MeshProto.decodePacket(it).portnum == meshsurvey.core.proto.Port.PRIVATE }
+
+    /**
+     * Codex follow-up to RF-01: the helper handles one command at a time and waits for each Bluetooth write, so lines the app
+     * already wrote into its stdin queue up there. Revoking must stop test packets that have not reached the helper yet.
+     */
+    @Test fun revokedTestPacketsNeverReachTheHelper() {
+        if (!available()) return
+        val h = Harness()
+        val debug = java.util.Collections.synchronizedList(ArrayList<String>())
+        val cancelled = java.util.concurrent.atomic.AtomicInteger(0)
+        h.ex.submit { h.rc.addListener(object : RadioListener {
+            override fun onDebugText(text: String) { debug += text }
+            override fun onTransmitCancelled(packetId: Long) { cancelled.incrementAndGet() }
+        }) }.get()
+        h.ex.submit { h.rc.connect(HelperBleLink(cmd("slow-tx"), "AA:BB:CC:DD:EE:02", "RAK4631 base", "123456", h.post)) }.get()
+        assertTrue(h.waitFor { h.rc.state == RadioState.READY }, "states: ${h.states}")
+        val ids = h.ex.submit(Callable {
+            val r = (0 until 3).map { h.rc.sendData(0x0b0b0b0bL, meshsurvey.core.proto.Port.PRIVATE, byteArrayOf(1, 2, 3), wantAck = true) }
+            h.rc.revokeTransmissions()                     // STOP right after: the helper is still busy with the first one
+            r
+        }).get()
+        assertTrue(ids.all { it != null }, "all three accepted by the link: $ids")
+        assertTrue(h.waitFor { cancelled.get() == 2 }, "cancelled ${cancelled.get()}, debug $debug")
+        Thread.sleep(1500)                                 // anything still queued in the helper would arrive by now
+        assertEquals(1, privateTxSeen(debug), "debug: $debug")
+        assertEquals(1, h.ex.submit(Callable { h.rc.appTransmissions }).get())
+        h.close()
+    }
+
+    @Test fun anOlderHelperWithoutTxdoneStillWorks() {
+        if (!available()) return
+        val h = Harness()
+        h.ex.submit { h.rc.connect(HelperBleLink(cmd("legacy"), "AA:BB:CC:DD:EE:02", "RAK4631 base", "123456", h.post)) }.get()
+        assertTrue(h.waitFor { h.rc.state == RadioState.READY }, "states: ${h.states}")
+        assertTrue(h.ex.submit(Callable { h.rc.requestOwnInfo() && h.rc.requestOwnInfo() }).get())
+        assertTrue(h.waitFor { h.rc.ownInfoReplies == 2 }, "both requests reached the helper: not stuck waiting for a txdone")
         h.close()
     }
 

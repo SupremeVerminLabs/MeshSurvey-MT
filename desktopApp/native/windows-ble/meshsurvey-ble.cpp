@@ -19,7 +19,8 @@
 //   pin <digits> / pin-cancel   -> answer to "pin-request" (ignored when nothing is waiting)
 //   connect <address>           -> "connected <mtu> meshtastic|meshcore" | "error connect <reason>"
 //                                  (Meshtastic service first; otherwise the Nordic UART service = MeshCore companion radio)
-//   tx <hex>                    -> nothing on success | "error tx <reason>"
+//   tx <hex>                    -> "txdone" once the write finished, after "error tx <reason>" if it failed (protocol 2:
+//                                  the app keeps at most one tx in this pipe, so STOP / RX-only can still drop the rest)
 //   disconnect                  -> "disconnected"
 //   location                    -> "location started" then "pos <lat> <lon> <accuracy_m> <altitude_m> <epoch_ms> <source>"...
 //                                  (source: 0 cellular, 1 satellite, 2 Wi-Fi, 3 IP address, 4 unknown, 5 default, 6 obfuscated)
@@ -483,7 +484,7 @@ static std::thread pairThread;
 int main() {
     init_apartment(apartment_type::multi_threaded);
     std::thread drainer(drainLoop);
-    emit("ready meshsurvey-ble 1");
+    emit("ready meshsurvey-ble 2");                 // protocol 2: every tx is answered with "txdone"
     std::string line;
     while (std::getline(std::cin, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -511,7 +512,7 @@ int main() {
             std::string a; in >> a; uint64_t addr;
             if (!parseAddr(a, addr)) emit("error connect bad address"); else cmdConnect(addr);
         }
-        else if (cmd == "tx") { std::string h; in >> h; cmdTx(h); }
+        else if (cmd == "tx") { std::string h; in >> h; cmdTx(h); emit("txdone"); }
         else if (cmd == "disconnect") { closeDevice(); emit("disconnected"); }
         else if (cmd == "location") cmdLocation();
         else if (cmd == "awake") {

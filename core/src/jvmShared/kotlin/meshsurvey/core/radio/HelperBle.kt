@@ -145,7 +145,46 @@ class HelperBleLink(
     /** When pairing/connecting was requested; the link fails if the helper has not answered within [CONNECT_TIMEOUT_MS]. */
     private var connectStartedMs: Long? = null
 
-    companion object { const val CONNECT_TIMEOUT_MS = 160_000L }
+    companion object {
+        const val CONNECT_TIMEOUT_MS = 160_000L
+        /** Writes waiting for the helper beyond this are refused (a stuck helper must not grow an unbounded queue). */
+        const val MAX_QUEUED = 64
+    }
+
+    /**
+     * Helper protocol 2+ answers every "tx" with "txdone" once its Bluetooth write finished (RF-01 follow-up). The app then
+     * keeps at most one "tx" in the helper's stdin and holds the rest here, asking each radiating send's permit again just
+     * before it is written; lines already in the pipe could not be recalled. Protocol 1 helpers (no "txdone") are written to
+     * directly, as before. All of this runs on the engine thread ([send] and the posted [handle]).
+     */
+    private var flowControl = false
+    private var txInFlight = false
+    private val txQueue = ArrayDeque<Pair<String, TxPermit?>>()
+
+    private fun pumpTx() {
+        val h = helper ?: return
+        while (!txInFlight && txQueue.isNotEmpty()) {
+            val (line, permit) = txQueue.removeFirst()
+            if (permit != null && !permit.allowed()) { permit.cancelled(); continue }
+            if (h.send(line)) txInFlight = true else permit?.cancelled()
+        }
+    }
+
+    /** Link gone: nothing held may be written later; held radiating sends are reported as cancelled. */
+    private fun dropQueuedTx() {
+        txInFlight = false
+        val held = txQueue.toList(); txQueue.clear()
+        held.forEach { (_, p) -> p?.cancelled() }
+    }
+
+    private fun queueTx(line: String, permit: TxPermit?): Boolean {
+        val h = helper ?: return false
+        if (!flowControl) return (permit == null || permit.allowed()) && h.send(line)
+        if (txQueue.size >= MAX_QUEUED) return false
+        txQueue.addLast(line to permit)
+        pumpTx()
+        return true
+    }
     /** Closes an open PIN prompt (pairing finished, failed or the link closed). */
     private var closePrompt: (() -> Unit)? = null
     private fun endPrompt() { closePrompt?.let { closePrompt = null; it() } }
@@ -176,6 +215,7 @@ class HelperBleLink(
         val h = helper ?: return
         when {
             l.startsWith("ready") -> {
+                flowControl = (l.split(" ").getOrNull(2)?.toIntOrNull() ?: 1) >= 2
                 connectStartedMs = System.currentTimeMillis()
                 val p = pin?.trim()?.filter(Char::isDigit)?.ifEmpty { null }
                 when {
@@ -206,7 +246,8 @@ class HelperBleLink(
             l.startsWith("error connect") -> ls.onLinkState(LinkState.FAILED, "Bluetooth: ${l.removePrefix("error connect").trim()}")
             l.startsWith("rx ") -> l.substring(3).hexToBytes()?.let { if (proto == MeshProtocol.MESHCORE) ls.onMeshCoreFrame(it) else ls.onFromRadio(it) }
                 ?: ls.onDebugText("Bluetooth helper sent malformed data")
-            l == "lost" -> { connected = false; ls.onLinkState(LinkState.DISCONNECTED, "Bluetooth link lost") }
+            l == "txdone" -> { txInFlight = false; pumpTx() }
+            l == "lost" -> { connected = false; dropQueuedTx(); ls.onLinkState(LinkState.DISCONNECTED, "Bluetooth link lost") }
             l.startsWith("error ") || l.startsWith("log ") -> ls.onDebugText("Bluetooth: " + l.substringAfter(' '))
         }
     }
@@ -215,19 +256,24 @@ class HelperBleLink(
         if (closed) return
         val was = connected
         connected = false
+        dropQueuedTx()
         listener?.onLinkState(if (was) LinkState.DISCONNECTED else LinkState.FAILED, "Bluetooth helper stopped (exit code ${code ?: "?"})")
     }
 
     override fun send(toRadio: ByteArray): Boolean {
-        val h = helper ?: return false
         if (!connected || closed || proto != MeshProtocol.MESHTASTIC) return false
-        return h.send("tx " + toRadio.toHex())
+        return queueTx("tx " + toRadio.toHex(), null)
+    }
+
+    /** Radiating send: with a protocol 2 helper the permit is asked again right before the line goes to the helper. */
+    override fun send(toRadio: ByteArray, permit: TxPermit): Boolean {
+        if (!connected || closed || proto != MeshProtocol.MESHTASTIC || !permit.allowed()) return false
+        return queueTx("tx " + toRadio.toHex(), permit)
     }
 
     override fun sendMeshCore(frame: ByteArray): Boolean {
-        val h = helper ?: return false
         if (!connected || closed || proto != MeshProtocol.MESHCORE) return false
-        return h.send("tx " + frame.toHex())
+        return queueTx("tx " + frame.toHex(), null)
     }
 
     override fun close() {
@@ -235,6 +281,7 @@ class HelperBleLink(
         endPrompt()
         closed = true
         connected = false
+        dropQueuedTx()
         val h = helper
         helper = null
         if (h != null) thread(isDaemon = true, name = "ble-helper-close") { h.send("disconnect"); h.close() }
