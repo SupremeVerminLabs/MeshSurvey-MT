@@ -20,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import meshsurvey.core.io.FileIo
+import meshsurvey.core.io.FileIoResult
 import meshsurvey.core.engine.Edition
 import meshsurvey.core.engine.SurveyEngine
 import meshsurvey.core.engine.Station
@@ -52,19 +54,29 @@ class MainActivity : ComponentActivity() {
     private var pendingOpen: ((String?) -> Unit)? = null
     private var pendingCopy: Pair<java.io.File, (String?) -> Unit>? = null
 
+    /** A failed file operation is shown to the user (the callback still gets null, so no screen reports success). */
+    private fun failed(what: String, reason: String) =
+        android.widget.Toast.makeText(this, "$what: $reason", android.widget.Toast.LENGTH_LONG).show()
+
     private val saveLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val (bytes, done) = pendingSave ?: return@registerForActivityResult
         pendingSave = null
         val uri: Uri? = r.data?.data
         if (uri == null) { done(null); return@registerForActivityResult }
-        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-        done(uri.lastPathSegment ?: uri.toString())
+        when (val w = FileIo.write({ contentResolver.openOutputStream(uri) }, bytes)) {
+            is FileIoResult.Ok -> done(uri.lastPathSegment ?: uri.toString())
+            is FileIoResult.Failed -> { failed("Not saved", w.reason); done(null) }
+        }
     }
 
     private val openLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val done = pendingOpen ?: return@registerForActivityResult
         pendingOpen = null
-        done(uri?.let { u -> contentResolver.openInputStream(u)?.bufferedReader()?.use { it.readText() } })
+        if (uri == null) { done(null); return@registerForActivityResult }
+        when (val r = FileIo.readText { contentResolver.openInputStream(uri) }) {
+            is FileIoResult.Ok -> done(r.value)
+            is FileIoResult.Failed -> { failed("Could not open the file", r.reason); done(null) }
+        }
     }
 
     private val copyLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -72,8 +84,11 @@ class MainActivity : ComponentActivity() {
         pendingCopy = null
         if (uri == null) { done(null); return@registerForActivityResult }
         Thread {
-            val ok = try { contentResolver.openInputStream(uri)?.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }; true } catch (_: Exception) { false }
-            runOnUiThread { done(if (ok) dest.absolutePath else null) }
+            val r = FileIo.copy({ contentResolver.openInputStream(uri) }, dest)
+            runOnUiThread {
+                if (r is FileIoResult.Failed) failed("Could not copy the map file", r.reason)
+                done(if (r is FileIoResult.Ok) dest.absolutePath else null)
+            }
         }.start()
     }
 
