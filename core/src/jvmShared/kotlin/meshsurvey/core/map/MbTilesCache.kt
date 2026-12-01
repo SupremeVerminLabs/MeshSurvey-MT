@@ -1,5 +1,7 @@
 package meshsurvey.core.map
 
+import java.io.File
+
 /** Keeps one local tile database open. Opening, reading and retiring a source share the same lock. */
 class MbTilesCache(private val open: (String) -> MbTiles?) {
     private var path: String? = null
@@ -9,15 +11,16 @@ class MbTilesCache(private val open: (String) -> MbTiles?) {
     fun tile(path: String, z: Int, x: Int, y: Int): ByteArray? {
         if (this.path != path) {
             retire()
-            source = open(path) ?: return null
             this.path = path
+            source = open(path)
         }
         return source?.tile(z, x, y)
     }
 
     @Synchronized
     fun remove(path: String, delete: () -> Boolean): Boolean {
-        if (this.path == path) retire()
+        val cachedPath = this.path
+        if (cachedPath != null && File(cachedPath).canonicalFile == File(path).canonicalFile) retire()
         return delete()
     }
 
