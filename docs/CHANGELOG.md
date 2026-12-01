@@ -3,6 +3,21 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Android file saves report failure honestly (GUI-04), 2026-11-30 (offline only)
+
+Checked against source first: confirmed. Save, open and the MBTiles copy used `?.use`, so a provider that returned no stream
+reported "Saved" (save) or a copied map that did not exist (MBTiles); open treated it as a cancelled pick; an exception
+(provider error, revoked permission, disk full) crashed or was swallowed.
+
+* New `FileIo` (core, shared by Android and desktop JVM): save reports success only after the write, flush and close
+  complete; a null stream, an open/write/close error is a failure with a plain reason; the MBTiles copy goes through a
+  `.part` file renamed into place, so a failed copy leaves no partial map; open distinguishes failure from cancel.
+* `MainActivity` uses it and shows the reason as a message; the callback gets null, so no screen reports success.
+* **Tests:** `SafeFileIoTest` (11 cases). The null-stream test fails with the old behaviour restored.
+* **Verification:** compiled and run offline with a standalone Kotlin 2.0.21 compile (the Gradle dependency cache is not
+  available in this environment, so the full Gradle suite was NOT re-run); `MainActivity` is compiled by CI only.
+  **Hardware/device: not run** (no Android device or document provider exercised).
+
 ## Unreleased: Receiver identity and position provenance (audit batch 6), 2026-11-30 (offline only)
 
 Checked against the source first; all four confirmed. **Unit tested** (245 core tests, `ReceiverIntegrityTest`; each new test

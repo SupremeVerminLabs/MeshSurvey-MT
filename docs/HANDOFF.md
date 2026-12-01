@@ -17,8 +17,7 @@ before building on those areas.
 
 ## Next for Sonnet 5.5 medium (routine; no design decisions, no transmit-path changes)
 Check each finding against current source first; one focused commit per group; offline test per fix; keep docs current.
-1. **GUI-04..08** (summaries in docs/audit/CODEX_REVIEW.md): Android save/MBTiles success only after the stream closes;
-   cell details reuse the Map's filtered data; Replay hides the relative Time control; Lab antenna plot drops a node the new
+1. **GUI-05..08** (GUI-04 done) (summaries in docs/audit/CODEX_REVIEW.md): cell details reuse the Map's filtered data; Replay hides the relative Time control; Lab antenna plot drops a node the new
    radio lacks; Reset filters resets only filter fields.
 2. **PERF-01..03**: page or aggregate History; push Map time bounds and limits into the test-row query; bound MBTiles
    handles and retire Android copies.
@@ -48,3 +47,13 @@ Record every result in docs/HARDWARE_VALIDATION.md with date, firmware and hardw
 - meshtastic/meshtastic-sdk: GPL-3.0-or-later. **Do not copy code.** Its docs/protocol.md is a source of protocol facts.
 - darthnut/lorakeet: GPL-3.0, Python. Ideas only.
 - Yeraze/meshmonitor: BSD-3-Clause; nothing worth porting yet.
+
+## Codex findings kept in the Opus queue (reviewed 0d71225, 69f7ee8, f32aa88; 285 offline tests passed; not yet applied)
+* `0d71225`: Windows BLE can still start a write before the helper processes STOP cancellation; older helpers lack native
+  cancellation; turning DM replies off and on can reauthorize a queued reply in the same session; expiry and receiver identity
+  still depend on the next tick. (Matters for Windows BLE transmit validation, HV-82.)
+* `69f7ee8`: MET-02 can borrow a frequency across a retune or accept two CUSTOM configurations without comparing modem
+  parameters. MET-09 can apply a current side-by-side confirmation to earlier data; tie confirmation to radio IDs and the
+  interval it covers. (MET-04 passed for the original relay issue.)
+* `f32aa88`: MeshCore direct receptions with an unknown or short-hash sender are still eligible for equipment grouping; keep
+  them in descriptive counts and require an identified sender for a matched comparison.
