@@ -214,14 +214,14 @@ fun CommunitySettings(model: UiModel) {
         SwitchLine("Show community coverage on the map (download only)", s.downloadMap) { set(s.copy(downloadMap = it)) }
         SwitchLine("Ask after each finished session whether to contribute it", s.promptAfterSession) { set(s.copy(promptAfterSession = it)) }
         SwitchLine("Upload finished sessions automatically (standing permission)", s.autoUploadActive) {
-            set(s.copy(autoUpload = it, autoUploadFor = if (it) s.destinationKey else null))
+            set(s.copy(autoUpload = it, autoUploadFor = if (it) s.destinationKey else null, autoUploadSinceMs = if (it) model.station.clock.wallMs() else null))
         }
         if (s.destination == Destination.DEFAULT) Text("This installation still uses the earlier Google sheet because it holds your upload records. " +
             "Choosing MeshSurvey community sends future uploads to the community server and asks for automatic upload again; records here stay as they are.",
             fontSize = 11.sp, color = Pal.muted)
         if (s.autoUpload && !s.autoUploadActive) Text("Automatic upload was allowed for a different destination, so it is off here until you turn it on again.",
             fontSize = 11.sp, color = Pal.warn)
-        if (s.autoUploadActive) Text("Automatic upload sends each finished real session without asking. Failed uploads wait 30 min to 24 h before trying again.",
+        if (s.autoUploadActive) Text("Automatic upload sends each real session that finishes from now on without asking; older sessions are only sent when you press Upload. Failed uploads wait 30 min to 24 h before trying again.",
             fontSize = 11.sp, color = Pal.warn)
         Text("Privacy zones", fontWeight = FontWeight.Bold, fontSize = 13.sp)
         ZoneEditor(model) { s = it }

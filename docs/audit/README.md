@@ -25,5 +25,6 @@ Findings are not accepted as fact: each is checked against the source before it 
 | PERF-02, PERF-03, PERF-01 (paged) | Done by Codex and reviewed (2026-11-30): bounded Map test queries, one MBTiles handle, History in seven-day pages. CI green; device and large-database measurement not run. | docs/audit/CODEX_FOLLOWUP_HANDOFF.md |
 | MET-07 | Confirmed and fixed in `Results.survey` (2026-11-30): verdict needs 20 SNR samples; RSSI-only is not "nothing heard". `ResultsTest`. | docs/CHANGELOG.md |
 | MET-03 | Confirmed and fixed (2026-11-30): a reception without RSSI is "heard, no RSSI to compare", not "passed through, not heard". `PredictionTest`. | docs/CHANGELOG.md |
-| MET-05, MET-06, MET-08, MET-10, GUI-01, GUI-03, GUI-09, COM-01 to COM-11, PERF-01 (dense week open) | Backlog: summaries only, not yet checked against current source | CODEX_REVIEW.md (summaries), CODEX_REMEDIATION_PLAN.md |
+| COM-10, COM-03 (auto-upload part) | Fixed (2026-12-01) with the community-default change: map cache and `since` per endpoint; the automatic-upload permission names its destination and sends only sessions that finish after it was given. `CommunityTest`; CI green. Bulk backlog approval by hand not built. | docs/CHANGELOG.md, docs/OPUS_TRIAGE.md |
+| MET-05, MET-06, MET-08, MET-10, GUI-01, GUI-03, GUI-09, COM-01, COM-02, COM-04 to COM-09, COM-11, PERF-01 (dense week open) | Backlog: summaries only, not yet checked against current source | CODEX_REVIEW.md (summaries), CODEX_REMEDIATION_PLAN.md |
 | everything else | Not yet checked | CODEX_REMEDIATION_PLAN.md |

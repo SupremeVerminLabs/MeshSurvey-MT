@@ -24,6 +24,9 @@ Check each finding against current source first; one focused commit per group; o
 4. Earlier routine list, still open: diagnostics export (no payloads, keys, positions or names), reconnect backoff jitter
    ±20 %, TCP wake bytes (confirm against the protocol first), doc mismatches, Lab leftovers.
 
+> 2026-12-01: the Opus queue is triaged by batch, with a ready-to-paste prompt, in docs/OPUS_TRIAGE.md. The MeshMapper comparison is in
+> docs/MESHMAPPER_COMPARISON.md. The community default is now the Cloudflare Worker (docs/COMMUNITY.md).
+
 ## Not for Sonnet
 - **COM-01..11** community upload consent and Sheets atomicity: Fable medium or Opus high (privacy, idempotency).
 - **MET-05, MET-06, MET-08, MET-10, GUI-01, GUI-03, GUI-09**: Opus or Fable; they change what results claim.

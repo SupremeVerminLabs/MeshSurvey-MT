@@ -12,9 +12,11 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   `COMMUNITY` (same destination key). Rules are in docs/COMMUNITY.md ("Upgrading").
 * The automatic-upload permission now names the destination it was given for (`auto_dest`); another destination asks again. Old saved
   permissions are stamped with the destination saved beside them. Community map cache rows and `since` versions are per endpoint.
+* Automatic upload also records when it was allowed (`auto_since`): sessions that ended earlier are never sent automatically, only by
+  the Upload button (audit COM-03, auto-upload part). Failed or partial uploads of older sessions keep their retries.
 * The "report something odd" action is hidden/refused where the destination lacks it (the Worker). Settings text names the provider
   (Cloudflare / Google / operator) and says that viewing the layer sends the approximate viewed area.
-* **Tests:** ten new cases in `CommunityTest` (fresh defaults, Off/Custom/legacy upgrades, receipts, consent, per-endpoint cache, offline,
+* **Tests:** eleven new cases in `CommunityTest` (fresh defaults, Off/Custom/legacy upgrades, receipts, consent, per-endpoint cache, offline,
   oddity gating). RED was a compile failure (new symbols missing). **Verification:** core compiles offline; these tests need SQLite, so
   they have **not been run** outside CI. UI compiled by CI only. Not run on a device or against the live Worker.
 
