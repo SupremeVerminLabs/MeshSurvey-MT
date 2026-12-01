@@ -3,6 +3,18 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Survey verdict counts SNR samples (MET-07), 2026-11-30 (offline only)
+
+Checked against source first: confirmed in `Results.survey` (the audit said "History"; the History list itself only shows a best SNR).
+The survey card counted every reception with any signal field, so a session of RSSI-only receptions said "Nothing heard yet",
+and one SNR sample among 20 or more receptions could produce a "Good" verdict.
+
+* The verdict now needs at least 20 SNR samples. "Nothing heard yet" appears only when nothing was received; RSSI-only data says
+  "Heard N nodes ... no SNR values recorded"; a caveat states how many receptions carried an SNR.
+* **Tests:** three new cases in `ResultsTest`; two fail without the fix. **Verification:** this offline environment now compiles all
+  of core with the bundled Kotlin compiler; 151 test cases ran with no failures other than those needing SQLite (which this
+  environment lacks), and CI remains the full check. Not run on a device.
+
 ## Unreleased: Reset filters resets only filters (GUI-08), 2026-11-30 (offline only)
 
 Checked against source first: confirmed. "Reset filters" rebuilt the Map settings from a short list of fields, so it also turned

@@ -85,7 +85,7 @@ object Results {
         val km = distanceKm(track)
         val far = farthest(heard, positions)
         val verdict = when {
-            heard.size < MIN_SURVEY_RX || snr == null -> Verdict.INCONCLUSIVE
+            snr == null || snr.n < MIN_SURVEY_RX -> Verdict.INCONCLUSIVE       // SNR samples, not receptions: RSSI-only ones say nothing about SNR (review MET-07)
             snr.median >= 0 -> Verdict.GOOD
             snr.median >= -10 -> Verdict.MIXED
             else -> Verdict.POOR
@@ -100,12 +100,19 @@ object Results {
             session.preset?.let { "Preset" to it },
         )
         val caveats = buildList {
+            val snrN = snr?.n ?: 0
             if (heard.size < MIN_SURVEY_RX) add("Fewer than $MIN_SURVEY_RX receptions: listen longer for a verdict.")
+            if (heard.isNotEmpty() && snrN < heard.size) add("Only $snrN of ${heard.size} receptions carried an SNR value" +
+                if (snrN < MIN_SURVEY_RX && heard.size >= MIN_SURVEY_RX) "; fewer than $MIN_SURVEY_RX SNR samples, so no verdict is given." else ".")
             if (heard.isNotEmpty() && withPos.size * 2 < heard.size) add("Most receptions had no position; the map will be sparse.")
             if (far != null) add("Farthest uses the node's last advertised position; a node that moved or shares a rounded position makes it approximate.")
         }
-        val headline = if (snr == null) "Nothing heard yet" else
-            "Heard ${nodes.size} node${if (nodes.size == 1) "" else "s"} in $squares squares · median SNR ${f1(snr.median)} dB"
+        val heardText = "Heard ${nodes.size} node${if (nodes.size == 1) "" else "s"} in $squares squares"
+        val headline = when {
+            heard.isEmpty() -> "Nothing heard yet"
+            snr == null -> "$heardText · no SNR values recorded"
+            else -> "$heardText · median SNR ${f1(snr.median)} dB" + if (snr.n < MIN_SURVEY_RX) " (from ${snr.n} SNR samples)" else ""
+        }
         return ResultCard("Survey ${session.preset ?: ""}".trim(), headline, verdict, facts, caveats)
     }
 
