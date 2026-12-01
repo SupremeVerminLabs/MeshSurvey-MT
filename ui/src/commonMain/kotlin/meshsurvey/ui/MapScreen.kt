@@ -382,7 +382,7 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val track = store.track(fromMs = from, toMs = to)
         .filter { t -> (f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM!!)) && (trackSessions == null || t.sessionId in trackSessions) }
         .distinctBy { it.ms / 1000 }
-    val newestTests = store.mapTestTx(from, to, f.receiverNode, f.maxAccuracyM, MAP_TEST_LIMIT + 1)
+    val newestTests = store.mapTestTx(from, to, f.maxAccuracyM, MAP_TEST_LIMIT + 1)
     val testsTruncated = newestTests.size > MAP_TEST_LIMIT
     val tests = if (testsTruncated) newestTests.drop(1) else newestTests
     val grid = Grid(f.cellM.toDouble())
@@ -393,7 +393,7 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
-    val ps = if (f.showPingSenders) store.mapPingSenders(from, to, f.receiverNode, MAP_PING_LIMIT) else emptyList()
+    val ps = if (f.showPingSenders) store.mapPingSenders(from, to, MAP_PING_LIMIT) else emptyList()
     val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes)
     val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes)
     val target = store.predictions().firstOrNull { it.id == pid }?.target

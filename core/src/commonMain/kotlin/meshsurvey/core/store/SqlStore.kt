@@ -564,10 +564,11 @@ class SqlStore(private val db: SqlDriver) : Store {
         return testTxWhere(w, a)
     }
 
-    fun mapTestTx(fromMs: Long?, toMs: Long?, receiver: Long?, maxAccuracyM: Double?, limit: Int): List<TestTx> =
+    /** Positioned tests in the time range, newest [limit], oldest first. Independent of the Map's receiver selector. */
+    fun mapTestTx(fromMs: Long?, toMs: Long?, maxAccuracyM: Double?, limit: Int): List<TestTx> =
         testTxWhere("""WHERE sent_ms >= ? AND sent_ms < ? AND lat IS NOT NULL AND lon IS NOT NULL
-            AND (? IS NULL OR from_node = ?) AND (? IS NULL OR COALESCE(accuracy_m, 1e9) <= ?)""",
-            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, receiver, receiver, maxAccuracyM, maxAccuracyM, limit),
+            AND (? IS NULL OR COALESCE(accuracy_m, 1e9) <= ?)""",
+            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, maxAccuracyM, maxAccuracyM, limit),
             "ORDER BY sent_ms DESC, id DESC LIMIT ?").asReversed()
 
     private fun testTxWhere(w: String, a: List<Any?>, order: String = "ORDER BY sent_ms"): List<TestTx> {
@@ -595,10 +596,10 @@ class SqlStore(private val db: SqlDriver) : Store {
         return testRxWhere(w, a, "ORDER BY rx_ms")
     }
 
-    fun mapPingSenders(fromMs: Long?, toMs: Long?, receiver: Long?, limit: Int): List<TestRx> =
-        testRxWhere("""WHERE rx_ms >= ? AND rx_ms < ? AND sender_lat IS NOT NULL AND sender_lon IS NOT NULL
-            AND (? IS NULL OR to_node = ?)""",
-            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, receiver, receiver, limit),
+    /** Pings with a sender square in the time range, newest [limit], oldest first. `to_node` is the packet's destination, not the logging radio, so it is not filtered. */
+    fun mapPingSenders(fromMs: Long?, toMs: Long?, limit: Int): List<TestRx> =
+        testRxWhere("""WHERE rx_ms >= ? AND rx_ms < ? AND sender_lat IS NOT NULL AND sender_lon IS NOT NULL""",
+            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, limit),
             "ORDER BY rx_ms DESC, id DESC LIMIT ?").asReversed()
 
     private fun testRxWhere(w: String, a: List<Any?>, order: String): List<TestRx> {

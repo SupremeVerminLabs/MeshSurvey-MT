@@ -7,6 +7,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import meshsurvey.core.map.MbTiles
 import meshsurvey.core.map.MbTilesCache
@@ -15,6 +17,17 @@ import meshsurvey.core.store.SqlRow
 import meshsurvey.core.testsupport.testDriver
 
 class MbTilesCacheTest {
+    @Test fun remembersAMissingSourceUntilItIsRetired() {
+        var opens = 0
+        val cache = MbTilesCache { opens++; null }
+        assertNull(cache.tile("missing", 0, 0, 0))
+        assertNull(cache.tile("missing", 1, 0, 0))
+        assertEquals(1, opens)
+        cache.retain(null)
+        assertNull(cache.tile("missing", 0, 0, 0))
+        assertEquals(2, opens)
+    }
+
     @Test fun switchingSourcesWaitsForTheInFlightReadAndClosesTheOldDatabase() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
