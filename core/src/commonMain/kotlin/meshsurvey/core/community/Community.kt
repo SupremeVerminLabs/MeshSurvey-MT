@@ -17,8 +17,13 @@ import meshsurvey.core.model.Source
 import meshsurvey.core.util.Geo
 import kotlin.math.round
 
-/** Where community data goes. OFF disables both contributing and downloading. */
-enum class Destination { DEFAULT, CUSTOM, OFF }
+/**
+ * Where community data goes. OFF disables both contributing and downloading.
+ * [COMMUNITY] is the built-in public server (Cloudflare Worker + D1) and the default for new installs.
+ * [DEFAULT] is the **legacy** Google Apps Script sheet that earlier versions called "MeshSurvey community": it is kept only so existing
+ * receipts, retries and withdrawal tokens (stored under the key "default") stay tied to the backend that holds them.
+ */
+enum class Destination { COMMUNITY, DEFAULT, CUSTOM, OFF }
 
 /** Area whose receptions are never shared (home, work, …). */
 data class PrivacyZone(val lat: Double, val lon: Double, val radiusM: Double = 250.0, val label: String = "Home")
@@ -28,7 +33,7 @@ data class PrivacyZone(val lat: Double, val lon: Double, val radiusM: Double = 2
  * button of a session) or the separate automatic-upload permission, which is off by default and never switched on by the app.
  */
 data class ShareSettings(
-    val destination: Destination = Destination.DEFAULT,
+    val destination: Destination = Destination.COMMUNITY,
     val customEndpoint: String = "",
     /** Download combined community squares for the map (independent of contributing). */
     val downloadMap: Boolean = true,
@@ -36,6 +41,8 @@ data class ShareSettings(
     val promptAfterSession: Boolean = true,
     /** Standing permission to upload finished sessions without asking. Off by default. */
     val autoUpload: Boolean = false,
+    /** The [destinationKey] the standing permission was given for; a different backend asks again. Null = no permission. */
+    val autoUploadFor: String? = null,
     val zones: List<PrivacyZone> = emptyList(),
     /** The user has looked at privacy zones (set at least one, or chose to continue without). Required before a first upload. */
     val zonesConfirmed: Boolean = false,
@@ -48,11 +55,36 @@ data class ShareSettings(
     /** Share squares carrying quality flags (they stay out of trusted community statistics until reviewed). */
     val includeFlagged: Boolean = true,
 ) {
-    val endpoint: String get() = when (destination) { Destination.DEFAULT -> Community.DEFAULT_ENDPOINT; Destination.CUSTOM -> customEndpoint.trim(); Destination.OFF -> "" }
-    /** Stable name of the destination for per-destination upload status. */
-    val destinationKey: String get() = when (destination) { Destination.DEFAULT -> "default"; Destination.CUSTOM -> "custom:" + customEndpoint.trim(); Destination.OFF -> "off" }
+    val endpoint: String get() = when (destination) {
+        Destination.COMMUNITY -> Community.COMMUNITY_ENDPOINT; Destination.DEFAULT -> Community.DEFAULT_ENDPOINT
+        Destination.CUSTOM -> customEndpoint.trim(); Destination.OFF -> ""
+    }
+    /**
+     * Stable name of the destination for per-destination upload status. The community server uses the same key as a Custom address
+     * pointing at it, so receipts of people who already used it as a custom address stay visible.
+     */
+    val destinationKey: String get() = when (destination) {
+        Destination.COMMUNITY -> "custom:" + Community.COMMUNITY_ENDPOINT; Destination.DEFAULT -> "default"
+        Destination.CUSTOM -> "custom:" + customEndpoint.trim(); Destination.OFF -> "off"
+    }
     val destinationLabel: String get() = when (destination) {
-        Destination.DEFAULT -> "MeshSurvey community sheet"; Destination.CUSTOM -> "custom sheet " + customEndpoint.trim().take(48); Destination.OFF -> "none"
+        Destination.COMMUNITY -> "MeshSurvey community server"; Destination.DEFAULT -> "MeshSurvey community sheet (legacy)"
+        Destination.CUSTOM -> "custom server " + customEndpoint.trim().take(48); Destination.OFF -> "none"
+    }
+    /** Who can see the network address of a request, in the words used by Settings and docs/COMMUNITY.md. */
+    val provider: String get() = when {
+        destination == Destination.COMMUNITY || (destination == Destination.CUSTOM && customEndpoint.trim() == Community.COMMUNITY_ENDPOINT) -> "Cloudflare"
+        destination == Destination.DEFAULT || (destination == Destination.CUSTOM && customEndpoint.trim().startsWith("https://script.google.com/")) -> "Google"
+        destination == Destination.CUSTOM -> "the operator of that address"
+        else -> "nobody"
+    }
+    /** The automatic-upload permission counts only for the destination it was given for. */
+    val autoUploadActive: Boolean get() = autoUpload && destination != Destination.OFF && autoUploadFor == destinationKey
+    /** The "report something odd" action exists on the Apps Script sheet; the community Worker has no such endpoint. */
+    val supportsOddityReports: Boolean get() = when (destination) {
+        Destination.COMMUNITY, Destination.OFF -> false
+        Destination.DEFAULT -> true
+        Destination.CUSTOM -> customEndpoint.trim().isNotEmpty() && customEndpoint.trim() != Community.COMMUNITY_ENDPOINT
     }
 }
 
@@ -75,6 +107,9 @@ object Community {
     const val SCHEMA = 2
     const val CONTRIBUTION_TAG = "meshsurvey-session"
     /** The project's community sheet (Google Apps Script web app). Users can choose another compatible one or turn it off. */
+    /** The public community server (Cloudflare Worker + D1, schema 2). Public by design; it holds no credentials. */
+    const val COMMUNITY_ENDPOINT = "https://meshsurvey-community.grz259p9jg.workers.dev"
+    /** The earlier Google Apps Script sheet. Legacy: only reachable through [Destination.DEFAULT] for people who already used it. */
     const val DEFAULT_ENDPOINT = "https://script.google.com/macros/s/AKfycbyMg2uGOFlK3JxYiMAaOucHSo5NmEjMK_IgjwuAlKoNLxVCgQTu54kBJ8i8lHB8C-A/exec"
     /** Rows per upload part. */
     const val PART_ROWS = 300

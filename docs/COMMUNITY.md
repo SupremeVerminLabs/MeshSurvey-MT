@@ -3,8 +3,20 @@
 Everything you log is saved on your device. Sharing is a separate, explicit choice per survey session.
 
 ## How contributions work
-* **Destination** (Settings → Community): *MeshSurvey community* (the project's sheet, built in), *Custom* (a compatible sheet
-  you run) or *Off* (no uploads, no downloads). Choosing a destination is **not** permission to upload.
+* **Destination** (Settings → Community): *MeshSurvey community* (the project's public server, a Cloudflare Worker with a D1
+  database, built in and the default on a fresh install), *Custom* (a compatible server you run) or *Off* (no uploads, no
+  downloads). Choosing a destination is **not** permission to upload. Only the public address is built in; no credentials.
+* **Fresh install:** the community server is preselected, **Show community coverage on the map** is on (download only), automatic
+  upload is off, and nothing can be uploaded until you set up privacy zones and choose to upload a session.
+* **Upgrading:** a saved *Off* or *Custom* choice is kept exactly as it was, with map-download and privacy settings. The earlier
+  Google Apps Script sheet remains selectable as *Legacy sheet* **only** if this installation has upload records for it (receipts,
+  retries, withdrawal tokens, stored under the key `default`) or a standing upload permission that names it; those records and that
+  permission keep pointing at the sheet. A saved choice of the old built-in sheet with no records and no standing permission moves
+  to the community server (nothing was ever sent to the sheet). A *Custom* address equal to the community server's address shares
+  its receipts with the *MeshSurvey community* choice.
+* **Switching destination** never carries the automatic-upload permission over: it is recorded for one destination and must be
+  turned on again for another. Records stay with the destination they were made for, are never retried against another one, and
+  the community map cache (squares and the `since` version) is kept per server.
 * **When a session ends** the app can show a summary (duration, receptions, eligible squares, what is left out and why,
   quality-flagged squares, equipment details you chose to share, destination) with **Upload**, **Keep local only** and
   **Don't ask again**. Declining changes nothing locally.
@@ -12,7 +24,13 @@ Everything you log is saved on your device. Sharing is a separate, explicit choi
   *Not uploaded / Pending / Uploading / Partially uploaded / Uploaded / Failed / Excluded / Withdrawn* for the current
   destination, with date and accepted squares, and **Upload… / Resume… / Withdraw**.
 * **Automatic upload** is a separate standing permission, off by default; the app never turns it on.
-* **Viewing** community coverage (map → Layers → Community squares) does not require contributing.
+* **Viewing** community coverage (map → Layers → Community squares) does not require contributing. It does contact the selected
+  server: the request carries the approximate area on screen (about 70 km around the map centre, centre rounded to 0.2°), and the
+  provider (Cloudflare for the community server, Google for the legacy sheet, the operator for a custom address) sees your
+  connection's network address. Settings says which, per destination. With no community data, offline, or after a failed refresh
+  the local map is unchanged; cached squares for the selected server are shown instead.
+* **Report something odd** is offered only where the server supports it (the legacy sheet and unknown custom servers; the community
+  Worker has no such endpoint yet).
 
 ## What is shared
 Per session, one row per **≈37 m square (⅓ acre)** × **day** × **preset** × **node heard from**: square id and centre, local
@@ -71,11 +89,12 @@ asks with `since`, so an unchanged aggregate is not downloaded again.
 3. Run **installTrigger** once (hourly aggregate; run `rebuildAggregate` by hand any time).
 4. Deploy → **New deployment** (first time) or **Manage deployments → edit → Version: New version** (updates keep the URL):
    *Execute as* **Me**, *Who has access* **Anyone**.
-The default destination built into the app is the project's deployment URL; the Sheet itself stays private.
+This sheet is the **legacy** destination (see *Upgrading* above). The community server (Worker + D1) speaks the same schema-2
+requests (`POST` parts, `GET ?action=aggregate`); its source is not in this repository yet.
 
 ## Privacy: pseudonymous, not anonymous
-Public answers carry only combined squares. But the sharing is **pseudonymous**, not anonymous: Google (and the sheet owner)
-can see the network address an upload came from, and the private `cells` tab links one installation's sessions through a
+Public answers carry only combined squares. But the sharing is **pseudonymous**, not anonymous: the provider (Cloudflare, or
+Google for the legacy sheet) and the server's owner can see the network address an upload or a map request came from, and the private `cells` tab links one installation's sessions through a
 contributor hash. Day-level squares from one person can outline routes they drive regularly; privacy zones cover the places
 you choose (home by default). Turn sharing off, or add zones, if that matters to you.
 

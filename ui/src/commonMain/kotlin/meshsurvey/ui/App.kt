@@ -114,6 +114,12 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var communityRefresh by mutableStateOf(0)
     var communityRefreshSeen = 0
     var communityMapInfo by mutableStateOf("")
+    init {
+        // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
+        // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
+        val cs = contributions.settings
+        if (cs.destination == meshsurvey.core.community.Destination.COMMUNITY && cs.downloadMap) mapFilter = mapFilter.copy(showCommunity = true)
+    }
     /** Session waiting for the end-of-session "contribute?" prompt. */
     var promptSession by mutableStateOf<String?>(null)
     fun localDay(ms: Long) = platform.formatDateTime(ms).take(10)
@@ -210,7 +216,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
         LaunchedEffect(ended) {
             val id = ended ?: return@LaunchedEffect
             val c = model.contributions
-            if (c.settings.destination != meshsurvey.core.community.Destination.OFF && c.settings.promptAfterSession && !c.settings.autoUpload &&
+            if (c.settings.destination != meshsurvey.core.community.Destination.OFF && c.settings.promptAfterSession && !c.settings.autoUploadActive &&
                 c.status(id) == null && model.promptSession == null) model.promptSession = id
         }
     }
