@@ -95,7 +95,49 @@ The summary requires at least one received row to consider B's evidence. With a 
 
 ### MET-02 · P1 · Radios on different frequencies contribute to the same equipment score · Both · Confirmed
 
-> **Gap in the received copy:** the text from MET-02 through the end of the GUI/COM/PERF sections (MET-02 to MET-10, GUI-01 to GUI-09, COM-01 to COM-11, PERF-01 to PERF-03, and the opening of the finding whose sources line follows) was not received. Second part follows.
+> **Gap in the received copy:** the full text from MET-02 through PERF-03 was not received. The maintainer later supplied the
+> one-line summaries below (same baseline 277a5ce). They are **backlog**: each is to be checked against current main before any
+> edit. The sources line that follows belongs to a finding whose opening is missing.
+
+**Measurement**
+- MET-02: Dual can score radios on different frequencies as comparable when preset and region match. Check resolved frequency and modem compatibility.
+- MET-03: A target reception with missing RSSI can count as "passed through, not heard". Separate reception evidence from usable RSSI.
+- MET-04: Equipment comparisons match by origin node even when a relay was the physical transmitter. Use identified direct transmitters.
+- MET-05: Historical Health can attach an RSSI confidence interval to an SNR change. Keep metric, paired sample count, estimate and interval together.
+- MET-06: RF Health is advertised but its rules have no production caller. Align documentation with the available workflow before exposing it.
+- MET-07: History can say "nothing heard" for RSSI-only data, or give a "Good" SNR verdict from one SNR sample. Count samples per metric.
+- MET-08: Site scout can treat two visits hours apart as one stop. Split on logging gaps; scope track and observations to the same receiver.
+- MET-09: Side-by-side results can declare a winner with unknown receiver separation. Require co-location evidence for an equipment verdict.
+- MET-10: Dropping malformed GeoJSON rings can promote a hole to the exterior or fill an excluded area. Preserve ring roles; report rejected polygons.
+
+**GUI**
+- GUI-01: The map refresh effect watches the old receiver after a switch. Key refresh and displayed data on the selected engine.
+- GUI-02: Map markers and cells ignore B-side outcomes. Use the same per-send evidence as Results.
+- GUI-03: Android logs fixed-reference confirmation without changing the GPS source. Implement the manual provider or hide the action.
+- GUI-04: Android save and MBTiles copy can report success on a null stream. Route I/O failures to the UI; confirm success after the stream closes.
+- GUI-05: Cell details recompute counts with different filters from the map. Reuse the map's filtered data or computed cell statistics.
+- GUI-06: Replay's absolute window overrides the visible relative Time control. Hide that control during replay and show the effective interval.
+- GUI-07: Lab's antenna plot keeps its selected node across radio switches and can throw when the new receiver lacks that node.
+- GUI-08: Reset filters changes unrelated layer preferences and clears the replay window. Reset only the filter fields.
+- GUI-09: Compact receiver, mode, STOP and Settings actions need accessible names, usable target sizes and keyboard checks.
+
+**Community**
+- COM-01: Retry sends frozen rows that newer privacy settings may exclude. Revalidate approval before resuming a changed payload.
+- COM-02: The zone editor can overwrite newer settings and turn auto-upload back on. Update zone fields against current settings.
+- COM-03: Changing destination carries auto-upload permission to a new endpoint and can include historical or imported sessions. Scope consent to the endpoint; require explicit approval for backlog uploads.
+- COM-04: Historical uploads can reveal another owned radio's full ID when that radio is disconnected. Persist ownership or mask locally.
+- COM-05: Withdrawal clears the whole cells tab before rewriting survivors. Use a durable withdrawal marker and selective, recoverable cleanup.
+- COM-06: Cell writes, ledger updates and receipts can disagree after an interruption. Make retries idempotent; test failures between writes.
+- COM-07: Partial uploads and locally deleted sessions lose the withdrawal UI. Surface remote receipts independently of local history.
+- COM-08: Terminal rejections can retry every minute and block later uploads. Distinguish terminal failures from scheduled retries.
+- COM-09: The client can advance on an unverified receipt; a lost final response can undercount accepted rows. Validate identity and totals; return the original receipt on retry.
+- COM-10: The map cache is keyed by area alone, so data can survive a destination change. Include destination in cache and refresh keys.
+- COM-11: Rejected rows and oddity reports consume storage and write calls outside quota accounting. Meter total work and retained storage.
+
+**Performance**
+- PERF-01: History materializes all observations and tracks on each refresh. Page or aggregate day summaries, keeping timezone behaviour.
+- PERF-02: Map loads all test rows before filtering by time and applying limits. Push those bounds into the query.
+- PERF-03: MBTiles handles stay open across source changes, and Android copies accumulate. Bound open handles and manage retired copies.
 
 Sources [JvmSupport.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/jvmShared/kotlin/meshsurvey/ui/JvmSupport.kt#L26) · [SettingsDialog.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/ui/src/commonMain/kotlin/meshsurvey/ui/SettingsDialog.kt#L152) · [AndroidPlatform.kt](https://github.com/SupremeVerminLabs/MeshSurvey-MT/blob/277a5ce/androidApp/src/main/kotlin/meshsurvey/android/AndroidPlatform.kt#L168).
 

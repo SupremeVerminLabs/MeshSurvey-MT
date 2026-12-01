@@ -91,7 +91,8 @@ that chat apps ignore, so nobody's chat fills with "test" spam.
      reported over 40 % busy, or above half a regional duty-cycle limit. A running session pauses
      while the channel is over 25 % busy (reported or estimated) or the radio's queue is full.
 4. **Send one test**, or a **timed session** (≤ 30 min). It stops by itself, on disconnect, 15 minutes
-   after the app is backgrounded or minimised, or with **STOP NOW**.
+   after the app is backgrounded or minimised, or with **STOP NOW**. Stopping also drops that radio's pings that are
+   still waiting in the app to be written to it; one the radio already has may still go out.
 5. "Sent" means handed to your radio. On a busy channel the radio may transmit later, or reject it
    (shown as *not transmitted*). An ACK that arrives late, even after a reconnect or an app
    restart, still counts and is marked late.

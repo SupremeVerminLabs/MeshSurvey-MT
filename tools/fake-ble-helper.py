@@ -5,10 +5,13 @@ Speaks the same line protocol (see desktopApp/native/windows-ble/meshsurvey-ble.
 minimal Meshtastic node: answers want_config with my_info + config_complete. It is NOT a Bluetooth
 implementation and proves nothing about real radios.
 
-Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash | random-pin
+Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash | random-pin | slow-tx | legacy
+  slow-tx: every "tx" takes 0.4 s (like a slow Bluetooth write) and is echoed as "log got-tx <hex>"
+  legacy: protocol 1 (no "txdone" after a "tx"), like helpers built before 2026-11-30
   random-pin: the radio shows PIN 482913 for this pairing attempt; "pair <addr> -" asks for it ("pin-request")
 """
 import sys
+import time
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
 
@@ -63,7 +66,7 @@ def want_config_nonce(buf):
     return None
 
 
-out("ready meshsurvey-ble fake")
+out("ready meshsurvey-ble 1" if mode == "legacy" else "ready meshsurvey-ble 2")
 if mode == "crash":
     sys.exit(3)
 connected = False
@@ -98,7 +101,14 @@ for line in sys.stdin:
     elif cmd == "connect":
         connected = True
         out("connected 247")
+    elif cmd == "tx" and not connected:
+        out("error tx not connected")
+        if mode != "legacy":
+            out("txdone")
     elif cmd == "tx" and connected:
+        if mode == "slow-tx":
+            time.sleep(0.4)
+            out("log got-tx " + parts[1])
         nonce = want_config_nonce(bytes.fromhex(parts[1]))
         if nonce is not None:
             my_info = bytes([0x08]) + varint(0x1234ABCD)            # MyNodeInfo.my_node_num
@@ -107,6 +117,8 @@ for line in sys.stdin:
             if mode == "drop-after-config":
                 out("lost")
                 connected = False
+        if mode != "legacy":
+            out("txdone")                                       # protocol 2: one per "tx", success or not
     elif cmd == "disconnect":
         connected = False
         out("disconnected")

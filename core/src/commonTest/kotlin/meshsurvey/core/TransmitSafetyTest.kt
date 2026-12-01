@@ -96,6 +96,26 @@ class TransmitSafetyTest {
         assertEquals(TxStatus.NOT_TRANSMITTED, st.store.testTx().first().status)
     }
 
+    /** Codex follow-up to RF-01: the Test tab's STOP NOW (and the Map's Hybrid stop) call [AbTestController.stop] directly. */
+    @Test fun stopNowOnOneRadioDropsItsQueuedSessionPingButNotTheOtherRadios() {
+        val clock = ManualClock()
+        val st = Station(SqlStore(testDriver()), clock)
+        val a = st.primary; val b = st.addReceiver()
+        val la = QueueLink(); val lb = QueueLink()
+        a.connect(la); b.connect(lb); la.ready(0x111); lb.ready(0x222)
+        a.ab.setPeer(peer, confirmed = true); b.ab.setPeer(peer, confirmed = true)
+        assertNull(a.ab.startAuto(60, 1800))
+        repeat(3) { clock.advance(1000); st.tick() }            // the session's first ping is queued, not yet written
+        assertEquals(1, la.held.size)
+        assertNull(b.ab.sendSingle()); assertEquals(1, lb.held.size)
+        a.ab.stop()                                              // what STOP NOW calls
+        la.drain(); lb.drain()
+        assertEquals(0, testPackets(la))
+        assertEquals(1, testPackets(lb))                         // another radio's deliberate test is not this STOP's business
+        val aRow = st.store.testTx().single { it.fromNode == 0x111L }
+        assertEquals(TxStatus.NOT_TRANSMITTED, aRow.status); assertEquals(AbTestController.CANCELLED_BEFORE_RADIO, aRow.routingError)
+    }
+
     // ---------------- RF-02 ----------------
 
     @Test fun timedSessionPausesWhileTheChannelIsBusyAndResumesAfter() {

@@ -442,7 +442,13 @@ class AbTestController(
             testedSquares = sch.testedSquares, remainingS = ((autoEndMono - now + 999) / 1000).toInt()))
     }
 
+    /**
+     * Ends the automated session. Also withdraws authorization for every radiating send this radio's link accepted but has
+     * not written yet (RF-01 follow-up): STOP NOW, the Map's Hybrid stop and every automatic stop go through here, and a ping
+     * still waiting in the link's queue must not go out after the session ended. Other radios are not affected.
+     */
     fun stop(reason: String = "stopped by user") {
+        radio.revokeTransmissions()
         scheduler = null
         // Only a beacon that ended by its own time limit stays restartable by DM; STOP, background, lost radio or a
         // switched-off experimental mode disarm it, so nothing restarts unattended.

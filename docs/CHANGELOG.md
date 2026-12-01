@@ -44,6 +44,22 @@ Audit reports: docs/audit/. Each finding was checked against the source first. *
   app leaves the screen (Settings, Test tab, user guide previously said they stop at once). Behaviour unchanged.
 * **VER-01 noted**: bench B3 evidence from 2026-11-29 is weaker than labelled (any frame counts as an answer). Not fixed yet.
 
+## Unreleased: RF-01 follow-up (Codex review of 2b519bd), 2026-11-30 (offline only)
+
+Both gaps confirmed in source. **Unit tested** (259 core tests; each new test fails with its fix removed). The Windows helper
+change (C++) is compiled by CI only. **Hardware: not run.**
+
+* **STOP NOW now cancels queued pings.** The Test tab's STOP NOW buttons and the Map's Hybrid stop called the session stop
+  directly, which did not withdraw that radio's queued sends. Every session stop (by hand or automatic) now does, for that
+  radio only. Regression: `TransmitSafetyTest.stopNowOnOneRadioDropsItsQueuedSessionPingButNotTheOtherRadios`.
+* **Windows Bluetooth: revoked sends no longer reach the helper.** The helper handles one command at a time and waits for each
+  Bluetooth write, so "tx" lines the app had written queued up in its input and went out after RX-only or STOP. Helper
+  protocol 2 answers every "tx" with "txdone"; the app keeps at most one "tx" with the helper, holds the rest and asks each
+  radiating send's permit again before writing it. Held sends are reported as cancelled when the link closes. A protocol 1
+  helper (older build) is still written to directly. Regression: `HelperBleTest.revokedTestPacketsNeverReachTheHelper`
+  (fake helper, not Windows Bluetooth).
+* What one radio already received (or the one "tx" the helper is writing) can still be transmitted; nothing recalls it.
+
 ## Unreleased: Bench evidence (audit VER-01, VER-02), 2026-11-30
 
 Offline tests only; nothing was run on a radio, and Bench.kt itself is compiled by CI, not by the offline script.
