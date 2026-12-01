@@ -33,6 +33,27 @@ class ResultsTest {
         assertTrue(many.headline.startsWith("Heard 3 nodes in"), many.headline)
     }
 
+    // MET-07: judge SNR by the number of SNR samples, not by the number of receptions that happen to carry any signal field.
+    private fun rssiOnly(i: Int, from: Long = 0xabc) = o(1, from, i.toLong(), 0.0, i).copy(snr = null, rssi = -105)
+
+    @Test fun surveyWithOnlyRssiIsNotReportedAsNothingHeard() {
+        val c = Results.survey(session(1), (0 until 30).map { rssiOnly(it, 0xabcL + it % 2) }, emptyList())
+        assertTrue(c.headline.startsWith("Heard 2 nodes"), c.headline)
+        assertTrue("no SNR" in c.headline, c.headline)
+        assertEquals(Verdict.INCONCLUSIVE, c.verdict)
+        assertTrue(c.caveats.any { "SNR" in it }, c.caveats.toString())
+    }
+
+    @Test fun oneSnrSampleAmongManyReceptionsGivesNoVerdict() {
+        val obs = (0 until 30).map { rssiOnly(it) } + o(1, 0xabc, 99, 8.0, 31)
+        val c = Results.survey(session(1), obs, emptyList())
+        assertEquals(Verdict.INCONCLUSIVE, c.verdict)
+        assertTrue(c.caveats.any { "1 of 31" in it }, c.caveats.toString())
+    }
+
+    @Test fun nothingHeardOnlyWhenNothingWasReceived() =
+        assertEquals("Nothing heard yet", Results.survey(session(1), emptyList(), emptyList()).headline)
+
     @Test fun linkTestNeverCountsUnknownAsLost() {
         val s = TestSession("t", TestRole.A_SURVEY, TestMode.AUTO, 0xB, 0xA, t0, null, 60, 600, null, Source.LOCAL_RF, deliveryMode = DeliveryMode.ACKED)
         fun tx(i: Int, st: TxStatus) = TestTx(testSessionId = "t", seq = i, sentMs = t0 + i, packetId = i.toLong(), toNode = 0xB, fromNode = 0xA,
