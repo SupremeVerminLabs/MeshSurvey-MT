@@ -251,6 +251,20 @@ class CommunityTest {
         assertEquals(Contributions(st, "t").settings, c.settings)                                      // persisted
     }
 
+    @Test fun automaticUploadSkipsSessionsThatEndedBeforeThePermissionWasGiven() {
+        val st = SqlStore(testDriver())
+        val old = session(start = 1_000); val fresh = session(start = 9_000_000)
+        listOf(old, fresh).forEach { st.insertSession(it); st.insertObservation(obs(37.97, -122.03, it.id)) }
+        val c = ready(st)
+        c.update(c.settings.copy(autoUpload = true, autoUploadFor = c.settings.destinationKey, autoUploadSinceMs = 5_000_000))
+        assertEquals(listOf(fresh.id), c.autoCandidates(20_000_000))                                   // the older session needs a manual Upload
+        assertEquals(c.settings, Contributions(st, "t").settings)
+        // a failed upload of an older session that already has a record keeps its retry
+        st.saveContribution(meshsurvey.core.community.Contribution(old.id, c.settings.destinationKey, ContributionStatus.FAILED, Community.sessionKey(old.id), "[\"p\"]",
+            emptySet(), 0, 1, null, "tok", null, "network", 10L, 1L))
+        assertEquals(setOf(old.id, fresh.id), c.autoCandidates(20_000_000).toSet())
+    }
+
     @Test fun uploadsGoOnlyToTheSelectedEndpointAfterZonesAreConfirmed() {
         val st = SqlStore(testDriver())
         val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))

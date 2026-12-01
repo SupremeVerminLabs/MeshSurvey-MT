@@ -206,11 +206,12 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         val s = settings
         if (!s.autoUploadActive || !s.zonesConfirmed) return emptyList()
         val st = statuses()
-        return store.sessions().filter { it.status != SessionStatus.ACTIVE && it.source == Source.LOCAL_RF }.map { it.id }.filter { id ->
-            val c = st[id]
-            c == null || ((c.status == ContributionStatus.FAILED || c.status == ContributionStatus.PARTIAL || c.status == ContributionStatus.UPLOADING ||
-                c.status == ContributionStatus.PENDING) && (c.nextRetryMs ?: 0) <= nowMs)
-        }
+        return store.sessions().filter { it.status != SessionStatus.ACTIVE && it.source == Source.LOCAL_RF }.filter { ses ->
+            val c = st[ses.id]
+            if (c == null) (ses.endedMs ?: ses.startedMs) >= (s.autoUploadSinceMs ?: Long.MIN_VALUE)
+            else (c.status == ContributionStatus.FAILED || c.status == ContributionStatus.PARTIAL || c.status == ContributionStatus.UPLOADING ||
+                c.status == ContributionStatus.PENDING) && (c.nextRetryMs ?: 0) <= nowMs
+        }.map { it.id }
     }
 
     /** Asks the sheet to delete this session's contribution, using the private token. Local data is unchanged. */
@@ -315,7 +316,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
             includeFlagged = b("include_flagged", true))
         // A standing permission saved before it named a destination was given for the destination saved with it.
         val named = (o["auto_dest"] as? JsonPrimitive)?.content ?: if (loaded.autoUpload) loaded.destinationKey else null
-        return keepLegacySheetOnlyIfUsed(loaded.copy(autoUploadFor = named))
+        return keepLegacySheetOnlyIfUsed(loaded.copy(autoUploadFor = named, autoUploadSinceMs = (o["auto_since"] as? JsonPrimitive)?.content?.toLongOrNull()))
     }
 
     /**
@@ -338,7 +339,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
 
     private fun encode(s: ShareSettings) = buildJsonObject {
         put("destination", s.destination.name); put("custom_endpoint", s.customEndpoint); put("download_map", s.downloadMap); put("prompt", s.promptAfterSession)
-        put("auto", s.autoUpload); s.autoUploadFor?.let { put("auto_dest", it) }; put("zones_confirmed", s.zonesConfirmed); put("radio_model", s.shareRadioModel); put("antenna_category", s.shareAntennaCategory)
+        put("auto", s.autoUpload); s.autoUploadFor?.let { put("auto_dest", it) }; s.autoUploadSinceMs?.let { put("auto_since", it) }; put("zones_confirmed", s.zonesConfirmed); put("radio_model", s.shareRadioModel); put("antenna_category", s.shareAntennaCategory)
         put("antenna_int_ext", s.shareAntennaInternalExternal); put("installation", s.shareInstallation); put("tx_power", s.shareTxPower)
         put("include_flagged", s.includeFlagged)
         put("zones", buildJsonArray { s.zones.forEach { z -> add(buildJsonObject { put("lat", z.lat); put("lon", z.lon); put("radius_m", z.radiusM); put("label", z.label) }) } })

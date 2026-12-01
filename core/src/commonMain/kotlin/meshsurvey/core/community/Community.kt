@@ -43,6 +43,8 @@ data class ShareSettings(
     val autoUpload: Boolean = false,
     /** The [destinationKey] the standing permission was given for; a different backend asks again. Null = no permission. */
     val autoUploadFor: String? = null,
+    /** Sessions that ended before this time are never sent automatically (they can still be uploaded by hand). Null = no cutoff (permission given by an older version). */
+    val autoUploadSinceMs: Long? = null,
     val zones: List<PrivacyZone> = emptyList(),
     /** The user has looked at privacy zones (set at least one, or chose to continue without). Required before a first upload. */
     val zonesConfirmed: Boolean = false,
