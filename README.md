@@ -42,6 +42,7 @@ to collect evidence rather than the only point:
 ## Status
 **Beta, under active development.** Builds come from GitHub Actions on every push (tests, Android APK, Windows MSI, and
 rendered screenshots of the UI).
+Screenshots from real hardware are in [docs/screenshots](docs/screenshots/README.md).
 
 * Checked on hardware so far: Windows with a LilyGO T-Echo (USB, radio GPS) and a T-Beam Supreme (USB and Bluetooth), two
   radios at once. Android and many newer features are **not yet hardware-validated**; see
