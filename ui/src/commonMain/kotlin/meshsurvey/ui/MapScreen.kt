@@ -47,6 +47,7 @@ import kotlinx.coroutines.delay
 import meshsurvey.core.map.CellClass
 import meshsurvey.core.map.CellStats
 import meshsurvey.core.map.Coverage
+import meshsurvey.core.map.MapTime
 import meshsurvey.core.map.Grid
 import meshsurvey.core.map.Scales
 import meshsurvey.core.model.Observation
@@ -390,7 +391,8 @@ private fun cellColor(c: CellStats, m: Metric): Color = when (c.cls) {
 private fun obsFilter(model: UiModel, f: MapFilter): ObsFilter {
     val now = model.engine.clock.wallMs()
     val mine = if (f.onlyMyDevices) model.engine.store.testDevices().map { it.nodeNum }.toSet() else null
-    return ObsFilter(fromMs = f.window?.first ?: f.range.ms?.let { now - it }, toMs = f.window?.let { it.last + 1 }, preset = f.preset, minSnr = f.minSnr,
+    val (from, to) = MapTime.interval(f.window, f.range.ms, now)
+    return ObsFilter(fromMs = from, toMs = to, preset = f.preset, minSnr = f.minSnr,
         maxAccuracyM = f.maxAccuracyM, fromNodes = mine, withPositionOnly = true, limit = MAP_OBS_LIMIT, newestFirst = true, receiverNode = f.receiverNode,
         protocol = f.protocol, heardGroups = f.heardGroups)
 }
@@ -403,8 +405,8 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val truncated = newest.size >= MAP_OBS_LIMIT
     val obs = newest.asReversed()
     // When truncated, the track starts where the loaded receptions start, so older places aren't shown as "nothing heard".
-    val from = if (truncated) obs.first().rxMs else f.window?.first ?: f.range.ms?.let { now - it }
-    val to = f.window?.let { it.last + 1 }
+    val (intervalFrom, to) = MapTime.interval(f.window, f.range.ms, now)
+    val from = if (truncated) obs.first().rxMs else intervalFrom
     // The track belongs to the radios that logged it: with a receiver or protocol filter, only their sessions' track counts
     // (review FN-03/MI-15). Several radios record the same station position each second: keep one point per second.
     val trackSessions = if (f.receiverNode != null || f.protocol != null)
@@ -457,7 +459,7 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
             Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
         ))
         val active = listOfNotNull(f.protocol, f.preset, f.minSnr, f.maxAccuracyM, f.receiverNode, f.onlyMyDevices.takeIf { it },
-            f.range.takeIf { it != TimeRange.ALL }).size
+            f.range.takeIf { it != TimeRange.ALL && f.window == null }).size
         OutlinedButton(onClick = { filters = true }) { Text("Filters" + if (active > 0) " ($active)" else "", fontSize = 13.sp) }
         OutlinedButton(onClick = onPickNodes) { Text(f.heardGroups?.let { "Nodes: ${it.size}" } ?: "Nodes: all", fontSize = 13.sp) }
         OutlinedButton(onClick = onPrediction) { Text(if (f.predictionId != null) "Prediction ✓" else "Prediction…", fontSize = 13.sp) }
@@ -476,7 +478,10 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
                     listOf("Both" to { set(model.mapFilter.copy(protocol = null, heardGroups = null, preset = null)) },
                         "Meshtastic" to { set(model.mapFilter.copy(protocol = "meshtastic", heardGroups = null, preset = null)) },
                         "MeshCore" to { set(model.mapFilter.copy(protocol = "meshcore", heardGroups = null, preset = null)) })) }
-                FilterRow("Time") { Menu(g.range.label, TimeRange.entries.map { it.label to { set(model.mapFilter.copy(range = it)) } }) }
+                val w = g.window
+                if (w != null) FilterRow("Time") { Text("Replay window ${model.platform.formatDateTime(w.first)} to ${model.platform.formatDateTime(w.last)}; " +
+                    "the relative Time control is not used while replaying.", fontSize = 12.sp, color = Pal.muted) }
+                else FilterRow("Time") { Menu(g.range.label, TimeRange.entries.map { it.label to { set(model.mapFilter.copy(range = it)) } }) }
                 FilterRow("Preset") { Menu(g.preset ?: "All", listOf("All" to { set(model.mapFilter.copy(preset = null)) }) +
                     presets.map { p -> p to { set(model.mapFilter.copy(preset = p)) } }) }
                 FilterRow("Signal") { Menu(g.minSnr?.let { "SNR ≥ ${it.toInt()} dB" } ?: "Any",
