@@ -193,7 +193,12 @@ object PairCompare {
     /** Two resolved frequencies closer than this are the same channel (rounding in logs and firmware reports). */
     const val FREQ_TOLERANCE_MHZ = 0.010
 
-    fun knownDirect(o: Observation): Boolean = o.hopStart != null && o.hopStart == o.hopLimit
+    /**
+     * The copy heard was sent by the original sender itself. Meshtastic: hop_start reported and equal to hop_limit. MeshCore
+     * (no hop_start): a flood packet whose path lists no repeaters (hops_away 0). Anything else is relayed or unknown.
+     */
+    fun knownDirect(o: Observation): Boolean =
+        if (o.hopStart != null) o.hopStart == o.hopLimit else o.hopsAway == 0
 
     internal class Cfg(val preset: String?, val region: String?, val mhz: Double?)
     internal enum class Settings { VERIFIED, MISMATCH, UNKNOWN }

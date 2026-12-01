@@ -247,9 +247,14 @@ object Bench {
                     DualScoring.score(LiveCompare.compare(store, "A" to a.radio.info.myNodeNum!!, "B" to b.radio.info.myNodeNum!!, start, now,
                         a.openWindow(now), b.openWindow(now)))
                 }
+                // Scoring needs both radios' preset and frequency known and equal (MET-02): say so rather than "quiet mesh".
                 c.status = if (s.comparable > 0) "PASS" else "INFO"
-                c.detail = "${s.both} heard by both, ${s.aOnly} only A, ${s.bOnly} only B, ${s.excludedLinkGaps} left out for link gaps" +
-                    if (s.comparable == 0) " (no traffic heard; a quiet mesh is not a failure)" else ""
+                c.detail = "${s.both} heard by both, ${s.aOnly} only A, ${s.bOnly} only B, ${s.excludedLinkGaps} left out for link gaps, " +
+                    "${s.excludedOther} for different settings or ambiguous ids, ${s.excludedUnknownSettings} for settings not known" + when {
+                        s.comparable > 0 -> " (counts only: the bench does not confirm the radios are side by side, so no leader is named)"
+                        s.excludedOther + s.excludedUnknownSettings > 0 -> " (nothing comparable: check both radios report the same preset and frequency)"
+                        else -> " (no traffic heard; a quiet mesh is not a failure)"
+                    }
             }
         } finally {
             edt { engines.forEach { runCatching { it.disconnect() } } }
