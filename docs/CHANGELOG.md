@@ -3,6 +3,16 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Replay window and the Time control (GUI-06), 2026-11-30 (offline only)
+
+Checked against source first: confirmed. While History replay set an absolute window, the Map filter still showed an active
+relative Time menu (and counted it in "Filters (n)") although the window overrode it.
+
+* One rule, `MapTime.interval`, now gives the effective interval for the Map's query, track and cell loading. During replay the
+  filter dialog replaces the Time menu with the replay window's start and end, and the active-filter count ignores the unused control.
+* **Tests:** `MapTimeTest` (4 cases). Run with a standalone Kotlin compile; full Gradle suite not re-run here (no dependency cache);
+  `MapScreen` wiring compiled by CI only. Not run on a device.
+
 ## Unreleased: Map cell details match the map (GUI-05), 2026-11-30 (offline only)
 
 Checked against source first: confirmed. The cell dialog re-queried receptions with its own limit (2,000, not the map's 50,000)

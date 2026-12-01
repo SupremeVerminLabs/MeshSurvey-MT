@@ -1,0 +1,13 @@
+# Sonnet queue checkpoint
+
+Updated after each item (one commit per item, pushed, CI checked). If a session stops, resume at **Next**.
+
+| Item | Status | Commit |
+|---|---|---|
+| GUI-04 | done | cfc5fc7 |
+| GUI-05 | done | aa68483 |
+| GUI-06 | done | (this commit) |
+| GUI-07 | next | |
+
+**Next after GUI-07:** GUI-08, PERF-01..03, MET-07, MET-03, then routine leftovers (see HANDOFF.md).
+Environment note: no Gradle dependency cache offline; new tests are run with the standalone Kotlin compile (see CHANGELOG), full suite only in CI.
