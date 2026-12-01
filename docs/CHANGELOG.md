@@ -3,6 +3,16 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Lab antenna plot survives a receiver switch (GUI-07), 2026-11-30 (offline only)
+
+Checked against source first: confirmed. The plot kept its chosen node across radio switches, and Plot ran
+`located.first { it.num == node }`, which throws when the new receiver does not know that node.
+
+* The choice and the old plot are now reset per receiver, and a chosen node the current receiver lacks is treated as "nothing
+  chosen" (`Selection.stillAvailable`), so the Plot button is disabled instead of throwing.
+* **Tests:** `LabSelectionTest` (3 cases; the throwing behaviour fails it). Standalone Kotlin compile run; full Gradle suite not
+  re-run here; `LabScreen` wiring compiled by CI only. Not run on a device.
+
 ## Unreleased: Replay window and the Time control (GUI-06), 2026-11-30 (offline only)
 
 Checked against source first: confirmed. While History replay set an absolute window, the Map filter still showed an active

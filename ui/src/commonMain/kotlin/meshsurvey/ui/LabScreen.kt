@@ -124,12 +124,14 @@ fun LabScreen(model: UiModel) {
         Section("4 · Antenna pattern", "How a fixed node is heard around it (walk or drive a circle around it). 30° sectors, distance-corrected.") {
             val nodes by engine.nodes.collectAsState()
             val located = nodes.values.filter { it.lat != null && it.lon != null }
-            var node by remember { mutableStateOf<Long?>(null) }
-            var sectors by remember { mutableStateOf<List<Lab.Sector>>(emptyList()) }
+            // Keyed on the receiver: another radio has another node list, so the choice and the old plot do not carry over (review GUI-07).
+            var node by remember(engine) { mutableStateOf<Long?>(null) }
+            var sectors by remember(engine) { mutableStateOf<List<Lab.Sector>>(emptyList()) }
+            val chosen = meshsurvey.core.analysis.Selection.stillAvailable(located, node) { it.num }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Menu(node?.let(::name) ?: "Choose a node with a position", located.map { n -> (n.longName ?: MeshEnums.nodeId(n.num)) to { node = n.num } })
-                Button(enabled = node != null, onClick = {
-                    val n = located.first { it.num == node }
+                Menu(chosen?.let { name(it.num) } ?: "Choose a node with a position", located.map { n -> (n.longName ?: MeshEnums.nodeId(n.num)) to { node = n.num } })
+                Button(enabled = chosen != null, onClick = {
+                    val n = chosen ?: return@Button
                     scope.launch { sectors = withContext(Dispatchers.Default) {
                         Lab.antennaPattern(store.observations(ObsFilter(fromNodes = setOf(n.num))), n.num, n.lat!!, n.lon!!) } }
                 }) { Text("Plot") }
