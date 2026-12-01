@@ -618,7 +618,8 @@ private fun PredictionCard(model: UiModel, d: MapData, modifier: Modifier) {
         }
         if (!open) {
             d.cmp?.let { c -> Text("Heard in ${c.heardCells} cells · ${c.agrees} agree, ${c.stronger} stronger, ${c.weaker} weaker" +
-                (c.medianResidualDb?.let { r -> " · median ${if (r > 0) "+" else ""}${fmt(r, 1)} dB" } ?: ""), fontSize = 11.sp) }
+                (c.medianResidualDb?.let { r -> " · median ${if (r > 0) "+" else ""}${fmt(r, 1)} dB" } ?: "") +
+                (if (c.heardNoRssiCells > 0) " · ${c.heardNoRssiCells} more heard without RSSI" else ""), fontSize = 11.sp) }
             return@Column
         }
         val p = d.pred ?: return@Column

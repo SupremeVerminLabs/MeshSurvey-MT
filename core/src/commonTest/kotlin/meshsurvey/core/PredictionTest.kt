@@ -79,6 +79,30 @@ class PredictionTest {
         assertTrue(s.lines().any { it.contains("weak evidence") })
     }
 
+    // MET-03: a reception with no RSSI is still evidence the transmitter was heard there.
+    @Test fun receptionWithoutRssiIsNotReportedAsPassedThroughNotHeard() {
+        val p = PredictionMap.parse(SITE_PLANNER, "x")!!.first!!
+        val g = Grid(250.0)
+        val noRssi = obs(45.0, -75.0, -90, snr = 4.0).copy(rssi = null)            // heard inside the top band, RSSI missing
+        val track = listOf(TrackPoint(sessionId = "s", ms = 0, lat = 45.0, lon = -75.0, accuracyM = 5.0, radioReady = true, source = Source.LOCAL_RF))
+        val s = PredictionCompare.compare(p, g, listOf(noRssi), track, 6.0)
+        val c = s.cells[g.key(45.0, -75.0)]!!
+        assertEquals(CellClass.HEARD_NO_RSSI, c.cls)
+        assertEquals(1, c.receptions); assertNull(c.medianRssi); assertNull(c.residualDb); assertEquals(1, c.trackPoints)
+        assertEquals(0, s.predictedNotHeard)
+        // it is not an RSSI comparison: no agree/stronger/weaker, and not counted as a measured cell
+        assertEquals(0, s.heardCells); assertEquals(0, s.agrees); assertEquals(1, s.heardNoRssiCells)
+        assertTrue(s.lines().any { it.contains("no RSSI") })
+    }
+
+    @Test fun aCellWithBothRssiAndNoRssiReceptionsKeepsItsRssiComparison() {
+        val p = PredictionMap.parse(SITE_PLANNER, "x")!!.first!!
+        val g = Grid(250.0)
+        val s = PredictionCompare.compare(p, g, listOf(obs(45.0, -75.0, -88), obs(45.0, -75.0, -88).copy(rssi = null)), emptyList(), 6.0)
+        assertEquals(CellClass.AGREES, s.cells[g.key(45.0, -75.0)]!!.cls)
+        assertEquals(1, s.heardCells); assertEquals(0, s.heardNoRssiCells)
+    }
+
     @Test fun predictionsAreStoredAndTransmittersListedByDirectReceptions() {
         val st = SqlStore(testDriver())
         val id = st.insertPrediction("Hilltop", "hill.geojson", SITE_PLANNER, 5)
