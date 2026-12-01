@@ -70,47 +70,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 
-enum class Metric { SNR, RSSI }
-enum class TimeRange(val label: String, val ms: Long?) { HOUR("1 h", 3_600_000), DAY("24 h", 86_400_000), WEEK("7 d", 7 * 86_400_000L), ALL("All", null) }
-
-data class MapFilter(
-    val metric: Metric = Metric.SNR,
-    val showGrid: Boolean = true,
-    val showPoints: Boolean = false,
-    val showTrack: Boolean = true,
-    val showTests: Boolean = true,
-    /** Receiver side: squares where test pings heard by this device were sent from (v3 pings carry the sender's square). */
-    val showPingSenders: Boolean = true,
-    val showAccuracy: Boolean = false,
-    val cellM: Int = 250,
-    val range: TimeRange = TimeRange.ALL,
-    val preset: String? = null,
-    val minSnr: Double? = null,
-    val maxAccuracyM: Double? = null,
-    val onlyMyDevices: Boolean = false,
-    /** Only receptions by this radio; null = all of this device's radios (and imported data). */
-    val receiverNode: Long? = null,
-    /** "meshtastic" / "meshcore"; null = both (cells then mix protocols: coverage only, not a like-for-like comparison). */
-    val protocol: String? = null,
-    /** Layer: positions nodes advertise (MeshCore contacts/adverts, Meshtastic node database). */
-    val showKnown: Boolean = true,
-    /** Layer: where each node was heard directly, one colour per node. */
-    val showHeard: Boolean = false,
-    /** Only these heard-from nodes (Heard.group keys) in tiles, points and layers; null = all. */
-    val heardGroups: Set<String>? = null,
-    /** Imported coverage prediction shown/compared (stored id); null = none. */
-    val predictionId: Long? = null,
-    /** Colour tiles by measured-vs-predicted instead of by measured signal (needs a transmitter chosen for the prediction). */
-    val compare: Boolean = true,
-    /** Draw the predicted coverage bands. */
-    val showBands: Boolean = true,
-    /** Allowance (dB) on each side of the predicted range before a cell counts as stronger/weaker. */
-    val toleranceDb: Double = 6.0,
-    /** Layer: combined community squares from the shared sheet (needs Settings → Community address). */
-    val showCommunity: Boolean = false,
-    /** Absolute time window (History tab: one day); overrides [range] when set. */
-    val window: LongRange? = null,
-)
+typealias Metric = meshsurvey.core.map.Metric
+typealias TimeRange = meshsurvey.core.map.TimeRange
+typealias MapFilter = meshsurvey.core.map.MapFilter
 
 private class MapData(
     val grid: Grid,
@@ -467,9 +429,7 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
     }
     if (filters) AlertDialog(onDismissRequest = { filters = false },
         confirmButton = { TextButton(onClick = { filters = false }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = { set(MapFilter(metric = f.metric, showGrid = f.showGrid, showPoints = f.showPoints, showTrack = f.showTrack,
-            showTests = f.showTests, showAccuracy = f.showAccuracy, cellM = f.cellM, showKnown = f.showKnown, showHeard = f.showHeard,
-            predictionId = f.predictionId, compare = f.compare, showBands = f.showBands, toleranceDb = f.toleranceDb)) }) { Text("Reset filters") } },
+        dismissButton = { TextButton(onClick = { set(f.withFiltersCleared()) }) { Text("Reset filters") } },
         title = { Text("Map filters") },
         text = {
             val g = model.mapFilter
