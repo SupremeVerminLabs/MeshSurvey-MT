@@ -151,6 +151,8 @@ object PredictionCompare {
         HEARD_NOT_PREDICTED("Heard where nothing was predicted"),
         PREDICTED_NOT_HEARD("Passed through, not heard (weak evidence)"),
         BOTH_NONE("Passed through, nothing predicted or heard"),
+        /** Heard here, but no reception had an RSSI, so there is nothing to compare with the prediction (review MET-03). */
+        HEARD_NO_RSSI("Heard, no RSSI to compare"),
     }
 
     class Cell(
@@ -182,6 +184,8 @@ object PredictionCompare {
         val receptionsUsed: Int,
         val outsideReceptions: Int,
         val toleranceDb: Double,
+        /** Cells where the transmitter was heard but no reception carried an RSSI: reception evidence, not an RSSI comparison. */
+        val heardNoRssiCells: Int = 0,
     ) {
         fun lines(): List<String> {
             val l = ArrayList<String>()
@@ -192,6 +196,7 @@ object PredictionCompare {
                 r < 0 -> "measured ${fmt1(-r)} dB weaker than predicted (median over cells; cable, antenna, clutter and receiver height are usual causes)."
                 else -> "measured ${fmt1(r)} dB stronger than predicted (median over cells)."
             } }
+            if (heardNoRssiCells > 0) l += "Also heard in $heardNoRssiCells cells where no reception had an RSSI (no RSSI to compare with the prediction)."
             l += "Passed through predicted coverage without hearing it: $predictedNotHeard cells (weak evidence: it may not have transmitted then)."
             if (nearNoiseCells > 0) l += "$nearNoiseCells heard cells have median SNR below −5 dB; RSSI there reads high (noise), so 'stronger' may be overstated."
             l += "Based on $receptionsUsed receptions heard directly from the transmitter" + (if (outsideReceptions > 0) "; $outsideReceptions outside the predicted area were left out." else ".")
@@ -208,10 +213,13 @@ object PredictionCompare {
         class Acc { val rssi = ArrayList<Double>(); val snr = ArrayList<Double>(); val res = ArrayList<Double>(); val lo = ArrayList<Double>(); val hi = ArrayList<Double>(); var below = 0; var inBand = 0; var track = 0 }
         val acc = HashMap<Long, Acc>()
         var used = 0; var outside = 0
+        val noRssi = HashMap<Long, ArrayList<Observation>>()
         for (o in obs) {
-            val lat = o.lat ?: continue; val lon = o.lon ?: continue; val rssi = o.rssi ?: continue
+            val lat = o.lat ?: continue; val lon = o.lon ?: continue
             val at = pred.at(lat, lon)
             if (at is PredictionMap.At.Outside) { outside++; continue }
+            val rssi = o.rssi
+            if (rssi == null) { noRssi.getOrPut(grid.key(lat, lon)) { ArrayList() } += o; continue }
             used++
             val a = acc.getOrPut(grid.key(lat, lon)) { Acc() }
             a.rssi += rssi.toDouble(); o.snr?.let { a.snr += it }
@@ -237,6 +245,11 @@ object PredictionCompare {
             cells[k] = Cell(k, cls, a.rssi.size, CellStats.median(a.rssi), snr, CellStats.median(a.lo), CellStats.median(a.hi),
                 if (a.inBand > 0) res else null, 0, snr != null && snr < -5)
         }
+        // Heard, but with no RSSI anywhere in the cell: reception evidence that must not become "passed through, not heard".
+        for ((k, list) in noRssi) if (k !in cells) {
+            val at = list.first().let { pred.at(it.lat!!, it.lon!!) } as? PredictionMap.At.InBand
+            cells[k] = Cell(k, CellClass.HEARD_NO_RSSI, list.size, null, CellStats.median(list.mapNotNull { it.snr }), at?.lo, at?.hi, null, 0, false)
+        }
         // cells passed through while logging, where nothing was heard from this transmitter
         val passed = HashMap<Long, Int>()
         for (t in track) if (t.radioReady) grid.key(t.lat, t.lon).let { passed[it] = (passed[it] ?: 0) + 1 }
@@ -251,11 +264,12 @@ object PredictionCompare {
             }
         }
         val v = cells.values
-        val heard = v.filter { it.receptions > 0 }
+        val heard = v.filter { it.receptions > 0 && it.cls != CellClass.HEARD_NO_RSSI }
         return Summary(cells, heard.size, heard.count { it.cls != CellClass.HEARD_NOT_PREDICTED }, heard.count { it.cls == CellClass.HEARD_NOT_PREDICTED },
             v.count { it.cls == CellClass.AGREES }, v.count { it.cls == CellClass.STRONGER }, v.count { it.cls == CellClass.WEAKER },
             v.count { it.cls == CellClass.PREDICTED_NOT_HEARD }, v.count { it.cls == CellClass.BOTH_NONE },
-            CellStats.median(heard.mapNotNull { it.residualDb }), heard.count { it.nearNoise }, used, outside, toleranceDb)
+            CellStats.median(heard.mapNotNull { it.residualDb }), heard.count { it.nearNoise }, used, outside, toleranceDb,
+            v.count { it.cls == CellClass.HEARD_NO_RSSI })
     }
 
     fun color(c: CellClass): Long = when (c) {
@@ -265,5 +279,6 @@ object PredictionCompare {
         CellClass.HEARD_NOT_PREDICTED -> 0xFF6A1B9AL
         CellClass.PREDICTED_NOT_HEARD -> 0xFFC62828L
         CellClass.BOTH_NONE -> 0xFF9E9E9EL
+        CellClass.HEARD_NO_RSSI -> 0xFF00838FL
     }
 }

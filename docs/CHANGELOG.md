@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Missing RSSI is reception evidence (MET-03), 2026-11-30 (offline only)
+
+Checked against source first: confirmed in `PredictionCompare.compare`. A reception with a position but no RSSI was skipped
+completely, so a cell where the transmitter was heard could be drawn as "Passed through, not heard" when the track crossed it.
+
+* New cell class "Heard, no RSSI to compare": reception evidence that is kept out of the agree/stronger/weaker comparison and
+  out of the heard-cell denominators; the summary reports it separately (`heardNoRssiCells`), and the Map's prediction card and
+  legend show it. A cell with both kinds of receptions keeps its RSSI comparison.
+* **Tests:** two new cases in `PredictionTest`; the first fails with the old skip restored. The offline run showed no other new
+  failures (SQLite-dependent tests cannot run there). UI wiring compiled by CI only. Not run on a device.
+
 ## Unreleased: Survey verdict counts SNR samples (MET-07), 2026-11-30 (offline only)
 
 Checked against source first: confirmed in `Results.survey` (the audit said "History"; the History list itself only shows a best SNR).

@@ -20,7 +20,7 @@ Check each finding against current source first; one focused commit per group; o
 1. GUI-04..08 are done (see CHECKPOINT.md).
 2. **PERF-01..03**: page or aggregate History; push Map time bounds and limits into the test-row query; bound MBTiles
    handles and retire Android copies.
-3. **MET-07** (History counts samples per metric) and **MET-03** (missing RSSI is reception evidence, not "not heard").
+3. MET-07 and MET-03 are done (see CHECKPOINT.md).
 4. Earlier routine list, still open: diagnostics export (no payloads, keys, positions or names), reconnect backoff jitter
    ±20 %, TCP wake bytes (confirm against the protocol first), doc mismatches, Lab leftovers.
 
