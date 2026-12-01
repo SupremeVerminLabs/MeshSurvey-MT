@@ -192,23 +192,36 @@ fun CommunitySettings(model: UiModel) {
     fun set(n: meshsurvey.core.community.ShareSettings) { s = n; c.update(n) }
     val scope = rememberCoroutineScope()
     var odd by remember { mutableStateOf("") }
+    val legacyRecords = remember { c.hasLegacySheetRecords() }
     Text("Your data is always saved on this device. Contributing shares pseudonymous summaries (≈37 m squares, by day) only when you " +
         "choose: after a session, or from a session's Upload button. Never: times, exact positions, device or radio IDs, names, messages, simulated data. " +
-        "Google can see the network address an upload comes from; the public map shows only combined squares.",
+        "${s.provider.replaceFirstChar { it.uppercase() }} can see the network address an upload comes from; the public map shows only combined squares.",
         fontSize = 11.sp, color = Pal.muted)
+    if (s.destination != Destination.OFF && s.downloadMap) Text("Showing community coverage on the map sends the area you are viewing (an area of roughly 70 km around the map centre, centre rounded to about 20 km) to ${
+        if (s.provider == "nobody") "the server" else s.provider}, and ${s.provider} sees your connection's network address. That needs no contribution. " +
+        "Turn it off below, or choose Off, to keep the map fully local.", fontSize = 11.sp, color = Pal.muted)
     Text("Destination", fontWeight = FontWeight.Bold, fontSize = 13.sp)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FilterChip(s.destination == Destination.DEFAULT, { set(s.copy(destination = Destination.DEFAULT)) }, { Text("MeshSurvey community") })
+        FilterChip(s.destination == Destination.COMMUNITY, { set(s.copy(destination = Destination.COMMUNITY)) }, { Text("MeshSurvey community") })
+        // The earlier Google sheet: offered only while it is in use or holds records, so receipts and withdrawal tokens stay reachable.
+        if (s.destination == Destination.DEFAULT || legacyRecords) FilterChip(s.destination == Destination.DEFAULT, { set(s.copy(destination = Destination.DEFAULT)) }, { Text("Legacy sheet") })
         FilterChip(s.destination == Destination.CUSTOM, { set(s.copy(destination = Destination.CUSTOM)) }, { Text("Custom") })
         FilterChip(s.destination == Destination.OFF, { set(s.copy(destination = Destination.OFF)) }, { Text("Off") })
     }
     if (s.destination == Destination.CUSTOM) OutlinedTextField(s.customEndpoint, { set(s.copy(customEndpoint = it.trim())) },
-        label = { Text("Compatible sheet address (Apps Script web-app URL)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
+        label = { Text("Compatible community server address (https://…)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
     if (s.destination != Destination.OFF) {
         SwitchLine("Show community coverage on the map (download only)", s.downloadMap) { set(s.copy(downloadMap = it)) }
         SwitchLine("Ask after each finished session whether to contribute it", s.promptAfterSession) { set(s.copy(promptAfterSession = it)) }
-        SwitchLine("Upload finished sessions automatically (standing permission)", s.autoUpload) { set(s.copy(autoUpload = it)) }
-        if (s.autoUpload) Text("Automatic upload sends each finished real session without asking. Failed uploads wait 30 min to 24 h before trying again.",
+        SwitchLine("Upload finished sessions automatically (standing permission)", s.autoUploadActive) {
+            set(s.copy(autoUpload = it, autoUploadFor = if (it) s.destinationKey else null))
+        }
+        if (s.destination == Destination.DEFAULT) Text("This installation still uses the earlier Google sheet because it holds your upload records. " +
+            "Choosing MeshSurvey community sends future uploads to the community server and asks for automatic upload again; records here stay as they are.",
+            fontSize = 11.sp, color = Pal.muted)
+        if (s.autoUpload && !s.autoUploadActive) Text("Automatic upload was allowed for a different destination, so it is off here until you turn it on again.",
+            fontSize = 11.sp, color = Pal.warn)
+        if (s.autoUploadActive) Text("Automatic upload sends each finished real session without asking. Failed uploads wait 30 min to 24 h before trying again.",
             fontSize = 11.sp, color = Pal.warn)
         Text("Privacy zones", fontWeight = FontWeight.Bold, fontSize = 13.sp)
         ZoneEditor(model) { s = it }
@@ -220,8 +233,9 @@ fun CommunitySettings(model: UiModel) {
         SwitchLine("Configured transmit power", s.shareTxPower) { set(s.copy(shareTxPower = it)) }
         SwitchLine("Include squares with quality flags (reviewed before they count)", s.includeFlagged) { set(s.copy(includeFlagged = it)) }
         if (model.communityStatus.isNotBlank()) Text("Last: ${model.communityStatus}", fontSize = 12.sp, color = Pal.muted)
-        OutlinedTextField(odd, { odd = it }, label = { Text("Report something odd (sent with today's date and your rough position)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(enabled = odd.isNotBlank(), onClick = {
+        if (!s.supportsOddityReports) Text("Reporting something odd is not available on this server; use the project's issue tracker instead.", fontSize = 11.sp, color = Pal.muted)
+        if (s.supportsOddityReports) OutlinedTextField(odd, { odd = it }, label = { Text("Report something odd (sent with today's date and your rough position)") }, modifier = Modifier.fillMaxWidth())
+        if (s.supportsOddityReports) OutlinedButton(enabled = odd.isNotBlank(), onClick = {
             val fx = model.engine.fix.value; val text = odd
             scope.launch {
                 val r = withContext(Dispatchers.Default) {

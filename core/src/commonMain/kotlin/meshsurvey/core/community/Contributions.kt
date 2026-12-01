@@ -106,6 +106,9 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     fun status(sessionId: String): Contribution? = store.contribution(sessionId, settings.destinationKey)
     fun statuses(): Map<String, Contribution> = store.contributions(settings.destinationKey)
 
+    /** True when receipts, retries or withdrawal tokens exist for the earlier Apps Script sheet (they stay reachable by choosing it). */
+    fun hasLegacySheetRecords(): Boolean = store.contributions(ShareSettings(destination = Destination.DEFAULT).destinationKey).isNotEmpty()
+
     /** Optional equipment categories the user chose to share (general categories only: no names, makes, callsigns or notes). */
     fun equipmentFor(session: SurveySession): Map<String, String> {
         val s = settings
@@ -201,7 +204,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
      */
     fun autoCandidates(nowMs: Long): List<String> {
         val s = settings
-        if (!s.autoUpload || s.destination == Destination.OFF || !s.zonesConfirmed) return emptyList()
+        if (!s.autoUploadActive || !s.zonesConfirmed) return emptyList()
         val st = statuses()
         return store.sessions().filter { it.status != SessionStatus.ACTIVE && it.source == Source.LOCAL_RF }.map { it.id }.filter { id ->
             val c = st[id]
@@ -239,6 +242,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     fun reportOddity(text: String, lat: Double?, lon: Double?, day: String, post: (String, String) -> String): String {
         val s = settings
         if (s.destination == Destination.OFF) return "Community sharing is turned off"
+        if (!s.supportsOddityReports) return "Reports are not offered by this destination"
         return try {
             val r = parseReply(post(s.endpoint, Community.oddityPayload(text, lat, lon, day, submitter, appVersion, s)))
             if (r.ok) "Report sent" else "Report refused: ${r.message}"
@@ -249,9 +253,15 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
 
     data class MapData(val cells: List<Community.CommunityCell>, val fetchedMs: Long?, val message: String?)
 
-    /** Cached squares for an area (no network). */
-    fun cachedMap(area: String): MapData {
-        val c = store.communityCache(area) ?: return MapData(emptyList(), null, null)
+    /** Cache rows (squares and the `since` version) belong to the endpoint that served them; another endpoint starts empty. */
+    private fun scoped(endpoint: String, area: String) = "$endpoint|$area"
+
+    /** Cached squares for an area (no network), only those served by the selected endpoint. */
+    fun cachedMap(area: String): MapData = cachedMap(settings.endpoint, area)
+
+    private fun cachedMap(endpoint: String, area: String): MapData {
+        if (endpoint.isBlank()) return MapData(emptyList(), null, null)
+        val c = store.communityCache(scoped(endpoint, area)) ?: return MapData(emptyList(), null, null)
         return MapData(Community.parseAggregate(c.first), c.third, null)
     }
 
@@ -259,19 +269,21 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
      * Refreshes an area unless the cache is younger than [maxAgeMs] (force = manual refresh). The sheet answers "unchanged" when its
      * aggregate has not been rebuilt since the cached version, so the whole area is not downloaded again.
      */
-    fun refreshMap(area: String, url: String, nowMs: Long, force: Boolean, maxAgeMs: Long, get: (String) -> String): MapData {
-        val cached = store.communityCache(area)
-        if (!force && cached != null && nowMs - cached.third < maxAgeMs) return cachedMap(area)
+    fun refreshMap(area: String, url: String, nowMs: Long, force: Boolean, maxAgeMs: Long, endpoint: String = settings.endpoint, get: (String) -> String): MapData {
+        if (endpoint.isBlank()) return MapData(emptyList(), null, null)
+        val key = scoped(endpoint, area)
+        val cached = store.communityCache(key)
+        if (!force && cached != null && nowMs - cached.third < maxAgeMs) return cachedMap(endpoint, area)
         val full = url + (cached?.second?.let { "&since=" + it } ?: "")
-        val text = try { get(full) } catch (e: Exception) { return cachedMap(area).copy(message = "Community map not refreshed: ${e.message}") }
-        val o = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return cachedMap(area).copy(message = "Community map: unexpected reply")
-        if ((o["ok"] as? JsonPrimitive)?.booleanOrNull != true) return cachedMap(area).copy(message = "Community map: ${(o["message"] as? JsonPrimitive)?.content}")
+        val text = try { get(full) } catch (e: Exception) { return cachedMap(endpoint, area).copy(message = "Community map not refreshed: ${e.message}") }
+        val o = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull() ?: return cachedMap(endpoint, area).copy(message = "Community map: unexpected reply")
+        if ((o["ok"] as? JsonPrimitive)?.booleanOrNull != true) return cachedMap(endpoint, area).copy(message = "Community map: ${(o["message"] as? JsonPrimitive)?.content}")
         val version = (o["version"] as? JsonPrimitive)?.content
         if ((o["unchanged"] as? JsonPrimitive)?.booleanOrNull == true && cached != null) {
-            store.saveCommunityCache(area, cached.first, cached.second, nowMs); return cachedMap(area)
+            store.saveCommunityCache(key, cached.first, cached.second, nowMs); return cachedMap(endpoint, area)
         }
-        store.saveCommunityCache(area, text, version, nowMs)
-        return cachedMap(area)
+        store.saveCommunityCache(key, text, version, nowMs)
+        return cachedMap(endpoint, area)
     }
 
     // ---------------- persistence ----------------
@@ -287,21 +299,32 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
 
     private fun load(): ShareSettings {
         val o = store.getMeta(KEY_SETTINGS)?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() }
-        if (o == null) return migrateV1()
+        if (o == null) return keepLegacySheetOnlyIfUsed(migrateV1())
         fun b(k: String, d: Boolean) = (o[k] as? JsonPrimitive)?.booleanOrNull ?: d
         val zones = (o["zones"] as? JsonArray)?.mapNotNull { e ->
             val z = e as? JsonObject ?: return@mapNotNull null
             fun d(k: String) = (z[k] as? JsonPrimitive)?.doubleOrNull
             PrivacyZone(d("lat") ?: return@mapNotNull null, d("lon") ?: return@mapNotNull null, d("radius_m") ?: 250.0, (z["label"] as? JsonPrimitive)?.content ?: "Zone")
         } ?: emptyList()
-        return ShareSettings(
-            destination = (o["destination"] as? JsonPrimitive)?.content?.let { v -> Destination.entries.firstOrNull { it.name == v } } ?: Destination.DEFAULT,
+        val loaded = ShareSettings(
+            destination = (o["destination"] as? JsonPrimitive)?.content?.let { v -> Destination.entries.firstOrNull { it.name == v } } ?: Destination.COMMUNITY,
             customEndpoint = (o["custom_endpoint"] as? JsonPrimitive)?.content ?: "",
             downloadMap = b("download_map", true), promptAfterSession = b("prompt", true), autoUpload = b("auto", false), zones = zones,
             zonesConfirmed = b("zones_confirmed", false), shareRadioModel = b("radio_model", false), shareAntennaCategory = b("antenna_category", false),
             shareAntennaInternalExternal = b("antenna_int_ext", false), shareInstallation = b("installation", false), shareTxPower = b("tx_power", false),
             includeFlagged = b("include_flagged", true))
+        // A standing permission saved before it named a destination was given for the destination saved with it.
+        val named = (o["auto_dest"] as? JsonPrimitive)?.content ?: if (loaded.autoUpload) loaded.destinationKey else null
+        return keepLegacySheetOnlyIfUsed(loaded.copy(autoUploadFor = named))
     }
+
+    /**
+     * The built-in destination used to be the Apps Script sheet. Settings that still say so move to the community server only when
+     * nothing was ever recorded for the sheet (no receipt, retry or withdrawal token) and no standing upload permission names it;
+     * otherwise they stay on the sheet so those records and permissions keep meaning what they did. Nothing is sent by this step.
+     */
+    private fun keepLegacySheetOnlyIfUsed(s: ShareSettings): ShareSettings =
+        if (s.destination == Destination.DEFAULT && !s.autoUpload && store.contributions(s.destinationKey).isEmpty()) s.copy(destination = Destination.COMMUNITY, autoUploadFor = null) else s
 
     /** First version kept one home point and a single URL; carried over without granting any upload permission. */
     private fun migrateV1(): ShareSettings {
@@ -315,7 +338,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
 
     private fun encode(s: ShareSettings) = buildJsonObject {
         put("destination", s.destination.name); put("custom_endpoint", s.customEndpoint); put("download_map", s.downloadMap); put("prompt", s.promptAfterSession)
-        put("auto", s.autoUpload); put("zones_confirmed", s.zonesConfirmed); put("radio_model", s.shareRadioModel); put("antenna_category", s.shareAntennaCategory)
+        put("auto", s.autoUpload); s.autoUploadFor?.let { put("auto_dest", it) }; put("zones_confirmed", s.zonesConfirmed); put("radio_model", s.shareRadioModel); put("antenna_category", s.shareAntennaCategory)
         put("antenna_int_ext", s.shareAntennaInternalExternal); put("installation", s.shareInstallation); put("tx_power", s.shareTxPower)
         put("include_flagged", s.includeFlagged)
         put("zones", buildJsonArray { s.zones.forEach { z -> add(buildJsonObject { put("lat", z.lat); put("lon", z.lon); put("radius_m", z.radiusM); put("label", z.label) }) } })

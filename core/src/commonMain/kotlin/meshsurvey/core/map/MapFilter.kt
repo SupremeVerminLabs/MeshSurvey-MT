@@ -36,7 +36,7 @@ data class MapFilter(
     val showBands: Boolean = true,
     /** Allowance (dB) on each side of the predicted range before a cell counts as stronger/weaker. */
     val toleranceDb: Double = 6.0,
-    /** Layer: combined community squares from the shared sheet (needs Settings → Community address). */
+    /** Layer: combined community squares from the selected community server (Settings → Community). On for fresh installs only; see UiModel. */
     val showCommunity: Boolean = false,
     /** Absolute time window (History tab: one day); overrides [range] when set. */
     val window: LongRange? = null,

@@ -77,7 +77,7 @@ class CommunityTest {
     @Test fun freshInstallNeverUploadsAndDecliningKeepsLocalData() {
         val st = SqlStore(testDriver())
         val c = Contributions(st, "t")
-        assertFalse(c.settings.autoUpload); assertTrue(c.settings.promptAfterSession); assertEquals(Destination.DEFAULT, c.settings.destination)
+        assertFalse(c.settings.autoUpload); assertTrue(c.settings.promptAfterSession); assertEquals(Destination.COMMUNITY, c.settings.destination)
         val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
         assertTrue(c.autoCandidates(10_000_000).isEmpty())
         val sheet = FakeSheet()
@@ -97,7 +97,7 @@ class CommunityTest {
         for (i in 0 until 700) st.insertObservation(obs(37.97 + i * 0.001, -122.03, ses.id, ms = 1_000L + i))
         val c = ready(st)
         val sum = c.summary(ses.id, day, emptySet(), 5)!!
-        assertNull(sum.ineligible); assertEquals(700, sum.cells); assertEquals("MeshSurvey community sheet", sum.destination)
+        assertNull(sum.ineligible); assertEquals(700, sum.cells); assertEquals("MeshSurvey community server", sum.destination)
         val sheet = FakeSheet().apply { failAfter = 1 }                                                // network drops after the first part
         assertTrue(c.upload(ses.id, day, emptySet(), 5, sheet::post).contains("Partly uploaded"))
         assertEquals(ContributionStatus.PARTIAL, c.status(ses.id)!!.status)
@@ -159,6 +159,147 @@ class CommunityTest {
         assertEquals(Destination.CUSTOM, c.settings.destination); assertEquals(1, c.settings.zones.size); assertFalse(c.settings.autoUpload)
         c.update(c.settings.copy(shareTxPower = true))
         assertEquals(c.settings, Contributions(st, "t").settings)
+    }
+
+    // ---------------- community default: Cloudflare D1 Worker (Part 1 of the hardware-candidate run) ----------------
+
+    private val worker = Community.COMMUNITY_ENDPOINT
+
+    @Test fun freshInstallUsesTheCommunityWorkerWithoutAnyUploadPermission() {
+        val c = Contributions(SqlStore(testDriver()), "t")
+        val s = c.settings
+        assertEquals(Destination.COMMUNITY, s.destination); assertEquals(worker, s.endpoint)
+        assertEquals("https://meshsurvey-community.grz259p9jg.workers.dev", worker)
+        assertTrue(s.downloadMap); assertFalse(s.autoUpload); assertFalse(s.autoUploadActive); assertFalse(s.zonesConfirmed)
+        assertTrue(s.promptAfterSession); assertFalse(s.supportsOddityReports)
+        assertEquals("Cloudflare", s.provider)
+    }
+
+    @Test fun savedOffAndCustomChoicesSurviveTheUpgrade() {
+        val off = SqlStore(testDriver()); off.setMeta(Contributions.KEY_SETTINGS, """{"destination":"OFF","download_map":false,"zones_confirmed":true}""")
+        val o = Contributions(off, "t").settings
+        assertEquals(Destination.OFF, o.destination); assertEquals("", o.endpoint); assertFalse(o.downloadMap)
+        val cu = SqlStore(testDriver()); cu.setMeta(Contributions.KEY_SETTINGS, """{"destination":"CUSTOM","custom_endpoint":"https://example.org/exec","auto":true,"auto_dest":"custom:https://example.org/exec"}""")
+        val c = Contributions(cu, "t").settings
+        assertEquals(Destination.CUSTOM, c.destination); assertEquals("https://example.org/exec", c.endpoint); assertTrue(c.autoUploadActive)
+        assertTrue(c.supportsOddityReports)                                                           // an unknown custom address may offer it
+    }
+
+    @Test fun legacySheetUsersKeepTheirReceiptsAndRetriesOnTheSheet() {
+        val st = SqlStore(testDriver())
+        st.setMeta(Contributions.KEY_SETTINGS, """{"destination":"DEFAULT","zones_confirmed":true,"auto":true}""")
+        val ses = session(); st.insertSession(ses)
+        st.saveContribution(meshsurvey.core.community.Contribution(ses.id, "default", ContributionStatus.PARTIAL, Community.sessionKey(ses.id), "[\"p\"]",
+            emptySet(), 0, 3, null, "tok", null, "network", 5L, 1L))
+        val c = Contributions(st, "t")
+        assertEquals(Destination.DEFAULT, c.settings.destination); assertEquals(Community.DEFAULT_ENDPOINT, c.settings.endpoint)
+        assertEquals("default", c.settings.destinationKey); assertEquals(ContributionStatus.PARTIAL, c.status(ses.id)!!.status)
+        assertEquals("tok", c.status(ses.id)!!.deleteToken)                                           // withdrawal token still reachable
+        assertTrue(c.settings.autoUploadActive)                                                        // the old permission still covers the old sheet only
+        assertEquals(listOf(ses.id), c.autoCandidates(10))
+        // switching to the community server does not carry that permission over, and the old record is not retried there
+        c.update(c.settings.copy(destination = Destination.COMMUNITY))
+        assertFalse(c.settings.autoUploadActive); assertTrue(c.autoCandidates(10).isEmpty()); assertNull(c.status(ses.id))
+        c.update(c.settings.copy(destination = Destination.DEFAULT))
+        assertEquals(ContributionStatus.PARTIAL, c.status(ses.id)!!.status)
+    }
+
+    @Test fun savedDefaultWithNothingEverSentMovesToTheCommunityServer() {
+        val st = SqlStore(testDriver())
+        st.setMeta(Contributions.KEY_SETTINGS, """{"destination":"DEFAULT","zones_confirmed":true}""")
+        assertEquals(Destination.COMMUNITY, Contributions(st, "t").settings.destination)
+        assertEquals(Destination.COMMUNITY, Contributions(st, "t").settings.destination)              // stays put on the next start
+        val v1 = SqlStore(testDriver())
+        v1.setMeta(Contributions.KEY_SETTINGS_V1, """{"endpoint":"${Community.DEFAULT_ENDPOINT}","home_lat":1.0,"home_lon":2.0,"auto":true}""")
+        val m = Contributions(v1, "t").settings
+        assertEquals(Destination.COMMUNITY, m.destination); assertFalse(m.autoUpload)
+    }
+
+    @Test fun savedDefaultWithAutoUploadOrAnyRecordStaysOnTheLegacySheet() {
+        val st = SqlStore(testDriver())
+        st.setMeta(Contributions.KEY_SETTINGS, """{"destination":"DEFAULT","zones_confirmed":true,"auto":true}""")
+        assertEquals(Destination.DEFAULT, Contributions(st, "t").settings.destination)                 // a standing permission names the old sheet
+    }
+
+    @Test fun customAddressOfTheWorkerSharesReceiptsWithTheCommunityDestination() {
+        val st = SqlStore(testDriver())
+        st.setMeta(Contributions.KEY_SETTINGS, """{"destination":"CUSTOM","custom_endpoint":"$worker","zones_confirmed":true}""")
+        val ses = session(); st.insertSession(ses)
+        st.saveContribution(meshsurvey.core.community.Contribution(ses.id, "custom:$worker", ContributionStatus.UPLOADED, Community.sessionKey(ses.id), "[]",
+            setOf(0), 4, 4, "[]", "tok", 9L, null, null, 9L))
+        val c = Contributions(st, "t")
+        assertEquals(Destination.CUSTOM, c.settings.destination)                                      // the saved choice is not rewritten
+        assertEquals(ContributionStatus.UPLOADED, c.status(ses.id)!!.status)
+        c.update(c.settings.copy(destination = Destination.COMMUNITY))
+        assertEquals(ContributionStatus.UPLOADED, c.status(ses.id)!!.status)                          // same destination, same receipt
+        assertEquals("Already uploaded", c.upload(ses.id, day, emptySet(), 20) { _, _ -> error("must not post") })
+        assertFalse(c.settings.supportsOddityReports)
+    }
+
+    @Test fun automaticUploadNeedsConsentForTheCurrentDestination() {
+        val st = SqlStore(testDriver())
+        val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
+        val c = ready(st)
+        c.update(c.settings.copy(autoUpload = true))                                                   // flag without a named destination: no permission
+        assertTrue(c.autoCandidates(10).isEmpty())
+        c.update(c.settings.copy(autoUpload = true, autoUploadFor = c.settings.destinationKey))
+        assertEquals(listOf(ses.id), c.autoCandidates(10))
+        c.update(c.settings.copy(destination = Destination.CUSTOM, customEndpoint = "https://example.org/exec"))
+        assertTrue(c.autoCandidates(10).isEmpty())                                                     // a different backend asks again
+        c.update(c.settings.copy(destination = Destination.COMMUNITY))
+        assertEquals(listOf(ses.id), c.autoCandidates(10))                                             // consent was for this destination
+        assertEquals(Contributions(st, "t").settings, c.settings)                                      // persisted
+    }
+
+    @Test fun uploadsGoOnlyToTheSelectedEndpointAfterZonesAreConfirmed() {
+        val st = SqlStore(testDriver())
+        val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
+        val c = Contributions(st, "t")
+        val urls = ArrayList<String>()
+        assertTrue(c.upload(ses.id, day, emptySet(), 5) { u, _ -> urls += u; "{}" }.contains("privacy zones"))
+        assertTrue(urls.isEmpty())
+        c.update(c.settings.copy(zones = listOf(zone), zonesConfirmed = true))
+        val sheet = FakeSheet()
+        c.upload(ses.id, day, emptySet(), 6) { u, b -> urls += u; sheet.post(u, b) }
+        assertEquals(listOf(worker), urls.distinct())
+        c.update(c.settings.copy(destination = Destination.OFF))
+        urls.clear()
+        assertTrue(c.upload(ses.id, day, emptySet(), 7) { u, _ -> urls += u; "{}" }.contains("turned off")); assertTrue(urls.isEmpty())
+    }
+
+    @Test fun communityMapCacheAndSinceVersionBelongToTheEndpointThatServedThem() {
+        val st = SqlStore(testDriver())
+        val c = Contributions(st, "t")
+        val body = """{"ok":true,"version":"v7","cells":[{"lat":37.9,"lon":-122,"preset":"LONG_FAST","protocol":"meshtastic","snr_median":-4.5,"n":7,"contributors":2,"pending_review":0}]}"""
+        assertEquals(1, c.refreshMap("a", "u?x", 1000, force = false, maxAgeMs = 3_600_000) { body }.cells.size)
+        c.update(c.settings.copy(destination = Destination.CUSTOM, customEndpoint = "https://example.org/exec"))
+        assertTrue(c.cachedMap("a").cells.isEmpty())                                                   // the other endpoint's squares are not shown
+        var asked = ""
+        val other = c.refreshMap("a", "u?x", 2000, force = false, maxAgeMs = 3_600_000) { u -> asked = u; """{"ok":true,"version":"x1","cells":[]}""" }
+        assertEquals("u?x", asked); assertTrue(other.cells.isEmpty())                                  // no `since` from the other endpoint, fetched despite a fresh cache
+        c.update(c.settings.copy(destination = Destination.COMMUNITY))
+        assertEquals(1, c.cachedMap("a").cells.size)
+        c.update(c.settings.copy(destination = Destination.OFF))
+        assertTrue(c.cachedMap("a").cells.isEmpty())
+    }
+
+    @Test fun localMapStaysUsableWhenTheCommunityIsEmptyOfflineOrFailing() {
+        val c = Contributions(SqlStore(testDriver()), "t")
+        val off = c.refreshMap("a", "u?x", 1000, force = false, maxAgeMs = 3_600_000) { throw RuntimeException("offline") }
+        assertTrue(off.cells.isEmpty()); assertTrue(off.message!!.contains("not refreshed"))
+        val empty = c.refreshMap("a", "u?x", 2000, force = true, maxAgeMs = 3_600_000) { """{"ok":true,"version":"v1","cells":[]}""" }
+        assertTrue(empty.cells.isEmpty()); assertNull(empty.message)
+        val bad = c.refreshMap("a", "u?x", 3000, force = true, maxAgeMs = 3_600_000) { "<html>blocked</html>" }
+        assertTrue(bad.cells.isEmpty()); assertTrue(bad.message!!.contains("unexpected"))
+    }
+
+    @Test fun oddityReportsAreOnlySentWhereTheBackendSupportsThem() {
+        val c = Contributions(SqlStore(testDriver()), "t")
+        var posts = 0
+        assertTrue(c.reportOddity("x", 1.0, 2.0, "2026-11-27") { _, _ -> posts++; "{}" }.contains("not offered"))
+        assertEquals(0, posts)
+        c.update(c.settings.copy(destination = Destination.CUSTOM, customEndpoint = "https://example.org/exec"))
+        assertEquals("Report sent", c.reportOddity("x", 1.0, 2.0, "2026-11-27") { _, _ -> posts++; """{"ok":true}""" }); assertEquals(1, posts)
     }
 
     @Test fun communityMapIsCachedAndNotDownloadedAgainWhenUnchanged() {

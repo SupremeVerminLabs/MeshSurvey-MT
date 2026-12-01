@@ -3,6 +3,21 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Community server (Cloudflare D1) is the default, 2026-12-01
+
+* New destination `COMMUNITY` = the public Worker `https://meshsurvey-community.grz259p9jg.workers.dev` (public address only). Fresh installs
+  start on it with the map's Community layer on (view only), automatic upload off, and privacy zones still required before any upload.
+* The earlier Apps Script sheet is `DEFAULT` ("Legacy sheet"): kept for installs that have records under the `default` key or a standing
+  upload permission that names it. Saved Off and Custom choices are untouched. A Custom address equal to the Worker shares receipts with
+  `COMMUNITY` (same destination key). Rules are in docs/COMMUNITY.md ("Upgrading").
+* The automatic-upload permission now names the destination it was given for (`auto_dest`); another destination asks again. Old saved
+  permissions are stamped with the destination saved beside them. Community map cache rows and `since` versions are per endpoint.
+* The "report something odd" action is hidden/refused where the destination lacks it (the Worker). Settings text names the provider
+  (Cloudflare / Google / operator) and says that viewing the layer sends the approximate viewed area.
+* **Tests:** ten new cases in `CommunityTest` (fresh defaults, Off/Custom/legacy upgrades, receipts, consent, per-endpoint cache, offline,
+  oddity gating). RED was a compile failure (new symbols missing). **Verification:** core compiles offline; these tests need SQLite, so
+  they have **not been run** outside CI. UI compiled by CI only. Not run on a device or against the live Worker.
+
 ## Unreleased: Missing RSSI is reception evidence (MET-03), 2026-11-30 (offline only)
 
 Checked against source first: confirmed in `PredictionCompare.compare`. A reception with a position but no RSSI was skipped

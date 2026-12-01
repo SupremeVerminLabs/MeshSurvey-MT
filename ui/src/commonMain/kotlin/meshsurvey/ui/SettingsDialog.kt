@@ -199,7 +199,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     "or a local file:// {z}/{x}/{y} folder.", fontSize = 11.sp, color = Pal.muted)
                 }
                 Fold("Community", model.contributions.settings.let { c -> if (c.destination == meshsurvey.core.community.Destination.OFF) "off"
-                    else c.destinationLabel + if (c.autoUpload) " · auto upload" else " · upload when you choose" }, open, { open = it }) {
+                    else c.destinationLabel + if (c.autoUploadActive) " · auto upload" else " · upload when you choose" }, open, { open = it }) {
                     CommunitySettings(model)
                 }
                 Fold("Data", "export, import, sessions, delete", open, { open = it }) {
