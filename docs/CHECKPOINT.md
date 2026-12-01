@@ -54,7 +54,7 @@ where records or a standing permission name it. See docs/COMMUNITY.md ("Upgradin
 Details and the Opus prompt: docs/OPUS_TRIAGE.md. MeshMapper findings: docs/MESHMAPPER_COMPARISON.md.
 
 **Physical checklist (nothing below has been done)**
-1. Clean Windows install of the MSI, and clean Android install of the APK (uninstall any older build first; the Android signing key is unchanged from earlier dev builds).
+1. Clean Windows install of the MSI, and clean Android install of the APK (uninstall any older build first; I did not check whether the signing key matches earlier dev builds, and a mismatch blocks an in-place update).
 2. First launch: community server selected, Map shows the Community layer; Settings → Community says Cloudflare and the viewed-area wording. No upload happens.
 3. Community **off** (Settings → Off): map opens with no community request; **offline** (airplane mode): map opens, local data intact; failed refresh message only.
 4. Custom pointing at the Worker keeps its receipts after an update; a user who used the legacy sheet still sees it as "Legacy sheet".
