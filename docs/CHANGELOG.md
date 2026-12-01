@@ -3,6 +3,19 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Map cell details match the map (GUI-05), 2026-11-30 (offline only)
+
+Checked against source first: confirmed. The cell dialog re-queried receptions with its own limit (2,000, not the map's 50,000)
+and recomputed track and tests without the map's rules (accuracy limit, receiver/protocol sessions, one track point per second,
+no track when a signal or device filter is on, no tests for MeshCore or heard-group filters), so a cell could show other counts
+than the colour it had on the map.
+
+* The dialog now shows the map's own computed cell and lists receptions from the set the map loaded (`Coverage.cellObservations`).
+  When the map was truncated to the newest 50,000 receptions the dialog says so.
+* **Tests:** `CellDetailTest` (3 cases; two fail with the cell filter and ordering removed). **Verification:** the new test and
+  `Coverage` compiled and run offline with a standalone Kotlin 2.0.21 compile (no Gradle dependency cache here, so the full
+  suite was NOT re-run); the `MapScreen` change is compiled by CI only. Not run on a device.
+
 ## Unreleased: Android file saves report failure honestly (GUI-04), 2026-11-30 (offline only)
 
 Checked against source first: confirmed. Save, open and the MBTiles copy used `?.use`, so a provider that returned no stream

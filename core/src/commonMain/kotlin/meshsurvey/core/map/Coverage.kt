@@ -85,6 +85,13 @@ class CellStats(val key: Long) {
 
 object Coverage {
     /**
+     * The receptions that make up one cell, newest first. Fed with the same loaded set [aggregate] counted, so the list in a cell's
+     * detail view can never disagree with the figures the map showed for that cell (review GUI-05).
+     */
+    fun cellObservations(observations: List<Observation>, grid: Grid, key: Long): List<Observation> =
+        observations.filter { o -> o.lat != null && o.lon != null && grid.key(o.lat!!, o.lon!!) == key }.sortedByDescending { it.rxMs }
+
+    /**
      * Aggregates measured observations, radio-ready track points and test transmissions
      * (outcomes from [testOutcome], e.g. from a session comparison) into grid cells.
      */
