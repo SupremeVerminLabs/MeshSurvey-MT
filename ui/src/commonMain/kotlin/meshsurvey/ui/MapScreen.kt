@@ -371,7 +371,7 @@ fun MapScreen(model: UiModel) {
                 .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp))
         }
     }
-    selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data?.cmp?.cells?.get(key)) { selected = null } }
+    selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
     if (pickNodes) data?.let { d -> NodePicker(model, d) { pickNodes = false } }
     if (predDialog) PredictionDialog(model) { predDialog = false }
 }
@@ -574,26 +574,20 @@ private fun LegendRow(c: Color, label: String) {
 }
 
 @Composable
-private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, cmp: PredictionCompare.Cell?, onClose: () -> Unit) {
+private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cmp: PredictionCompare.Cell?, onClose: () -> Unit) {
     val engine = model.engine
     val b = grid.bounds(key)
     val names = remember { engine.store.nodeNames() }
     val known = remember { engine.store.knownNodes() }
-    val obs = remember(key, f) {
-        engine.store.observations(obsFilter(model, f).copy(bbox = doubleArrayOf(b.lat0, b.lat1, b.lon0, b.lon1), limit = 2000))
-            .filter { grid.key(it.lat!!, it.lon!!) == key }.sortedByDescending { it.rxMs }
-    }
-    // Same time range as the map (review GUI-02): tests and track outside it no longer change the cell's numbers.
-    val range = remember(f) { val now = engine.clock.wallMs(); (f.window?.first ?: f.range.ms?.let { now - it }) to f.window?.let { it.last + 1 } }
-    val tests = remember(key, f) { engine.store.testTx().filter { t -> t.lat != null && grid.key(t.lat!!, t.lon!!) == key &&
-        (range.first == null || t.sentMs >= range.first!!) && (range.second == null || t.sentMs < range.second!!) } }
-    val outcomes = remember(tests) { meshsurvey.core.abtest.SessionCompare.forTests(engine.store, tests, engine.ab.config.ackTimeoutS * 1000L).byTxId() }
-    val cell = remember(key, obs, outcomes) { Coverage.aggregate(grid, obs, engine.store.track(range.first, range.second).filter { grid.key(it.lat, it.lon) == key }, tests) { outcomes[it.id] }[key] }
+    // Review GUI-05: the figures are the map's own cell (same filters, time range, receiver, track and test rules), and the list is
+    // drawn from the receptions the map loaded, so this dialog cannot count differently from the colour the cell has on the map.
+    val cell = data?.cells?.get(key)
+    val obs = remember(key, data) { data?.let { Coverage.cellObservations(it.obs, grid, key) } ?: emptyList() }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}") },
         text = {
             Column {
-                if (obs.size >= 2000) Text("Busy cell: figures below use the latest 2,000 receptions in the time range.", fontSize = 11.sp, color = Pal.muted)
+                if (data?.truncated == true) Text("The map loaded only the newest $MAP_OBS_LIMIT receptions in this range, so older ones are not counted here either.", fontSize = 11.sp, color = Pal.muted)
                 if (cmp != null) {
                     Text("Prediction: ${cmp.cls.label}", color = argb(PredictionCompare.color(cmp.cls)), fontSize = 13.sp)
                     Text("Predicted ${cmp.predLo?.let { lo -> "${lo.toInt()}" + (cmp.predHi?.let { " to ${it.toInt()}" } ?: " or more") + " dBm" } ?: "nothing (below the planner's floor)"}" +

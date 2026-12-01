@@ -17,7 +17,7 @@ before building on those areas.
 
 ## Next for Sonnet 5.5 medium (routine; no design decisions, no transmit-path changes)
 Check each finding against current source first; one focused commit per group; offline test per fix; keep docs current.
-1. **GUI-05..08** (GUI-04 done) (summaries in docs/audit/CODEX_REVIEW.md): cell details reuse the Map's filtered data; Replay hides the relative Time control; Lab antenna plot drops a node the new
+1. **GUI-06..08** (GUI-04, GUI-05 done) (summaries in docs/audit/CODEX_REVIEW.md): Replay hides the relative Time control; Lab antenna plot drops a node the new
    radio lacks; Reset filters resets only filter fields.
 2. **PERF-01..03**: page or aggregate History; push Map time bounds and limits into the test-row query; bound MBTiles
    handles and retire Android copies.
