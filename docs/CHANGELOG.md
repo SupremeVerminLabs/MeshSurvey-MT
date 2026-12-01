@@ -65,6 +65,9 @@ the rules removed 8 tests fail). Dual tab and Results card changes are compiled 
 * **Behaviour change:** a live two-radio run names no leader until confirmed. Older or imported logs without a frequency drop
   out of two-radio scoring as "settings not known".
 * Older test fixtures now carry a frequency and, where a verdict is expected, co-location evidence.
+* **Opus review of this batch (same day):** MeshCore receptions have no hop_start, so none could count as direct; a flood
+  packet with no repeaters in its path (hops_away 0) now does (`meshCoreDirectFloodPacketsCountAsDirect`). Bench B8 now
+  reports packets left out for different or unknown settings instead of calling it a quiet mesh, and says it names no leader.
 
 ## Unreleased: Safety follow-up (Codex review of 706728c and b3c1952), 2026-11-30 (offline only)
 

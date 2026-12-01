@@ -83,7 +83,9 @@ class ComparisonFairnessTest {
 
     @Test fun equipmentSignalComparisonUsesOnlyKnownDirectReceptions() {
         fun group(label: String, rssi: Int, hopLimit: Int?, hopStart: Int?) = MeasurementGroup(label, (0 until 6).flatMap { s ->
-            (0 until 6).map { i -> o(1, s * 100L + i, s * 10 + i, from = 0x100L + s, hopLimit = hopLimit, hopStart = hopStart).copy(rssi = rssi, fixSource = "GPS") } }, emptyList())
+            (0 until 6).map { i -> o(1, s * 100L + i, s * 10 + i, from = 0x100L + s, hopLimit = hopLimit, hopStart = hopStart)
+                // hops_away follows from hop_start as the logger derives it (null when hop_start is unknown)
+                .copy(rssi = rssi, fixSource = "GPS", hopsAway = hopStart?.let { hs -> hs - (hopLimit ?: 0) }) } }, emptyList())
         val direct = group("A", -100, 3, 3)
         val relayed = EquipmentCompare.compare(direct, group("B", -80, 1, 3))
         assertTrue(relayed.strata.isEmpty()); assertFalse(relayed.sufficient)
@@ -156,5 +158,18 @@ class ComparisonFairnessTest {
         val confirmed = DualScoring.score(r, "A", "B", confirmedTogether = true)
         assertEquals(DualLeader.A, confirmed.leader)
         assertFalse(confirmed.needsCoLocation)
+    }
+
+    // ---------------- Opus review of 69f7ee8 ----------------
+
+    /** MeshCore receptions carry no hop_start; a flood packet with no repeaters in its path came straight from the sender. */
+    @Test fun meshCoreDirectFloodPacketsCountAsDirect() {
+        val mc = o(1, 1, 1, hopStart = null, hopLimit = null)
+        assertTrue(PairCompare.knownDirect(mc.copy(hopsAway = 0)))
+        assertFalse(PairCompare.knownDirect(mc.copy(hopsAway = 2)))
+        assertFalse(PairCompare.knownDirect(mc.copy(hopsAway = null)))        // routed (not flood): path not known here
+        // Meshtastic is unchanged: hop_start decides, hops_away alone is not enough
+        assertFalse(PairCompare.knownDirect(o(1, 1, 1, hopStart = 3, hopLimit = 1).copy(hopsAway = 0)))
+        assertTrue(PairCompare.knownDirect(o(1, 1, 1, hopStart = 0, hopLimit = 0)))   // direct-only test packets: hop_limit 0
     }
 }
