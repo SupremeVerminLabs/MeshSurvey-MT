@@ -279,7 +279,7 @@ fun MapScreen(model: UiModel) {
                     if (f.showKnown) for (n in d.known) {
                         val lat = n.lat ?: continue; val lon = n.lon ?: continue
                         val g = Heard.groupOf(n)
-                        if (f.heardGroups != null && g !in f.heardGroups) continue
+                        if (f.heardGroups?.contains(g) == false) continue
                         val p = proj.toOffset(lat, lon)
                         if (p.x < -20 || p.y < -20 || p.x > size.width + 20 || p.y > size.height + 20) continue
                         val heard = g != null && (d.heardCounts[g] ?: 0) > 0
@@ -375,9 +375,9 @@ private fun load(model: UiModel, f: MapFilter): MapData {
         store.sessions().filter { (f.receiverNode == null || it.receiverNode == f.receiverNode) && (f.protocol == null || it.protocol == f.protocol) }.map { it.id }.toSet()
         else null
     val track = store.track(fromMs = from, toMs = to)
-        .filter { t -> (f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM)) && (trackSessions == null || t.sessionId in trackSessions) }
+        .filter { t -> (f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM!!)) && (trackSessions == null || t.sessionId in trackSessions) }
         .distinctBy { it.ms / 1000 }
-    val tests = store.testTx().filter { (from == null || it.sentMs >= from) && (to == null || it.sentMs < to) && (f.maxAccuracyM == null || (it.accuracyM ?: 1e9) <= f.maxAccuracyM) }
+    val tests = store.testTx().filter { (from == null || it.sentMs >= from) && (to == null || it.sentMs < to) && (f.maxAccuracyM == null || (it.accuracyM ?: 1e9) <= f.maxAccuracyM!!) }
     val grid = Grid(f.cellM.toDouble())
     // When filtering by signal quality or device, "nothing heard" cells would be misleading; omit track then.
     val trackForCells = if (f.minSnr != null || f.onlyMyDevices || f.preset != null || f.heardGroups != null) emptyList() else track
