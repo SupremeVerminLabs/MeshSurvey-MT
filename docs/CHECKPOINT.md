@@ -1,4 +1,71 @@
-# Sonnet queue checkpoint
+# Checkpoint
+
+## Hardware candidate, 2026-12-01 (Sonnet 5.5 medium run)
+
+**Candidate commit:** `37994c1` on `main`. **CI run:** https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/46700731593
+(core-tests, screens, android, windows: all success; release job skipped). Version `0.1.114`, file suffix `-dev-untested`, no release tag.
+
+**Installable artifacts** (GitHub Actions artifacts of that run; sign in to GitHub to download): `MeshSurvey-Windows-Installer`
+(about 105 MB), `MeshSurvey-Android-APK` (about 9.6 MB). The Windows installed-app self-test report and the UI screenshots are in the
+same run. I could not download them from this environment (blocked host), so **I have not opened or installed either file.**
+
+**Commits this run:** `bfc35c0` community default is the Cloudflare Worker; `04d7d48` MeshMapper comparison (docs only); `37994c1`
+automatic upload only for sessions after consent, plus docs/OPUS_TRIAGE.md. Earlier today: GUI-04..08, MET-07, MET-03, Codex follow-ups
+(`a5f9db9`).
+
+**Test counts.** Automated: CI `:core:desktopTest` passed (real SQLite). Gradle prints no total in the log; by static count of
+`@Test` there are 333 test functions (321 at `a5f9db9`, +12 this run). The Node community-script tests passed too. Offline here the
+core compiles with the bundled Kotlin compiler; SQLite-backed tests (all of `CommunityTest`) ran **only in CI**.
+
+**What each result means**
+| Kind | Covered |
+|---|---|
+| Automated (CI) | core tests; Android APK builds; Windows MSI builds and the installed-app self-test; screenshots from a *simulated* bench |
+| Simulated | the screenshot bench and fake-sheet/fake-helper tests. Not RF evidence |
+| Physically verified | **nothing from this work.** No radio, phone or Windows Bluetooth run has happened |
+
+**Part 1 summary (community default).** Fresh installs: community server preselected, Map shows the Community layer (view only),
+automatic upload off, privacy zones still required, no upload without a user action. Saved Off/Custom kept. Legacy sheet kept only
+where records or a standing permission name it. See docs/COMMUNITY.md ("Upgrading") and docs/CHANGELOG.md.
+
+**Open migration cases (for Opus; no known failure, none could be verified here)**
+1. **Withdrawal against the Worker.** The app sends `type:"withdraw"` with the private token to the destination's address. The
+   Worker's source is not in this repo and I did not contact it, so whether it implements withdrawal is unverified. A user who
+   uploads to the community server today could be unable to withdraw. Check before encouraging uploads; test with a throwaway session.
+2. **Schema/API assumptions.** The app assumes the Worker accepts the same POST parts and `GET ?action=aggregate&…&since=` replies
+   (including `unchanged`) as the Apps Script. You confirmed an Android upload and a Windows map view; `unchanged` and withdrawal
+   are not confirmed.
+3. A saved choice of the old built-in sheet with no records and no standing permission moves to the community server, and then the map
+   layer opens on at launch. That sends a map-view request to Cloudflare where before nothing was shown by default. Intended, but
+   it is the one place an upgrade changes what is contacted.
+4. A *Custom* address that is the Worker's address with a trailing slash or different case is a different destination key
+   (separate receipts). Harmless; not normalised.
+5. Old unscoped `community_cache` rows are ignored and not deleted (small).
+6. A permission saved by an older version has no cutoff date, so it still covers older unsent sessions on its own destination.
+
+**Unresolved blockers**
+| For | Blocker |
+|---|---|
+| Passive single/dual-radio surveying | None found in source. Hardware unknowns: MM-02 probe, Android background behaviour, BLE reconnect |
+| MeshCore on Android over Bluetooth | MM-01: not implemented (USB OTG, TCP and Windows work in code) |
+| Active transmit testing | Opus batch 1 (Windows BLE write-before-STOP, DM reauthorisation) |
+| Trustworthy A/B or equipment verdicts | Opus batch 2 (MET-02, MET-09, direct-only trial eligibility, MeshCore sender eligibility) |
+| Community uploads at scale | Opus batch 3, and the Worker source for server-side items |
+Details and the Opus prompt: docs/OPUS_TRIAGE.md. MeshMapper findings: docs/MESHMAPPER_COMPARISON.md.
+
+**Physical checklist (nothing below has been done)**
+1. Clean Windows install of the MSI, and clean Android install of the APK (uninstall any older build first; the Android signing key is unchanged from earlier dev builds).
+2. First launch: community server selected, Map shows the Community layer; Settings → Community says Cloudflare and the viewed-area wording. No upload happens.
+3. Community **off** (Settings → Off): map opens with no community request; **offline** (airplane mode): map opens, local data intact; failed refresh message only.
+4. Custom pointing at the Worker keeps its receipts after an update; a user who used the legacy sheet still sees it as "Legacy sheet".
+5. Passive reception, one radio: Meshtastic and MeshCore (USB on Windows and Android; Bluetooth on Windows). Dual radio: both logging, no cross-talk.
+6. MM-02: cold-connect each MeshCore radio five times (USB and BLE); each must be identified as MeshCore.
+7. Zero-coverage scenario (no community data) and an established-network scenario: counts, SNR/RSSI close to the vendor app's.
+8. Extended Bluetooth and GPS session (screen locked, 60+ min): continuous logging, fix ages, reconnect after a deliberate range loss.
+9. Exports (CSV/bundle) against what the Map and History show; privacy-zone preview before any upload.
+10. Not before the above: any `--allow-tx`/`--allow-config` run, HV-82 on Windows Bluetooth, A/B verdict checks.
+
+# Sonnet queue checkpoint (earlier)
 
 Updated after each item (one commit per item, pushed, CI checked). If a session stops, resume at **Next**.
 
