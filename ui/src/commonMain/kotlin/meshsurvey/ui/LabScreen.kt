@@ -123,10 +123,12 @@ fun LabScreen(model: UiModel) {
 
         Section("4 · Antenna pattern", "How a fixed node is heard around it (walk or drive a circle around it). 30° sectors, distance-corrected.") {
             val nodes by engine.nodes.collectAsState()
+            val radio by engine.radioStatus.collectAsState()
+            val receiverNode = radio.info.myNodeNum
             val located = nodes.values.filter { it.lat != null && it.lon != null }
-            // Keyed on the receiver: another radio has another node list, so the choice and the old plot do not carry over (review GUI-07).
-            var node by remember(engine) { mutableStateOf<Long?>(null) }
-            var sectors by remember(engine) { mutableStateOf<List<Lab.Sector>>(emptyList()) }
+            // A slot can be reused for a different radio without replacing its engine.
+            var node by remember(engine, receiverNode) { mutableStateOf<Long?>(null) }
+            var sectors by remember(engine, receiverNode) { mutableStateOf<List<Lab.Sector>>(emptyList()) }
             val chosen = meshsurvey.core.analysis.Selection.stillAvailable(located, node) { it.num }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Menu(chosen?.let { name(it.num) } ?: "Choose a node with a position", located.map { n -> (n.longName ?: MeshEnums.nodeId(n.num)) to { node = n.num } })

@@ -54,6 +54,15 @@ class ResultsTest {
     @Test fun nothingHeardOnlyWhenNothingWasReceived() =
         assertEquals("Nothing heard yet", Results.survey(session(1), emptyList(), emptyList()).headline)
 
+    @Test fun loggedReceptionsWithoutSignalMetricsStillCountAsHeard() {
+        val obs = (0 until 20).map { rssiOnly(it).copy(rssi = null) }
+        val card = Results.survey(session(1), obs, emptyList())
+        assertTrue(card.headline.startsWith("Heard 1 node"), card.headline)
+        assertTrue(card.facts.contains("Receptions" to "20 from 1 nodes"))
+        assertTrue(card.caveats.any { "0 of 20" in it })
+        assertEquals(Verdict.INCONCLUSIVE, card.verdict)
+    }
+
     @Test fun linkTestNeverCountsUnknownAsLost() {
         val s = TestSession("t", TestRole.A_SURVEY, TestMode.AUTO, 0xB, 0xA, t0, null, 60, 600, null, Source.LOCAL_RF, deliveryMode = DeliveryMode.ACKED)
         fun tx(i: Int, st: TxStatus) = TestTx(testSessionId = "t", seq = i, sentMs = t0 + i, packetId = i.toLong(), toNode = 0xB, fromNode = 0xA,

@@ -17,9 +17,12 @@ import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import meshsurvey.core.io.FileIo
 import meshsurvey.core.io.FileIoResult
 import meshsurvey.core.engine.Edition
@@ -50,6 +53,7 @@ class MeshSurveyApplication : Application() {
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as MeshSurveyApplication
+    private val fileScope = MainScope()
     private var pendingSave: Pair<ByteArray, (String?) -> Unit>? = null
     private var pendingOpen: ((String?) -> Unit)? = null
     private var pendingCopy: Pair<java.io.File, (String?) -> Unit>? = null
@@ -63,9 +67,12 @@ class MainActivity : ComponentActivity() {
         pendingSave = null
         val uri: Uri? = r.data?.data
         if (uri == null) { done(null); return@registerForActivityResult }
-        when (val w = FileIo.write({ contentResolver.openOutputStream(uri) }, bytes)) {
-            is FileIoResult.Ok -> done(uri.lastPathSegment ?: uri.toString())
-            is FileIoResult.Failed -> { failed("Not saved", w.reason); done(null) }
+        fileScope.launch {
+            val result = withContext(Dispatchers.IO) { FileIo.write({ contentResolver.openOutputStream(uri) }, bytes) }
+            when (result) {
+                is FileIoResult.Ok -> done(uri.lastPathSegment ?: uri.toString())
+                is FileIoResult.Failed -> { failed("Not saved", result.reason); done(null) }
+            }
         }
     }
 
@@ -73,9 +80,12 @@ class MainActivity : ComponentActivity() {
         val done = pendingOpen ?: return@registerForActivityResult
         pendingOpen = null
         if (uri == null) { done(null); return@registerForActivityResult }
-        when (val r = FileIo.readText { contentResolver.openInputStream(uri) }) {
-            is FileIoResult.Ok -> done(r.value)
-            is FileIoResult.Failed -> { failed("Could not open the file", r.reason); done(null) }
+        fileScope.launch {
+            val result = withContext(Dispatchers.IO) { FileIo.readText { contentResolver.openInputStream(uri) } }
+            when (result) {
+                is FileIoResult.Ok -> done(result.value)
+                is FileIoResult.Failed -> { failed("Could not open the file", result.reason); done(null) }
+            }
         }
     }
 
@@ -123,6 +133,11 @@ class MainActivity : ComponentActivity() {
     /** No unattended transmission: leaving the screen stops automated tests. Passive logging continues. */
     override fun onStop() { super.onStop(); app.station.onAppBackground() }
     override fun onStart() { super.onStart(); app.station.onAppForeground() }
+
+    override fun onDestroy() {
+        fileScope.cancel()
+        super.onDestroy()
+    }
 }
 
 /**

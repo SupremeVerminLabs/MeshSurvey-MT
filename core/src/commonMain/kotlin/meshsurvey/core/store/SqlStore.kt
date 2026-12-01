@@ -1,5 +1,9 @@
 package meshsurvey.core.store
 
+import meshsurvey.core.history.HistObs
+import meshsurvey.core.history.History
+import meshsurvey.core.history.HistoryPage
+import meshsurvey.core.history.Places
 import meshsurvey.core.model.ClockEvent
 import meshsurvey.core.model.ClockEventKind
 import meshsurvey.core.model.DeliveryMode
@@ -198,6 +202,9 @@ object Schema {
             "ALTER TABLE test_rx ADD COLUMN sender_lat REAL",
             "ALTER TABLE test_rx ADD COLUMN sender_lon REAL",
         ),
+        // v12 — time-bounded test layers on the map
+        listOf("CREATE INDEX IF NOT EXISTS test_tx_time ON test_tx(sent_ms)",
+            "CREATE INDEX IF NOT EXISTS test_rx_time ON test_rx(rx_ms)"),
     )
     val version get() = migrations.size
 }
@@ -350,12 +357,24 @@ class SqlStore(private val db: SqlDriver) : Store {
 
     // ---------------- history ----------------
 
-    /** Light rows of every reception for the history list (no payload fields). */
-    fun historyObservations(): List<meshsurvey.core.history.HistObs> =
-        db.query("SELECT rx_ms,lat,lon,from_node,snr,receiver_node,preset,protocol,source FROM observation") { r ->
-            meshsurvey.core.history.HistObs(r.long(0)!!, r.double(1), r.double(2), r.long(3)!!, r.double(4), r.long(5), r.string(6),
+    /** At most seven local calendar days, anchored on the newest activity before the cursor. */
+    fun historyPage(beforeMs: Long?, localDayStart: (Long, Long) -> Long, utcOffsetMs: (Long) -> Long, places: Places?): HistoryPage {
+        val before = beforeMs ?: Long.MAX_VALUE
+        val newest = newestHistoryTime(before) ?: return HistoryPage(emptyList(), null)
+        val from = localDayStart(newest, 6)
+        val to = minOf(before, localDayStart(newest, -1))
+        val obs = db.query("""SELECT rx_ms,lat,lon,from_node,snr,receiver_node,preset,protocol,source
+            FROM observation WHERE rx_ms >= ? AND rx_ms < ? ORDER BY id""", listOf(from, to)) { r ->
+            HistObs(r.long(0)!!, r.double(1), r.double(2), r.long(3)!!, r.double(4), r.long(5), r.string(6),
                 r.string(7) ?: "meshtastic", Source.valueOf(r.string(8)!!))
         }
+        val days = History.days(track(from, to), obs, utcOffsetMs, places)
+        return HistoryPage(days, from.takeIf { newestHistoryTime(it) != null })
+    }
+
+    private fun newestHistoryTime(beforeMs: Long): Long? = db.query("""SELECT MAX(latest) FROM (
+        SELECT MAX(rx_ms) AS latest FROM observation WHERE rx_ms < ?
+        UNION ALL SELECT MAX(ms) AS latest FROM track_point WHERE ms < ?)""", listOf(beforeMs, beforeMs)) { it.long(0) }.single()
 
     // ---------------- community contributions ----------------
 
@@ -545,10 +564,16 @@ class SqlStore(private val db: SqlDriver) : Store {
         return testTxWhere(w, a)
     }
 
-    private fun testTxWhere(w: String, a: List<Any?>): List<TestTx> {
+    fun mapTestTx(fromMs: Long?, toMs: Long?, receiver: Long?, maxAccuracyM: Double?, limit: Int): List<TestTx> =
+        testTxWhere("""WHERE sent_ms >= ? AND sent_ms < ? AND lat IS NOT NULL AND lon IS NOT NULL
+            AND (? IS NULL OR from_node = ?) AND (? IS NULL OR COALESCE(accuracy_m, 1e9) <= ?)""",
+            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, receiver, receiver, maxAccuracyM, maxAccuracyM, limit),
+            "ORDER BY sent_ms DESC, id DESC LIMIT ?").asReversed()
+
+    private fun testTxWhere(w: String, a: List<Any?>, order: String = "ORDER BY sent_ms"): List<TestTx> {
         return db.query("""SELECT id,test_session_id,seq,sent_ms,packet_id,to_node,from_node,lat,lon,accuracy_m,fix_age_ms,want_ack,status,status_ms,routing_error,source,origin_device,
             delivery_mode,hop_limit,preset,frequency_mhz,frequency_source,airtime_ms
-            FROM test_tx $w ORDER BY sent_ms""", a) { r ->
+            FROM test_tx $w $order""", a) { r ->
             TestTx(r.long(0)!!, r.string(1)!!, r.int(2)!!, r.long(3)!!, r.long(4), r.long(5)!!, r.long(6), r.double(7), r.double(8), r.double(9),
                 r.long(10), r.long(11) == 1L, TxStatus.valueOf(r.string(12)!!), r.long(13), r.string(14), Source.valueOf(r.string(15)!!), un(r.string(16)),
                 r.string(17)?.let { DeliveryMode.valueOf(it) }, r.int(18), r.string(19), r.double(20), r.string(21), r.double(22))
@@ -567,9 +592,19 @@ class SqlStore(private val db: SqlDriver) : Store {
     override fun testRx(sessionId: String?): List<TestRx> {
         val a = ArrayList<Any?>()
         val w = sessionId?.let { a += it; "WHERE test_session_id=?" } ?: ""
+        return testRxWhere(w, a, "ORDER BY rx_ms")
+    }
+
+    fun mapPingSenders(fromMs: Long?, toMs: Long?, receiver: Long?, limit: Int): List<TestRx> =
+        testRxWhere("""WHERE rx_ms >= ? AND rx_ms < ? AND sender_lat IS NOT NULL AND sender_lon IS NOT NULL
+            AND (? IS NULL OR to_node = ?)""",
+            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, receiver, receiver, limit),
+            "ORDER BY rx_ms DESC, id DESC LIMIT ?").asReversed()
+
+    private fun testRxWhere(w: String, a: List<Any?>, order: String): List<TestRx> {
         return db.query("""SELECT id,test_session_id,seq,from_node,to_node,packet_id,rx_ms,sender_time_s,rssi,snr,hop_start,hop_limit,relay_byte,lat,lon,accuracy_m,source,origin_device,
             preset,frequency_mhz,frequency_source,ref_session_id,sender_lat,sender_lon
-            FROM test_rx $w ORDER BY rx_ms""", a) { r ->
+            FROM test_rx $w $order""", a) { r ->
             TestRx(r.long(0)!!, r.string(1)!!, r.int(2)!!, r.long(3)!!, r.long(4), r.long(5)!!, r.long(6)!!, r.long(7), r.int(8), r.double(9),
                 r.int(10), r.int(11), r.int(12), r.double(13), r.double(14), r.double(15), Source.valueOf(r.string(16)!!), un(r.string(17)),
                 r.string(18), r.double(19), r.string(20), r.string(21), r.double(22), r.double(23))

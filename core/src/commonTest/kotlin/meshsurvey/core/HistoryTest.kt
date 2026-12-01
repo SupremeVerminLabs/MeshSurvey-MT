@@ -5,6 +5,8 @@ import meshsurvey.core.history.History
 import meshsurvey.core.history.Places
 import meshsurvey.core.model.Source
 import meshsurvey.core.model.TrackPoint
+import meshsurvey.core.store.SqlStore
+import meshsurvey.core.testsupport.testDriver
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -56,4 +58,43 @@ class HistoryTest {
         assertEquals("no positions", History.title(days.single()))
         assertTrue(days.single().simulated)
     }
+
+    @Test fun firstPageLeavesALargeOlderLogOutsideItsRange() {
+        val driver = testDriver()
+        val store = SqlStore(driver)
+        driver.execute("""WITH RECURSIVE rows(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM rows WHERE n < 200000)
+            INSERT INTO observation(rx_ms,packet_id,from_node,to_node,type,status,source)
+            SELECT n, n, 9, 0, 'OTHER', 'DECODED', 'LOCAL_RF' FROM rows""")
+        val recent = 100 * History.DAY_MS
+        store.insertTrack(tp(recent, 37.978, -122.031))
+        val page = store.historyPage(null, ::utcDayStart, { 0L }, places)
+        val expected = History.days(listOf(tp(recent, 37.978, -122.031)), emptyList(), { 0L }, places).single()
+        assertEquals(expected.copy(bbox = null), page.days.single().copy(bbox = null))
+        assertEquals(94 * History.DAY_MS, page.olderBeforeMs)
+    }
+
+    @Test fun pagesSplitAtLocalMidnightAndSkipEmptyWeeks() {
+        val store = SqlStore(testDriver())
+        val hour = 3_600_000L
+        val midnight = 100 * History.DAY_MS - hour
+        val winter = 20 * History.DAY_MS
+        val offset = { ms: Long -> if (ms >= 99 * History.DAY_MS + 2 * hour) hour else 0L }
+        val start = { ms: Long, back: Long ->
+            val day = History.dayKey(ms, offset) - back
+            day * History.DAY_MS - if (day >= 100) hour else 0L
+        }
+        for (ms in listOf(winter, midnight - 1, midnight, midnight + 6 * History.DAY_MS)) {
+            store.insertTrack(tp(ms, 37.978, -122.031))
+        }
+        val newest = store.historyPage(null, start, offset, null)
+        assertEquals(listOf(106L, 100L), newest.days.map { it.dayKey })
+        assertEquals(midnight, newest.olderBeforeMs)
+        val older = store.historyPage(newest.olderBeforeMs, start, offset, null)
+        assertEquals(listOf(99L), older.days.map { it.dayKey })
+        val oldest = store.historyPage(older.olderBeforeMs, start, offset, null)
+        assertEquals(listOf(20L), oldest.days.map { it.dayKey })
+        assertNull(oldest.olderBeforeMs)
+    }
+
+    private fun utcDayStart(ms: Long, back: Long) = (ms.floorDiv(History.DAY_MS) - back) * History.DAY_MS
 }

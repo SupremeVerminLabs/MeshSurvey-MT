@@ -102,7 +102,7 @@ fun LastTestResult(model: UiModel) {
     val ab by engine.abState.collectAsState()
     val version by engine.dataVersion.collectAsState()
     var card by remember { mutableStateOf<ResultCard?>(null) }
-    LaunchedEffect(ab.autoRunning, ab.session?.id, version / 20) {
+    LaunchedEffect(engine, ab.autoRunning, ab.session?.id, version / 20, model.bundleImportVersion) {
         card = withContext(Dispatchers.Default) {
             val s = engine.store.testSessions().filter { it.role == TestRole.A_SURVEY && it.localNode == engine.radio.info.myNodeNum }
                 .maxByOrNull { it.startedMs } ?: return@withContext null

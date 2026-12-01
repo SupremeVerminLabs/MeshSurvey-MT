@@ -206,6 +206,8 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun openMbtiles(path: String): MbTiles? =
         try { if (File(path).isFile) MbTiles(JdbcSqlDriver("jdbc:sqlite:$path", readOnly = true)) else null } catch (_: Exception) { null }
 
+    override fun retainMbtiles(path: String?) = tiles.retainMbtiles(path)
+
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
     override fun formatTime(ms: Long) = Formats.time(ms)
     override fun formatDateTime(ms: Long) = Formats.dateTime(ms)
@@ -213,6 +215,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun httpPost(url: String, body: String) = meshsurvey.ui.Http.post(url, body)
     override fun httpGet(url: String) = meshsurvey.ui.Http.get(url)
     override fun utcOffsetMs(ms: Long) = Formats.utcOffsetMs(ms)
+    override fun localDayStart(ms: Long, daysBack: Long) = Formats.localDayStart(ms, daysBack)
     override fun loadPlaces() = runCatching { Formats.places(DesktopPlatform::class.java.getResourceAsStream("/places/places.tsv.gz")) }.getOrNull()
 }
 

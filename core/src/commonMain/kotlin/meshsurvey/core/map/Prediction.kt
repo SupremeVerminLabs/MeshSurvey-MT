@@ -168,7 +168,10 @@ object PredictionCompare {
         val trackPoints: Int,
         /** Median SNR below −5 dB: RSSI there is dominated by noise and reads higher than the actual signal. */
         val nearNoise: Boolean,
-    )
+    ) {
+        fun missingRssiDetail(): String =
+            if (receptions > 0) "heard, no RSSI recorded" else "not heard"
+    }
 
     class Summary(
         val cells: Map<Long, Cell>,
