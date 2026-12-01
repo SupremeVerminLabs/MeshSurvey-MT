@@ -8,6 +8,7 @@ Node IDs and names shown are those other nodes broadcast on the public mesh.
 
 | File | Screen | What it shows |
 |---|---|---|
+| `map-cell-detail.png` | Map → cell detail | Per-cell stats and the receptions inside one cell (hops, relay byte, position-accuracy warning). The map background and the cell coordinates are blurred to hide the survey location |
 | `monitor-live-receptions.png` | Monitor | Live receptions table: time, preset, sender, packet type, RSSI, SNR (colour scale), hops, relay byte |
 | `dual-run-cards.png` | Dual | Two-radio run: per-radio scores, "heard alone / missed", the side-by-side confirmation button, and a verdict withheld ("Too early to call") |
 | `dual-run-left-out.png` | Dual | Packets left out because the radios were on different settings; link-gap statement |
@@ -19,5 +20,3 @@ Node IDs and names shown are those other nodes broadcast on the public mesh.
 | `lab-overview.png` | Lab | Experimental analyses and the Mesh doctor result |
 | `settings-list.png` | Settings | Section list including Transmissions (RX-only), Background logging and Community |
 | `settings-community-privacy-zones.png` | Settings → Community | Auto-upload switch (off), privacy zone editor, optional detail switches (all off) |
-
-Not included: a Map cell-detail screenshot, for now, because it shows a street-level survey location. It can be added blurred or as-is if the maintainer wants.
