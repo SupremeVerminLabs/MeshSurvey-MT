@@ -45,6 +45,12 @@ interface RadioLink {
      * write synchronously.
      */
     fun send(toRadio: ByteArray, permit: TxPermit): Boolean = permit.allowed() && send(toRadio)
+    /**
+     * Some permits may have just turned false (STOP, RX-only, a reference session ended): a link that has handed a radiating
+     * send to a stage it cannot simply skip (the Windows Bluetooth helper process) asks that stage to cancel it now. Links
+     * whose queue asks each permit right before writing need nothing here.
+     */
+    fun recheckPermits() {}
     fun close()
     /** Called about once per second from RadioClient.tick(); used by the simulator. */
     fun tick() {}

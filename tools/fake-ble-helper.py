@@ -6,19 +6,29 @@ minimal Meshtastic node: answers want_config with my_info + config_complete. It 
 implementation and proves nothing about real radios.
 
 Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash | random-pin | slow-tx | legacy
-  slow-tx: every "tx" takes 0.4 s (like a slow Bluetooth write) and is echoed as "log got-tx <hex>"
+  slow-tx: every "tx"/"txr" waits 0.4 s inside the helper before its write (like a helper busy with another Bluetooth
+           operation), and each write is echoed as "log got-tx <hex>"
+  slow-tx-v2: the same, speaking protocol 2 (no "txr"/"cancel"), like helpers built on 2026-11-30 before protocol 3
   legacy: protocol 1 (no "txdone" after a "tx"), like helpers built before 2026-11-30
+Protocol 3 (default): "cancel <id>" is read at once by a separate reader thread, even while the command thread is busy,
+and cancels every "txr <id> <hex>" with that id or lower that has not been written yet ("txcancelled <id>", then "txdone").
   random-pin: the radio shows PIN 482913 for this pairing attempt; "pair <addr> -" asks for it ("pin-request")
 """
+import queue
 import sys
+import threading
 import time
 
 mode = sys.argv[1] if len(sys.argv) > 1 else "normal"
 
 
+_out_lock = threading.Lock()
+
+
 def out(s):
-    sys.stdout.write(s + "\n")
-    sys.stdout.flush()
+    with _out_lock:
+        sys.stdout.write(s + "\n")
+        sys.stdout.flush()
 
 
 def varint(n):
@@ -66,15 +76,42 @@ def want_config_nonce(buf):
     return None
 
 
-out("ready meshsurvey-ble 1" if mode == "legacy" else "ready meshsurvey-ble 2")
+PROTOCOL = 1 if mode == "legacy" else 2 if mode == "slow-tx-v2" else 3
+SLOW = mode in ("slow-tx", "slow-tx-v2")
+out("ready meshsurvey-ble %d" % PROTOCOL)
 if mode == "crash":
     sys.exit(3)
 connected = False
 waiting_pin = False
 RANDOM_PIN = "482913"
-for line in sys.stdin:
+cancel_upto = 0
+commands = queue.Queue()
+
+
+def reader():
+    """Like the real helper's stdin thread: "cancel" takes effect at once; everything else waits for the command thread."""
+    global cancel_upto
+    for raw in sys.stdin:
+        parts = raw.strip().split(" ")
+        if PROTOCOL >= 3 and parts[0] == "cancel" and len(parts) >= 2:
+            cancel_upto = max(cancel_upto, int(parts[1]))
+        else:
+            commands.put(raw)
+    commands.put(None)
+
+
+threading.Thread(target=reader, daemon=True).start()
+while True:
+    line = commands.get()
+    if line is None:
+        break
     parts = line.strip().split(" ")
     cmd = parts[0]
+    txr_id = 0
+    if cmd == "txr" and PROTOCOL >= 3 and len(parts) >= 3:
+        txr_id = int(parts[1])
+        parts = ["tx", parts[2]]
+        cmd = "tx"
     if cmd == "adapter":
         out("adapter off" if mode == "adapter-off" else "adapter ok")
     elif cmd == "scan":
@@ -106,8 +143,13 @@ for line in sys.stdin:
         if mode != "legacy":
             out("txdone")
     elif cmd == "tx" and connected:
-        if mode == "slow-tx":
+        if SLOW:
             time.sleep(0.4)
+        if txr_id and txr_id <= cancel_upto:
+            out("txcancelled %d" % txr_id)
+            out("txdone")
+            continue
+        if SLOW:
             out("log got-tx " + parts[1])
         nonce = want_config_nonce(bytes.fromhex(parts[1]))
         if nonce is not None:

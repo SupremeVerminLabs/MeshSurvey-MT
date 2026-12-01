@@ -21,6 +21,10 @@
 //                                  (Meshtastic service first; otherwise the Nordic UART service = MeshCore companion radio)
 //   tx <hex>                    -> "txdone" once the write finished, after "error tx <reason>" if it failed (protocol 2:
 //                                  the app keeps at most one tx in this pipe, so STOP / RX-only can still drop the rest)
+//   txr <id> <hex>              -> like tx, for a send that makes the radio transmit (protocol 3); <id> increases. If a
+//                                  "cancel" with this id or higher arrived first: "txcancelled <id>" and no write, then "txdone"
+//   cancel <id>                 -> (protocol 3) cancels every txr with this id or lower that has not started its write. Read
+//                                  by the stdin thread and applied at once, even while the command thread is busy; no reply
 //   disconnect                  -> "disconnected"
 //   location                    -> "location started" then "pos <lat> <lon> <accuracy_m> <altitude_m> <epoch_ms> <source>"...
 //                                  (source: 0 cellular, 1 satellite, 2 Wi-Fi, 3 IP address, 4 unknown, 5 default, 6 obfuscated)
@@ -47,7 +51,9 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <deque>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -162,6 +168,8 @@ static std::mutex drainMx;
 static std::condition_variable drainCv;
 static bool drainRequested = false;
 static std::atomic<bool> quitting{ false };
+// Protocol 3: highest txr id the app has cancelled (set by the stdin thread, checked right before each txr write).
+static std::atomic<unsigned long long> cancelUpTo{ 0 };
 
 static void requestDrain() {
     { std::lock_guard<std::mutex> g(drainMx); drainRequested = true; }
@@ -423,11 +431,13 @@ static void cmdConnect(uint64_t addr) {
     emit("connected " + std::to_string(mtu) + (meshcore ? " meshcore" : " meshtastic"));
 }
 
-static void cmdTx(const std::string& hex) {
+static void cmdTx(const std::string& hex, unsigned long long txrId = 0) {
     std::vector<uint8_t> v;
     if (!fromHex(hex, v)) { emit("error tx bad hex"); return; }
     try {
         std::lock_guard<std::mutex> g(gattMx);
+        // last check before the write: a STOP that arrived while this command waited cancels it (protocol 3)
+        if (txrId != 0 && txrId <= cancelUpTo.load()) { emit("txcancelled " + std::to_string(txrId)); return; }
         if (!connected || !toRadio) { emit("error tx not connected"); return; }
         auto r = toRadio.WriteValueWithResultAsync(bytesBuffer(v), writeNoResponse ? GattWriteOption::WriteWithoutResponse : GattWriteOption::WriteWithResponse).get();
         if (r.Status() != GattCommunicationStatus::Success) {
@@ -481,13 +491,43 @@ static void cmdLocation() {
 
 static std::thread pairThread;
 
-int main() {
-    init_apartment(apartment_type::multi_threaded);
-    std::thread drainer(drainLoop);
-    emit("ready meshsurvey-ble 2");                 // protocol 2: every tx is answered with "txdone"
+// stdin is read on its own thread (protocol 3): "cancel" is applied at once, every other command waits for the command thread
+static std::mutex cmdMx;
+static std::condition_variable cmdCv;
+static std::deque<std::string> cmdQueue;
+
+static void stdinLoop() {
     std::string line;
     while (std::getline(std::cin, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.rfind("cancel ", 0) == 0) {
+            unsigned long long id = 0;
+            try { id = std::stoull(line.substr(7)); } catch (...) { continue; }
+            unsigned long long cur = cancelUpTo.load();
+            while (id > cur && !cancelUpTo.compare_exchange_weak(cur, id)) {}
+            continue;
+        }
+        { std::lock_guard<std::mutex> g(cmdMx); cmdQueue.push_back(line); }
+        cmdCv.notify_one();
+    }
+    { std::lock_guard<std::mutex> g(cmdMx); cmdQueue.push_back("quit"); }   // stdin closed: the app is gone
+    cmdCv.notify_one();
+}
+
+static std::string nextCommand() {
+    std::unique_lock<std::mutex> lk(cmdMx);
+    cmdCv.wait(lk, [] { return !cmdQueue.empty(); });
+    std::string l = cmdQueue.front(); cmdQueue.pop_front();
+    return l;
+}
+
+int main() {
+    init_apartment(apartment_type::multi_threaded);
+    std::thread drainer(drainLoop);
+    emit("ready meshsurvey-ble 3");                 // protocol 3: txdone after every tx/txr; txr can be cancelled
+    std::thread(stdinLoop).detach();                // blocked in getline at exit; the process ends with it
+    while (true) {
+        std::string line = nextCommand();
         std::istringstream in(line);
         std::string cmd; in >> cmd;
         if (cmd == "adapter") cmdAdapter();
@@ -513,6 +553,7 @@ int main() {
             if (!parseAddr(a, addr)) emit("error connect bad address"); else cmdConnect(addr);
         }
         else if (cmd == "tx") { std::string h; in >> h; cmdTx(h); emit("txdone"); }
+        else if (cmd == "txr") { unsigned long long id = 0; std::string h; in >> id >> h; cmdTx(h, id == 0 ? ~0ULL : id); emit("txdone"); }
         else if (cmd == "disconnect") { closeDevice(); emit("disconnected"); }
         else if (cmd == "location") cmdLocation();
         else if (cmd == "awake") {
@@ -531,5 +572,6 @@ int main() {
     drainCv.notify_all();
     closeDevice();
     drainer.join();
-    return 0;
+    std::fflush(stdout);
+    std::_Exit(0);      // the stdin thread may still be blocked in getline: skip static teardown rather than race it
 }

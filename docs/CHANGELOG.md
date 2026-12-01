@@ -44,6 +44,26 @@ Audit reports: docs/audit/. Each finding was checked against the source first. *
   app leaves the screen (Settings, Test tab, user guide previously said they stop at once). Behaviour unchanged.
 * **VER-01 noted**: bench B3 evidence from 2026-11-29 is weaker than labelled (any frame counts as an answer). Not fixed yet.
 
+## Unreleased: Safety follow-up (Codex review of 706728c and b3c1952), 2026-11-30 (offline only)
+
+All three confirmed in source first. **Unit tested** (274 core tests; each of the 5 new regressions fails with its fix removed).
+The native helper change (C++) is compiled by CI only and has **not** run on Windows Bluetooth. **Hardware: not run** (HV-82).
+
+* **Windows Bluetooth: nothing waits inside the helper after STOP.** Helper protocol 3 reads stdin on its own thread, tags sends
+  that make the radio transmit (`txr <id> <hex>`) and applies `cancel <id>` at once, even while its command thread is busy; the
+  last check is made right before the Bluetooth write. The app sends the cancel on STOP, RX-only, and (via a once-a-second
+  check) when a sender's own condition ends. Only a write the helper has already started can still reach the radio. Protocol 2
+  and 1 helpers still work, with their known limits (2: the one held command can still go out). Regressions:
+  `HelperBleTest.revokedTestPacketsNeverReachTheRadioThroughTheHelper`, `aDmAnswerWhoseSessionEndedIsCancelledInsideTheHelper`,
+  `aProtocol2HelperStillDropsAllButTheOneItHolds` (fake helper, not Windows Bluetooth).
+* **Reference session: queued DM answers are dropped when it ends.** Each DM answer's permit now also asks that its session
+  still runs and DM answers are still on, on every link (stream writer, Android Bluetooth queue, Windows helper). Ending the
+  session or turning answers off no longer leaves an answer to be written. Regressions: `TransmitSafetyTest.endingTheReference
+  SessionDropsItsQueuedDmAnswer`, `turningDmAnswersOffDropsAQueuedAnswer`.
+* **Station STOP reaches a radio whose disconnect is deferred.** A receiver removed while its test preset is restored stays
+  connected for about 2 s; STOP and RX-only now include it. Regression: `TransmitSafetyTest.stationStopReachesAReceiverWhose
+  DisconnectIsDeferred`.
+
 ## Unreleased: Trial evidence and Map agreement (audit MET-01, GUI-02), 2026-11-30 (offline only)
 
 Both confirmed in source first. **Unit tested** (268 core tests, `TrialEvidenceTest`; the result-card and evidence tests failed

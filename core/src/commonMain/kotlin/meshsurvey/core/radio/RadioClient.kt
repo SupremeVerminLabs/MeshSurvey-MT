@@ -149,11 +149,15 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
      * What already reached the radio cannot be recalled: its firmware may still transmit it. Receive-side requests and
      * local settings restores are not affected.
      */
-    fun revokeTransmissions() { txEpoch++ }
+    fun revokeTransmissions() { txEpoch++; link?.recheckPermits() }
 
-    private fun permit(packetId: Long, what: String): TxPermit {
+    /** A sender's own condition changed (e.g. its reference session ended): links re-ask their held permits now. */
+    fun recheckQueuedSends() { link?.recheckPermits() }
+
+    /** [still]: the sender's own condition, asked with the rest right before the bytes are written (e.g. its session still runs). */
+    private fun permit(packetId: Long, what: String, still: () -> Boolean = { true }): TxPermit {
         val epoch = txEpoch
-        return TxPermit({ txEpoch == epoch && transmitBlock() == null }) {
+        return TxPermit({ txEpoch == epoch && transmitBlock() == null && still() }) {
             appTransmissions--
             listeners.forEach { it.onDebugText("$what cancelled before it reached the radio"); it.onTransmitCancelled(packetId) }
         }
@@ -270,14 +274,15 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
      * [meshsurvey.core.abtest.ReferenceController] calls this, while a reference session runs and the operator turned
      * acknowledgements on; spacing and hourly limits are enforced there ([meshsurvey.core.abtest.ObserverAck]).
      */
-    fun sendAckText(to: Long, text: String): Long? {
+    /** [stillWanted] is asked again just before the queued answer is written: false (session ended, answers off) drops it. */
+    fun sendAckText(to: Long, text: String, stillWanted: () -> Boolean = { true }): Long? {
         val l = link ?: return null
         if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
         require(to != BROADCAST && to != 0L) { "acknowledgements go to one node only" }
         require(text.length in 1..5) { "acknowledgements are at most 5 characters" }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
-        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, text.encodeToByteArray(), id, false, 0, null), permit(id, "DM answer"))) { appTransmissions++; id } else null
+        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, text.encodeToByteArray(), id, false, 0, null), permit(id, "DM answer", stillWanted))) { appTransmissions++; id } else null
     }
 
     /**

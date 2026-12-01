@@ -149,7 +149,7 @@ class SurveyEngine(
     val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock) { shared.experimentalTx.value }
     private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())
     val remoteAdminState: StateFlow<meshsurvey.core.admin.RemoteAdminState> = _remote
-    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t -> if (shared.experimentalTx.value) radio.sendAckText(to, t) else null },
+    val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t, still -> if (shared.experimentalTx.value) radio.sendAckText(to, t) { shared.experimentalTx.value && still() } else null },
         experimentalAllowed = { shared.experimentalTx.value }, busyPct = { ab.activityPct() })
     private val _ref = MutableStateFlow(ReferenceState())
     val referenceState: StateFlow<ReferenceState> = _ref
@@ -275,7 +275,9 @@ class SurveyEngine(
         if (recoveredBackups > 0) event("Recovered $recoveredBackups configuration backup(s) missing from the database")
         _preset.value = presets.open
         reference.addListener { r -> _testRx.value = (listOf(r) + _testRx.value).take(100); _dataVersion.value++ }
-        reference.addStateListener { _ref.value = it }
+        // a session ending or DM answers turning off withdraws queued answers; links that hold one elsewhere cancel it now
+        reference.addStateListener { val was = _ref.value; _ref.value = it
+            if ((was.session != null && it.session?.id != was.session.id) || (was.ackDms && !it.ackDms)) radio.recheckQueuedSends() }
         var lastRemoteMsg: String? = null
         remoteAdmin.addListener { _remote.value = it; it.message?.takeIf { m -> m != lastRemoteMsg }?.let { m -> lastRemoteMsg = m; event("Remote admin: $m") } }
         if (recoveredOnStart > 0) event("Recovered $recoveredOnStart session(s) left open by a previous run (marked interrupted)")
