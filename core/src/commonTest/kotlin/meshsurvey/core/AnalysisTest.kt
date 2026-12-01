@@ -31,9 +31,9 @@ class AnalysisTest {
         Observation(sessionId = "s", receiverNode = 1, rxMs = t, nodeRxTime = null, lat = lat, lon = lon, accuracyM = acc, fixAgeMs = 500,
             rssi = rssi, snr = snr, packetId = id, fromNode = from, toNode = -1, channel = 0, portnum = 67, type = PacketType.TELEMETRY,
             status = status, hopStart = 3, hopLimit = 3, hopsAway = 0, relayByte = null, payloadLen = 20, preset = preset, region = "US",
-            frequencyMhz = null, summary = null, source = Source.LOCAL_RF, fixSource = fix, positionAgeMs = 500)
+            frequencyMhz = 906.875, summary = null, source = Source.LOCAL_RF, fixSource = fix, positionAgeMs = 500)
     private fun session(id: String, start: Long, end: Long?, preset: String = "LONG_FAST", status: SessionStatus = SessionStatus.ENDED) =
-        SurveySession(id, start, end, status, 1, "SERIAL", "2.7.26", preset, "US", Source.LOCAL_RF)
+        SurveySession(id, start, end, status, 1, "SERIAL", "2.7.26", preset, "US", Source.LOCAL_RF, frequencyMhz = 906.875)
     private fun rx(label: String, node: Long, obs: List<Observation>, track: List<TrackPoint> = emptyList(),
                    windows: List<LoggingWindow> = listOf(LoggingWindow(t0, t0 + 3_600_000, null)), preset: String = "LONG_FAST") =
         ReceiverData(label, node, listOf(session(label, t0, t0 + 3_600_000, preset)), obs, track, windows)
@@ -119,7 +119,8 @@ class AnalysisTest {
     private fun pairedSideBySide(mobileShare: Int, snrOffset: Double): meshsurvey.core.analysis.PairResult {
         val refObs = (0 until 200).map { ob(7 + (it % 5).toLong(), it.toLong(), t0 + it * 10_000L, snr = 5.0) }
         val mobObs = refObs.filter { it.packetId % 100 < mobileShare }.map { it.copy(rxMs = it.rxMs + 200, snr = it.snr!! + snrOffset, lat = 45.0001) }
-        return PairCompare.compare(rx("Car", 0xA, mobObs), rx("Home", 0xB, refObs))
+        // "Home" is another device's imported log: its positions are its own, so the 11 m separation is real evidence (MET-09)
+        return PairCompare.compare(rx("Car", 0xA, mobObs), rx("Home", 0xB, refObs.map { it.copy(originDevice = "home") }))
     }
 
     @Test fun pairedWeakerReceiverGetsAQualifiedWarning() {
@@ -139,8 +140,13 @@ class AnalysisTest {
     @Test fun pairedReceiversApartAreNotJudgedOnEquipment() {
         val refObs = (0 until 100).map { ob(7, it.toLong(), t0 + it * 10_000L) }
         val mobObs = refObs.take(40).map { it.copy(rxMs = it.rxMs + 100, lat = 45.2) }
-        val f = Health.paired(PairCompare.compare(rx("Car", 0xA, mobObs), rx("Home", 0xB, refObs)))
+        val f = Health.paired(PairCompare.compare(rx("Car", 0xA, mobObs), rx("Home", 0xB, refObs.map { it.copy(originDevice = "home") })))
         assertEquals(listOf("PAIR-LOCATION"), f.map { it.ruleId })
+        assertTrue(f.single().title.contains("different places"))
+        // one device's position logged for both receivers: separation unknown, and said so
+        val unknown = Health.paired(PairCompare.compare(rx("Car", 0xA, mobObs.map { it.copy(lat = 45.0) }), rx("Home", 0xB, refObs)))
+        assertEquals(listOf("PAIR-LOCATION"), unknown.map { it.ruleId })
+        assertTrue(unknown.single().title.contains("not known"), unknown.single().title)
     }
 
     @Test fun historicalDeclineAndNoBaseline() {

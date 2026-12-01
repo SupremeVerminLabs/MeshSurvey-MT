@@ -44,6 +44,28 @@ Audit reports: docs/audit/. Each finding was checked against the source first. *
   app leaves the screen (Settings, Test tab, user guide previously said they stop at once). Behaviour unchanged.
 * **VER-01 noted**: bench B3 evidence from 2026-11-29 is weaker than labelled (any frame counts as an answer). Not fixed yet.
 
+## Unreleased: Fair two-radio and equipment comparisons (audit MET-02, MET-04, MET-09), 2026-11-30 (offline only)
+
+All three confirmed in source at 0d71225 before editing. **Unit tested** (284 core tests, `ComparisonFairnessTest`, 10 new; with
+the rules removed 8 tests fail). Dual tab and Results card changes are compiled by CI only. **Hardware: not run.**
+
+* **MET-02: verified settings.** Two radios are scored against each other only when preset and resolved frequency are known
+  and equal on both sides (10 kHz tolerance). A known difference (preset, region or frequency) is "different settings"; a
+  missing preset or frequency is the new "settings not known" (`PairClass.UNKNOWN_CONFIG`, `excludedUnknownConfig`), counted
+  apart. For a packet only one radio heard, the other radio's settings come from its session, then from its own reception
+  nearest in time (5 min). Before, only preset and region were compared and a missing value counted as compatible.
+* **MET-04: direct receptions for signal comparisons.** Equipment comparisons (Lab experiment, before/after, historical) match
+  only receptions known to be direct (`hop_start == hop_limit`); relayed or unknown-path ones are counted and reported. The
+  side-by-side SNR/RSSI difference and its chart use only packets both radios heard directly. Heard/not-heard counts keep
+  relayed packets.
+* **MET-09: no equipment winner without co-location.** A Dual leader and a side-by-side verdict need positions each receiver's
+  own device recorded (within 100 m), or the user's per-run confirmation ("Radios are side by side"). One station position
+  logged for both radios is not evidence. Measured separation over 100 m is never overridden. Counts, score, p-value and
+  signal readings stay visible, with the reason no verdict is given.
+* **Behaviour change:** a live two-radio run names no leader until confirmed. Older or imported logs without a frequency drop
+  out of two-radio scoring as "settings not known".
+* Older test fixtures now carry a frequency and, where a verdict is expected, co-location evidence.
+
 ## Unreleased: Safety follow-up (Codex review of 706728c and b3c1952), 2026-11-30 (offline only)
 
 All three confirmed in source first. **Unit tested** (274 core tests; each of the 5 new regressions fails with its fix removed).

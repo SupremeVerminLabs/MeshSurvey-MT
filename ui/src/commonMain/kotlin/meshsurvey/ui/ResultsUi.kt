@@ -145,15 +145,19 @@ fun SideBySideCard(model: UiModel) {
                 Menu("B: ${b.radioLabel()}", live.mapIndexed { i, e -> e.radioLabel() to { bi = i } })
                 listOf(10, 30, 120).forEach { m -> FilterChip(minutes == m, { minutes = m }, { Text(if (m < 60) "$m min" else "${m / 60} h") }) }
             }
+            // Both radios are logged with this device's one position, which shows nothing about the distance between them:
+            // an equipment verdict needs the user's confirmation for this pair (MET-09); it resets when the pair changes.
+            var together by remember(a, b) { mutableStateOf(false) }
+            FilterChip(together, { together = !together }, { Text("Radios are side by side (within about 10 m)") })
             var result by remember { mutableStateOf<Pair<ResultCard, List<Triple<Long, Double, Int>>>?>(null) }
-            LaunchedEffect(a, b, minutes) {
+            LaunchedEffect(a, b, minutes, together) {
                 while (true) {
                     // A radio that is reconnecting has no node number until it identifies again: skip this pass (no crash).
                     val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
                     if (na != null && nb != null) result = withContext(Dispatchers.Default) {
                         val now = a.clock.wallMs()
                         val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, now - minutes * 60_000L, now)
-                        Results.pair(r, "A", "B") to LiveCompare.deltaSeries(r, if (minutes <= 30) 60_000 else 300_000)
+                        Results.pair(r, "A", "B", confirmedTogether = together) to LiveCompare.deltaSeries(r, if (minutes <= 30) 60_000 else 300_000)
                     }
                     delay(5_000)
                 }
@@ -161,7 +165,7 @@ fun SideBySideCard(model: UiModel) {
             result?.let { (card, series) ->
                 ResultCardView(card)
                 if (series.size >= 2) DeltaChart(series)
-                Text("Chart: SNR of A minus B for packets both heard, per ${if (minutes <= 30) "minute" else "5 minutes"}. Above the line: A hears better.",
+                Text("Chart: SNR of A minus B for packets both heard directly (not through a relay), per ${if (minutes <= 30) "minute" else "5 minutes"}. Above the line: A hears better.",
                     fontSize = 11.sp, color = Pal.muted)
             } ?: Text("Comparing…", color = Pal.muted)
         }

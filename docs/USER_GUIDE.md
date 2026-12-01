@@ -133,3 +133,16 @@ messages are never stored.
 hardware. Everything it produces is tagged **SIMULATED** (red chip in the top bar, `source` column
 in exports). Use "Sim Reference B" (`!51a000b2`) as the target to try A/B tests and preset changes.
 The simulator applies preset changes with a simulated reboot.
+
+## 7. Two radios side by side (Dual tab, Results card)
+With two radios connected, the app compares what each heard. To keep the comparison fair:
+
+* **Same verified settings.** A packet is scored only when both radios report the same preset and the same frequency. Packets
+  on different settings are left out, and so are packets where a preset or frequency is not known for one radio; the two
+  counts are shown separately.
+* **Signal difference from direct packets only.** The SNR/RSSI difference uses packets both radios heard straight from the
+  sender. A relayed copy's signal belongs to the relay, so those packets still count as heard but not in the dB figure.
+* **A leader needs the radios together.** The app logs one position for both radios, so it cannot measure the distance
+  between them. Tap **Radios are side by side** for the run to get a leader or an equipment verdict; a new run starts
+  unconfirmed. Imported logs where each device recorded its own position are measured instead, and more than 100 m apart
+  never gets an equipment verdict. Counts and readings are always shown.

@@ -34,9 +34,9 @@ import kotlin.test.assertTrue
 
 class DualScoreTest {
     private val t0 = 1_764_000_000_000L
-    private fun session(node: Long) = SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", "LONG_FAST", "US", Source.LOCAL_RF)
+    private fun session(node: Long) = SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", "LONG_FAST", "US", Source.LOCAL_RF, frequencyMhz = 906.875)
     private fun o(node: Long, from: Long, id: Long, i: Int, rssi: Int = -100): Observation =
-        PredictionTest.obs(45.0, -75.0, rssi, 2.0).copy(receiverNode = node, fromNode = from, packetId = id, rxMs = t0 + i * 10_000L, sessionId = "s$node")
+        PredictionTest.obs(45.0, -75.0, rssi, 2.0).copy(receiverNode = node, fromNode = from, packetId = id, rxMs = t0 + i * 10_000L, sessionId = "s$node", frequencyMhz = 906.875)
     private fun data(node: Long, obs: List<Observation>, windows: List<LoggingWindow> = listOf(LoggingWindow(t0, t0 + 3_600_000, null, node))) =
         ReceiverData(if (node == 1L) "A" else "B", node, listOf(session(node)), obs, emptyList(), windows)
 
@@ -49,7 +49,7 @@ class DualScoreTest {
         repeat(aOnly) { a += o(1, from(i), i.toLong(), i); i++ }
         repeat(bOnly) { b += o(2, from(i), i.toLong(), i); i++ }
         val r = PairCompare.compare(data(1, a), if (bWindows == null) data(2, b) else data(2, b, bWindows))
-        return DualScoring.score(r)
+        return DualScoring.score(r, confirmedTogether = true)     // side by side confirmed for the run; ComparisonFairnessTest covers "not confirmed"
     }
 
     @Test fun scoreIsZeroSumAndCountsOnlyOneSidedPackets() {
@@ -78,7 +78,7 @@ class DualScoreTest {
         repeat(60) { a += o(1, 0x2000L + it % 6, i.toLong(), i); b += o(2, 0x2000L + it % 6, i.toLong(), i); i++ }
         repeat(20) { a += o(1, 0x9999L, i.toLong(), i); i++ }          // one chatty node only A hears
         repeat(2) { b += o(2, 0x2001L, i.toLong(), i); i++ }
-        val s = DualScoring.score(PairCompare.compare(data(1, a), data(2, b)))
+        val s = DualScoring.score(PairCompare.compare(data(1, a), data(2, b)), confirmedTogether = true)
         assertEquals(DualLeader.NONE, s.leader)
         assertEquals(0x9999L, s.dependsOnOneSender)
     }
