@@ -184,7 +184,7 @@ object Health {
         val out = ArrayList<Finding>()
         val m = r.mobile.label; val ref = r.reference.label
         val counts = listOf("both: ${s.both}", "$ref only: ${s.referenceOnly}", "$m only: ${s.mobileOnly}",
-            "excluded, other receiver not logging: ${s.excludedUnavailable}", "excluded, different settings: ${s.excludedIncompatible}",
+            "excluded, other receiver not logging: ${s.excludedUnavailable}", "excluded, different settings: ${s.excludedIncompatible}", "excluded, settings not known: ${s.excludedUnknownConfig}",
             "ambiguous: ${s.ambiguous}", "excluded, late from radio queue: ${s.excludedLateQueued}")
         s.clockSkewMs?.takeIf { abs(it) > SKEW_NOTICE_MS }?.let { out += Finding("PAIR-SKEW", HealthScope.PAIRED, Severity.NOTICE,
             "Device clocks differ by ${abs(it) / 1000} s", "Matched packets show the two devices' clocks disagree. Matching by packet id still works, " +
@@ -211,10 +211,14 @@ object Health {
         val base = "the other receiver, over the same packets"
 
         if (s.coLocated != true) {
-            out += Finding("PAIR-LOCATION", HealthScope.PAIRED, Severity.INFO, "Receivers were in different places",
-                "Differences between $m and $ref mostly reflect where each was, not their equipment. See the comparison map for where each heard what.",
+            // unknown separation is not "apart" (MET-09): say which it is; either way no equipment finding follows
+            out += Finding("PAIR-LOCATION", HealthScope.PAIRED, Severity.INFO,
+                if (s.coLocated == null) "The distance between the receivers is not known" else "Receivers were in different places",
+                if (s.coLocated == null) "Differences between $m and $ref may reflect where each was, not their equipment: nothing shows they were in the same place."
+                else "Differences between $m and $ref mostly reflect where each was, not their equipment. See the comparison map for where each heard what.",
                 evidence, base, s.comparable, FindingConfidence.HIGH,
-                caveats = listOf(if (s.coLocated == null) "Positions were missing for most matched packets, so distance could not be measured." else
+                caveats = listOf(if (s.coLocated == null) "Positions recorded by each receiver's own device were missing for most matched packets, so distance could not be measured " +
+                    "(one device's position logged for both receivers does not count)." else
                     "For an equipment comparison, place both receivers side by side (within ~10 m) for an hour."))
             return out
         }

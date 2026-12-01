@@ -21,7 +21,8 @@ enum class DualLeader { NONE, A, B }
  * The game-style score of a two-radio run. Only packets that at least one radio heard can be counted (a packet neither
  * heard leaves no trace). A packet only one radio heard is +1 for that radio and −1 for the other, so the score is
  * zero-sum: radio B's score is always −[scoreA]. Packets heard while the other radio's link was down or silent, on
- * different settings, or with an ambiguous packet id are excluded, not scored.
+ * different or unverified settings (preset and frequency must be known and equal), or with an ambiguous packet id are
+ * excluded, not scored. A leader is only named when the radios are known to be together.
  */
 data class DualScore(
     val aOnly: Int, val bOnly: Int, val both: Int,
@@ -36,6 +37,13 @@ data class DualScore(
     /** Set when the lead disappears if the single sender that helped the leader most is left out. */
     val dependsOnOneSender: Long?,
     val verdict: String,
+    /** Left out because preset or frequency was not known for one radio (not the same as a known mismatch, see [excludedOther]). */
+    val excludedUnknownSettings: Int = 0,
+    /**
+     * The counts would name a leader, but nothing shows the radios were side by side (MET-09): no leader is named until the
+     * user confirms it for this run. The counts and signal readings stay as they are.
+     */
+    val needsCoLocation: Boolean = false,
 ) {
     val scoreA get() = aOnly - bOnly
     val scoreB get() = bOnly - aOnly
@@ -48,8 +56,12 @@ object DualScoring {
     /** At least this many one-sided packets before a lead can be called. */
     const val MIN_ONE_SIDED = 10
 
-    /** [r] from [PairCompare.compare] with radio A as "mobile" and radio B as "reference". */
-    fun score(r: PairResult, nameA: String = "A", nameB: String = "B"): DualScore {
+    /**
+     * [r] from [PairCompare.compare] with radio A as "mobile" and radio B as "reference". [confirmedTogether]: the user
+     * confirmed for this run that the radios are side by side; needed unless positions each radio's own device recorded show
+     * it. Two radios on one app share the station's position, which does not. Measured separation over 100 m always wins.
+     */
+    fun score(r: PairResult, nameA: String = "A", nameB: String = "B", confirmedTogether: Boolean = false): DualScore {
         var s = 0
         val points = r.packets
             .filter { it.cls == PairClass.BOTH || it.cls == PairClass.MOBILE_ONLY || it.cls == PairClass.REFERENCE_ONLY }
@@ -76,9 +88,16 @@ object DualScoring {
         }
         val comparable = aOnly + bOnly + both
         val significant = comparable >= MIN_COMPARABLE && n1 >= MIN_ONE_SIDED && p != null && p < 0.05 && lead != DualLeader.NONE
-        val called = significant && oneSender == null
+        val together = r.stats.coLocated == true || (confirmedTogether && r.stats.coLocated != false)
+        val called = significant && oneSender == null && together
+        val unknownCfg = r.stats.excludedUnknownConfig
+        val more = "${if (lead == DualLeader.A) nameA else nameB} heard more: ${max(aOnly, bOnly)} vs ${minOf(aOnly, bOnly)} heard by only one radio"
         val verdict = when {
-            comparable < MIN_COMPARABLE -> "Too early to call: $comparable of $MIN_COMPARABLE packets so far"
+            comparable < MIN_COMPARABLE -> "Too early to call: $comparable of $MIN_COMPARABLE packets so far" +
+                (if (unknownCfg > 0) " · $unknownCfg left out: settings not known" else "") +
+                (if (r.stats.excludedIncompatible > 0) " · ${r.stats.excludedIncompatible} left out: different settings" else "")
+            significant && oneSender == null && r.stats.coLocated == false -> "No equipment verdict: the radios were over 100 m apart ($more)"
+            significant && oneSender == null && !together -> "No equipment verdict yet: confirm the radios are side by side ($more)"
             n1 == 0 -> "Even: both radios heard every one of $comparable packets"
             called -> "${if (lead == DualLeader.A) nameA else nameB} is hearing more packets " +
                 "(${max(aOnly, bOnly)} vs ${minOf(aOnly, bOnly)} heard by only one radio; sign test p = ${fmtP(p!!)})"
@@ -89,7 +108,8 @@ object DualScoring {
         return DualScore(aOnly, bOnly, both,
             excludedLinkGaps = r.stats.excludedUnavailable, excludedOther = r.stats.excludedIncompatible + r.stats.ambiguous,
             points = points, pValue = p, leader = if (called) lead else DualLeader.NONE,
-            dependsOnOneSender = oneSender.takeIf { significant }, verdict = verdict)
+            dependsOnOneSender = oneSender.takeIf { significant }, verdict = verdict, excludedUnknownSettings = unknownCfg,
+            needsCoLocation = significant && oneSender == null && r.stats.coLocated == null && !confirmedTogether)
     }
 
     private fun fmtP(p: Double) = if (p < 0.001) "< 0.001" else ((p * 1000).toInt() / 1000.0).toString()

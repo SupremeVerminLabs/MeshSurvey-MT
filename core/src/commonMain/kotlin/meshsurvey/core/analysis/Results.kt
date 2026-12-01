@@ -160,24 +160,33 @@ object Results {
         return ResultCard("Link test", headline, verdict, facts, caveats)
     }
 
-    /** Two receivers over the same period (side by side). */
-    fun pair(r: PairResult, nameA: String = r.mobile.label, nameB: String = r.reference.label): ResultCard {
+    /**
+     * Two receivers over the same period (side by side). The SNR/RSSI difference is over packets both heard straight from the
+     * sender (MET-04). An equipment verdict needs the radios together (MET-09): shown by positions each receiver's own device
+     * recorded, or [confirmedTogether] by the user for this run. One station position logged for both radios shows nothing,
+     * and a measured separation over 100 m is never overridden. Counts and readings are shown either way.
+     */
+    fun pair(r: PairResult, nameA: String = r.mobile.label, nameB: String = r.reference.label, confirmedTogether: Boolean = false): ResultCard {
         val s = r.stats
         val d = s.snrDiff
-        // A verdict needs the radios together and a difference that holds for most shared packets, not just the median
-        // (review MI-02): at least three quarters of the packets favour the same radio, or all sit within ±2 dB for "same".
+        // A verdict also needs a difference that holds for most shared packets, not just the median (review MI-02): at
+        // least three quarters of the packets favour the same radio, or all sit within ±2 dB for "same".
         val apart = s.coLocated == false
+        val together = s.coLocated == true || (confirmedTogether && !apart)
+        val enough = d != null && d.n >= MIN_PAIRED
         val consistent = d != null && ((d.median > 0 && d.p25 > 0) || (d.median < 0 && d.p75 < 0))
         val tight = d != null && d.p25 >= -2 * SAME_DB && d.p75 <= 2 * SAME_DB
         val verdict = when {
-            d == null || d.n < MIN_PAIRED || apart -> Verdict.INCONCLUSIVE
+            d == null || !enough || !together -> Verdict.INCONCLUSIVE
             abs(d.median) < SAME_DB -> if (tight) Verdict.SAME else Verdict.INCONCLUSIVE
             consistent -> Verdict.GOOD
             else -> Verdict.INCONCLUSIVE
         }
         val headline = when {
-            d == null || d.n < MIN_PAIRED -> "Not enough packets heard by both yet (${d?.n ?: 0} of $MIN_PAIRED)"
+            d == null || !enough -> "Not enough packets heard directly by both yet (${d?.n ?: 0} of $MIN_PAIRED)" +
+                (if (s.signalExcludedNotDirect > 0) " · ${s.signalExcludedNotDirect} more were relayed or of unknown path" else "")
             apart -> "No verdict: the radios were more than 100 m apart (${f1(d.median)} dB includes location)"
+            !together -> "No verdict: nothing shows the radios were side by side (${f1(d.median)} dB median of ${d.n} shared packets may include location)"
             verdict == Verdict.INCONCLUSIVE -> "No clear difference: ${f1(d.median)} dB median, but packets vary from ${f1(d.p25)} to ${f1(d.p75)} dB"
             abs(d.median) < SAME_DB -> "$nameA and $nameB hear about the same (${f1(d.median)} dB, ${d.n} shared packets)"
             d.median > 0 -> "$nameA hears ${f1(d.median)} dB better than $nameB (median of ${d.n} shared packets)"
@@ -187,14 +196,21 @@ object Results {
             "Heard by both" to "${s.both}",
             "Only $nameA" to "${s.mobileOnly}",
             "Only $nameB" to "${s.referenceOnly}",
-            d?.let { "SNR $nameA − $nameB" to "median ${f1(it.median)} dB · middle half ${f1(it.p25)} to ${f1(it.p75)} dB" },
+            d?.let { "SNR $nameA − $nameB" to "median ${f1(it.median)} dB · middle half ${f1(it.p25)} to ${f1(it.p75)} dB (${it.n} packets both heard directly)" },
             s.rssiDiff?.let { "RSSI $nameA − $nameB" to "median ${f1(it.median)} dB" },
             s.mobileShareOfReference?.let { "$nameA also logged" to "${(it * 100).roundToInt()} % of what $nameB logged" },
+            s.medianSeparationM?.let { "Distance between the radios" to "median ${it.roundToInt()} m (${s.separationSamples} packets, each radio's own position)" },
         )
         val caveats = buildList {
-            if (s.coLocated == false) add("The radios were more than 100 m apart: differences include location, not just equipment.")
-            if (s.coLocated == null) add("Positions unknown for most packets: make sure both radios are in the same place.")
+            if (apart) add("The radios were more than 100 m apart: differences include location, not just equipment.")
+            if (s.coLocated == null && !confirmedTogether) add("It is not known that the radios were in the same place" +
+                (if (s.sharedPositionSamples > 0) " (one position was logged for both radios, which does not show it)" else " (no positions recorded by each radio's own device)") +
+                ": confirm that they are side by side for this run to get an equipment verdict.")
+            if (s.coLocated == null && confirmedTogether) add("You confirmed the radios were side by side; the app did not measure it.")
+            if (s.signalExcludedNotDirect > 0) add("${s.signalExcludedNotDirect} shared packets left out of the signal difference: one radio heard a relayed copy " +
+                "(or the path is unknown), so the readings are not of the same transmitter.")
             if (s.excludedIncompatible > 0) add("${s.excludedIncompatible} packets left out: the radios were on different settings.")
+            if (s.excludedUnknownConfig > 0) add("${s.excludedUnknownConfig} packets left out: preset or frequency was not known for one radio, so it cannot be shown both could hear them.")
             add("Swap antennas or positions between radios and repeat to separate the radio from the antenna.")
         }
         return ResultCard("Side by side", headline, verdict, facts, caveats)
@@ -217,9 +233,9 @@ object LiveCompare {
                 openA: meshsurvey.core.model.LoggingWindow? = null, openB: meshsurvey.core.model.LoggingWindow? = null): PairResult =
         PairCompare.compare(receiverData(store, a.first, a.second, fromMs, toMs, openA), receiverData(store, b.first, b.second, fromMs, toMs, openB))
 
-    /** Median SNR difference (A − B) of packets both heard, per time bin: (bin start ms, dB, packets). */
+    /** Median SNR difference (A − B) of packets both heard straight from the sender, per time bin: (bin start ms, dB, packets). */
     fun deltaSeries(r: PairResult, binMs: Long = 60_000): List<Triple<Long, Double, Int>> =
-        r.packets.filter { it.cls == PairClass.BOTH && it.mobile?.snr != null && it.reference?.snr != null }
+        r.packets.filter { it.cls == PairClass.BOTH && it.bothDirect && it.mobile?.snr != null && it.reference?.snr != null }
             .groupBy { it.mobile!!.rxMs / binMs }
             .map { (k, v) -> Triple(k * binMs, Stats.summary(v.map { it.mobile!!.snr!! - it.reference!!.snr!! })!!.median, v.size) }
             .sortedBy { it.first }

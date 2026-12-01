@@ -21,9 +21,9 @@ import kotlin.test.assertTrue
 
 class ResultsTest {
     private val t0 = 1_764_000_000_000L
-    private fun session(node: Long) = SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", "LONG_FAST", "US", Source.LOCAL_RF)
+    private fun session(node: Long) = SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", "LONG_FAST", "US", Source.LOCAL_RF, frequencyMhz = 906.875)
     private fun o(node: Long, from: Long, id: Long, snr: Double, i: Int) =
-        PredictionTest.obs(45.0 + i * 0.0005, -75.0, -100, snr).copy(receiverNode = node, fromNode = from, packetId = id, rxMs = t0 + i * 30_000L, sessionId = "s$node")
+        PredictionTest.obs(45.0 + i * 0.0005, -75.0, -100, snr).copy(receiverNode = node, fromNode = from, packetId = id, rxMs = t0 + i * 30_000L, sessionId = "s$node", frequencyMhz = 906.875)
 
     @Test fun surveyNeedsEnoughDataAndCountsSquares() {
         val few = Results.survey(session(1), (0 until 5).map { o(1, 0xabc, it.toLong(), 2.0, it) }, emptyList())
@@ -52,12 +52,12 @@ class ResultsTest {
         fun rd(label: String, node: Long, obs: List<meshsurvey.core.model.Observation>) =
             ReceiverData(label, node, listOf(session(node)), obs, emptyList(), listOf(LoggingWindow(t0, t0 + 3_600_000, null, node)))
         val r = PairCompare.compare(rd("Car", 0xA, a), rd("Home", 0xB, b))
-        val card = Results.pair(r)
+        val card = Results.pair(r, confirmedTogether = true)     // both radios on this device: co-location is the user's word (MET-09)
         assertEquals(Verdict.GOOD, card.verdict)
         assertTrue(card.headline.startsWith("Car hears +4.0 dB better than Home"), card.headline)
         assertTrue(card.facts.contains("Only Car" to "5"))
         assertTrue(LiveCompare.deltaSeries(r).all { it.second == 4.0 })
-        val same = Results.pair(PairCompare.compare(rd("Car", 0xA, b.map { it.copy(receiverNode = 0xA, sessionId = "s10") }), rd("Home", 0xB, b)))
+        val same = Results.pair(PairCompare.compare(rd("Car", 0xA, b.map { it.copy(receiverNode = 0xA, sessionId = "s10") }), rd("Home", 0xB, b)), confirmedTogether = true)
         assertEquals(Verdict.SAME, same.verdict)
     }
 }
@@ -65,9 +65,9 @@ class ResultsTest {
 /** Review MI-02 / MI-05 / MI-06 regression tests. */
 class ResultsReviewTest {
     private val t0 = 1_764_000_000_000L
-    private fun session(node: Long) = SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", "LONG_FAST", "US", Source.LOCAL_RF)
+    private fun session(node: Long) = SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", "LONG_FAST", "US", Source.LOCAL_RF, frequencyMhz = 906.875)
     private fun o(node: Long, id: Long, snr: Double, i: Int) =
-        PredictionTest.obs(45.0, -75.0, -100, snr).copy(receiverNode = node, fromNode = 0x77, packetId = id, rxMs = t0 + i * 30_000L, sessionId = "s$node")
+        PredictionTest.obs(45.0, -75.0, -100, snr).copy(receiverNode = node, fromNode = 0x77, packetId = id, rxMs = t0 + i * 30_000L, sessionId = "s$node", frequencyMhz = 906.875)
     private fun rd(label: String, node: Long, obs: List<meshsurvey.core.model.Observation>) =
         ReceiverData(label, node, listOf(session(node)), obs, emptyList(), listOf(LoggingWindow(t0, t0 + 3_600_000, null, node)))
 
@@ -75,7 +75,7 @@ class ResultsReviewTest {
         // median +2 dB, but half the packets favour B: within the spread
         val a = (0 until 40).map { o(0xA, it.toLong(), if (it % 2 == 0) 6.0 else -3.0, it) }
         val b = (0 until 40).map { o(0xB, it.toLong(), 0.0, it) }
-        val card = Results.pair(PairCompare.compare(rd("Car", 0xA, a), rd("Home", 0xB, b)))
+        val card = Results.pair(PairCompare.compare(rd("Car", 0xA, a), rd("Home", 0xB, b)), confirmedTogether = true)
         assertEquals(Verdict.INCONCLUSIVE, card.verdict, card.headline)
     }
 

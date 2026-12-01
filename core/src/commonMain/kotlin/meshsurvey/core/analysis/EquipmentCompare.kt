@@ -31,6 +31,8 @@ data class GroupStats(
     val firstMs: Long?,
     val lastMs: Long?,
     val loggedHours: Double,
+    /** Usable receptions that were relayed or whose path is unknown: described above, left out of the matched comparison. */
+    val notDirect: Int = 0,
 )
 
 /** One place (map cell) and sender heard by both groups, so equipment is compared under like conditions. */
@@ -55,7 +57,9 @@ data class EquipmentComparison(
 
 /**
  * Compares two groups of measurements fairly: only observations of the **same sender in the same map cell** are
- * compared, so differences in where and from whom each group listened do not masquerade as equipment differences.
+ * compared, and only receptions known to have come straight from that sender (MET-04): a relayed copy's RSSI/SNR describe
+ * the relay that transmitted it. So differences in where, from whom and by which path each group listened do not masquerade
+ * as equipment differences.
  * Results are in dB (never percentages). The overall-median difference is reported separately and labelled as such.
  */
 object EquipmentCompare {
@@ -76,13 +80,14 @@ object EquipmentCompare {
             regions = (u.mapNotNull { it.region } + g.sessions.mapNotNull { it.region }).toSet(),
             firmware = g.sessions.mapNotNull { it.firmware }.toSet(), hwModels = g.sessions.mapNotNull { it.hwModel }.toSet(),
             firstMs = u.minOfOrNull { it.rxMs }, lastMs = u.maxOfOrNull { it.rxMs }, loggedHours = sessionsSpan / 3_600_000.0,
+            notDirect = u.count { !PairCompare.knownDirect(it) },
         )
     }
 
     fun compare(a: MeasurementGroup, b: MeasurementGroup): EquipmentComparison {
         val sa = stats(a); val sb = stats(b)
         val grid = Grid(CELL_M.toDouble())
-        fun strata(g: MeasurementGroup) = g.observations.filter(::usable).groupBy { grid.key(it.lat!!, it.lon!!) to it.fromNode }
+        fun strata(g: MeasurementGroup) = g.observations.filter { usable(it) && PairCompare.knownDirect(it) }.groupBy { grid.key(it.lat!!, it.lon!!) to it.fromNode }
         val ga = strata(a); val gb = strata(b)
         val st = ga.keys.intersect(gb.keys).mapNotNull { k ->
             val la = ga[k]!!; val lb = gb[k]!!
@@ -95,7 +100,9 @@ object EquipmentCompare {
 
         val lim = ArrayList<String>()
         if (st.size < MIN_STRATA) lim += "Only ${st.size} place-and-sender combinations were heard by both groups with at least $MIN_PER_STRATUM " +
-            "receptions each (need $MIN_STRATA). The groups listened in different places or to different senders, so no fair comparison is possible."
+            "direct receptions each (need $MIN_STRATA). The groups listened in different places, to different senders or through relays, so no fair comparison is possible."
+        if (sa.notDirect > 0 || sb.notDirect > 0) lim += "${sa.notDirect} and ${sb.notDirect} receptions were relayed or of unknown path and are left out " +
+            "of the matched comparison: their RSSI/SNR describe the relay that transmitted the copy, not the sender."
         if (sa.presets.size > 1 || sb.presets.size > 1 || (sa.presets.isNotEmpty() && sb.presets.isNotEmpty() && sa.presets != sb.presets))
             lim += "Different modem presets (${sa.presets.joinToString().ifEmpty { "?" }} vs ${sb.presets.joinToString().ifEmpty { "?" }}): SNR and range differ by preset."
         if (sa.regions.isNotEmpty() && sb.regions.isNotEmpty() && sa.regions != sb.regions) lim += "Different regions (${sa.regions} vs ${sb.regions})."

@@ -1,0 +1,160 @@
+package meshsurvey.core
+
+import meshsurvey.core.analysis.DualLeader
+import meshsurvey.core.analysis.DualScoring
+import meshsurvey.core.analysis.EquipmentCompare
+import meshsurvey.core.analysis.LiveCompare
+import meshsurvey.core.analysis.MeasurementGroup
+import meshsurvey.core.analysis.PairClass
+import meshsurvey.core.analysis.PairCompare
+import meshsurvey.core.analysis.ReceiverData
+import meshsurvey.core.analysis.Results
+import meshsurvey.core.analysis.Verdict
+import meshsurvey.core.model.LoggingWindow
+import meshsurvey.core.model.Observation
+import meshsurvey.core.model.SessionStatus
+import meshsurvey.core.model.Source
+import meshsurvey.core.model.SurveySession
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Regressions for MET-02 (radios on different or unknown frequencies scored as comparable), MET-04 (relayed receptions in
+ * equipment signal comparisons) and MET-09 (an equipment winner declared without knowing the radios were together).
+ */
+class ComparisonFairnessTest {
+    private val t0 = 1_764_000_000_000L
+    private val F = 906.875
+
+    private fun o(node: Long, id: Long, i: Int, snr: Double = 2.0, freq: Double? = F, from: Long = 0x1000L + i % 5,
+                  lat: Double? = 45.0, origin: String? = null, hopLimit: Int? = 3, hopStart: Int? = 3): Observation =
+        PredictionTest.obs(45.0, -75.0, -100, snr).copy(receiverNode = node, fromNode = from, packetId = id, rxMs = t0 + i * 10_000L,
+            sessionId = "s$node", frequencyMhz = freq, lat = lat, lon = lat?.let { -75.0 }, originDevice = origin, hopLimit = hopLimit, hopStart = hopStart)
+
+    private fun data(node: Long, obs: List<Observation>, freq: Double? = F, preset: String? = "LONG_FAST") = ReceiverData(
+        if (node == 1L) "A" else "B", node,
+        listOf(SurveySession("s$node", t0, t0 + 3_600_000, SessionStatus.ENDED, node, "SERIAL", "2.7", preset, "US", Source.LOCAL_RF, frequencyMhz = freq)),
+        obs, emptyList(), listOf(LoggingWindow(t0, t0 + 3_600_000, null, node)))
+
+    // ---------------- MET-02 ----------------
+
+    @Test fun radiosOnDifferentFrequenciesAreNotScoredAgainstEachOther() {
+        val r = PairCompare.compare(data(1, (0 until 40).map { o(1, it.toLong(), it) }), data(2, emptyList(), freq = 915.0))
+        assertEquals(0, r.stats.comparable)
+        assertEquals(40, r.stats.excludedIncompatible)
+        assertEquals(0, r.stats.excludedUnknownConfig)
+        val s = DualScoring.score(r, confirmedTogether = true)
+        assertEquals(DualLeader.NONE, s.leader); assertEquals(0, s.aOnly)
+    }
+
+    @Test fun unknownSettingsAreLeftOutAndKeptApartFromAKnownMismatch() {
+        val r = PairCompare.compare(data(1, (0 until 40).map { o(1, it.toLong(), it) }), data(2, emptyList(), freq = null))
+        assertEquals(0, r.stats.comparable)
+        assertEquals(0, r.stats.excludedIncompatible)
+        assertEquals(40, r.stats.excludedUnknownConfig)
+        assertTrue(r.packets.all { it.cls == PairClass.UNKNOWN_CONFIG })
+        val s = DualScoring.score(r, confirmedTogether = true)
+        assertEquals(40, s.excludedUnknownSettings)
+        assertTrue(s.verdict.contains("settings"), s.verdict)
+    }
+
+    @Test fun matchedPacketsNeedVerifiedSettingsToo() {
+        val a = listOf(o(1, 1, 1), o(1, 2, 2), o(1, 3, 3), o(1, 4, 4).copy(preset = null))
+        val b = listOf(o(2, 1, 1, freq = 915.0), o(2, 2, 2, freq = null), o(2, 3, 3, freq = F + 0.004), o(2, 4, 4))
+        val r = PairCompare.compare(data(1, a), data(2, b))
+        fun cls(id: Long) = r.packets.first { it.packetId == id }.cls
+        assertEquals(PairClass.INCOMPATIBLE_CONFIG, cls(1))
+        assertEquals(PairClass.UNKNOWN_CONFIG, cls(2))
+        assertEquals(PairClass.BOTH, cls(3))                      // within tolerance
+        assertEquals(PairClass.UNKNOWN_CONFIG, cls(4))             // preset unknown
+    }
+
+    @Test fun aOneSidedPacketUsesTheOtherRadiosNearbyReceptionsWhenItsSessionHasNoFrequency() {
+        val a = (0 until 10).map { o(1, it.toLong(), it) }
+        val b = listOf(o(2, 100, 5))                               // B logged on the same frequency around that time
+        val r = PairCompare.compare(data(1, a), data(2, b, freq = null))
+        assertEquals(10, r.stats.mobileOnly)
+    }
+
+    // ---------------- MET-04 ----------------
+
+    @Test fun equipmentSignalComparisonUsesOnlyKnownDirectReceptions() {
+        fun group(label: String, rssi: Int, hopLimit: Int?, hopStart: Int?) = MeasurementGroup(label, (0 until 6).flatMap { s ->
+            (0 until 6).map { i -> o(1, s * 100L + i, s * 10 + i, from = 0x100L + s, hopLimit = hopLimit, hopStart = hopStart).copy(rssi = rssi, fixSource = "GPS") } }, emptyList())
+        val direct = group("A", -100, 3, 3)
+        val relayed = EquipmentCompare.compare(direct, group("B", -80, 1, 3))
+        assertTrue(relayed.strata.isEmpty()); assertFalse(relayed.sufficient)
+        assertNull(relayed.matchedRssiDiffDb)
+        assertEquals(36, relayed.b.notDirect)
+        assertTrue(relayed.limitations.any { it.contains("relay") }, relayed.limitations.toString())
+        val unknown = EquipmentCompare.compare(direct, group("B", -80, null, null))
+        assertTrue(unknown.strata.isEmpty())
+        val ok = EquipmentCompare.compare(direct, group("B", -103, 3, 3))
+        assertEquals(6, ok.strata.size); assertEquals(3.0, ok.matchedRssiDiffDb)
+    }
+
+    @Test fun sideBySideSignalDifferenceNeedsBothCopiesDirect() {
+        val a = (0 until 30).map { o(1, it.toLong(), it, snr = 0.0) }
+        val b = (0 until 30).map { o(2, it.toLong(), it, snr = -4.0, hopLimit = 2) }       // B heard a relay's copy
+        val r = PairCompare.compare(data(1, a), data(2, b))
+        assertEquals(30, r.stats.both)                                                     // counts stay
+        assertNull(r.stats.snrDiff)
+        assertEquals(30, r.stats.signalExcludedNotDirect)
+        assertTrue(LiveCompare.deltaSeries(r).isEmpty())
+        val card = Results.pair(r, confirmedTogether = true)
+        assertEquals(Verdict.INCONCLUSIVE, card.verdict)
+        assertTrue(card.text().contains("direct"), card.text())
+        assertTrue(card.facts.contains("Heard by both" to "30"))
+    }
+
+    // ---------------- MET-09 ----------------
+
+    private fun fourDbBetter(latA: Double?, latB: Double?, originB: String? = null): meshsurvey.core.analysis.PairResult {
+        val a = (0 until 30).map { o(1, it.toLong(), it, snr = 0.0, lat = latA) }
+        val b = (0 until 30).map { o(2, it.toLong(), it, snr = -4.0, lat = latB, origin = originB) }
+        return PairCompare.compare(data(1, a), data(2, b))
+    }
+
+    @Test fun noWinnerWhenSeparationIsUnknown() {
+        val card = Results.pair(fourDbBetter(null, null))
+        assertEquals(Verdict.INCONCLUSIVE, card.verdict, card.text())
+        assertTrue(card.headline.contains("side by side"), card.headline)
+        assertTrue(card.facts.any { it.first.startsWith("SNR") && it.second.contains("+4.0") }, card.text())   // readings stay
+    }
+
+    @Test fun aSharedStationPositionIsNotCoLocationEvidence() {
+        val r = fourDbBetter(45.0, 45.0)                           // both radios logged with this device's one position
+        assertNull(r.stats.coLocated)
+        assertEquals(30, r.stats.sharedPositionSamples)
+        assertEquals(Verdict.INCONCLUSIVE, Results.pair(r).verdict)
+        val confirmed = Results.pair(r, confirmedTogether = true)
+        assertEquals(Verdict.GOOD, confirmed.verdict, confirmed.text())
+        assertTrue(confirmed.caveats.any { it.contains("confirmed") }, confirmed.text())
+    }
+
+    @Test fun independentPositionsDecideAndOverrideAConfirmation() {
+        val near = fourDbBetter(45.0, 45.0002, originB = "deviceB")
+        assertEquals(true, near.stats.coLocated)
+        assertEquals(Verdict.GOOD, Results.pair(near).verdict)
+        val far = fourDbBetter(45.0, 45.2, originB = "deviceB")
+        assertEquals(false, far.stats.coLocated)
+        assertEquals(Verdict.INCONCLUSIVE, Results.pair(far, confirmedTogether = true).verdict)
+    }
+
+    @Test fun dualLeaderNeedsCoLocationButKeepsItsCounts() {
+        val a = (0 until 70).map { o(1, it.toLong(), it) }
+        val b = (0 until 40).map { o(2, it.toLong(), it) } + (70 until 72).map { o(2, it.toLong(), it) }
+        val r = PairCompare.compare(data(1, a), data(2, b))
+        val open = DualScoring.score(r, "A", "B")
+        assertEquals(DualLeader.NONE, open.leader)
+        assertEquals(30, open.aOnly); assertEquals(2, open.bOnly)
+        assertTrue(open.needsCoLocation)
+        assertTrue(open.verdict.contains("side by side"), open.verdict)
+        val confirmed = DualScoring.score(r, "A", "B", confirmedTogether = true)
+        assertEquals(DualLeader.A, confirmed.leader)
+        assertFalse(confirmed.needsCoLocation)
+    }
+}

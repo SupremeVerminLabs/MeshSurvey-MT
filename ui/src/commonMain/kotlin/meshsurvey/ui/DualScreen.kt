@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,7 +77,14 @@ object DualColors {
 }
 
 /** A comparison run: the two radios, when it started and each link's trouble count at that moment. */
-class DualRun(val a: SurveyEngine, val b: SurveyEngine, val startMs: Long, val baseA: LinkHealth, val baseB: LinkHealth)
+class DualRun(val a: SurveyEngine, val b: SurveyEngine, val startMs: Long, val baseA: LinkHealth, val baseB: LinkHealth) {
+    /**
+     * The user confirmed for this run that the two radios are side by side. Both radios are logged with this device's one
+     * position, which shows nothing about the distance between them, so no leader is named without this (MET-09).
+     * A new run starts unconfirmed.
+     */
+    val together = mutableStateOf(false)
+}
 
 private class DualView(val score: DualScore, val quality: LinkQuality, val healthA: LinkHealth, val healthB: LinkHealth,
                        val card: meshsurvey.core.analysis.ResultCard)
@@ -120,8 +128,15 @@ fun DualScreen(model: UiModel) {
             OutlinedButton(onClick = { newRun(a, b) }) { Text("New run") }
         }
 
+        val together = run.together.value
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilterChip(together, { run.together.value = !together }, { Text("Radios are side by side (within about 10 m)") })
+        }
+        if (!together) Text("Needed before a leader is named: the app logs one position for both radios, so it cannot tell how far apart they are. " +
+            "Counts and signal readings are shown either way.", fontSize = 11.sp, color = Pal.muted)
+
         var view by remember(run) { mutableStateOf<DualView?>(null) }
-        LaunchedEffect(run) {
+        LaunchedEffect(run, together) {
             while (true) {
                 val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
                 if (na != null && nb != null) {
@@ -130,8 +145,8 @@ fun DualScreen(model: UiModel) {
                     val ha = a.linkHealth.value - run.baseA; val hb = b.linkHealth.value - run.baseB
                     view = withContext(Dispatchers.Default) {
                         val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, run.startMs, now, openA, openB)
-                        val s = DualScoring.score(r, "A", "B")
-                        DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B"))
+                        val s = DualScoring.score(r, "A", "B", confirmedTogether = together)
+                        DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B", confirmedTogether = together))
                     }
                 }
                 delay(3_000)
@@ -153,6 +168,10 @@ fun DualScreen(model: UiModel) {
                 Text(v.score.verdict, fontWeight = FontWeight.Bold,
                     color = when (v.score.leader) { DualLeader.A -> DualColors.a; DualLeader.B -> DualColors.b; else -> Pal.muted })
                 Text("Run: $mins min · ${v.score.both} heard by both · ${v.score.aOnly} only A · ${v.score.bOnly} only B", fontSize = 12.sp)
+                if (v.score.excludedUnknownSettings > 0) Text("${v.score.excludedUnknownSettings} packet(s) left out: preset or frequency is not known for one radio, " +
+                    "so it cannot be shown that both could hear them.", fontSize = 12.sp, color = Pal.warn)
+                if (v.score.excludedOther > 0) Text("${v.score.excludedOther} packet(s) left out: the radios were on different settings (preset, region or frequency), " +
+                    "or the packet id was ambiguous.", fontSize = 12.sp, color = Pal.warn)
                 QualityBadge(v)
                 if (v.score.points.size >= 2) {
                     ScoreChart(v.score, run.startMs, Modifier.fillMaxWidth().height(120.dp))
@@ -359,8 +378,8 @@ fun renderRunPng(m: TextMeasurer, s: DualScore, startMs: Long, endMs: Long, name
         }
         text("0", top.left, h - 108f, 20, muted)
         text("${(endMs - startMs) / 60_000} min", top.right - 90f, h - 108f, 20, muted)
-        text("${s.both} packets heard by both · ${s.aOnly} only A · ${s.bOnly} only B · ${s.excludedLinkGaps + s.excludedOther} left out " +
-            "(link gaps, different settings). Large dots: heard by that radio alone.", 60f, h - 76f, 20, muted)
+        text("${s.both} packets heard by both · ${s.aOnly} only A · ${s.bOnly} only B · ${s.excludedLinkGaps + s.excludedOther + s.excludedUnknownSettings} left out " +
+            "(link gaps, different or unknown settings). Large dots: heard by that radio alone.", 60f, h - 76f, 20, muted)
         text("MeshSurvey · packets neither radio heard cannot be counted · a link can lose packets without any sign", 60f, h - 44f, 18, muted)
     }
     return img
