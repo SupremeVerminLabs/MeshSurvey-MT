@@ -199,6 +199,68 @@ class TransmitSafetyTest {
         assertFalse(b.engine.reference.state.ackDms)
     }
 
+    /** Codex review of b3c1952: a DM answer still waiting in the link must not go out after its reference session ends. */
+    private fun dmAnswerQueued(): Triple<Station, QueueLink, meshsurvey.core.engine.SurveyEngine> {
+        val clock = ManualClock()
+        val st = Station(SqlStore(testDriver()), clock); st.shared.setExperimentalTx(true)
+        val b = st.primary; val lb = QueueLink(); b.connect(lb); lb.ready(peer)
+        assertNull(b.reference.start(600)); b.reference.setAckDms(true)
+        lb.rx(FromRadioEncoder.packet(0x123, peer, 51, Port.TEXT, "ping test 42".encodeToByteArray(), snr = 3f, rssi = -100,
+            rxTime = clock.wallMs() / 1000, pki = true))
+        assertEquals(1, lb.held.size, "the answer waits in the link")
+        return Triple(st, lb, b)
+    }
+    private fun textPackets(link: QueueLink) = packets(link.sent).count { it.portnum == Port.TEXT }
+
+    @Test fun aQueuedDmAnswerIsWrittenWhileTheSessionRuns() {
+        val (_, lb, _) = dmAnswerQueued()
+        lb.drain()
+        assertEquals(1, textPackets(lb))
+    }
+
+    @Test fun endingTheReferenceSessionDropsItsQueuedDmAnswer() {
+        val (_, lb, b) = dmAnswerQueued()
+        b.reference.stop()
+        lb.drain()
+        assertEquals(0, textPackets(lb))
+        assertEquals(0, b.radio.appTransmissions)
+    }
+
+    @Test fun turningDmAnswersOffDropsAQueuedAnswer() {
+        val (_, lb, b) = dmAnswerQueued()
+        b.reference.setAckDms(false)
+        lb.drain()
+        assertEquals(0, textPackets(lb))
+    }
+
+    /** Holds radiating sends like a stream or Bluetooth queue, in front of the simulated radio (which answers synchronously). */
+    class HoldingLink(private val inner: meshsurvey.core.sim.SimulatedLink) : RadioLink by inner {
+        val held = ArrayList<Pair<ByteArray, TxPermit>>()
+        var written = 0
+        override fun send(toRadio: ByteArray, permit: TxPermit): Boolean { if (!permit.allowed()) return false; held += toRadio to permit; return true }
+        fun drain() { held.forEach { (b, p) -> if (p.allowed()) { inner.send(b); written++ } else p.cancelled() }; held.clear() }
+    }
+
+    /** Codex review of b3c1952: a receiver removed while its preset restore finishes is still connected; STOP must reach it. */
+    @Test fun stationStopReachesAReceiverWhoseDisconnectIsDeferred() {
+        val clock = ManualClock(); val world = meshsurvey.core.sim.SimWorld(seed = 5)
+        val st = Station(SqlStore(testDriver()), clock)
+        val e = st.addReceiver()
+        val link = HoldingLink(meshsurvey.core.sim.SimulatedLink(world, clock, { world.centerLat to world.centerLon }))
+        e.connect(link)
+        repeat(3) { clock.advance(1000); st.tick() }
+        assertNull(e.presets.apply(e.presets.plan(8), autoRestore = true))
+        repeat(5) { clock.advance(1000); st.tick() }
+        assertTrue(e.radio.sendData(world.peerNodeNum, Port.PRIVATE, byteArrayOf(1, 2, 3), wantAck = true) != null)
+        assertEquals(1, link.held.size)
+        st.removeReceiver(e)
+        assertTrue(e.isClosing, "the disconnect waits for the preset restore")
+        st.stopAllTransmissions()
+        link.drain()
+        assertEquals(0, link.written, "the queued test packet was written after STOP")
+        assertEquals(0, e.radio.appTransmissions)
+    }
+
     // ---------------- RF-05 ----------------
 
     @Test fun rxOnlyDisarmsBeaconRestartAndDmAnswersSoTurningItOffRevivesNothing() {

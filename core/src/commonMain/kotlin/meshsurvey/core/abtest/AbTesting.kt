@@ -708,7 +708,8 @@ class ReferenceController(
     private val radioInfo: () -> meshsurvey.core.radio.RadioInfo,
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
     /** Sends an observer acknowledgement (≤ 5 characters, one node); null = this build cannot send them. */
-    private val sendAck: ((Long, String) -> Long?)? = null,
+    /** Sends a DM answer; the third argument is asked again right before the queued answer is written (session still on). */
+    private val sendAck: ((Long, String, () -> Boolean) -> Long?)? = null,
     /** Experimental transmit features switched on (DM answers are one). */
     private val experimentalAllowed: () -> Boolean = { false },
     /** Channel activity in percent (null = unknown); answers pause above [AdaptivePings.BUSY_PAUSE_PCT] like pings. */
@@ -731,7 +732,8 @@ class ReferenceController(
         const val DEFAULT_DURATION_S = 2 * 3600
         const val MAX_DURATION_S = 8 * 3600
     }
-    var state = ReferenceState(); private set
+    /** Read from link writer threads too (the DM answer permit), so volatile. */
+    @kotlin.concurrent.Volatile var state = ReferenceState(); private set
     private val listeners = ArrayList<(TestRx) -> Unit>()
     private val stateListeners = ArrayList<(ReferenceState) -> Unit>()
     fun addListener(l: (TestRx) -> Unit) { listeners += l }
@@ -812,7 +814,9 @@ class ReferenceController(
         val send = sendAck ?: return
         val now = clock.monotonicMs()
         val reply = observerAck.reply(p.from, p.payload?.decodeToString() ?: return, now) ?: return
-        if (send(p.from, reply) != null) { observerAck.recordSent(p.from, now); publish(state.copy(acksSent = state.acksSent + 1)) }
+        val sid = state.session?.id
+        // a queued answer is dropped if this session ends or answers are turned off before it is written (Codex review of b3c1952)
+        if (send(p.from, reply) { state.session?.id == sid && state.ackDms } != null) { observerAck.recordSent(p.from, now); publish(state.copy(acksSent = state.acksSent + 1)) }
     }
 }
 

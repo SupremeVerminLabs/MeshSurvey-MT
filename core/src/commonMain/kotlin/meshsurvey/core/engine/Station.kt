@@ -127,11 +127,12 @@ class Station(
 
     /**
      * STOP: ends automated sessions (timed, adaptive, beacon), disarms beacon restarts, turns DM answers off and drops sends
-     * still queued in a link on every radio. Radios stay connected and keep logging. What a radio already accepted may still
+     * still queued in a link on every radio, including one whose disconnect waits for a preset restore. Radios stay connected and keep logging. What a radio already accepted may still
      * be transmitted by its firmware.
      */
     fun stopAllTransmissions(reason: String = "stopped by user") {
-        _receivers.value.forEach { e ->
+        // also radios already removed but still connected while their preset restore finishes (Codex review of b3c1952)
+        (_receivers.value + closing).distinct().forEach { e ->
             e.radio.revokeTransmissions()           // queued but unwritten sends are dropped (RF-01)
             e.ab.stop(reason)                       // also disarms an armed beacon restart, running or not
             if (e.reference.state.ackDms) e.reference.setAckDms(false)

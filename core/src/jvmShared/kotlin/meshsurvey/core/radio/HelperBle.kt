@@ -153,43 +153,65 @@ class HelperBleLink(
 
     /**
      * Helper protocol 2+ answers every "tx" with "txdone" once its Bluetooth write finished (RF-01 follow-up). The app then
-     * keeps at most one "tx" in the helper's stdin and holds the rest here, asking each radiating send's permit again just
-     * before it is written; lines already in the pipe could not be recalled. Protocol 1 helpers (no "txdone") are written to
-     * directly, as before. All of this runs on the engine thread ([send] and the posted [handle]).
+     * keeps at most one command with the helper and holds the rest here, asking each radiating send's permit again just
+     * before it is handed over. Protocol 3 also tags radiating sends ("txr <id> <hex>") and can cancel the one the helper
+     * holds ("cancel <id>", read by the helper's own stdin thread even while it is busy), so after STOP nothing waits inside
+     * the helper either; only a write the helper has already started can still reach the radio. Protocol 1 helpers (no
+     * "txdone") are written to directly, as before. All of this runs on the engine thread ([send], [tick], the posted [handle]).
      */
-    private var flowControl = false
+    private var helperProtocol = 1
     private var txInFlight = false
     private val txQueue = ArrayDeque<Pair<String, TxPermit?>>()
+    /** Protocol 3: the radiating send the helper holds now (its id and permit), and whether a cancel was already sent for it. */
+    private var heldId = 0L
+    private var heldPermit: TxPermit? = null
+    private var heldCancelSent = false
+    private var nextTxrId = 0L
 
     private fun pumpTx() {
         val h = helper ?: return
         while (!txInFlight && txQueue.isNotEmpty()) {
             val (line, permit) = txQueue.removeFirst()
             if (permit != null && !permit.allowed()) { permit.cancelled(); continue }
-            if (h.send(line)) txInFlight = true else permit?.cancelled()
+            val out = if (permit != null && helperProtocol >= 3) { nextTxrId++; "txr $nextTxrId ${line.removePrefix("tx ")}" } else line
+            if (!h.send(out)) { permit?.cancelled(); continue }
+            txInFlight = true
+            if (permit != null && helperProtocol >= 3) { heldId = nextTxrId; heldPermit = permit; heldCancelSent = false }
         }
     }
+
+    /** Protocol 3: the send the helper holds lost its permit: ask the helper to drop it ("txcancelled" comes back if it did). */
+    override fun recheckPermits() {
+        val p = heldPermit ?: return
+        if (heldCancelSent || p.allowed()) return
+        heldCancelSent = helper?.send("cancel $heldId") == true
+    }
+
+    private fun clearHeld() { heldId = 0; heldPermit = null; heldCancelSent = false }
 
     /** Link gone: nothing held may be written later; held radiating sends are reported as cancelled. */
     private fun dropQueuedTx() {
         txInFlight = false
+        clearHeld()        // a send the helper holds when the link goes is lost with it; it was counted as handed over
         val held = txQueue.toList(); txQueue.clear()
         held.forEach { (_, p) -> p?.cancelled() }
     }
 
     private fun queueTx(line: String, permit: TxPermit?): Boolean {
         val h = helper ?: return false
-        if (!flowControl) return (permit == null || permit.allowed()) && h.send(line)
+        if (helperProtocol < 2) return (permit == null || permit.allowed()) && h.send(line)
         if (txQueue.size >= MAX_QUEUED) return false
         txQueue.addLast(line to permit)
         pumpTx()
         return true
     }
+
     /** Closes an open PIN prompt (pairing finished, failed or the link closed). */
     private var closePrompt: (() -> Unit)? = null
     private fun endPrompt() { closePrompt?.let { closePrompt = null; it() } }
 
     override fun tick() {
+        recheckPermits()   // backstop for permits that turned false without a revoke (e.g. a sender's own condition)
         val t = connectStartedMs ?: return
         if (connected || closed || System.currentTimeMillis() - t < CONNECT_TIMEOUT_MS) return
         connectStartedMs = null
@@ -215,7 +237,7 @@ class HelperBleLink(
         val h = helper ?: return
         when {
             l.startsWith("ready") -> {
-                flowControl = (l.split(" ").getOrNull(2)?.toIntOrNull() ?: 1) >= 2
+                helperProtocol = l.split(" ").getOrNull(2)?.toIntOrNull() ?: 1
                 connectStartedMs = System.currentTimeMillis()
                 val p = pin?.trim()?.filter(Char::isDigit)?.ifEmpty { null }
                 when {
@@ -246,7 +268,8 @@ class HelperBleLink(
             l.startsWith("error connect") -> ls.onLinkState(LinkState.FAILED, "Bluetooth: ${l.removePrefix("error connect").trim()}")
             l.startsWith("rx ") -> l.substring(3).hexToBytes()?.let { if (proto == MeshProtocol.MESHCORE) ls.onMeshCoreFrame(it) else ls.onFromRadio(it) }
                 ?: ls.onDebugText("Bluetooth helper sent malformed data")
-            l == "txdone" -> { txInFlight = false; pumpTx() }
+            l.startsWith("txcancelled ") -> if (l.substringAfter(' ').trim().toLongOrNull() == heldId) { heldPermit?.cancelled(); clearHeld() }
+            l == "txdone" -> { txInFlight = false; clearHeld(); pumpTx() }
             l == "lost" -> { connected = false; dropQueuedTx(); ls.onLinkState(LinkState.DISCONNECTED, "Bluetooth link lost") }
             l.startsWith("error ") || l.startsWith("log ") -> ls.onDebugText("Bluetooth: " + l.substringAfter(' '))
         }
