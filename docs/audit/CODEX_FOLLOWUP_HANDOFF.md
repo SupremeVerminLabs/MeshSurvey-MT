@@ -26,7 +26,6 @@ The direct-only trial eligibility and transmit-safety findings are outside this 
 
 ## Review follow-ups
 
-- **Applied here:** the Map's two test layers no longer use the receiver selector (time bounds and caps stay), the tile cache change, and the cleanup of the first review's receiver-filter wording. **Not applied here:** the parts of the next sentence that change the reference controller and bundle import; the pasted patch began partway through its first part, so those hunks were not available (the reference controller already stores the packet destination in `TestRx.toNode`).
 - The reference controller stores the packet destination in `TestRx.toNode`. It checks that destination against the local node when the local identity is known. Bundle import restores the saved destination and leaves sender coordinates empty. The Map keeps both test layers independent of the receiver selector, with time bounds and caps applied in SQLite.
 - The Android manifest handles ordinary rotation as an in-place configuration change. Other activity recreation can still cancel the result callback for a document operation in progress.
 - The tile cache remembers a failed open until the source is retired, and compares canonical paths before closing a handle for deletion.

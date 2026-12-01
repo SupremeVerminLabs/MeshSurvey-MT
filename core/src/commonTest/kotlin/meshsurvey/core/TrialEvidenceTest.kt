@@ -40,9 +40,9 @@ class TrialEvidenceTest {
         val (_, sends) = aSession(st, 300)
         val from = t0 + 290 * minute
         val to = t0 + 296 * minute
-        st.insertTestTx(sends[290].copy(seq = 301, fromNode = b))
+        st.insertTestTx(sends[295].copy(seq = 301, fromNode = b))   // another radio's test, inside the two-row cap
         st.insertTestTx(sends[294].copy(seq = 302, accuracyM = 100.0))
-        assertEquals(listOf(294, 295), st.mapTestTx(from, to, 10.0, 2).map { it.seq })
+        assertEquals(listOf(295, 301), st.mapTestTx(from, to, 10.0, 2).map { it.seq })
 
         for (i in 0 until 300) {
             st.insertTestRx(TestRx(testSessionId = "sessA", seq = i, fromNode = a, toNode = if (i == 295) a else b,
