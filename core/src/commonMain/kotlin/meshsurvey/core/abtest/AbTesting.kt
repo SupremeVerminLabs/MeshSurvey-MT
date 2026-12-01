@@ -840,10 +840,32 @@ data class CompareResult(val rows: List<CompareRow>) {
         val known = rec + count(Outcome.NOT_RECEIVED)
         return if (known == 0) null else rec.toDouble() / known
     }
+    /** Outcome per sender row id, for the Map (GUI-02): the same per-send evidence as Results and Compare. */
+    fun byTxId(): Map<Long, Outcome> = rows.associate { it.tx.id to it.outcome }
 }
 
 /** Compares Device A's transmissions with Device B's imported reception log. No over-the-air reporting needed. */
 object SessionCompare {
+    /**
+     * One eligibility table for every view (MET-01, GUI-02). B's evidence is found from B's identity, the test's destination
+     * radio: logging windows recorded on that radio and reference sessions run on it (imported, or on a second radio of this
+     * app), never from B's receptions, so a run B fully missed can still be judged. A test counts as observed by B only when
+     * a window *and* a reference session cover it, or when B logged it (positive evidence). Others stay UNKNOWN.
+     */
+    fun forTests(store: meshsurvey.core.store.Store, tx: List<TestTx>, ackTimeoutMs: Long = 90_000): CompareResult {
+        if (tx.isEmpty()) return CompareResult(emptyList())
+        val windows = store.allWindows()
+        val refs = store.testSessions().filter { it.role == TestRole.B_REFERENCE }
+        val rxBySession = tx.map { it.testSessionId }.distinct().associateWith { store.testRx(it) }
+        val byRow = HashMap<Long, CompareRow>()
+        for ((peer, group) in tx.groupBy { it.toNode }) {
+            val rx = group.map { it.testSessionId }.distinct().flatMap { rxBySession[it].orEmpty() }.filter { it.toNode == null || it.toNode == peer }
+            val r = compare(group, rx, windows.filter { it.receiverNode == peer }, ackTimeoutMs, refs.filter { it.localNode == peer })
+            r.rows.forEach { byRow[it.tx.id] = it }
+        }
+        return CompareResult(tx.map { byRow.getValue(it.id) })
+    }
+
     /**
      * @param bWindows B's radio-connected windows. @param bRefSessions B's reference sessions (imported);
      * when given, "B was logging" also requires an active reference session covering the test.

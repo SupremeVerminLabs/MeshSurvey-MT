@@ -469,6 +469,11 @@ class SqlStore(private val db: SqlDriver) : Store {
             LoggingWindow(it.long(0)!!, it.long(1)!!, un(it.string(2)), it.long(3)?.takeIf { n -> n != -1L })
         }
 
+    override fun allWindows(): List<LoggingWindow> =
+        db.query("SELECT start_ms,end_ms,origin_device,receiver_node FROM logging_window ORDER BY start_ms", emptyList()) {
+            LoggingWindow(it.long(0)!!, it.long(1)!!, un(it.string(2)), it.long(3)?.takeIf { n -> n != -1L })
+        }
+
     // ---------------- A/B ----------------
 
     override fun upsertTestDevice(d: TestDevice) {

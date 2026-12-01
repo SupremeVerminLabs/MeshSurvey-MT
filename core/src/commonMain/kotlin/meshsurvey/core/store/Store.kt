@@ -61,7 +61,10 @@ interface Store {
 
     // logging windows (connected periods)
     fun insertWindow(w: LoggingWindow)
+    /** Logging windows recorded by one device: [originDevice] null = this device only (imported ones have their origin). */
     fun windows(originDevice: String? = null): List<LoggingWindow>
+    /** Logging windows from every device, this one and imported (MET-01: B's windows are found by B's radio, not its origin). */
+    fun allWindows(): List<LoggingWindow>
 
     // A/B testing
     fun upsertTestDevice(d: TestDevice)
