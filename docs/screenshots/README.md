@@ -9,6 +9,7 @@ Node IDs and names shown are those other nodes broadcast on the public mesh.
 | File | Screen | What it shows |
 |---|---|---|
 | `map-cell-detail.png` | Map → cell detail | Per-cell stats and the receptions inside one cell (hops, relay byte, position-accuracy warning). The map background and the cell coordinates are blurred to hide the survey location |
+| `map-prediction-overlay.png` | Map → Prediction | Predicted-coverage overlay for one chosen transmitter (bands, legend text) over the survey map, with Passive/Send ping/Hybrid mode switch. The recorded GPS track and current-position marker are blurred; the map is shown at regional scale |
 | `monitor-live-receptions.png` | Monitor | Live receptions table: time, preset, sender, packet type, RSSI, SNR (colour scale), hops, relay byte |
 | `dual-run-cards.png` | Dual | Two-radio run: per-radio scores, "heard alone / missed", the side-by-side confirmation button, and a verdict withheld ("Too early to call") |
 | `dual-run-left-out.png` | Dual | Packets left out because the radios were on different settings; link-gap statement |
