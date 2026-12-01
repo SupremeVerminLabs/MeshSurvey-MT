@@ -20,5 +20,6 @@ Findings are not accepted as fact: each is checked against the source before it 
 | GUI-04 | Confirmed and fixed (2026-11-30): `FileIo` reports save/open/MBTiles copy success only after write and close; failures shown to the user. `SafeFileIoTest`. Not device tested. | docs/CHANGELOG.md |
 | GUI-05 | Confirmed and fixed (2026-11-30): cell dialog shows the map's own cell and loaded receptions. `CellDetailTest`. UI wiring compiled by CI only. | docs/CHANGELOG.md |
 | GUI-06 | Confirmed and fixed (2026-11-30): replay window shown instead of the unused relative Time control. `MapTimeTest`. UI wiring compiled by CI only. | docs/CHANGELOG.md |
-| MET-03, MET-05 to MET-08, MET-10, GUI-01, GUI-03, GUI-07 to GUI-09, COM-01 to COM-11, PERF-01 to PERF-03 | Backlog: summaries only, not yet checked against current source | CODEX_REVIEW.md (summaries), CODEX_REMEDIATION_PLAN.md |
+| GUI-07 | Confirmed and fixed (2026-11-30): per-receiver selection, no throw when the node is absent. `LabSelectionTest`. UI wiring compiled by CI only. | docs/CHANGELOG.md |
+| MET-03, MET-05 to MET-08, MET-10, GUI-01, GUI-03, GUI-08, GUI-09, COM-01 to COM-11, PERF-01 to PERF-03 | Backlog: summaries only, not yet checked against current source | CODEX_REVIEW.md (summaries), CODEX_REMEDIATION_PLAN.md |
 | everything else | Not yet checked | CODEX_REMEDIATION_PLAN.md |
