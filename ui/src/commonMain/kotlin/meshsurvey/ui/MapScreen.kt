@@ -138,8 +138,8 @@ fun MapScreen(model: UiModel) {
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
     val cLat = kotlin.math.round(Mercator.lat(model.map.cy) * 5) / 5; val cLon = kotlin.math.round(Mercator.lon(model.map.cx) * 5) / 5
-    LaunchedEffect(f.showCommunity, cLat, cLon, model.communityRefresh, model.contributions.settings.destinationKey) {
-        val cs = model.contributions.settings
+    LaunchedEffect(f.showCommunity, cLat, cLon, model.communityRefresh, model.shareSettings.destinationKey, model.shareSettings.downloadMap, model.offlineMode) {
+        val cs = model.shareSettings
         if (!f.showCommunity || cs.destination == meshsurvey.core.community.Destination.OFF || !cs.downloadMap) { community = emptyList(); return@LaunchedEffect }
         val area = "$cLat,$cLon"
         community = model.contributions.cachedMap(area).cells

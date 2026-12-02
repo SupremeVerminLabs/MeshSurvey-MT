@@ -3,6 +3,32 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: manual-only community uploads, rechecked resumes, offline mode, 2026-12-01
+
+* **Manual-only.** Every upload is a session the user approves with Upload after its preview. `ShareSettings.AUTOMATIC_UPLOADS_ENABLED`
+  is false: `autoUploadActive` is always false, `autoCandidates` is always empty and the app's background upload loop is not started,
+  so a standing permission saved by an earlier version and scheduled retries make no request. The saved permission keeps its
+  destination and cutoff (`autoUploadGranted`) and is never carried to another destination; records, receipts, frozen parts and
+  withdrawal tokens are untouched. Settings → Community says so and lists unfinished uploads waiting for **Resume…**.
+* **Resume rechecks privacy (COM-01).** A resumed upload still sends the parts exactly as first prepared, but first checks every unsent
+  part against the current privacy zones, flagged-square choice and equipment choices. If anything is no longer allowed, nothing is
+  sent, the record keeps its receipt, token and parts, and the session says *not resumed* and why (withdrawal still works).
+* **Offline mode** (Settings → Map tiles, persisted) replaces "Offline only", which stopped tile downloads but not community requests.
+  It uses cached or local tiles only and makes no community request (map download, upload, withdrawal, report); saved community
+  squares stay on the map. Radio connections are not affected. Community → Off now says it makes no community request.
+* **COM-02:** the community settings views share one observable copy (`UiModel.shareSettings`) instead of separate remembered copies
+  that could overwrite each other's newer choices.
+* README: community server instead of "Google Sheet", manual-only and offline wording, status as an AI-assisted hobby prototype with
+  early hardware evidence. COMMUNITY.md and USER_GUIDE.md updated.
+* **Tests:** `CommunityTest` 19 → 24: permission kept per destination but unused; old consent and a due retry make zero posts (records
+  unchanged); manual upload after preview sends only that session; a new zone over an unsent part blocks the resume (no request,
+  receipt and token kept, withdraw still works); a still-allowed resume completes; equipment or flagged sharing switched off blocks the
+  resume; offline mode makes no request and keeps saved squares. Three older assertions changed to the manual-only policy.
+  RED: the zone case uploaded all 700 squares ("Uploaded: 700 of 700"); the equipment case posted; the consent cases sent.
+  **Verification:** all core tests run offline against real SQLite (Python bridge, `tools/sqlite_bridge.py`): 56 classes, 352 tests,
+  0 failed (`ConcurrentReadTest` excluded: needs sqlite-jdbc). UI changes compiled by CI only. Tile offline path checked by reading
+  `TileDiskCache.bytes` (no automated UI test).
+
 ## Unreleased: Android background logging reports what really started (IND-02, IND-06), 2026-12-01
 
 * The foreground service always asked for both the `location` and `connectedDevice` types. On Android 14+ a missing prerequisite for

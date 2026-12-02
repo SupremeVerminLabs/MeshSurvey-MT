@@ -110,11 +110,29 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Community contributions (real data only: the station's real database, never the simulation database). */
     val contributions by lazy { meshsurvey.core.community.Contributions(station.store, station.primary.appVersion) }
     var communityStatus by mutableStateOf("")
+    /**
+     * The one observable copy of the community settings shared by every settings view (Settings → Community, the zone editor, the
+     * contribution dialog). Separate remembered copies used to overwrite each other's newer choices (audit COM-02), which could
+     * switch a sharing choice back on.
+     */
+    var shareSettings by mutableStateOf(contributions.settings); private set
+    fun updateShare(n: meshsurvey.core.community.ShareSettings) { contributions.update(n); shareSettings = n }
     /** Manual community-map refresh requests (Legend → Refresh), and what the map last reported. */
     var communityRefresh by mutableStateOf(0)
     var communityRefreshSeen = 0
     var communityMapInfo by mutableStateOf("")
+    /**
+     * App-wide offline mode (persisted): map tiles only from the cache or local files, and no community requests (map download,
+     * upload, withdrawal, report). Saved community squares and local data stay visible; radio connections are not affected.
+     */
+    var offlineMode by mutableStateOf(false); private set
+    fun updateOfflineMode(on: Boolean) {
+        offlineMode = on; contributions.offline = on
+        tiles.offlineOnly = on; tiles.clearMemory()
+    }
     init {
+        offlineMode = contributions.offline
+        tiles.offlineOnly = offlineMode
         // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
         // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
         val cs = contributions.settings
@@ -222,7 +240,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     }
     // Auto-upload (only when the user gave the standing permission in Settings), off the UI thread. Independent of who
     // ticks the engine: on Android a service ticks it, and this loop used to never start there (audit GUI-04).
-    if (allowAutoUpload) LaunchedEffect(Unit) {
+    // Manual-only in this version (ShareSettings.AUTOMATIC_UPLOADS_ENABLED = false): the loop is not started at all, so neither an
+    // earlier standing permission nor a scheduled retry can post in the background.
+    if (allowAutoUpload && meshsurvey.core.community.ShareSettings.AUTOMATIC_UPLOADS_ENABLED) LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
             // only with the user's standing permission; one session per minute at most, failed ones wait for their retry time

@@ -30,7 +30,8 @@ data class PrivacyZone(val lat: Double, val lon: Double, val radiusM: Double = 2
 
 /**
  * Community settings. Nothing is uploaded without an explicit action by the user (a prompt answered with "upload", the Upload
- * button of a session) or the separate automatic-upload permission, which is off by default and never switched on by the app.
+ * button of a session). An automatic-upload permission saved by an earlier version is kept with its destination but not used
+ * ([ShareSettings.AUTOMATIC_UPLOADS_ENABLED]).
  */
 data class ShareSettings(
     val destination: Destination = Destination.COMMUNITY,
@@ -81,7 +82,17 @@ data class ShareSettings(
         else -> "nobody"
     }
     /** The automatic-upload permission counts only for the destination it was given for. */
-    val autoUploadActive: Boolean get() = autoUpload && destination != Destination.OFF && autoUploadFor == destinationKey
+    val autoUploadGranted: Boolean get() = autoUpload && destination != Destination.OFF && autoUploadFor == destinationKey
+    /**
+     * Whether the app may upload without a user action right now. Always false while [AUTOMATIC_UPLOADS_ENABLED] is false: this test
+     * version is manual-only, so a permission saved earlier (and its destination and cutoff) is kept but not used.
+     */
+    val autoUploadActive: Boolean get() = AUTOMATIC_UPLOADS_ENABLED && autoUploadGranted
+
+    companion object {
+        /** Manual-only contribution policy for the hardware-test candidates: every upload needs the user's Upload after a preview. */
+        const val AUTOMATIC_UPLOADS_ENABLED = false
+    }
     /** The "report something odd" action exists on the Apps Script sheet; the community Worker has no such endpoint. */
     val supportsOddityReports: Boolean get() = when (destination) {
         Destination.COMMUNITY, Destination.OFF -> false

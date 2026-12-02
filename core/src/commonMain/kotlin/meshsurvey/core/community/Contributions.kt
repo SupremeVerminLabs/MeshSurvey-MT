@@ -65,7 +65,8 @@ data class SessionSummary(
 
 /**
  * Community contributions, one survey session at a time. Rules:
- *  - nothing is sent without an explicit user action, or the separate auto-upload permission (off by default);
+ *  - nothing is sent without an explicit user action (manual-only: a saved auto-upload permission is kept but not used);
+ *  - a resumed upload is checked against the current privacy zones, flagged-square and equipment choices before anything is sent;
  *  - simulated and unknown-provenance sessions are never eligible; privacy zones are applied before the payload is built;
  *  - parts are frozen on the first attempt and resent unchanged, the sheet answers "already accepted" for parts it has, and a
  *    session is "Uploaded" only when every part is acknowledged; status is kept per destination;
@@ -93,11 +94,21 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         }
         const val KEY_SETTINGS_V1 = "community_settings"
         const val KEY_SUBMITTER = "community_submitter"
+        /** App-wide offline mode (also read by the map's tile loader). */
+        const val KEY_OFFLINE = "offline_mode"
+        const val OFFLINE_MESSAGE = "Offline mode is on (Settings → Map tiles): nothing was sent"
         const val FIRST_RETRY_MS = 30 * 60_000L
         const val MAX_RETRY_MS = 24 * 3_600_000L
     }
 
     var settings: ShareSettings = load(); private set
+
+    /**
+     * Offline mode (persisted): no community requests at all, neither map downloads nor uploads, withdrawals or reports. The map
+     * keeps showing squares saved earlier. Map tiles follow the same switch in the UI. Radio connections are not affected.
+     */
+    var offline: Boolean = store.getMeta(KEY_OFFLINE) == "1"
+        set(v) { field = v; store.setMeta(KEY_OFFLINE, if (v) "1" else "0") }
     fun update(s: ShareSettings) { settings = s; store.setMeta(KEY_SETTINGS, encode(s)) }
 
     /** Random token per install (not the device id): lets the sheet rate-limit and count distinct contributors. */
@@ -105,6 +116,12 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
 
     fun status(sessionId: String): Contribution? = store.contribution(sessionId, settings.destinationKey)
     fun statuses(): Map<String, Contribution> = store.contributions(settings.destinationKey)
+
+    /** Uploads to the current destination that started and did not finish; only the user's Upload resumes them. */
+    fun unfinished(): List<Contribution> = statuses().values.filter {
+        it.status == ContributionStatus.PENDING || it.status == ContributionStatus.UPLOADING || it.status == ContributionStatus.FAILED ||
+            it.status == ContributionStatus.PARTIAL
+    }.sortedBy { it.updatedMs }
 
     /** True when receipts, retries or withdrawal tokens exist for the earlier Apps Script sheet (they stay reachable by choosing it). */
     fun hasLegacySheetRecords(): Boolean = store.contributions(ShareSettings(destination = Destination.DEFAULT).destinationKey).isNotEmpty()
@@ -149,10 +166,21 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         val s = settings
         val dest = s.destinationKey
         if (s.destination == Destination.OFF || s.endpoint.isBlank()) return "Community sharing is turned off"
+        if (offline) return OFFLINE_MESSAGE
         if (!s.zonesConfirmed) return "Set up privacy zones first (Settings → Community)"
         var c = store.contribution(sessionId, dest)
         if (c?.status == ContributionStatus.UPLOADED) return "Already uploaded"
         if (c?.status == ContributionStatus.WITHDRAWN) return "This session was withdrawn; it is not uploaded again"
+        if (c != null && c.partsJson != null) {
+            // Resuming: the parts were frozen when first prepared. Check them against the current privacy settings first, so a
+            // retry never sends squares or details the user has excluded since. The existing record and receipt are kept.
+            val sum = summary(sessionId, dayOf, ownNodes, nowMs) ?: return "Session not found"
+            frozenProblem(c, sum)?.let { why ->
+                store.saveContribution(c.copy(error = "not resumed: $why", nextRetryMs = null, updatedMs = nowMs))
+                return "Not resumed: $why. Nothing more was sent; what the server already accepted is unchanged" +
+                    (if (c.acked.isNotEmpty()) " and can be withdrawn." else ".")
+            }
+        }
         if (c == null || c.partsJson == null) {
             val sum = summary(sessionId, dayOf, ownNodes, nowMs) ?: return "Session not found"
             if (sum.ineligible != null) {
@@ -189,6 +217,28 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         return "Uploaded: $accepted of ${c.cells} squares accepted in ${parts.size} part(s)"
     }
 
+    /** Why the not-yet-acknowledged frozen parts may no longer be sent under the current settings, or null if they may. */
+    private fun frozenProblem(c: Contribution, sum: SessionSummary): String? {
+        sum.ineligible?.let { return it }
+        fun key(cell: String?, day: String?, protocol: String?, preset: String?, heard: String?) = listOf(cell, day, protocol, preset, heard)
+        val allowed = sum.rows.map { key(it.cellId, it.day, it.protocol, it.preset, it.heardFrom) }.toSet()
+        for ((i, body) in c.parts.withIndex()) {
+            if (i in c.acked) continue
+            val o = runCatching { Json.parseToJsonElement(body) as JsonObject }.getOrNull() ?: return "the prepared upload cannot be read"
+            (o["equipment"] as? JsonObject)?.forEach { (k, v) ->
+                if (sum.equipment[k] != (v as? JsonPrimitive)?.content) return "it includes equipment details you have since stopped sharing"
+            }
+            val rows = o["rows"] as? JsonArray ?: return "the prepared upload cannot be read"
+            for (r in rows) {
+                val ro = r as? JsonObject ?: return "the prepared upload cannot be read"
+                fun t(k: String) = (ro[k] as? JsonPrimitive)?.content
+                if (key(t("cell_id"), t("day"), t("protocol"), t("preset"), t("heard_from")) !in allowed)
+                    return "part of it is now inside a privacy zone or excluded by your current sharing settings"
+            }
+        }
+        return null
+    }
+
     private fun fail(c: Contribution, acked: Set<Int>, accepted: Int, receipts: List<kotlinx.serialization.json.JsonElement>, nowMs: Long, why: String, retry: Boolean = true): String {
         val prevWait = c.nextRetryMs?.let { (it - c.updatedMs).coerceAtLeast(FIRST_RETRY_MS) } ?: (FIRST_RETRY_MS / 2)
         val wait = (prevWait * 2).coerceIn(FIRST_RETRY_MS, MAX_RETRY_MS)
@@ -200,7 +250,8 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
 
     /**
      * Sessions the auto-upload permission may send now: finished, never decided, or failed with a retry time that has passed.
-     * Empty unless the user turned automatic upload on.
+     * Always empty in this manual-only version ([ShareSettings.autoUploadActive] is false), including for permissions and
+     * scheduled retries saved earlier; those records stay as they are and are resumed only by the user's Upload.
      */
     fun autoCandidates(nowMs: Long): List<String> {
         val s = settings
@@ -218,6 +269,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     fun withdraw(sessionId: String, nowMs: Long, post: (String, String) -> String): String {
         val c = store.contribution(sessionId, settings.destinationKey) ?: return "Nothing was uploaded"
         val token = c.deleteToken ?: return "No withdrawal token for this upload"
+        if (offline) return OFFLINE_MESSAGE
         val body = buildJsonObject {
             put("schema", Community.SCHEMA); put("type", "withdraw"); put("session_key", c.sessionKey); put("token", token); put("submitter", submitter)
         }.toString()
@@ -244,6 +296,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         val s = settings
         if (s.destination == Destination.OFF) return "Community sharing is turned off"
         if (!s.supportsOddityReports) return "Reports are not offered by this destination"
+        if (offline) return OFFLINE_MESSAGE
         return try {
             val r = parseReply(post(s.endpoint, Community.oddityPayload(text, lat, lon, day, submitter, appVersion, s)))
             if (r.ok) "Report sent" else "Report refused: ${r.message}"
@@ -272,6 +325,9 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
      */
     fun refreshMap(area: String, url: String, nowMs: Long, force: Boolean, maxAgeMs: Long, endpoint: String = settings.endpoint, get: (String) -> String): MapData {
         if (endpoint.isBlank()) return MapData(emptyList(), null, null)
+        if (offline) return cachedMap(endpoint, area).let { m ->
+            m.copy(message = "Offline mode: " + if (m.fetchedMs == null) "no saved community squares here" else "showing squares saved earlier")
+        }
         val key = scoped(endpoint, area)
         val cached = store.communityCache(key)
         if (!force && cached != null && nowMs - cached.third < maxAgeMs) return cachedMap(endpoint, area)

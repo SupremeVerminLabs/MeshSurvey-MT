@@ -58,7 +58,9 @@ LoRa parameters, frequency (marked *calculated* or *configured override*), GPS s
 * Colour thresholds: SNR ≥ 5 / ≥ 0 / ≥ −7 / ≥ −12 / < −12 dB; RSSI ≥ −90 / ≥ −105 / ≥ −115 / ≥ −122 /
   < −122 dBm. These are display bands, not pass/fail limits.
 * Offline:
-  * Tiles you have viewed are cached, and **Offline only** stops all network use.
+  * Tiles you have viewed are cached. **Offline mode** (Settings → Map tiles) uses only cached or local tiles and makes no
+    community request (no community map download, upload, withdrawal or report); community squares saved earlier stay on the
+    map. Radio connections, including TCP, are not affected. Community → **Off** also stops community requests.
   * **Use MBTiles file…** loads a raster `.mbtiles` map (PNG/JPEG/WebP) made with tools such as
     QGIS ("Generate XYZ tiles (MBTiles)") or TileMill. Vector MBTiles are refused. On Android the
     file is copied into app storage.
