@@ -1,5 +1,21 @@
 # Checkpoint
 
+## Opus batch 1 (session integrity, Android background, Community), 2026-12-01
+
+Resumed from candidate `37994c1` (0.1.114-dev-untested). HEAD before this batch: `27a4577`; the commits after the candidate
+changed docs, screenshots and one README link only. Brief: the Codex reconciliation prompt and `docs/audit/CODEX_INDEPENDENT_AUDIT.md`.
+
+| Item | Status | Commit | Evidence |
+|---|---|---|---|
+| IND-01 Windows duplicate launch | done, CI pending | (this commit) | `DataDirLockTest` 6/6 offline (Linux); Windows CI real-launch check added |
+| IND-02 + IND-06 Android service and statements | next | | |
+| Community manual-only, retry recheck, offline map mode | queued | | |
+
+**Next:** IND-02 (foreground-service types by transport, GPS mode and permissions; visible service status and a retry action),
+with IND-06 (close compiled statements in `AndroidSqlDriver`).
+
+**Not verified by a person:** a real second launch on a Windows desktop; behaviour when the data folder is on a network drive.
+
 ## Hardware candidate, 2026-12-01 (Sonnet 5.5 medium run)
 
 **Candidate commit:** `37994c1` on `main`. **CI run:** https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/46700731593

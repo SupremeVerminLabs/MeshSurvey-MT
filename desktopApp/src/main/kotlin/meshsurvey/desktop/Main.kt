@@ -14,6 +14,7 @@ import meshsurvey.core.engine.Edition
 import meshsurvey.core.engine.SurveyEngine
 import meshsurvey.core.engine.Station
 import meshsurvey.core.preset.FileBackupStore
+import meshsurvey.core.store.DataDirLock
 import meshsurvey.core.store.JdbcSqlDriver
 import meshsurvey.core.store.SqlStore
 import meshsurvey.ui.JvmClock
@@ -41,7 +42,33 @@ fun main(args: Array<String>) {
         crashLog.appendText("=== ${java.time.Instant.now()} MeshSurvey $APP_VERSION ($where) ===\n${e.stackTraceToString()}\n")
     }
     Thread.setDefaultUncaughtExceptionHandler { t, e -> logCrash("thread ${t.name}", e) }
+    // One app per data folder, taken before the database is opened: opening it runs startup recovery, which would mark a
+    // survey that another running copy is still recording as interrupted (audit IND-01).
+    when (val lock = DataDirLock.tryAcquire(home)) {
+        is DataDirLock.Result.Acquired -> HeldLock.lock = lock.lock
+        is DataDirLock.Result.Busy -> refuseLaunch(home, "MeshSurvey is already running",
+            "MeshSurvey is already open on this computer, using the data folder\n${lock.dir}\n\n" +
+                "Only one copy can use that folder at a time, so recordings stay intact. Switch to the open window " +
+                "(check the taskbar), or close it first and then start MeshSurvey again.")
+        is DataDirLock.Result.Failed -> refuseLaunch(home, "MeshSurvey cannot start",
+            "MeshSurvey could not lock its data folder\n${lock.dir}\n(${lock.reason}).\n\n" +
+                "To protect your recordings it will not open the database without that lock. Check that the folder " +
+                "is on a local drive you can write to.")
+    }
     try { runApp(home) } catch (e: Throwable) { logCrash("startup", e); throw e }
+}
+
+/** Keeps the lock reachable for the life of the process (an unreachable file handle can be closed by the runtime). */
+private object HeldLock { @Volatile var lock: DataDirLock? = null }
+
+/** Second launch: record it (the Windows launcher has no console), tell the user, and exit without touching the store. */
+private fun refuseLaunch(home: File, title: String, message: String): Nothing {
+    runCatching { File(home, "launch.log").appendText("${java.time.Instant.now()} MeshSurvey $APP_VERSION: launch refused: $title\n") }
+    System.err.println("$title: $message")
+    if (!java.awt.GraphicsEnvironment.isHeadless()) runCatching {
+        javax.swing.JOptionPane.showMessageDialog(null, message, title, javax.swing.JOptionPane.WARNING_MESSAGE)
+    }
+    exitProcess(3)
 }
 
 private fun runApp(home: File) {

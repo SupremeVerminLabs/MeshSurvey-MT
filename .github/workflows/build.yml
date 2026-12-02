@@ -122,6 +122,40 @@ jobs:
           }
           if (Test-Path selftest.json) { Get-Content selftest.json } else { Write-Host "No selftest.json written" }
           if ($r.ExitCode -ne 0) { throw "Installed app self-test failed: $($r.ExitCode)" }
+
+          # Real launches of the installed app (audit IND-01): a second copy on the same data folder must refuse to start
+          # before opening the database, and the folder must be usable again after the first copy is killed.
+          $data = Join-Path $env:USERPROFILE ".meshsurvey"
+          $db = Join-Path $data "meshsurvey.db"; $launchLog = Join-Path $data "launch.log"
+          function Stop-All { Get-Process MeshSurvey, meshsurvey-ble -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
+          function Show-Logs { foreach ($f in @("crash.log", "launch.log")) { $x = Join-Path $data $f; if (Test-Path $x) { Write-Host "--- $f"; Get-Content $x -Tail 60 } } }
+          try {
+            Write-Host "Launch 1 (normal start)"
+            $first = Start-Process $exe.FullName -PassThru
+            $deadline = (Get-Date).AddSeconds(120)
+            while (-not (Test-Path $db) -and -not $first.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
+            if ($first.HasExited) { Show-Logs; throw "Launch 1 exited early (code $($first.ExitCode))" }
+            if (-not (Test-Path $db)) { Show-Logs; throw "Launch 1 did not open its database within 120 s" }
+            Start-Sleep 5
+            Write-Host "Launch 2 (same data folder, must be refused)"
+            $second = Start-Process $exe.FullName -PassThru
+            $deadline = (Get-Date).AddSeconds(60)
+            while (-not ((Test-Path $launchLog) -and (Select-String -Path $launchLog -Pattern "launch refused" -Quiet)) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
+            if (-not ((Test-Path $launchLog) -and (Select-String -Path $launchLog -Pattern "launch refused" -Quiet))) { Show-Logs; throw "Launch 2 was not refused" }
+            if ($first.HasExited) { Show-Logs; throw "Launch 1 stopped when launch 2 started" }
+            # Launch 2 waits on its message box here; close it.
+            if (-not $second.HasExited) { Stop-Process -Id $second.Id -Force }
+            Write-Host "Launch 2 refused; launch 1 still running"
+            Write-Host "Kill launch 1 (process death), then launch 3 must start normally"
+            Stop-Process -Id $first.Id -Force; $first.WaitForExit(30000) | Out-Null
+            $refusals = @(Select-String -Path $launchLog -Pattern "launch refused").Count
+            $third = Start-Process $exe.FullName -PassThru
+            Start-Sleep 30
+            $after = @(Select-String -Path $launchLog -Pattern "launch refused").Count
+            if ($third.HasExited) { Show-Logs; throw "Launch 3 exited (code $($third.ExitCode))" }
+            if ($after -ne $refusals) { Show-Logs; throw "Launch 3 was refused after launch 1 died" }
+            Write-Host "Launch 3 running after launch 1 was killed"
+          } finally { Stop-All; Start-Sleep 2 }
           $u = Start-Process msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn" -Wait -PassThru
           if ($u.ExitCode -ne 0) { throw "Uninstall failed: $($u.ExitCode)" }
       - uses: actions/upload-artifact@v4
