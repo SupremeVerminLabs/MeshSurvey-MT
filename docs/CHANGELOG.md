@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Windows MeshCore Bluetooth, attempt 1, 2026-12-01
+
+* **Windows helper, MeshCore path only** (`meshsurvey-ble.cpp`). After the shared steps (device, session, Meshtastic service check),
+  a MeshCore radio now: logs each step with elapsed time (`log meshcore: ...` in the Monitor); waits up to 10 s for the GATT session
+  to report Active before its own service request (and continues, logged, if it does not, as Bleak notes activation can need a
+  request); reads the Nordic UART characteristics with one `GetCharacteristicsAsync` call (cached, then uncached only if that finds
+  nothing or does not finish) instead of two uncached per-UUID lookups. The Meshtastic path is unchanged. Reason: on a RAK4631
+  (`companion_radio_ble`, v1.18.0) the per-UUID uncached lookup timed out after 15 s every time, while meshcore_py 2.3.22 / Bleak 3.1.0
+  (which reads all characteristics in one call, default cache mode) connected and got APP_START, DEVICE_QUERY and battery replies in
+  1.6 s. **Compiled** in CI only; **Unverified** on hardware until the installer is tested.
+
 ## Unreleased: USB warning for Bluetooth-only MeshCore firmware, 2026-12-01
 
 * **USB probe message.** When a USB radio answers neither the MeshCore identity request nor three Meshtastic config requests, the

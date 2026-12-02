@@ -52,6 +52,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -359,31 +360,81 @@ static GattCharacteristic findChar(const GattDeviceService& s, const guid& id) {
     return r.Characteristics().GetAt(0);
 }
 
+// MeshCore only: wait (bounded) for the GATT session to report Active before any MeshCore service request, and log it.
+// Bleak notes the session may only become active once something is requested, so a session that stays inactive is
+// logged and the connection continues rather than failing here.
+static void mcWaitSessionActive(const std::function<std::string()>& at) {
+    if (!session) { emit("log meshcore: no GATT session object (" + at() + ")"); return; }
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (session.SessionStatus() != GattSessionStatus::Active && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    bool active = session.SessionStatus() == GattSessionStatus::Active;
+    emit(std::string("log meshcore: session ") + (active ? "active" : "not active after 10 s, continuing") + " (" + at() + "), link " +
+         (device.ConnectionStatus() == BluetoothConnectionStatus::Connected ? "connected" : "not connected") +
+         ", max PDU " + std::to_string(session.MaxPduSize()));
+}
+
+// MeshCore only: one GetCharacteristicsAsync on the Nordic UART service (cached first, uncached only if that finds
+// nothing or does not finish), as Bleak's Windows backend reads all characteristics of a service in one call, instead of
+// one uncached lookup per UUID (which hung on a RAK4631 while Bleak connected to it).
+static void mcFindNusChars(const GattDeviceService& svc, const std::function<std::string()>& at) {
+    for (auto mode : { BluetoothCacheMode::Cached, BluetoothCacheMode::Uncached }) {
+        const char* name = mode == BluetoothCacheMode::Cached ? "cached" : "uncached";
+        try {
+            auto r = waitOp(svc.GetCharacteristicsAsync(mode), 15, (std::string("reading characteristics (") + name + ")").c_str());
+            uint32_t n = r.Status() == GattCommunicationStatus::Success ? r.Characteristics().Size() : 0;
+            for (uint32_t i = 0; i < n; i++) {
+                auto c = r.Characteristics().GetAt(i);
+                if (c.Uuid() == NUS_RX) toRadio = c;
+                else if (c.Uuid() == NUS_TX) nusTx = c;
+            }
+            emit(std::string("log meshcore: characteristics (") + name + "): status " + std::to_string((int)r.Status()) + ", " + std::to_string(n) +
+                 " found, RX " + (toRadio ? "yes" : "no") + ", TX " + (nusTx ? "yes" : "no") + " (" + at() + ")");
+        } catch (const std::runtime_error& e) {
+            emit(std::string("log meshcore: ") + e.what() + " (" + at() + ")");
+        }
+        if (toRadio && nusTx) return;
+        toRadio = nullptr; nusTx = nullptr;
+    }
+}
+
 static void cmdConnect(uint64_t addr) {
     closeDevice();
     std::string fail;
     uint32_t mtu = 0;
+    // Elapsed times of the shared steps; recorded only, and logged once the radio turns out to be MeshCore.
+    const auto t0 = std::chrono::steady_clock::now();
+    auto elapsed = [t0] { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
+    std::function<std::string()> at = [elapsed] { return std::to_string(elapsed()) + " ms"; };
+    long long tFound = -1, tSession = -1, tMtLookup = -1;
+    bool pairedAtStart = false;
     try {
         std::lock_guard<std::mutex> g(gattMx);
         emit("log connect: looking for the device");
         device = waitOp(BluetoothLEDevice::FromBluetoothAddressAsync(addr), 15, "finding the device");
         if (!device) fail = "device not found (is it switched on and in range?)";
         if (fail.empty()) {
+            tFound = elapsed(); pairedAtStart = device.DeviceInformation().Pairing().IsPaired();
             emit(std::string("log connect: device found (") + (device.DeviceInformation().Pairing().IsPaired() ? "paired" : "not paired") + "); opening session");
             session = waitOp(GattSession::FromDeviceIdAsync(device.BluetoothDeviceId()), 15, "opening the Bluetooth session");
             if (session) { session.MaintainConnection(true); mtu = session.MaxPduSize(); }
+            tSession = elapsed();
             emit("log connect: reading services");
             auto sr = waitOp(device.GetGattServicesForUuidAsync(SERVICE, BluetoothCacheMode::Uncached), 20, "reading services");
+            tMtLookup = elapsed();
             if (sr.Status() != GattCommunicationStatus::Success) fail = "could not read services (status " + std::to_string((int)sr.Status()) + ")";
             else if (sr.Services().Size() == 0) {
+                emit("log meshcore: device found at " + std::to_string(tFound) + " ms (" + (pairedAtStart ? "paired" : "not paired") +
+                     "), session opened at " + std::to_string(tSession) + " ms, no Meshtastic service at " + std::to_string(tMtLookup) + " ms");
+                mcWaitSessionActive(at);
                 auto nr = waitOp(device.GetGattServicesForUuidAsync(NUS_SERVICE, BluetoothCacheMode::Uncached), 20, "reading services");
                 if (nr.Status() != GattCommunicationStatus::Success || nr.Services().Size() == 0)
                     fail = "not a Meshtastic or MeshCore radio (neither service found)";
                 else {
+                    emit("log meshcore: Nordic UART service found (" + at() + ")");
                     auto svc = nr.Services().GetAt(0);
-                    toRadio = findChar(svc, NUS_RX);
-                    nusTx = findChar(svc, NUS_TX);
-                    if (!toRadio || !nusTx) fail = "MeshCore (Nordic UART) characteristics missing";
+                    mcFindNusChars(svc, at);
+                    if (!toRadio || !nusTx) fail = "MeshCore (Nordic UART) characteristics missing or not readable (see log)";
                     else {
                         meshcore = true;
                         auto props = toRadio.CharacteristicProperties();
@@ -405,6 +456,7 @@ static void cmdConnect(uint64_t addr) {
                              "subscribing (the radio may need pairing: PIN on its screen, or 123456)");
             if (st != GattCommunicationStatus::Success) fail = "could not subscribe to the radio (status " + std::to_string((int)st) + "); pair it first (PIN on its screen, or 123456)";
             else {
+                emit("log meshcore: subscribed (" + at() + ")");
                 // Each notification is one MeshCore companion frame.
                 valueToken = nusTx.ValueChanged([](const GattCharacteristic&, const GattValueChangedEventArgs& a) {
                     emit("rx " + toHex(bufferBytes(a.CharacteristicValue())));
