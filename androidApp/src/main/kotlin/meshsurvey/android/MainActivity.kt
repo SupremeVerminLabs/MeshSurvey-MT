@@ -102,7 +102,8 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    // The answer to the first permission request can make phone GPS and the service's location type possible.
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { app.platform.onForeground() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
