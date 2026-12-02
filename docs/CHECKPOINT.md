@@ -1,5 +1,36 @@
 # Checkpoint
 
+## Community batch 2 (ultrareview findings 1–4), 2026-12-01: candidate `7aa99f8`, version 0.1.126-dev-untested
+
+**CI on main:** https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/46809690119 (core-tests, android, screens, windows:
+success; release skipped). Artifacts: `MeshSurvey-Windows-Installer`, `MeshSurvey-Android-APK`, `core-test-report`,
+`windows-self-test-report`, `ui-screens`. The same commit passed first on branch `community-batch2` (run 46809178111) before `main`
+was fast-forwarded. No release, tag or signing change.
+
+| Item | Status | Evidence |
+|---|---|---|
+| #2 Withdraw for partial/failed uploads, also when Resume is blocked; failed withdrawal keeps receipt and token | done | `CommunityTest` (CI) |
+| #1 Resume check by privacy/sharing choices, not a rebuilt summary (no refusal after unplugging a radio or a time-zone change; newly excluded square still blocks) | done | `CommunityTest` (CI) |
+| #3 No fresh restart after a blocked resume; UI explains; Withdraw stays | done (safe-fallback path) | `CommunityTest` lost-reply cases (CI) |
+| #4 "will resume" wording | done | `CommunityTest` (CI) |
+| #5 revoke an old auto-upload permission (consent cleanup) | open | OPUS_TRIAGE |
+| #6 Android 14+: Location switched on does not re-plan the service (screen-off positions) | open, needs a device | OPUS_TRIAGE |
+| #7 phone GPS re-select restarts the service twice | deferred | OPUS_TRIAGE |
+
+**Evidence kinds.** Automated only: CI `:core:desktopTest` (real SQLite) with a fake server that follows `tools/community/Code.gs`
+(mocked HTTP, disposable stores; no production upload or withdrawal). The development machine has no JDK, so nothing ran locally
+this time. UI change (Withdraw next to Resume) compiled by CI, not seen on screen.
+
+**Why #3 has no restart path.** Zero local acknowledgements do not prove the server holds nothing (a reply can be lost after
+acceptance). The script recognises parts by batch id only (a changed part under the same id is answered "already accepted" and
+dropped), keeps the first accepted part's withdrawal hash, has no status query, and refuses a withdrawn session for good. A safe
+restart would need a server-side status or reconciliation call; the D1 Worker's source is not in this repo, so its behaviour is
+unverified either way.
+
+**Device checks for this candidate:** Settings → Data → Community upload status with a partial or failed upload shows **Withdraw**
+next to **Resume…**; a blocked Resume message mentions Withdraw. Use a throwaway session and a custom test endpoint, not the
+community server, until withdrawal against the Worker is confirmed (open migration case 1 below).
+
 ## Hardware session, 2026-12-01 evening: Meshtastic USB smoke test (installed 0.1.122)
 
 First physical evidence for the passive candidate. Details and the full results rows: docs/HARDWARE_VALIDATION.md
