@@ -24,6 +24,11 @@ logging). If Android still pauses the app, the Monitor reports how often and for
 gaps are saved with your data. Automated tests and DM answers keep going for up to 15 minutes after
 the app leaves the screen, then stop; use **STOP NOW** to end them at once.
 
+If Android refuses to start background logging, a bar across the top of every tab says so (logging then stops
+when the screen locks), with **Retry** and **App settings**. Settings → Background logging shows the current
+status. Location permission is only needed for phone GPS: without it logging still runs in the background, but
+receptions have no phone position (the bar says so); use the radio's GPS or allow location.
+
 ## 2. Monitor
 Live list of receptions: time, sender, packet type, RSSI, SNR, hops (hop_start − hop_limit),
 the raw **relay byte**, and whether a position was attached. The top card shows radio, preset,

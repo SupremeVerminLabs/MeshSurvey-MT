@@ -28,15 +28,16 @@ class AndroidSqlDriver private constructor(private val db: SQLiteDatabase) : Sql
             if (head.startsWith("PRAGMA") && !sql.contains("=")) { db.rawQuery(sql, null).use { it.moveToFirst() }; return 0 }
             db.execSQL(sql, bindArgs(args)); return 0
         }
-        val st = db.compileStatement(sql)
-        bindArgs(args).forEachIndexed { i, a -> bindOne(st, i + 1, a) }
-        return st.executeUpdateDelete()
+        // Closed on success and on failure (audit IND-06): high-rate logging otherwise leaves native statements to the finalizer.
+        return db.compileStatement(sql).use { st ->
+            bindArgs(args).forEachIndexed { i, a -> bindOne(st, i + 1, a) }
+            st.executeUpdateDelete()
+        }
     }
 
-    override fun insert(sql: String, args: List<Any?>): Long {
-        val st = db.compileStatement(sql)
+    override fun insert(sql: String, args: List<Any?>): Long = db.compileStatement(sql).use { st ->
         bindArgs(args).forEachIndexed { i, a -> bindOne(st, i + 1, a) }
-        return st.executeInsert() // -1 when OR IGNORE skipped the row
+        st.executeInsert() // -1 when OR IGNORE skipped the row
     }
 
     private fun bindOne(st: android.database.sqlite.SQLiteStatement, idx: Int, a: Any?) {

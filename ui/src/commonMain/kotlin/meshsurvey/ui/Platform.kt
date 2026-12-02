@@ -1,6 +1,7 @@
 package meshsurvey.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
+import meshsurvey.core.background.BackgroundStatus
 import meshsurvey.core.model.Fix
 import meshsurvey.core.radio.LinkKind
 import meshsurvey.core.radio.RadioLink
@@ -72,6 +73,15 @@ interface PlatformServices {
      * reconnects, so passive logging continues with the screen locked.
      */
     fun onSurveyActive(active: Boolean) {}
+    /**
+     * What background logging is actually doing, as confirmed by the OS (Android: whether the foreground service really
+     * started, and with which types). Platforms that do not suspend logging report [BackgroundStatus.NotNeeded].
+     */
+    val backgroundStatus: kotlinx.coroutines.flow.StateFlow<BackgroundStatus> get() = NOT_NEEDED
+    /** Re-checks permissions and GPS mode and starts background logging again if a radio is connected (user's Retry). */
+    fun retryBackground() {}
+    /** Opens this app's page in the OS settings (permissions); false if not applicable. */
+    fun openAppSettings(): Boolean = false
     /** Opens the OS setting that exempts the app from battery optimisation; false if not applicable. */
     fun openBatterySettings(): Boolean = false
     /** HTTP POST of a JSON body (community sharing). Blocking: call off the UI thread. Returns the response text or throws. */
@@ -89,6 +99,8 @@ interface PlatformServices {
     /** Default GPS source to start automatically (phone GPS on Android), or null. */
     fun defaultGps(): GpsOption? = null
 }
+
+private val NOT_NEEDED = kotlinx.coroutines.flow.MutableStateFlow<BackgroundStatus>(BackgroundStatus.NotNeeded)
 
 expect fun decodeImage(bytes: ByteArray): ImageBitmap?
 /** PNG bytes of [img], or null if encoding failed. */
