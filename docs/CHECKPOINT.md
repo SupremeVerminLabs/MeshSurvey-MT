@@ -1,5 +1,18 @@
 # Checkpoint
 
+## 4-radio passive RX smoke test, 2026-12-01: 0.1.133 (`06ad307`)
+
+Two USB Meshtastic radios (COM4 T-Beam, COM8 Heltec) and two Bluetooth MeshCore radios (RAK "SVA4", Heltec "SVA2", both v1.18.0)
+in one MeshSurvey, RX-only on, Community off, 5 minutes, then each MeshCore radio disconnected and reconnected.
+
+* **Works:** independent sessions and logging per radio; 0 attribution mismatches in 371 observations; Meshtastic A/B 18 of 18 matched
+  (20 of 20 during the reconnects); MeshCore A/B 78 both / 17 / 4; CPU about 0%, memory flat, database +72 KB; Bluetooth helpers stable,
+  one per radio, replaced on reconnect; MeshCore reconnects did not interrupt Meshtastic logging.
+* **Not checked:** displayed counts against the database, live against retrospective graphs (the owner confirmed the Monitor shows all
+  four radios). Too little traffic for decoded-MeshCore or load conclusions.
+* **Note:** RX-only stops the app sending, not the radios' own relaying: COM8 heard COM4 relay a packet at -1 dBm.
+* No app defect found. Docs fix: MEDIUM_FAST is 913.125 MHz (slot 44), not 903.125 MHz as first written in the USB smoke-test record.
+
 ## Windows MeshCore Bluetooth, 2026-12-01: attempt 1 `b2dbb41`, version 0.1.131-dev-untested
 
 | Radio | Result | Why |
@@ -50,7 +63,7 @@ First physical evidence for the passive candidate. Details and the full results 
 
 - **Build:** installed MeshSurvey **0.1.122** (MSI, Windows 11). Bench: `--bench --ports COM4,COM8 --allow-tx`, `--allow-config` off.
 - **Radios:** A = COM4, LilyGO T-Beam S3 Core `!33601b74`; B = COM8, Heltec V3 `!b03bce2c`. Both firmware 2.7.26.54e0d8d,
-  US, MEDIUM_FAST, 903.125 MHz (slot 5 of 104, default primary channel), tx_power 30. Settings read only; nothing changed.
+  US, MEDIUM_FAST, 913.125 MHz (slot 44 of 104, 0-based, default primary channel "MediumFast"; corrected 2026-12-01 from a wrong 903.125 MHz / slot 5), tx_power 30. Settings read only; nothing changed.
 - **COM4 → COM8 (B5), one ping:** sent: DELIVERED; ACK: destination ACK; receiver log: B logged the matching test, RSSI -3 dBm,
   SNR 10.5 dB. B1–B4 and B8 also passed (B8: 18 packets heard by both radios, 0 by one only).
 - **COM8 → COM4 (B5, roles reversed: `--ports COM8,COM4 --allow-tx`), one ping:** sent: DELIVERED; ACK: destination ACK;
