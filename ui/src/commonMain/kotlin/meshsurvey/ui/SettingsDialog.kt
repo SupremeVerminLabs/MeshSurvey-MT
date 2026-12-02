@@ -154,12 +154,14 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         fontSize = 12.sp)
                 }
                 }
-                Fold("Map tiles", if (model.tiles.offlineOnly) "offline only" else model.tiles.attribution, open, { open = it }) {
+                Fold("Map tiles", if (model.offlineMode) "offline mode" else model.tiles.attribution, open, { open = it }) {
                 OutlinedTextField(model.tiles.urlTemplate, { model.tiles.urlTemplate = it; model.tiles.clearMemory() },
                     label = { Text("Tile URL template ({z}/{x}/{y}); file:// for a local tile folder") }, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(model.tiles.offlineOnly, { model.tiles.offlineOnly = it; model.tiles.clearMemory() })
-                    Text("  Offline only (use cached / local tiles, no network)", fontSize = 12.sp)
+                    Switch(model.offlineMode, { model.updateOfflineMode(it) })
+                    Text("  Offline mode: map tiles only from the cache or a local MBTiles file or folder, and no community requests " +
+                        "(no community map download, upload, withdrawal or report). Saved community squares and your own data stay on the map. " +
+                        "Radio connections, including TCP, are not affected.", fontSize = 12.sp)
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(enabled = !pickingMap, onClick = {
@@ -203,8 +205,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     "For offline areas use a raster MBTiles file (PNG/JPEG/WebP; vector .pbf MBTiles are not supported), your own tile server, " +
                     "or a local file:// {z}/{x}/{y} folder.", fontSize = 11.sp, color = Pal.muted)
                 }
-                Fold("Community", model.contributions.settings.let { c -> if (c.destination == meshsurvey.core.community.Destination.OFF) "off"
-                    else c.destinationLabel + if (c.autoUploadActive) " · auto upload" else " · upload when you choose" }, open, { open = it }) {
+                Fold("Community", model.shareSettings.let { c -> if (c.destination == meshsurvey.core.community.Destination.OFF) "off"
+                    else c.destinationLabel + " · upload when you choose" }, open, { open = it }) {
                     CommunitySettings(model)
                 }
                 Fold("Data", "export, import, sessions, delete", open, { open = it }) {

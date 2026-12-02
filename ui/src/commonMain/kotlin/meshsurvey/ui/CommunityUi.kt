@@ -48,7 +48,7 @@ import meshsurvey.core.model.SurveySession
 fun ContributionDialog(model: UiModel, sessionId: String, afterSession: Boolean, onClose: () -> Unit) {
     val c = model.contributions
     val scope = rememberCoroutineScope()
-    var settings by remember { mutableStateOf(c.settings) }
+    val settings = model.shareSettings
     var sum by remember { mutableStateOf<SessionSummary?>(null) }
     var showRows by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -74,7 +74,7 @@ fun ContributionDialog(model: UiModel, sessionId: String, afterSession: Boolean,
             if (result == null && !busy) Row {
                 TextButton(onClick = { c.keepLocal(sessionId, model.station.clock.wallMs()); onClose() }) { Text("Keep local only") }
                 if (afterSession) TextButton(onClick = {
-                    c.update(c.settings.copy(promptAfterSession = false)); c.keepLocal(sessionId, model.station.clock.wallMs()); onClose()
+                    model.updateShare(model.shareSettings.copy(promptAfterSession = false)); c.keepLocal(sessionId, model.station.clock.wallMs()); onClose()
                 }) { Text("Don't ask again") }
             }
         },
@@ -90,11 +90,16 @@ fun ContributionDialog(model: UiModel, sessionId: String, afterSession: Boolean,
                     if (s.flaggedLeftOut > 0) " · ${s.flaggedLeftOut} flagged squares (sharing of flagged squares is off)" else "")
                 Info2("Equipment", s.equipment.entries.joinToString(", ") { "${it.key.replace('_', ' ')} ${it.value}" }.ifEmpty { "none (choose in Settings → Community)" })
                 Info2("Destination", s.destination)
+                val prior = remember(result) { c.status(sessionId) }
+                if (prior != null && prior.partsJson != null && prior.status != ContributionStatus.UPLOADED && prior.status != ContributionStatus.WITHDRAWN)
+                    Text("An earlier upload of this session did not finish (${prior.acked.size} of ${prior.parts.size} parts accepted). Upload resumes it " +
+                        "with the parts prepared then, after checking them against your current privacy zones and sharing choices." +
+                        (prior.error?.let { " Last: $it." } ?: ""), fontSize = 12.sp, color = Pal.warn)
                 s.ineligible?.let { Text("Cannot be shared: $it", color = Pal.warn, fontSize = 13.sp) }
                 if (!settings.zonesConfirmed) {
                     Text("Before your first contribution: set a privacy zone around places you don't want on the map (home, work). " +
                         "Receptions inside a zone are never shared.", fontSize = 12.sp, color = Pal.warn)
-                    ZoneEditor(model) { settings = it }
+                    ZoneEditor(model)
                 }
                 TextButton(onClick = { showRows = !showRows }) { Text(if (showRows) "Hide preview" else "Preview the data") }
                 if (showRows) {
@@ -118,10 +123,9 @@ private fun Info2(label: String, value: String) {
 
 /** Privacy zones: add at the current position, choose a radius, remove; or explicitly continue without one. */
 @Composable
-fun ZoneEditor(model: UiModel, onChange: (meshsurvey.core.community.ShareSettings) -> Unit = {}) {
-    val c = model.contributions
-    var s by remember { mutableStateOf(c.settings) }
-    fun set(n: meshsurvey.core.community.ShareSettings) { s = n; c.update(n); onChange(n) }
+fun ZoneEditor(model: UiModel) {
+    val s = model.shareSettings
+    fun set(n: meshsurvey.core.community.ShareSettings) = model.updateShare(n)
     var radius by remember { mutableStateOf(250.0) }
     var label by remember { mutableStateOf("Home") }
     s.zones.forEachIndexed { i, z ->
@@ -188,8 +192,8 @@ fun SessionContributions(model: UiModel, sessions: List<SurveySession>) {
 @Composable
 fun CommunitySettings(model: UiModel) {
     val c = model.contributions
-    var s by remember { mutableStateOf(c.settings) }
-    fun set(n: meshsurvey.core.community.ShareSettings) { s = n; c.update(n) }
+    val s = model.shareSettings
+    fun set(n: meshsurvey.core.community.ShareSettings) = model.updateShare(n)
     val scope = rememberCoroutineScope()
     var odd by remember { mutableStateOf("") }
     val legacyRecords = remember { c.hasLegacySheetRecords() }
@@ -200,6 +204,8 @@ fun CommunitySettings(model: UiModel) {
     if (s.destination != Destination.OFF && s.downloadMap) Text("Showing community coverage on the map sends the area you are viewing (an area of roughly 70 km around the map centre, centre rounded to about 20 km) to ${
         if (s.provider == "nobody") "the server" else s.provider}, and ${s.provider} sees your connection's network address. That needs no contribution. " +
         "Turn it off below, or choose Off, to keep the map fully local.", fontSize = 11.sp, color = Pal.muted)
+    if (model.offlineMode) Text("Offline mode is on (Settings → Map tiles): no community request is made; the map shows squares saved earlier.",
+        fontSize = 11.sp, color = Pal.warn)
     Text("Destination", fontWeight = FontWeight.Bold, fontSize = 13.sp)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FilterChip(s.destination == Destination.COMMUNITY, { set(s.copy(destination = Destination.COMMUNITY)) }, { Text("MeshSurvey community") })
@@ -208,23 +214,28 @@ fun CommunitySettings(model: UiModel) {
         FilterChip(s.destination == Destination.CUSTOM, { set(s.copy(destination = Destination.CUSTOM)) }, { Text("Custom") })
         FilterChip(s.destination == Destination.OFF, { set(s.copy(destination = Destination.OFF)) }, { Text("Off") })
     }
+    if (s.destination == Destination.OFF) Text("Off: the app makes no community request of any kind (no map download, no upload). " +
+        "The map shows only your own data. Upload records for other destinations are kept and reappear if you choose that destination again.",
+        fontSize = 11.sp, color = Pal.muted)
     if (s.destination == Destination.CUSTOM) OutlinedTextField(s.customEndpoint, { set(s.copy(customEndpoint = it.trim())) },
         label = { Text("Compatible community server address (https://…)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
     if (s.destination != Destination.OFF) {
         SwitchLine("Show community coverage on the map (download only)", s.downloadMap) { set(s.copy(downloadMap = it)) }
         SwitchLine("Ask after each finished session whether to contribute it", s.promptAfterSession) { set(s.copy(promptAfterSession = it)) }
-        SwitchLine("Upload finished sessions automatically (standing permission)", s.autoUploadActive) {
-            set(s.copy(autoUpload = it, autoUploadFor = if (it) s.destinationKey else null, autoUploadSinceMs = if (it) model.station.clock.wallMs() else null))
-        }
+        // Manual-only in this version: no automatic uploads and no unattended retries (an earlier permission is kept, unused).
+        Text("Uploads happen only when you press Upload after the preview. There is no automatic upload and no retry in the " +
+            "background in this version.", fontSize = 11.sp, color = Pal.muted)
+        if (s.autoUploadGranted) Text("You allowed automatic upload in an earlier version. That permission is kept for this destination but " +
+            "is not used: nothing is sent without your Upload.", fontSize = 11.sp, color = Pal.warn)
         if (s.destination == Destination.DEFAULT) Text("This installation still uses the earlier Google sheet because it holds your upload records. " +
-            "Choosing MeshSurvey community sends future uploads to the community server and asks for automatic upload again; records here stay as they are.",
+            "Choosing MeshSurvey community sends future uploads to the community server; records here stay as they are.",
             fontSize = 11.sp, color = Pal.muted)
-        if (s.autoUpload && !s.autoUploadActive) Text("Automatic upload was allowed for a different destination, so it is off here until you turn it on again.",
-            fontSize = 11.sp, color = Pal.warn)
-        if (s.autoUploadActive) Text("Automatic upload sends each real session that finishes from now on without asking; older sessions are only sent when you press Upload. Failed uploads wait 30 min to 24 h before trying again.",
+        val unfinished = remember(s) { c.unfinished().size }
+        if (unfinished > 0) Text("$unfinished unfinished upload(s) to ${s.destinationLabel}. They wait for you: press Resume next to the session " +
+            "in Settings → Data → Community upload status, or in History → Sessions on that day. A resumed upload is checked against your current privacy zones and sharing choices first.",
             fontSize = 11.sp, color = Pal.warn)
         Text("Privacy zones", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        ZoneEditor(model) { s = it }
+        ZoneEditor(model)
         Text("Optional details (general categories only)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
         SwitchLine("Radio model (as reported by the radio)", s.shareRadioModel) { set(s.copy(shareRadioModel = it)) }
         SwitchLine("Antenna gain category (from your equipment profile)", s.shareAntennaCategory) { set(s.copy(shareAntennaCategory = it)) }

@@ -17,10 +17,12 @@ to collect evidence rather than the only point:
   measured coverage vs. a **Meshtastic Site Planner** prediction, per-node "heard from" maps, equipment comparison and RF
   health checks with explicit sample counts. Comparing *software* (firmware versions, MeshCore vs Meshtastic side by side) is
   the next step.
-* **No admin rights, no accounts, no servers** — the Windows installer is per-user (no administrator approval needed); the
+* **No admin rights, no accounts, no server needed** — the Windows installer is per-user (no administrator approval needed); the
   Android app installs as an APK. Nothing to sign up for.
 * **Completely offline if you want** — all data stays in a local database; maps work from cached or MBTiles tiles; place
-  names come from a bundled offline gazetteer. Community sharing is optional and off until you choose to contribute.
+  names come from a bundled offline gazetteer. Uploading to the community is optional and happens only when you approve a
+  session after a preview. A fresh install shows the community coverage layer (view only; viewing contacts the community
+  server). **Offline mode** (Settings → Map tiles) or Community → **Off** keeps the app fully local.
 * **Passive first** — listening never transmits. Tests are explicit, finite and rate-limited, with an RX-only switch that
   blocks every transmission the app could cause.
 * **Honest data** — measured values are never interpolated or invented; unknowns stay unknown; simulated data lives in a
@@ -36,12 +38,14 @@ to collect evidence rather than the only point:
 | **Hardware testing** | Consent-based A/B link tests between radios you control (participation codes, ACK vs direct-only), temporary test presets with byte-exact restore, equipment profiles, two-radio comparison, RF health rules. |
 | **Adaptive pings** | Test pings that follow you: one on entering each untested ≈37 m square, backing off (30 s → 2 h) when you stop; a beacon mode for a fixed node (≥ 60 s, ≤ 1 h, restartable by DM); optional 5-character DM answers for senders without MeshSurvey. Airtime-capped. See [ADAPTIVE_PINGS.md](docs/ADAPTIVE_PINGS.md). |
 | **History** | Every survey day named by date and place (offline), opens the map for just that day. |
-| **Community (optional)** | Per-session, explicitly approved, pseudonymous contributions of ≈37 m squares to a Google Sheet; privacy zones; receipts and withdrawal; a community coverage layer you can view without contributing. See [COMMUNITY.md](docs/COMMUNITY.md). |
+| **Community (optional)** | Per-session, explicitly approved (manual-only), pseudonymous contributions of ≈37 m squares to the project's community server (Cloudflare Worker + D1) or a compatible server you run; privacy zones, rechecked before a resumed upload; receipts and withdrawal; a community coverage layer you can view without contributing. See [COMMUNITY.md](docs/COMMUNITY.md). |
 | **Export** | CSV, GeoJSON, JSON bundle (import on another device without duplicates). |
 
 ## Status
-**Beta, under active development.** Builds come from GitHub Actions on every push (tests, Android APK, Windows MSI, and
-rendered screenshots of the UI).
+**An AI-assisted hobby prototype with early hardware evidence.** It does not claim calibrated accuracy, validated privacy or
+superiority to other tools. Builds come from GitHub Actions on every push (tests, Android APK, Windows MSI, and rendered
+screenshots of the UI); files from ordinary pushes are named `-dev-untested` until a recorded hardware run in
+[HARDWARE_VALIDATION.md](docs/HARDWARE_VALIDATION.md) covers them.
 Screenshots from real hardware are in [docs/screenshots](docs/screenshots/README.md).
 
 * Checked on hardware so far: Windows with a LilyGO T-Echo (USB, radio GPS) and a T-Beam Supreme (USB and Bluetooth), two
@@ -79,7 +83,7 @@ user-approved temporary test preset, which is restored byte-for-byte.
 | | |
 |---|---|
 | [User guide](docs/USER_GUIDE.md) · [Get the app](docs/GET_THE_APP.md) | Using the app; downloading builds |
-| [Community sharing](docs/COMMUNITY.md) | What is shared, privacy, the Google Sheet script |
+| [Community sharing](docs/COMMUNITY.md) | What is shared, privacy, the community server, the legacy sheet script |
 | [Compatibility](docs/COMPATIBILITY.md) · [Hardware validation](docs/HARDWARE_VALIDATION.md) · [Unverified](docs/UNVERIFIED.md) | What is tested and what is not |
 | [Architecture](docs/ARCHITECTURE.md) · [Schema](docs/SCHEMA.md) · [Building](docs/BUILDING.md) · [Windows build](docs/WINDOWS_BUILD.md) | Internals |
 | [API capabilities](docs/API_CAPABILITIES.md) · [Firmware verification](docs/FIRMWARE_VERIFICATION.md) · [Frequency](docs/FREQUENCY.md) · [Health rules](docs/HEALTH_RULES.md) | Background and method |

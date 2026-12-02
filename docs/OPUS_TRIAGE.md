@@ -16,6 +16,9 @@ COM-10 (map cache and `since` per endpoint) and the auto-upload part of COM-03 (
 ended before the permission was given are not sent automatically). Offline tests: `CommunityTest`; CI green on `bfc35c0`.
 Still open under COM-03: *imported sessions are already excluded (LOCAL_RF only); the explicit-approval step for a bulk backlog
 upload by hand is not built.*
+**Update 2026-12-01 (Opus batch 1):** uploads are manual-only (no automatic upload, no background retry; saved permissions kept,
+unused). COM-01 fixed (resume rechecks privacy). COM-02 addressed in the UI (shared settings state). COM-08 cannot occur while
+manual-only. See CHANGELOG.
 
 ## Batch 1: transmit safeguards (Opus high; touches RadioClient permits, links, Windows helper)
 | Item | Priority | Evidence | Why Opus | Blocks | Closes when |

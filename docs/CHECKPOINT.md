@@ -8,11 +8,15 @@ changed docs, screenshots and one README link only. Brief: the Codex reconciliat
 | Item | Status | Commit | Evidence |
 |---|---|---|---|
 | IND-01 Windows duplicate launch | done | `07f4f53` | `DataDirLockTest` 6/6 offline; CI run 46793315976 all green; the installed Windows app was launched for real: launch 2 refused in about 1 s with launch 1 still running, launch 3 started after launch 1 was killed |
-| IND-02 + IND-06 Android service and statements | done, CI pending | (this commit) | `BackgroundPlanTest` 9/9 offline; Android code compiled by CI only |
-| Community manual-only, retry recheck, offline map mode | next | | |
+| IND-02 + IND-06 Android service and statements | done | `51021ae` | `BackgroundPlanTest` 9/9 offline; CI run 46798707130 all green (Android APK and unit tests built; Windows launch check passed again) |
+| Community manual-only, retry recheck, offline mode | done, CI pending | (this commit) | `CommunityTest` 24/24 offline on real SQLite; whole core suite 352/352 offline |
 
-**Next:** Community: suspend unattended uploads (old standing permissions and scheduled retries included) while keeping receipts,
-pending records and withdrawal tokens; manual upload after preview; a manual retry rechecks privacy exclusions; offline map mode.
+**Next (after CI):** stop. This batch is complete; the remaining items are later passes (below).
+
+**Offline test harness (correction).** Earlier checkpoints said SQLite-backed tests run only in CI. They also run offline: the core
+and its tests compile with the Gradle-bundled Kotlin compiler and `tools/testshim/PythonSqlDriver.kt` talks to real SQLite through
+`tools/sqlite_bridge.py`. This batch ran all 56 core test classes that way (352 tests, 0 failed; `ConcurrentReadTest` left out because
+it needs sqlite-jdbc). CI still runs the real `:core:desktopTest`.
 
 **IND-02 device checks still needed (Android 14 or 15):** Bluetooth granted + location denied + phone GPS selected → service runs,
 bar says "without positions", screen-off log still has receptions; location granted → bar clears; deny Bluetooth with a USB radio →

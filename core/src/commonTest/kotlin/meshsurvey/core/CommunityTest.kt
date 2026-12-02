@@ -181,7 +181,8 @@ class CommunityTest {
         assertEquals(Destination.OFF, o.destination); assertEquals("", o.endpoint); assertFalse(o.downloadMap)
         val cu = SqlStore(testDriver()); cu.setMeta(Contributions.KEY_SETTINGS, """{"destination":"CUSTOM","custom_endpoint":"https://example.org/exec","auto":true,"auto_dest":"custom:https://example.org/exec"}""")
         val c = Contributions(cu, "t").settings
-        assertEquals(Destination.CUSTOM, c.destination); assertEquals("https://example.org/exec", c.endpoint); assertTrue(c.autoUploadActive)
+        assertEquals(Destination.CUSTOM, c.destination); assertEquals("https://example.org/exec", c.endpoint)
+        assertTrue(c.autoUploadGranted); assertFalse(c.autoUploadActive)                               // kept for its destination, not used (manual-only)
         assertTrue(c.supportsOddityReports)                                                           // an unknown custom address may offer it
     }
 
@@ -195,11 +196,11 @@ class CommunityTest {
         assertEquals(Destination.DEFAULT, c.settings.destination); assertEquals(Community.DEFAULT_ENDPOINT, c.settings.endpoint)
         assertEquals("default", c.settings.destinationKey); assertEquals(ContributionStatus.PARTIAL, c.status(ses.id)!!.status)
         assertEquals("tok", c.status(ses.id)!!.deleteToken)                                           // withdrawal token still reachable
-        assertTrue(c.settings.autoUploadActive)                                                        // the old permission still covers the old sheet only
-        assertEquals(listOf(ses.id), c.autoCandidates(10))
-        // switching to the community server does not carry that permission over, and the old record is not retried there
+        assertTrue(c.settings.autoUploadGranted)                                                       // the old permission is kept, for the old sheet only…
+        assertFalse(c.settings.autoUploadActive); assertTrue(c.autoCandidates(10).isEmpty())           // …but this version sends nothing unattended
+        // switching to the community server does not carry that permission over, and the old record is not shown there
         c.update(c.settings.copy(destination = Destination.COMMUNITY))
-        assertFalse(c.settings.autoUploadActive); assertTrue(c.autoCandidates(10).isEmpty()); assertNull(c.status(ses.id))
+        assertFalse(c.settings.autoUploadGranted); assertTrue(c.autoCandidates(10).isEmpty()); assertNull(c.status(ses.id))
         c.update(c.settings.copy(destination = Destination.DEFAULT))
         assertEquals(ContributionStatus.PARTIAL, c.status(ses.id)!!.status)
     }
@@ -236,33 +237,112 @@ class CommunityTest {
         assertFalse(c.settings.supportsOddityReports)
     }
 
-    @Test fun automaticUploadNeedsConsentForTheCurrentDestination() {
+    @Test fun aStandingPermissionStaysTiedToItsDestinationButSendsNothing() {
         val st = SqlStore(testDriver())
         val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
         val c = ready(st)
         c.update(c.settings.copy(autoUpload = true))                                                   // flag without a named destination: no permission
-        assertTrue(c.autoCandidates(10).isEmpty())
+        assertFalse(c.settings.autoUploadGranted)
         c.update(c.settings.copy(autoUpload = true, autoUploadFor = c.settings.destinationKey))
-        assertEquals(listOf(ses.id), c.autoCandidates(10))
+        assertTrue(c.settings.autoUploadGranted)
         c.update(c.settings.copy(destination = Destination.CUSTOM, customEndpoint = "https://example.org/exec"))
-        assertTrue(c.autoCandidates(10).isEmpty())                                                     // a different backend asks again
+        assertFalse(c.settings.autoUploadGranted)                                                      // never transferred to another backend
         c.update(c.settings.copy(destination = Destination.COMMUNITY))
-        assertEquals(listOf(ses.id), c.autoCandidates(10))                                             // consent was for this destination
-        assertEquals(Contributions(st, "t").settings, c.settings)                                      // persisted
+        assertTrue(c.settings.autoUploadGranted)
+        assertFalse(c.settings.autoUploadActive)                                                       // manual-only in this version
+        assertTrue(c.autoCandidates(10).isEmpty())
+        assertEquals(Contributions(st, "t").settings, c.settings)                                      // persisted unchanged
     }
 
-    @Test fun automaticUploadSkipsSessionsThatEndedBeforeThePermissionWasGiven() {
+    @Test fun oldConsentAndPendingRetriesMakeZeroBackgroundPosts() {
         val st = SqlStore(testDriver())
         val old = session(start = 1_000); val fresh = session(start = 9_000_000)
         listOf(old, fresh).forEach { st.insertSession(it); st.insertObservation(obs(37.97, -122.03, it.id)) }
+        // saved by an earlier version: standing permission for the community server, a cutoff, and a failed upload whose retry time passed
+        st.setMeta(Contributions.KEY_SETTINGS, """{"destination":"COMMUNITY","zones_confirmed":true,"auto":true,"auto_dest":"custom:$worker","auto_since":5000000,""" +
+            """"zones":[{"lat":37.95,"lon":-122.0,"radius_m":250.0,"label":"Home"}]}""")
+        val pending = meshsurvey.core.community.Contribution(old.id, "custom:$worker", ContributionStatus.FAILED, Community.sessionKey(old.id), "[\"p\"]",
+            emptySet(), 0, 1, "[]", "tok", null, "network", 10L, 1L)
+        st.saveContribution(pending)
+        val c = Contributions(st, "t")
+        assertTrue(c.settings.autoUploadGranted)
+        val posts = ArrayList<String>()
+        // what the app's background loop asks for, at any time later
+        for (now in listOf(20L, 20_000_000L, 999_000_000L)) c.autoCandidates(now).forEach { id -> c.upload(id, day, emptySet(), now) { u, b -> posts += u; "{}" } }
+        assertTrue(posts.isEmpty())
+        // receipts, pending record, destination identity and withdrawal token are untouched
+        assertEquals(pending, c.status(old.id))
+        assertEquals(listOf(old.id), c.unfinished().map { it.sessionId })                              // listed for the user to resume
+        assertEquals("custom:$worker", c.settings.autoUploadFor); assertEquals(5_000_000L, c.settings.autoUploadSinceMs)
+        c.update(c.settings)                                                                           // saving settings keeps them too
+        assertEquals("custom:$worker", Contributions(st, "t").settings.autoUploadFor)
+    }
+
+    @Test fun manualUploadAfterPreviewSendsOnlyThatSession() {
+        val st = SqlStore(testDriver())
+        val a = session(); val b = session(start = 2_000)
+        listOf(a, b).forEach { st.insertSession(it); st.insertObservation(obs(37.97, -122.03, it.id)) }
         val c = ready(st)
-        c.update(c.settings.copy(autoUpload = true, autoUploadFor = c.settings.destinationKey, autoUploadSinceMs = 5_000_000))
-        assertEquals(listOf(fresh.id), c.autoCandidates(20_000_000))                                   // the older session needs a manual Upload
-        assertEquals(c.settings, Contributions(st, "t").settings)
-        // a failed upload of an older session that already has a record keeps its retry
-        st.saveContribution(meshsurvey.core.community.Contribution(old.id, c.settings.destinationKey, ContributionStatus.FAILED, Community.sessionKey(old.id), "[\"p\"]",
-            emptySet(), 0, 1, null, "tok", null, "network", 10L, 1L))
-        assertEquals(setOf(old.id, fresh.id), c.autoCandidates(20_000_000).toSet())
+        val preview = c.summary(a.id, day, emptySet(), 5)!!
+        assertNull(preview.ineligible); assertEquals(1, preview.rows.size)
+        val sheet = FakeSheet()
+        assertTrue(c.upload(a.id, day, emptySet(), 6, sheet::post).startsWith("Uploaded"))
+        assertEquals(1, sheet.calls)
+        assertTrue(sheet.bodies.single().contains(Community.sessionKey(a.id)))
+        assertNull(c.status(b.id))                                                                     // the other session was not touched
+    }
+
+    @Test fun aRetryIsBlockedWhenANewPrivacyZoneCoversPartOfThePreparedUpload() {
+        val st = SqlStore(testDriver())
+        val ses = session(); st.insertSession(ses)
+        for (i in 0 until 700) st.insertObservation(obs(37.97 + i * 0.001, -122.03, ses.id, ms = 1_000L + i))
+        val c = ready(st)
+        val sheet = FakeSheet().apply { failAfter = 1 }
+        assertTrue(c.upload(ses.id, day, emptySet(), 5, sheet::post).contains("Partly uploaded"))
+        val before = c.status(ses.id)!!
+        sheet.failAfter = Int.MAX_VALUE
+        // the user adds a zone over squares that are in a part not yet sent (rows 300..699 are further north)
+        c.update(c.settings.copy(zones = c.settings.zones + PrivacyZone(37.97 + 500 * 0.001, -122.03, 300.0, "Work")))
+        val calls = sheet.calls
+        val msg = c.upload(ses.id, day, emptySet(), 6, sheet::post)
+        assertTrue(msg.startsWith("Not resumed"), msg)
+        assertEquals(calls, sheet.calls)                                                               // nothing more was sent
+        val after = c.status(ses.id)!!
+        assertEquals(ContributionStatus.PARTIAL, after.status)
+        assertEquals(before.acked, after.acked); assertEquals(before.receipt, after.receipt)            // receipt kept
+        assertEquals(before.deleteToken, after.deleteToken); assertEquals(before.partsJson, after.partsJson)
+        assertNull(after.nextRetryMs); assertTrue(after.error!!.contains("privacy zone"))
+        assertTrue(c.withdraw(ses.id, 7, sheet::post).startsWith("Withdrawn"))                         // what was accepted can still be withdrawn
+    }
+
+    @Test fun aRetryResumesWhenThePreparedUploadIsStillAllowed() {
+        val st = SqlStore(testDriver())
+        val ses = session(); st.insertSession(ses)
+        for (i in 0 until 700) st.insertObservation(obs(37.97 + i * 0.001, -122.03, ses.id, ms = 1_000L + i))
+        val c = ready(st)
+        val sheet = FakeSheet().apply { failAfter = 1 }
+        c.upload(ses.id, day, emptySet(), 5, sheet::post)
+        sheet.failAfter = Int.MAX_VALUE
+        // a zone far away changes nothing in this session
+        c.update(c.settings.copy(zones = c.settings.zones + PrivacyZone(10.0, 10.0, 300.0, "Far")))
+        assertTrue(c.upload(ses.id, day, emptySet(), 6, sheet::post).startsWith("Uploaded: 700 of 700"))
+    }
+
+    @Test fun aRetryIsBlockedWhenEquipmentOrFlaggedSharingWasTurnedOff() {
+        val st = SqlStore(testDriver())
+        val ses = session(); st.insertSession(ses)
+        st.insertObservation(obs(37.97, -122.03, ses.id, acc = 80.0))                                  // poor GPS: a flagged square
+        val c = ready(st)
+        c.update(c.settings.copy(shareRadioModel = true))
+        c.upload(ses.id, day, emptySet(), 5) { _, _ -> throw RuntimeException("offline") }
+        assertEquals(ContributionStatus.FAILED, c.status(ses.id)!!.status)
+        c.update(c.settings.copy(shareRadioModel = false))
+        val posts = ArrayList<String>()
+        val m1 = c.upload(ses.id, day, emptySet(), 6) { u, _ -> posts += u; "{}" }
+        assertTrue(m1.startsWith("Not resumed") && m1.contains("equipment"), m1); assertTrue(posts.isEmpty())
+        c.update(c.settings.copy(shareRadioModel = true, includeFlagged = false))
+        val m2 = c.upload(ses.id, day, emptySet(), 7) { u, _ -> posts += u; "{}" }
+        assertTrue(m2.startsWith("Not resumed"), m2); assertTrue(posts.isEmpty())
     }
 
     @Test fun uploadsGoOnlyToTheSelectedEndpointAfterZonesAreConfirmed() {
@@ -305,6 +385,27 @@ class CommunityTest {
         assertTrue(empty.cells.isEmpty()); assertNull(empty.message)
         val bad = c.refreshMap("a", "u?x", 3000, force = true, maxAgeMs = 3_600_000) { "<html>blocked</html>" }
         assertTrue(bad.cells.isEmpty()); assertTrue(bad.message!!.contains("unexpected"))
+    }
+
+    @Test fun offlineModeMakesNoCommunityRequestsAndKeepsSavedSquares() {
+        val st = SqlStore(testDriver())
+        val c = ready(st)
+        val body = """{"ok":true,"version":"v7","cells":[{"lat":37.9,"lon":-122,"preset":"LONG_FAST","protocol":"meshtastic","snr_median":-4.5,"n":7,"contributors":2,"pending_review":0}]}"""
+        c.refreshMap("a", "u?x", 1000, force = true, maxAgeMs = 3_600_000) { body }
+        assertFalse(c.offline)
+        c.offline = true
+        assertTrue(Contributions(st, "t").offline)                                                     // remembered across restarts
+        val requests = ArrayList<String>()
+        val m = c.refreshMap("a", "u?x", 9_000_000, force = true, maxAgeMs = 3_600_000) { u -> requests += u; body }
+        assertEquals(1, m.cells.size); assertTrue(m.message!!.contains("Offline mode"))               // saved squares still shown
+        assertTrue(c.refreshMap("b", "u?y", 9_000_000, force = true, maxAgeMs = 0) { u -> requests += u; body }.cells.isEmpty())
+        val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
+        assertTrue(c.upload(ses.id, day, emptySet(), 5) { u, _ -> requests += u; "{}" }.contains("Offline mode"))
+        assertTrue(c.withdraw(ses.id, 6) { u, _ -> requests += u; "{}" }.let { it.contains("Offline mode") || it == "Nothing was uploaded" })
+        assertTrue(requests.isEmpty())
+        assertNull(c.status(ses.id))                                                                    // no record created while offline
+        c.offline = false
+        assertTrue(c.upload(ses.id, day, emptySet(), 7, FakeSheet()::post).startsWith("Uploaded"))
     }
 
     @Test fun oddityReportsAreOnlySentWhereTheBackendSupportsThem() {

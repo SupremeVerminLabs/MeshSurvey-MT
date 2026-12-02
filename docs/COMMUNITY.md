@@ -6,24 +6,34 @@ Everything you log is saved on your device. Sharing is a separate, explicit choi
 * **Destination** (Settings → Community): *MeshSurvey community* (the project's public server, a Cloudflare Worker with a D1
   database, built in and the default on a fresh install), *Custom* (a compatible server you run) or *Off* (no uploads, no
   downloads). Choosing a destination is **not** permission to upload. Only the public address is built in; no credentials.
-* **Fresh install:** the community server is preselected, **Show community coverage on the map** is on (download only), automatic
-  upload is off, and nothing can be uploaded until you set up privacy zones and choose to upload a session.
+* **Fresh install:** the community server is preselected, **Show community coverage on the map** is on (download only), and
+  nothing can be uploaded until you set up privacy zones and choose to upload a session.
+* **Manual-only (current test versions):** every upload is a session you approve with **Upload** after its preview. There is no
+  automatic upload and no retry in the background. A standing automatic-upload permission saved by an earlier version is kept,
+  still tied to the destination it was given for, but not used; failed or partial uploads keep their records, receipts and
+  withdrawal tokens and wait for you to press **Resume…** (Settings → Community lists how many are waiting).
 * **Upgrading:** a saved *Off* or *Custom* choice is kept exactly as it was, with map-download and privacy settings. The earlier
   Google Apps Script sheet remains selectable as *Legacy sheet* **only** if this installation has upload records for it (receipts,
-  retries, withdrawal tokens, stored under the key `default`) or a standing upload permission that names it; those records and that
+  retries, withdrawal tokens, stored under the key `default`) or a saved upload permission that names it; those records and that
   permission keep pointing at the sheet. A saved choice of the old built-in sheet with no records and no standing permission moves
   to the community server (nothing was ever sent to the sheet). A *Custom* address equal to the community server's address shares
   its receipts with the *MeshSurvey community* choice.
-* **Switching destination** never carries the automatic-upload permission over: it is recorded for one destination and must be
-  turned on again for another. Records stay with the destination they were made for, are never retried against another one, and
-  the community map cache (squares and the `since` version) is kept per server.
+* **Switching destination** never carries a saved permission, upload history or withdrawal token over: each is recorded for one
+  destination. Records stay with the destination they were made for, are never retried against another one, and the community map
+  cache (squares and the `since` version) is kept per server.
+* **Resuming** sends the parts exactly as first prepared (so the server can recognise parts it already has), but only after
+  checking them against your current privacy zones, flagged-square choice and equipment choices. If any unsent part now contains a
+  square inside a zone, a square you now exclude, or an equipment detail you stopped sharing, nothing more is sent: the session
+  says *not resumed* and why, the receipt is kept, and what the server already accepted can still be withdrawn.
 * **When a session ends** the app can show a summary (duration, receptions, eligible squares, what is left out and why,
   quality-flagged squares, equipment details you chose to share, destination) with **Upload**, **Keep local only** and
   **Don't ask again**. Declining changes nothing locally.
 * **Older sessions**: Settings → Data → *Community upload status…* or History → a day → *Sessions*: each session shows
   *Not uploaded / Pending / Uploading / Partially uploaded / Uploaded / Failed / Excluded / Withdrawn* for the current
   destination, with date and accepted squares, and **Upload… / Resume… / Withdraw**.
-* **Automatic upload** is a separate standing permission, off by default; the app never turns it on.
+* **Offline mode** (Settings → Map tiles) makes no community request at all: no map download, upload, withdrawal or report. Map
+  tiles come only from the cache or a local MBTiles file or folder. Squares saved earlier stay on the map. Radio connections,
+  including TCP, are not affected. **Off** (destination) also makes no community request and hides the community layer.
 * **Viewing** community coverage (map → Layers → Community squares) does not require contributing. It does contact the selected
   server: the request carries the approximate area on screen (about 70 km around the map centre, centre rounded to 0.2°), and the
   provider (Cloudflare for the community server, Google for the legacy sheet, the operator for a custom address) sees your
@@ -65,7 +75,8 @@ are stored with flags; they stay out of the trusted map statistics until reviewe
 * Parts are prepared once and resent unchanged; the sheet answers *already accepted* for parts or sessions it has, under a
   script lock, so retries, resumed uploads and the same session uploaded from another device never double-count. A session
   is *Uploaded* only when every part is acknowledged. Status is tracked per destination.
-* Failures wait 30 min, doubling to 24 h; nothing retries in a loop. Without the sheet, surveying works normally.
+* Failures are recorded with a suggested wait (30 min, doubling to 24 h) for when automatic retries return; in the current
+  manual-only versions nothing retries by itself and **Resume…** is the only way to continue. Without a server, surveying works normally.
 * Every accepted part returns a receipt (batch id, accepted/refused counts), stored with the session.
 * **Withdrawal:** with each contribution the app keeps a private random token and sends only its SHA-256. *Withdraw* sends the
   token; the sheet removes that session's rows and marks it withdrawn. No account needed; nothing public reveals the token.
