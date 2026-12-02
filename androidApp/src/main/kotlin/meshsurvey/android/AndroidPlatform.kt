@@ -55,6 +55,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     private val tiles = TileDiskCache(File(app.cacheDir, "tiles"), "MeshSurvey/0.1.0 (Android; Meshtastic RF survey tool)") { openMbtiles(it) }
     private val simGps = SimGps(engine.clock, post)
     private var locListener: LocationListener? = null
+    /** Callbacks of the selected phone GPS, so updates can start once location permission is granted later. */
+    private var phoneGpsCallbacks: Pair<(Fix) -> Unit, (String) -> Unit>? = null
     /** Set by MainActivity: launches a document picker. */
     var fileUi: FileUi? = null
     /** Set by the activity: status/navigation bar icons dark or light to match the app's theme (not the phone's). */
@@ -76,8 +78,10 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             list += ConnectionOption("ble:none", LinkKind.BLE, "Bluetooth is off", available = false)
         } else {
             val found = LinkedHashMap<String, String>()
-            bt.bondedDevices?.forEach { found[it.address] = (it.name ?: "?") + " (paired)" }
-            val scanner = bt.bluetoothLeScanner
+            // Android 12+: reading paired devices needs Nearby Devices. Without it this throws, which used to abort the whole
+            // search, so USB and TCP radios were not listed either.
+            try { bt.bondedDevices?.forEach { found[it.address] = (it.name ?: "?") + " (paired)" } } catch (_: SecurityException) {}
+            val scanner = try { bt.bluetoothLeScanner } catch (_: SecurityException) { null }
             val cb = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, r: ScanResult) {
                     found.putIfAbsent(r.device.address, (r.device.name ?: r.scanRecord?.deviceName ?: "Meshtastic") + " ${r.rssi} dBm")
@@ -133,7 +137,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         stopGpsUpdates()
         phoneGpsSelected = option.id == PHONE_GPS_ID
         applyBackground() // the service's location type follows the GPS source (IND-02)
-        if (option.id == SIM_GPS_ID) { simGps.start(onFix); onStatus("Simulated GPS — not a real position"); return }
+        if (option.id == SIM_GPS_ID) { phoneGpsCallbacks = null; simGps.start(onFix); onStatus("Simulated GPS — not a real position"); return }
+        phoneGpsCallbacks = onFix to onStatus
         val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
             override fun onLocationChanged(loc: Location) {
@@ -161,6 +166,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
 
     override fun stopGps() {
         stopGpsUpdates()
+        phoneGpsCallbacks = null
         if (phoneGpsSelected) { phoneGpsSelected = false; applyBackground() }
     }
 
@@ -225,7 +231,15 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override fun retryBackground() = applyBackground(force = true)
 
     /** The activity came to the screen: permissions may have changed in Settings, and a failed start can be retried now. */
-    fun onForeground() = applyBackground(force = bg.value is BackgroundStatus.Failed)
+    fun onForeground() {
+        // Phone GPS was chosen while location was denied, and permission has been granted since (dialog or Settings):
+        // start the location updates now, instead of only re-planning the service with the location type.
+        val cb = phoneGpsCallbacks
+        if (phoneGpsSelected && locListener == null && cb != null &&
+            (granted(android.Manifest.permission.ACCESS_FINE_LOCATION) || granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)))
+            startGps(gpsOptions().first { it.id == PHONE_GPS_ID }, null, cb.first, cb.second)
+        applyBackground(force = bg.value is BackgroundStatus.Failed)
+    }
 
     private fun granted(p: String) = app.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
