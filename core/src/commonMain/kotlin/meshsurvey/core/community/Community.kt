@@ -194,6 +194,16 @@ object Community {
     fun inHomeZone(lat: Double, lon: Double, s: ShareSettings): Boolean =
         s.zones.any { z -> Geo.distanceM(lat, lon, z.lat, z.lon) <= z.radiusM }
 
+    /** The `cell_id` of the square holding a position (as sent in upload rows). */
+    fun cellIdAt(lat: Double, lon: Double): String = cellId(Grid(CELL_M).key(lat, lon))
+
+    /**
+     * Whether a row's flags make it a quality-flagged square (left out when [ShareSettings.includeFlagged] is off). A single
+     * reception and an ambiguous "heard from" are informational and do not count.
+     */
+    fun isQualityFlagged(flags: List<String>): Boolean =
+        flags.any { it.isNotEmpty() && it != Flag.SINGLE_RECEPTION && it != Flag.HEARD_FROM_AMBIGUOUS }
+
     /** "Heard from": the node heard directly ("mt:!a1b2c3d4", "mc:a3f1…"), or "unknown". The own radio is never in it. */
     private fun heardFrom(o: Observation): String = o.heardId?.let { if (it.startsWith("mc:")) it.take(11) else it } ?: "unknown"
 

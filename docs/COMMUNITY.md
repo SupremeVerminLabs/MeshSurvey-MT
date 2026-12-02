@@ -23,8 +23,15 @@ Everything you log is saved on your device. Sharing is a separate, explicit choi
   cache (squares and the `since` version) is kept per server.
 * **Resuming** sends the parts exactly as first prepared (so the server can recognise parts it already has), but only after
   checking them against your current privacy zones, flagged-square choice and equipment choices. If any unsent part now contains a
-  square inside a zone, a square you now exclude, or an equipment detail you stopped sharing, nothing more is sent: the session
-  says *not resumed* and why, the receipt is kept, and what the server already accepted can still be withdrawn.
+  square with a reception inside a zone, a flagged square you no longer share, or an equipment category you stopped sharing,
+  nothing more is sent: the session says *not resumed* and why, and the receipt, token and prepared parts are kept. Which radios
+  are connected now and your time zone do not matter to this check.
+* **No fresh restart after a blocked resume.** The app does not prepare a different upload for the session, even if it never got an
+  acknowledgement: a reply can be lost after the server accepted a part, the server recognises parts by batch id only, and it has
+  no way to ask what it holds. Restore the earlier setting to resume, or **Withdraw**.
+* **Withdraw** is offered for uploaded, partially uploaded and failed sessions (a failed attempt may still have reached the server),
+  also when Resume is blocked. It goes to the destination the upload was made for. If it fails, nothing changes locally and it can
+  be tried again. A withdrawn session is not uploaded again.
 * **When a session ends** the app can show a summary (duration, receptions, eligible squares, what is left out and why,
   quality-flagged squares, equipment details you chose to share, destination) with **Upload**, **Keep local only** and
   **Don't ask again**. Declining changes nothing locally.
