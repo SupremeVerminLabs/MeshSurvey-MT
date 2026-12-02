@@ -9,9 +9,37 @@ changed docs, screenshots and one README link only. Brief: the Codex reconciliat
 |---|---|---|---|
 | IND-01 Windows duplicate launch | done | `07f4f53` | `DataDirLockTest` 6/6 offline; CI run 46793315976 all green; the installed Windows app was launched for real: launch 2 refused in about 1 s with launch 1 still running, launch 3 started after launch 1 was killed |
 | IND-02 + IND-06 Android service and statements | done | `51021ae` | `BackgroundPlanTest` 9/9 offline; CI run 46798707130 all green (Android APK and unit tests built; Windows launch check passed again) |
-| Community manual-only, retry recheck, offline mode | done, CI pending | (this commit) | `CommunityTest` 24/24 offline on real SQLite; whole core suite 352/352 offline |
+| Community manual-only, retry recheck, offline mode | done | `e6eeabe` | `CommunityTest` 24/24 offline on real SQLite; whole core suite 352/352 offline; CI run 46800347537 all green |
 
-**Next (after CI):** stop. This batch is complete; the remaining items are later passes (below).
+### Passive candidate: `e6eeabe`, version 0.1.122-dev-untested
+
+**CI:** https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/46800347537 (core-tests, screens, android, windows: success;
+release skipped). Artifacts in that run: `MeshSurvey-Windows-Installer`, `MeshSurvey-Android-APK`. Not downloaded or installed by me.
+No release, tag, signing or deployment change.
+
+| Evidence | What it covers |
+|---|---|
+| **Source** (read and changed) | IND-01 lock before store open; IND-02 service types and status; IND-06 statement closing; manual-only uploads, resume recheck, offline mode, shared settings state |
+| **Automated** | Core suite offline (352 tests, real SQLite through the Python bridge) and in CI (`:core:desktopTest`, sqlite-jdbc). Android: CI compiles the app and runs the JDBC-backed unit tests only. Windows: CI installs the MSI, runs the self-test, then launches the installed app for real three times (second launch refused in about 1 s with the first still running; a launch after killing the first starts) |
+| **Physical** | **None from this batch.** The earlier screenshots are from an older build |
+
+**Ready for a passive candidate:** IND-01, IND-02/06 (pending the device checks below), manual-only community, offline mode.
+Nothing in this batch changes transmit paths, RF measurement or A/B verdicts.
+
+**Device checks for this candidate (none done yet)**
+1. Windows: open the app, start the shortcut again: "already running" message, first window keeps recording. Kill it in Task Manager, start again: opens normally.
+2. Android 14/15: Bluetooth radio, phone GPS, location **denied**: the top bar says logging runs without positions; lock the screen 10+ min; receptions are logged. Grant location, return to the app: bar clears; notification text mentions positions.
+3. Android: USB or TCP radio with Bluetooth permission denied: background logging still starts.
+4. Fresh install: community layer visible (view only); Settings → Community says manual-only; no upload without pressing Upload.
+5. Upgrade an install that had automatic upload on: Settings says the permission is kept but unused; no upload happens over an hour with a finished session.
+6. Offline mode on: map shows cached tiles and saved community squares; no community request (airplane mode not needed to tell; a proxy log or router log would show it); turn it off and the layer refreshes.
+7. Then the earlier checklist in "Hardware candidate, 2026-12-01" below (passive single/dual, MeshCore cold connects, long GPS run, exports).
+
+**Later passes (not started):** passive evidence isolation (bundled simulated samples in the live store); map reliability
+(IND-05 tile retry, IND-04 truncated flag, IND-07 antimeridian); D1 evidence (deployed Worker identity, withdrawal end to end,
+COM-12 contributor count; the Worker source is not in this repo); transmit safety (Opus batch 1); measurement integrity (Opus
+batch 2 and IND-03); credits entry and attribution. An Android instrumented test plus emulator CI job would give native SQLite and
+service evidence for IND-02/IND-06; it needs new test dependencies, so it is your call.
 
 **Offline test harness (correction).** Earlier checkpoints said SQLite-backed tests run only in CI. They also run offline: the core
 and its tests compile with the Gradle-bundled Kotlin compiler and `tools/testshim/PythonSqlDriver.kt` talks to real SQLite through
