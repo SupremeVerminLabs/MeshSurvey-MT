@@ -6,6 +6,7 @@
 |---|---|---|
 | RAK4631 "MeshCore-SVA4", `companion_radio_ble` v1.18.0 | **connects** with 0.1.131 (owner's report), alongside a USB Meshtastic radio | the helper's two uncached per-UUID characteristic lookups hung (15 s timeout, 5 of 5); attempt 1 reads them with one `GetCharacteristicsAsync` (as Bleak does), after a bounded session-active wait, MeshCore path only |
 | Heltec V3 "MeshCore-SVA2", v1.15.0-dee3e26 (ESP32-S3) | answers **only on the connection where pairing happened**; every bonded reconnect is silent (same with meshcore_py) | radio firmware: upstream issue #2963, fixed by PR #3005 (21 Jul 2026), after 1.15.0. Not an app defect. Fix: update the radio's firmware (needs the owner's go-ahead); short-term, remove the Windows pairing and connect again (works for one connection) |
+| Heltec V3 "MeshCore-SVA2" after the owner updated it to **v1.18.0-81dbae5** | **bonded reconnects answer** (2 of 2); one rapid reconnect 3 s after a disconnect failed with `could not read services (status 1)`, the retry 12 s later passed | upstream fix PR #3005 by Alexander Hoffer (GitHub axhoff), merged 21 Jul 2026. MeshSurvey now names the reconnect issue as a possible cause when a Bluetooth MeshCore radio connects but never answers |
 
 * Meshtastic Bluetooth and USB paths unchanged. Attempt 1 passed CI (run 131); merged to main after the RAK connected.
 * USB: the RAK has no USB companion interface; 0.1.130 says so when a USB radio answers nothing.

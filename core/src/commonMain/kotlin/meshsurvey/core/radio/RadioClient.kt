@@ -117,6 +117,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     private var mcTries = 0
     private var mcLastBatteryMs = 0L
     private var mcContacts = 0
+    private var mcFramesSeen = false   // any MeshCore frame from the radio in this session
     private enum class McStage { NONE, SELF_INFO, CONTACTS, READY }
 
     val protocol: MeshProtocol get() = info.protocol
@@ -129,6 +130,12 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
          */
         const val NONCE_ONLY_CONFIG = 69420L
         const val STREAM_HEARTBEAT_MS = 30_000L
+        const val MESHCORE_NO_ANSWER = "MeshCore radio did not answer. Close the MeshCore app if it is connected, and try again."
+        /** A Bluetooth MeshCore radio that connected and accepted requests but sent nothing back (MeshCore issue #2963). */
+        const val MESHCORE_SILENT_ON_BLE = "MeshCore radio connected over Bluetooth but did not answer. A possible cause: some ESP32 " +
+            "MeshCore firmware stops answering after reconnecting to a device it is already paired with. Updating the radio's " +
+            "firmware, or removing its Bluetooth pairing on this device and connecting again, may help. Also close the MeshCore app " +
+            "if it is connected."
         /** Shown when a USB radio answered neither the MeshCore identity request nor the Meshtastic config request. */
         const val NO_REPLY_ON_USB = "No MeshCore or Meshtastic reply on this USB port. If this is a MeshCore radio, it may run " +
             "Bluetooth-only companion firmware (a \"companion_radio_ble\" build has no USB companion interface): connect it " +
@@ -494,6 +501,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         updateInfo(info.copy(protocol = MeshProtocol.MESHCORE))
         mcTries = 0
         mcContacts = 0
+        mcFramesSeen = false
         firstFrame?.let { handleMeshCore(it) }
         mcRequestSelf()
     }
@@ -510,7 +518,10 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     private fun tickMeshCore(now: Long) {
         when (mcStage) {
             McStage.SELF_INFO -> if (now - mcStageMs > 8_000) {
-                if (mcTries >= 3) { mcStage = McStage.NONE; setState(RadioState.FAILED, "MeshCore radio did not answer. Close the MeshCore app if it is connected, and try again.") }
+                if (mcTries >= 3) {
+                    mcStage = McStage.NONE
+                    setState(RadioState.FAILED, if (link?.kind == LinkKind.BLE && !mcFramesSeen) MESHCORE_SILENT_ON_BLE else MESHCORE_NO_ANSWER)
+                }
                 else mcRequestSelf()
             }
             McStage.CONTACTS -> if (now - mcStageMs > 15_000) mcReady("contact list incomplete ($mcContacts received)")
@@ -527,6 +538,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     }
 
     private fun handleMeshCore(f: ByteArray) {
+        mcFramesSeen = true
         when (f[0].toInt() and 0xff) {
             MeshCore.RESP_SELF_INFO -> MeshCore.decodeSelfInfo(f)?.let { si ->
                 val label = buildString {

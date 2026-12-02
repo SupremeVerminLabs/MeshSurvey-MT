@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: message for a silent Bluetooth MeshCore radio, 2026-12-01
+
+* **MeshCore over Bluetooth that connects but never answers.** After three unanswered settings requests on a Bluetooth link, with
+  no MeshCore frame at all from the radio, the failure now names a possible cause: some ESP32 MeshCore firmware stops answering
+  after reconnecting to a device it is already paired with (MeshCore issue #2963; fixed upstream by PR #3005 by Alexander Hoffer).
+  It suggests updating the radio's firmware or removing the pairing and connecting again. It names no firmware version. A radio
+  that sent anything keeps the general message, and USB is unchanged (`RadioClient.MESHCORE_SILENT_ON_BLE`). Seen on a Heltec V3
+  with 1.15.0 (silent on every bonded reconnect); after the owner updated it to 1.18.0, bonded reconnects answered. Tests:
+  `MeshCoreTest.silentBluetoothMeshCoreRadioSuggestsTheEsp32ReconnectIssueAsAPossibleCause`,
+  `bluetoothMeshCoreRadioThatAnsweredSomethingKeepsTheGeneralMessage` (CI only).
+
 ## Unreleased: Windows MeshCore Bluetooth, attempt 1, 2026-12-01
 
 * **Windows helper, MeshCore path only** (`meshsurvey-ble.cpp`). After the shared steps (device, session, Meshtastic service check),
