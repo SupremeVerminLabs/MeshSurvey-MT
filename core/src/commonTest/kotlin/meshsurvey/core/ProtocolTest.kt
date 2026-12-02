@@ -63,6 +63,9 @@ class ProtocolTest {
         // proto3 drops 0.0: with RSSI present, absent SNR means 0 dB; with neither, unknown.
         val withRssi = (MeshProto.decodeFromRadio(FromRadioEncoder.packet(1, 2, 3, Port.TEXT, null, snr = 0f, rssi = -100)) as FromRadioMsg.Packet).packet
         assertEquals(0f, withRssi.snr)
+        // and the reverse: with SNR present, absent RSSI means 0 dBm (seen with two radios side by side)
+        val withSnr = (MeshProto.decodeFromRadio(FromRadioEncoder.packet(1, 2, 3, Port.TEXT, null, snr = 10.75f)) as FromRadioMsg.Packet).packet
+        assertEquals(0, withSnr.rssi); assertEquals(10.75f, withSnr.snr)
         val none = (MeshProto.decodeFromRadio(FromRadioEncoder.packet(1, 2, 3, Port.TEXT, null)) as FromRadioMsg.Packet).packet
         assertNull(none.snr); assertNull(none.rssi); assertNull(none.hopsAway)
     }
