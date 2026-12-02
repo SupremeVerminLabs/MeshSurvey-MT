@@ -116,6 +116,26 @@ class TransmitSafetyTest {
         assertEquals(TxStatus.NOT_TRANSMITTED, aRow.status); assertEquals(AbTestController.CANCELLED_BEFORE_RADIO, aRow.routingError)
     }
 
+    /** The Dual page's Stop for one pair: drops both of that pair's queued test sends, not the other pair's (fake links only). */
+    @Test fun dualStopForOnePairStopsThatPairsTestsButNotTheOtherPairs() {
+        val clock = ManualClock()
+        val st = Station(SqlStore(testDriver()), clock)
+        val a = st.primary; val b = st.addReceiver(); val c = st.addReceiver(); val d = st.addReceiver()
+        val links = List(4) { QueueLink() }
+        listOf(a, b, c, d).forEachIndexed { i, e -> e.connect(links[i]); links[i].ready(0x111L * (i + 1)) }
+        listOf(a, b, c, d).forEach { it.ab.setPeer(peer, confirmed = true) }
+        assertNull(a.ab.startAuto(60, 1800))
+        repeat(3) { clock.advance(1000); st.tick() }            // a's session ping is queued, not yet written
+        assertNull(b.ab.sendSingle()); assertNull(c.ab.sendSingle())
+        assertEquals(1, links[0].held.size); assertEquals(1, links[1].held.size); assertEquals(1, links[2].held.size)
+        st.stopPair(a, b)
+        links.forEach { it.drain() }
+        assertEquals(0, testPackets(links[0])); assertEquals(0, testPackets(links[1]))
+        assertEquals(1, testPackets(links[2]))                   // the other pair's deliberate test still goes out
+        assertFalse(a.abState.value.autoRunning)
+        assertTrue(a.radio.isReady && b.radio.isReady)           // radios stay connected and keep logging
+    }
+
     // ---------------- RF-02 ----------------
 
     @Test fun timedSessionPausesWhileTheChannelIsBusyAndResumesAfter() {
