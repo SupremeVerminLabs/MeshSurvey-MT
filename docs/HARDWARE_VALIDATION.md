@@ -136,6 +136,42 @@ USB GPS receiver with NMEA output.
 | HV-78 / bench B6 (--allow-config), COM3 | 2026-11-29 | 2.7.26.54e0d8d | T-Beam S3 Core | USB / Windows | fail: hop limit 3 → 4 CONFIRMED; Restore last save UNCONFIRMED (no config reported within 180 s); radio never came back to READY in the remaining ~5.5 min | bench DB (local) | the bench used a single-use connection (no reconnect) and logged no radio states; most likely the connection was lost while the radio restarted after the restore commit. Hop limit on COM3 afterwards: not verified (original value 3). Bench now reconnects, logs radio states and skips B7 after an unconfirmed restore |
 | Bench B7 / B8 (same run) | 2026-11-29 | - | - | - | not recorded | - | run stopped by hand after B6; B7 had printed no result |
 | HV-79 (Bluetooth PIN pairing) | 2026-11-29 | - | - | - | not tested | - | |
+| Bench B1/B2, COM4 (0.1.122) | 2026-12-01 | 2.7.26.54e0d8d | LilyGO T-Beam S3 Core `!33601b74`, US, MEDIUM_FAST | USB / Windows 11 | pass | local bench report (not committed) | role CLIENT; config download READY at 7 s (245 items) |
+| Bench B1/B2, COM8 (0.1.122) | 2026-12-01 | 2.7.26.54e0d8d | Heltec V3 `!b03bce2c`, US, MEDIUM_FAST | USB (CP2102) / Windows 11 | pass | local bench report | role CLIENT; READY at 5 s (156 items), but identified as Meshtastic only after the MeshCore probe timed out (see the 2026-12-01 note below) |
+| Bench B3 / U-83, COM4 and COM8 (0.1.122, VER-01 fix) | 2026-12-01 | 2.7.26.54e0d8d | T-Beam S3 Core; Heltec V3 | USB x2 / Windows 11 | pass: queue-status reply to the heartbeat, COM4 in about 10 s, COM8 in about 1 s | local bench report | the reply type is checked now, but the firmware does not echo the nonce, so this shows *a* heartbeat reply arrived, not which one. COM4's 10 s is at the edge of the window |
+| Bench B4 (two radios, 2 min, 0.1.122) | 2026-12-01 | 2.7.26.54e0d8d | T-Beam S3 Core + Heltec V3 | USB x2 / Windows 11 | pass: 0 stalls, 0 drops on both | local bench report | |
+| **Bench B5 (--allow-tx), COM4 → COM8** (HV-30 partial) | 2026-12-01 | 2.7.26.54e0d8d | T-Beam S3 Core → Heltec V3 | USB x2 / Windows 11 | **pass**: sent — sender status DELIVERED; ACK — destination ACK; receiver log — COM8 logged this test (session, sequence and packet id matched), RSSI -3 dBm, SNR 10.5 dB | local bench report | one ping only. **Close range:** RSSI -3 dBm with both radios at tx_power 30 means the receiver was near saturation (distance not measured). This proves the send / ACK / receiver-log path, nothing about range, sensitivity or link margin. HV-30 also asks for the firmware's routing report naming B; not captured |
+| Bench B8 / Dual tab (5 min, 0.1.122) | 2026-12-01 | 2.7.26.54e0d8d | T-Beam S3 Core + Heltec V3, same preset and frequency | USB x2 / Windows 11 | pass (counts only): 18 heard by both, 0 only A, 0 only B, 0 excluded | local bench report | first scored Dual run on one preset; close range, so no leader is meaningful |
+| Bench B6 / B7 (0.1.122) | 2026-12-01 | - | - | - | not run | - | `--allow-config` deliberately off; no radio settings were changed |
+| Bench run 2, roles reversed: B1–B4, B8 (0.1.122) | 2026-12-01 | 2.7.26.54e0d8d | Heltec V3 (COM8, first) + T-Beam S3 Core (COM4) | USB x2 / Windows 11 | pass, with B3.2 INFO: COM4's heartbeat was **not** answered within 10 s this time; the own-info fallback was (config_complete with the request's id). COM8 heartbeat in about 1 s. B4 0 stalls/drops on both. B8: 20 heard by both, 0 by one only, 0 excluded | local bench report | same settings as run 1, unchanged. COM4 answered the heartbeat at about 10 s in run 1 and not within 10 s in run 2: its heartbeat reply time sits at the edge of the window (compare the 2026-11-29 COM3 row, same model) |
+| **Bench B5 (--allow-tx), COM8 → COM4** (HV-30 partial) | 2026-12-01 | 2.7.26.54e0d8d | Heltec V3 → T-Beam S3 Core | USB x2 / Windows 11 | **pass**: sent — sender status DELIVERED; ACK — destination ACK; matching reception — COM4 logged this test (session, sequence and packet id matched), RSSI -6 dBm, SNR 10.5 dB | local bench report | one ping only, same close-range limitation as COM4 → COM8. Both directions now pass at close range |
+
+### 2026-12-01 USB smoke test (installed MeshSurvey 0.1.122)
+
+Installed build: MeshSurvey **0.1.122** (MSI, Windows 11 Home), run as `MeshSurvey.exe --bench --ports COM4,COM8 --allow-tx`
+(own temporary database; `--allow-config` off). Exit code 0, 467 s, no failures. Run 2 swapped the roles
+(`--ports COM8,COM4 --allow-tx`, the bench sends from the first port listed): exit code 0, 460 s, no failures.
+
+| | Radio A: COM4 | Radio B: COM8 |
+|---|---|---|
+| Node | `!33601b74` "QuickBeam" | `!b03bce2c` "Meshtastic ce2c" |
+| Hardware / USB | LilyGO T-Beam S3 Core, ESP32-S3 native USB (`303A:1001`) | Heltec V3, CP2102 bridge (`10C4:EA60`) |
+| Firmware | 2.7.26.54e0d8d | 2.7.26.54e0d8d |
+| Region / preset | US / MEDIUM_FAST (use_preset) | US / MEDIUM_FAST (use_preset) |
+| Frequency | 903.125 MHz, slot 5 of 104 (calculated: default primary channel, channel_num 0, no override) | same |
+| Channel | primary, unnamed, default key | same |
+| TX | enabled, tx_power 30, hop_limit 3 | enabled, tx_power 30, hop_limit 4 |
+
+Settings were read before the run with a read-only `want_config` (config-only nonce) on each port; the bench's own B1 matched.
+
+**Observation (not acted on): Meshtastic radios often wait for the MeshCore probe's fallback.** The Heltec V3 (COM8) logged
+"no MeshCore reply; requesting Meshtastic configuration" at 3 s in **both** runs, i.e. it got the Meshtastic request only after the
+probe's 2.5 s fallback. The T-Beam S3 (COM4) was identified at 0 s in run 1 ("Meshtastic radio; requesting configuration") but
+also took the 3 s fallback in run 2, so this is not specific to the Heltec. A separate read-only config read on COM8 the same
+evening caught a fresh boot in its log at port open (`rst:0x1 (POWERON)`, boot count 1); whether opening the CP2102 port reboots
+it was not established. Time to READY: COM8 5 s in both runs; COM4 7 s (run 1) and 12 s (run 2; larger config, 245 items).
+This matters for MM-02: a longer MeshCore probe window would delay these radios unless Meshtastic output can end the probe
+early. The probe code was not changed.
 
 **Gate:** HV-01…08, HV-10…16, HV-19, HV-19c, HV-20, HV-30…37 (incl. 36b, 36c), HV-39…44 (incl. 40b, 40c) must pass on at least one ESP32 and one
 nRF52 radio, on Windows and on Android, before Advanced or community features begin.
