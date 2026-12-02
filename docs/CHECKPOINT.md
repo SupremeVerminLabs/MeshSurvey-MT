@@ -1,5 +1,29 @@
 # Checkpoint
 
+## Hardware session, 2026-12-01 evening: Meshtastic USB smoke test (installed 0.1.122)
+
+First physical evidence for the passive candidate. Details and the full results rows: docs/HARDWARE_VALIDATION.md
+("2026-12-01 USB smoke test"). No code changed in this session.
+
+- **Build:** installed MeshSurvey **0.1.122** (MSI, Windows 11). Bench: `--bench --ports COM4,COM8 --allow-tx`, `--allow-config` off.
+- **Radios:** A = COM4, LilyGO T-Beam S3 Core `!33601b74`; B = COM8, Heltec V3 `!b03bce2c`. Both firmware 2.7.26.54e0d8d,
+  US, MEDIUM_FAST, 903.125 MHz (slot 5 of 104, default primary channel), tx_power 30. Settings read only; nothing changed.
+- **COM4 → COM8 (B5), one ping:** sent: DELIVERED; ACK: destination ACK; receiver log: B logged the matching test, RSSI -3 dBm,
+  SNR 10.5 dB. B1–B4 and B8 also passed (B8: 18 packets heard by both radios, 0 by one only).
+- **COM8 → COM4 (B5, roles reversed: `--ports COM8,COM4 --allow-tx`), one ping:** sent: DELIVERED; ACK: destination ACK;
+  matching reception: A logged the matching test, RSSI -6 dBm, SNR 10.5 dB. B1, B2, B4 and B8 passed (B8: 20 heard by both);
+  B3.2 INFO: COM4's heartbeat was not answered within 10 s this run (about 10 s in run 1), the own-info fallback was.
+- **Limitation:** close range. RSSI -3 / -6 dBm means the receivers were near saturation, so this proves the send / ACK /
+  receiver-log path in both directions only, not range, sensitivity or link margin. One ping each way is a smoke test, not a
+  delivery ratio.
+- **Observation:** the Heltec V3 (CP2102) was identified as Meshtastic only after the MeshCore probe's fallback (3 s) in both
+  runs; the T-Beam S3 at 0 s in run 1 but also after the 3 s fallback in run 2. Relevant to MM-02 (a longer probe would slow
+  these radios). The probe code was left alone.
+- **MeshCore: paused** at the user's request. Before the pause, a raw probe of the RAK (MeshCore BLE-companion firmware, USB
+  `239A:8029`) got 0 of 5 writes accepted (Windows write timeout) and 0 bytes back. Just before, the first open was refused ("Access to the port 'COM5' is denied") while a MeshSurvey
+  instance was running; it had closed by the retry.
+  A reset test to tell a full unread USB buffer from a stuck USB stack was not run. No conclusion about MM-02 yet.
+
 ## Opus batch 1 (session integrity, Android background, Community), 2026-12-01
 
 Resumed from candidate `37994c1` (0.1.114-dev-untested). HEAD before this batch: `27a4577`; the commits after the candidate
