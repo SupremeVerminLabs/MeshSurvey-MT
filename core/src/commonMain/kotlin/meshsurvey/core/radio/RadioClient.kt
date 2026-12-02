@@ -109,6 +109,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     private var probing = false
     private var probeSentMs = 0L
     private var probeTries = 0
+    // A USB probe went unanswered (no MeshCore reply): if Meshtastic stays silent too, say it may be Bluetooth-only MeshCore firmware.
+    private var probeUnansweredOnUsb = false
     // MeshCore session
     private var mcStage = McStage.NONE
     private var mcStageMs = 0L
@@ -127,6 +129,10 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
          */
         const val NONCE_ONLY_CONFIG = 69420L
         const val STREAM_HEARTBEAT_MS = 30_000L
+        /** Shown when a USB radio answered neither the MeshCore identity request nor the Meshtastic config request. */
+        const val NO_REPLY_ON_USB = "No MeshCore or Meshtastic reply on this USB port. If this is a MeshCore radio, it may run " +
+            "Bluetooth-only companion firmware (a \"companion_radio_ble\" build has no USB companion interface): connect it " +
+            "over Bluetooth instead. Otherwise close other apps using this port and try again."
     }
 
     /**
@@ -209,7 +215,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         disconnect()
         link = newLink
         nodes.clear()
-        probing = false; probeTries = 0; mcStage = McStage.NONE
+        probing = false; probeTries = 0; probeUnansweredOnUsb = false; mcStage = McStage.NONE
         info = RadioInfo(linkKind = newLink.kind)
         setState(RadioState.CONNECTING, newLink.description)
         newLink.start(this)
@@ -241,6 +247,10 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         // Stalled handshake: nothing arriving for 15 s while waiting for config -> ask again (3 tries).
         if (state == RadioState.DOWNLOADING_CONFIG && now - lastWantConfigMs > 20_000 && now - lastRxMs > 15_000) {
             if (configAttempts >= 3) {
+                if (probeUnansweredOnUsb && configItems == 0) {
+                    setState(RadioState.FAILED, NO_REPLY_ON_USB)
+                    return
+                }
                 setState(RadioState.FAILED, "radio stopped sending its configuration ($configItems items received). " +
                     "Close other apps connected to this radio and try again.")
                 return
@@ -452,6 +462,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         if (now - probeSentMs < 2_500) return
         probing = false
         lastBootTextMs = null
+        probeUnansweredOnUsb = l.kind == LinkKind.SERIAL
         l.setProtocol(MeshProtocol.MESHTASTIC)
         configAttempts = 0
         requestConfig("no MeshCore reply; requesting Meshtastic configuration")
