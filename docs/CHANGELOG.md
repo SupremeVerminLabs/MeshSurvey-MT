@@ -3,6 +3,20 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: one app per data folder on Windows (IND-01), 2026-12-01
+
+* A second normal launch of the desktop app used the same database and ran startup recovery against it, marking the first copy's live
+  survey interrupted and ending its test sessions while that copy kept writing. The app now takes an OS file lock on
+  `<data folder>/meshsurvey.lock` **before** the database is opened, migrated or recovered. A second copy writes a line to
+  `launch.log`, shows "MeshSurvey is already running" and exits (code 3) without touching the store. The OS drops the lock when the
+  holder exits or is killed. If the lock cannot be taken at all, the app refuses to open the database and says why.
+  `--self-test`, `--render-screens` and `--bench` are unchanged (they do not use the normal data folder).
+* **Tests:** `DataDirLockTest` (6): a child process holding the lock while writing blocks a second acquisition before any store
+  open; lock reacquired after the holder is force-killed and after a normal release; different folders independent; `dir/sub/..`
+  is the same lock; a missing folder is created. RED: with a shared (non-exclusive) lock the two cross-process cases failed.
+  **Verification:** passed offline on Linux (standalone compile). Windows CI now launches the installed app normally, checks a second
+  launch is refused while the first keeps running, kills the first and checks a third launch starts. Not run by a person on Windows.
+
 ## Unreleased: Community server (Cloudflare D1) is the default, 2026-12-01
 
 * New destination `COMMUNITY` = the public Worker `https://meshsurvey-community.grz259p9jg.workers.dev` (public address only). Fresh installs
