@@ -3,6 +3,22 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Dual page per protocol pair, and a prominent Stop, 2026-12-02
+
+* **Dual page with four radios.** One comparison section per protocol (Meshtastic A vs B, MeshCore A vs B), each with its own run,
+  score, A/B pickers and New run. Only radios of the same protocol are paired, since packets cannot match across protocols
+  (`DualPairing.sections`, core). A radio without a partner is named. A radio of one pair connecting, dropping out or
+  coming back never restarts the other pair's run. Two radios of one protocol: one section, as before. Change: two radios of
+  *different* protocols are no longer compared with each other (they could never match a packet).
+* **Stop.** A large red Stop at the top of each pair section ends that pair's run and freezes its result (score, chart, export
+  end at the stop time; New run starts again), and stops that pair's two radios' transmit tests like STOP NOW
+  (`Station.stopPair`). A compact red **Stop** in the top bar, first in the status chip row (so on narrow screens it leads the
+  wrapped chip row), appears on every tab only while a Dual run is live or the app is sending, and stops all Dual runs and all
+  of this app's transmissions on every radio. On the Map tab, where the top bar is hidden, it shows as a thin strip above the
+  map. It replaces the small STOP chip that was there. STOP NOW on the Test tab is unchanged.
+* **Tests:** `DualPairingTest` (2, 3 and 4 radios, mixed protocols, a radio dropping out mid-run keeps the other pair),
+  `TransmitSafetyTest.dualStopForOnePairStopsThatPairsTestsButNotTheOtherPairs` (fake transports). CI only.
+
 ## Unreleased: message for a silent Bluetooth MeshCore radio, 2026-12-01
 
 * **MeshCore over Bluetooth that connects but never answers.** After three unanswered settings requests on a Bluetooth link, with

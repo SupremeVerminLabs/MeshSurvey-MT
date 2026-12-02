@@ -112,7 +112,7 @@ object Screens {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density)) {
                     val st = if (s.tab == Tab.DUAL) dual.first else station
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings) { m ->
-                        if (s.tab == Tab.DUAL) { m.dualRun = dual.second(st); m.dualChecklistOpen = false } else m.engine = sim
+                        if (s.tab == Tab.DUAL) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else m.engine = sim
                         m.settingsFold = s.fold
                         m.theme = s.theme
                         m.startOpen = s.startOpen

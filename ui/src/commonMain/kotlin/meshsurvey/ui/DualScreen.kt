@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import meshsurvey.core.analysis.CheckState
 import meshsurvey.core.analysis.DualLeader
+import meshsurvey.core.analysis.DualPairing
 import meshsurvey.core.analysis.DualQuality
 import meshsurvey.core.analysis.DualScore
 import meshsurvey.core.analysis.DualScoring
@@ -84,6 +85,54 @@ class DualRun(val a: SurveyEngine, val b: SurveyEngine, val startMs: Long, val b
      * A new run starts unconfirmed.
      */
     val together = mutableStateOf(false)
+    /** Set by Stop: the run's result is frozen at this time (and the links' trouble counts at that moment). */
+    val stoppedMs = mutableStateOf<Long?>(null)
+    var stopHealthA: LinkHealth? = null; private set
+    var stopHealthB: LinkHealth? = null; private set
+    val stopped: Boolean get() = stoppedMs.value != null
+    /** End of the run: its stop time, or now while it runs. */
+    fun endMs(): Long = stoppedMs.value ?: a.clock.wallMs()
+    fun stop() {
+        if (stopped) return
+        stopHealthA = a.linkHealth.value; stopHealthB = b.linkHealth.value
+        stoppedMs.value = a.clock.wallMs()
+    }
+}
+
+/** Protocol key of a radio for Dual pairing: radios are only compared with radios of the same protocol. */
+fun SurveyEngine.dualProtocol(): String = radio.info.protocol.tag
+
+/**
+ * Stop (Dual page and top bar): freezes the given comparison runs and stops what this app transmits on its own, like STOP
+ * NOW. [pair] limits the transmit stop to one pair's two radios (the Dual section's button); null stops it on every radio.
+ */
+fun stopDualAndTransmissions(model: UiModel, runs: Collection<DualRun>, pair: DualRun? = null) {
+    runs.forEach { it.stop() }
+    if (pair != null) model.station.stopPair(pair.a, pair.b) else model.station.stopAllTransmissions()
+}
+
+/** Is anything running that Stop can stop: a live Dual run, or something this app transmits on its own? */
+@Composable
+fun stoppableRunning(model: UiModel): Boolean {
+    val receivers by model.station.receivers.collectAsState()
+    val sending = receivers.map { e ->
+        val ab = e.abState.collectAsState().value; val ref = e.referenceState.collectAsState().value
+        ab.autoRunning || ab.restartPin != null || ref.ackDms
+    }.any { it }
+    val ready = receivers.filter { e -> e.radioStatus.collectAsState().value.state == RadioState.READY }
+    // a run counts while both of its radios are live (a run whose radio dropped out waits, and needs no Stop)
+    return sending || model.dualRuns.values.any { !it.stopped && it.a in ready && it.b in ready }
+}
+
+/** Large, red Stop for the Dual page and the top bar. */
+@Composable
+fun StopButton(label: String, modifier: Modifier = Modifier, compact: Boolean = false, onClick: () -> Unit) {
+    androidx.compose.material3.Button(onClick = onClick, modifier = modifier,
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
+        contentPadding = if (compact) androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            else androidx.compose.material3.ButtonDefaults.ContentPadding) {
+        Text("■ $label", fontWeight = FontWeight.Bold, fontSize = if (compact) 13.sp else 16.sp)
+    }
 }
 
 private class DualView(val score: DualScore, val quality: LinkQuality, val healthA: LinkHealth, val healthB: LinkHealth,
@@ -110,21 +159,45 @@ fun DualScreen(model: UiModel) {
             }
             return@Column
         }
-        // the run follows the chosen pair; a new pair (or "New run") starts the score from zero
-        val run0 = model.dualRun
-        val a = run0?.a?.takeIf { it in live } ?: live[0]
-        val b = run0?.b?.takeIf { it in live && it !== a } ?: live.first { it !== a }
-        fun newRun(x: SurveyEngine, y: SurveyEngine) {
-            model.dualRun = DualRun(x, y, x.clock.wallMs(), x.linkHealth.value, y.linkHealth.value)
+        // One section per protocol: packets cannot match across protocols, so only same-protocol radios are paired. Each
+        // pair keeps its own run; a radio of the other protocol connecting or dropping out never restarts it.
+        val sections = DualPairing.sections(live, { it.dualProtocol() }, model.dualRuns.mapValues { (_, r) -> r.a to r.b })
+        val complete = sections.filter { it.complete }
+        sections.filter { !it.complete }.forEach { s ->
+            val e = s.members.single()
+            Text("${e.radioLabel()} (${e.radio.info.protocol.label}) has no partner: connect a second ${e.radio.info.protocol.label} radio to compare it. " +
+                "Radios of different protocols cannot be compared, because they never hear the same packets.", fontSize = 12.sp, color = Pal.warn)
         }
+        complete.forEach { s ->
+            if (complete.size > 1) Text("${s.a!!.radio.info.protocol.label}: A vs B", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            androidx.compose.runtime.key(s.protocol) { DualPairSection(model, s.protocol, s.members, s.a!!, s.b!!) }
+        }
+    }
+}
+
+/** One protocol pair: its own run, score, A/B pickers, New run and Stop. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DualPairSection(model: UiModel, protocol: String, members: List<SurveyEngine>, a: SurveyEngine, b: SurveyEngine) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // the run follows the chosen pair; a new pair (or "New run") starts the score from zero
+        fun newRun(x: SurveyEngine, y: SurveyEngine) {
+            model.dualRuns[protocol] = DualRun(x, y, x.clock.wallMs(), x.linkHealth.value, y.linkHealth.value)
+        }
+        val run0 = model.dualRuns[protocol]
         if (run0 == null || run0.a !== a || run0.b !== b) LaunchedEffect(a, b) { newRun(a, b) }
-        val run = model.dualRun?.takeIf { it.a === a && it.b === b } ?: return@Column
+        val run = model.dualRuns[protocol]?.takeIf { it.a === a && it.b === b } ?: return@Column
+        val stopped = run.stoppedMs.value
+
+        if (stopped == null) StopButton("Stop this comparison", Modifier.fillMaxWidth()) { stopDualAndTransmissions(model, listOf(run), pair = run) }
+        else Text("Stopped at ${model.platform.formatDateTime(stopped)}: the result below is frozen. Press New run to start counting again.",
+            fontWeight = FontWeight.Bold, color = Pal.warn, fontSize = 13.sp)
 
         Checklist(model, a, b)
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Menu("A: ${a.radioLabel()}", live.filter { it !== b }.map { e -> e.radioLabel() to { newRun(e, b) } })
-            Menu("B: ${b.radioLabel()}", live.filter { it !== a }.map { e -> e.radioLabel() to { newRun(a, e) } })
+            Menu("A: ${a.radioLabel()}", members.filter { it !== b }.map { e -> e.radioLabel() to { newRun(e, b) } })
+            Menu("B: ${b.radioLabel()}", members.filter { it !== a }.map { e -> e.radioLabel() to { newRun(a, e) } })
             OutlinedButton(onClick = { newRun(a, b) }) { Text("New run") }
         }
 
@@ -136,19 +209,20 @@ fun DualScreen(model: UiModel) {
             "Counts and signal readings are shown either way.", fontSize = 11.sp, color = Pal.muted)
 
         var view by remember(run) { mutableStateOf<DualView?>(null) }
-        LaunchedEffect(run, together) {
+        LaunchedEffect(run, together, stopped) {
             while (true) {
                 val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
                 if (na != null && nb != null) {
-                    val now = a.clock.wallMs()
+                    val now = stopped ?: a.clock.wallMs()        // a stopped run is scored up to its stop time only
                     val openA = a.openWindow(now); val openB = b.openWindow(now)
-                    val ha = a.linkHealth.value - run.baseA; val hb = b.linkHealth.value - run.baseB
+                    val ha = (run.stopHealthA ?: a.linkHealth.value) - run.baseA; val hb = (run.stopHealthB ?: b.linkHealth.value) - run.baseB
                     view = withContext(Dispatchers.Default) {
                         val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, run.startMs, now, openA, openB)
                         val s = DualScoring.score(r, "A", "B", confirmedTogether = together)
                         DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B", confirmedTogether = together))
                     }
                 }
+                if (stopped != null && view != null) break               // frozen: computed once at the stop time
                 delay(3_000)
             }
         }
@@ -162,7 +236,7 @@ fun DualScreen(model: UiModel) {
 
         val v = view
         if (v == null) { Text("Comparing…", color = Pal.muted); return@Column }
-        val mins = (a.clock.wallMs() - run.startMs) / 60_000
+        val mins = (run.endMs() - run.startMs) / 60_000
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(v.score.verdict, fontWeight = FontWeight.Bold,
@@ -320,9 +394,9 @@ private fun ExportRow(model: UiModel, run: DualRun, v: DualView) {
             val sub = buildString {
                 append(run.a.radio.info.preset ?: "preset unknown"); append(" · ")
                 append(model.platform.formatDateTime(run.startMs)); append(" · ")
-                append("${(run.a.clock.wallMs() - run.startMs) / 60_000} min · ${v.quality.label.lowercase()}")
+                append("${(run.endMs() - run.startMs) / 60_000} min · ${v.quality.label.lowercase()}")
             }
-            val png = encodePng(renderRunPng(measurer, v.score, run.startMs, run.a.clock.wallMs(), nameA, nameB, sub))
+            val png = encodePng(renderRunPng(measurer, v.score, run.startMs, run.endMs(), nameA, nameB, sub))
             if (png == null) msg = "Could not draw the chart"
             else model.platform.saveBytes("meshsurvey-dual-run.png", "image/png", png) { p -> msg = p?.let { "Saved $it" } ?: "Not saved" }
         }) { Text("Chart (PNG)") }

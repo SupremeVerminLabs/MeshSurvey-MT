@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -79,8 +80,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var wizardKind by mutableStateOf<meshsurvey.core.abtest.AdaptiveKind?>(null)
     /** Set by the test wizard: show the side-by-side comparison even before a second radio is connected. */
     var wizardRadios by mutableStateOf(false)
-    /** The current dual-radio run (score counts from its start). */
-    var dualRun by mutableStateOf<DualRun?>(null)
+    /** The current dual-radio run of each protocol pair, by protocol tag (score counts from its start). */
+    val dualRuns = androidx.compose.runtime.mutableStateMapOf<String, DualRun>()
     var dualChecklistOpen by mutableStateOf(true)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
     var pinRequest by mutableStateOf<PinRequest?>(null)
@@ -269,6 +270,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             Column(Modifier.fillMaxSize()) {
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 if (tab != Tab.MAP) TopBar(model, onSettings = { showSettings = true })
+                else if (stoppableRunning(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
                 BackgroundNotice(platform)
                 SilenceNotice(model)
@@ -320,6 +322,8 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(pal.bar).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         // Status chips wrap onto a second line in narrow windows instead of running off the screen.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // First in the bar (and in the chip row on narrow screens), from every tab, only while something can be stopped.
+            TopStop(model, Modifier.align(Alignment.CenterVertically))
             if (!compact) Text("MeshSurvey ${engine.edition.name.lowercase().replaceFirstChar { it.uppercase() }}", color = pal.onBar,
                 fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterVertically))
             val receivers = activeReceivers(model)
@@ -354,16 +358,21 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
                 dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
             val tx by engine.appTx.collectAsState()
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
-            // reachable from every tab while this app is sending anything
-            val anySending = receivers.map { val a = it.abState.collectAsState().value
-                a.autoRunning || a.restartPin != null || it.referenceState.collectAsState().value.ackDms }.any { it }
-            if (anySending) Text("■ STOP", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                modifier = Modifier.background(ChipColors.alarm, RoundedCornerShape(10.dp)).clickable { stopAll(model) }.padding(horizontal = 10.dp, vertical = 2.dp))
         }
         // compact, so the bar is only as tall as its chips
         Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
             modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 2.dp))
     }
+}
+
+/**
+ * The always-reachable Stop: shown only while a Dual comparison runs or this app is sending (test sessions, beacon restart,
+ * DM answers). It freezes every Dual run and stops all of this app's transmissions on every radio (as STOP NOW).
+ */
+@Composable
+fun TopStop(model: UiModel, modifier: Modifier = Modifier) {
+    if (!stoppableRunning(model)) return
+    StopButton("Stop", modifier.height(30.dp), compact = true) { stopDualAndTransmissions(model, model.dualRuns.values.toList()) }
 }
 
 @Composable

@@ -132,11 +132,21 @@ class Station(
      */
     fun stopAllTransmissions(reason: String = "stopped by user") {
         // also radios already removed but still connected while their preset restore finishes (Codex review of b3c1952)
-        (_receivers.value + closing).distinct().forEach { e ->
-            e.radio.revokeTransmissions()           // queued but unwritten sends are dropped (RF-01)
-            e.ab.stop(reason)                       // also disarms an armed beacon restart, running or not
-            if (e.reference.state.ackDms) e.reference.setAckDms(false)
-        }
+        (_receivers.value + closing).distinct().forEach { stopRadio(it, reason) }
+    }
+
+    /**
+     * The Dual page's Stop for one compared pair: the same as STOP on each of the two radios (automated sessions ended,
+     * beacon restarts disarmed, DM answers off, queued sends dropped). Other radios, and the other pair, are not affected.
+     */
+    fun stopPair(a: SurveyEngine, b: SurveyEngine, reason: String = "stopped by user (Dual)") {
+        listOf(a, b).distinct().forEach { stopRadio(it, reason) }
+    }
+
+    private fun stopRadio(e: SurveyEngine, reason: String) {
+        e.radio.revokeTransmissions()               // queued but unwritten sends are dropped (RF-01)
+        e.ab.stop(reason)                           // also disarms an armed beacon restart, running or not
+        if (e.reference.state.ackDms) e.reference.setAckDms(false)
     }
 
     /** Is any radio connected or reconnecting? (keeps Android's foreground service alive) */
