@@ -20,6 +20,10 @@ import android.os.ParcelUuid
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import meshsurvey.core.background.BackgroundPlan
+import meshsurvey.core.background.BackgroundStatus
 import meshsurvey.core.engine.SurveyEngine
 import meshsurvey.core.map.MbTiles
 import meshsurvey.core.store.AndroidSqlDriver
@@ -41,6 +45,8 @@ import java.io.InputStream
 import java.io.OutputStream
 
 private val mainHandler = Handler(Looper.getMainLooper())
+private const val PHONE_GPS_ID = "phone"
+private const val START_TIMEOUT_MS = 15_000L
 private val post: (Runnable) -> Unit = { mainHandler.post(it) }
 
 @SuppressLint("MissingPermission")
@@ -119,12 +125,14 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override fun gpsOptions() = listOf(
-        GpsOption("phone", "Phone GPS", note = "Accuracy is Android's reported horizontal accuracy (68% confidence radius)."),
+        GpsOption(PHONE_GPS_ID, "Phone GPS", note = "Accuracy is Android's reported horizontal accuracy (68% confidence radius)."),
         GpsOption(SIM_GPS_ID, "Simulated position (development only)"),
     )
 
     override fun startGps(option: GpsOption, manual: Triple<Double, Double, Double?>?, onFix: (Fix) -> Unit, onStatus: (String) -> Unit) {
-        stopGps()
+        stopGpsUpdates()
+        phoneGpsSelected = option.id == PHONE_GPS_ID
+        applyBackground() // the service's location type follows the GPS source (IND-02)
         if (option.id == SIM_GPS_ID) { simGps.start(onFix); onStatus("Simulated GPS — not a real position"); return }
         val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
@@ -152,6 +160,11 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     private fun monoOffset(): Long = engine.clock.monotonicMs() - android.os.SystemClock.elapsedRealtimeNanos() / 1_000_000
 
     override fun stopGps() {
+        stopGpsUpdates()
+        if (phoneGpsSelected) { phoneGpsSelected = false; applyBackground() }
+    }
+
+    private fun stopGpsUpdates() {
         simGps.stop()
         locListener?.let { (app.getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(it) }
         locListener = null
@@ -198,13 +211,88 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override fun localDayStart(ms: Long, daysBack: Long) = Formats.localDayStart(ms, daysBack)
     override fun loadPlaces() = runCatching { Formats.places(app.assets.open("places/places.tsv.gz")) }.getOrNull()
 
+    // ---- Background logging (foreground service), audit IND-02 ----
+    private var surveyActive = false
+    private var phoneGpsSelected = false
+    private var lastPlan: BackgroundPlan.Plan? = null
+    private var startToken = 0L
+    private val bg = MutableStateFlow<BackgroundStatus>(BackgroundStatus.Off)
+    override val backgroundStatus: StateFlow<BackgroundStatus> get() = bg
+
     /** Started on the user's Connect (app visible, so Android allows it) and kept through reconnects until Disconnect. */
-    override fun onSurveyActive(active: Boolean) {
-        val i = Intent(app, SurveyService::class.java)
-        try { if (active) app.startForegroundService(i) else app.stopService(i) } catch (e: Exception) {
-            engine.event("Could not start background logging service: ${e.message}")
-        }
+    override fun onSurveyActive(active: Boolean) { surveyActive = active; applyBackground() }
+
+    override fun retryBackground() = applyBackground(force = true)
+
+    /** The activity came to the screen: permissions may have changed in Settings, and a failed start can be retried now. */
+    fun onForeground() = applyBackground(force = bg.value is BackgroundStatus.Failed)
+
+    private fun granted(p: String) = app.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun planInputs(): BackgroundPlan.Inputs {
+        val lm = app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val sdk = android.os.Build.VERSION.SDK_INT
+        return BackgroundPlan.Inputs(
+            active = surveyActive,
+            phoneGps = phoneGpsSelected,
+            locationGranted = granted(android.Manifest.permission.ACCESS_FINE_LOCATION) || granted(android.Manifest.permission.ACCESS_COARSE_LOCATION),
+            locationEnabled = if (android.os.Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else true,
+            bluetoothConnectGranted = sdk < 31 || granted(android.Manifest.permission.BLUETOOTH_CONNECT),
+            networkStateDeclared = granted(android.Manifest.permission.CHANGE_NETWORK_STATE), // install-time, from the manifest
+            sdk = sdk,
+        )
     }
+
+    private fun applyBackground(force: Boolean = false) {
+        val i = Intent(app, SurveyService::class.java)
+        val plan = BackgroundPlan.plan(planInputs())
+        if (plan == null) {
+            lastPlan = null
+            if (bg.value != BackgroundStatus.Off) { runCatching { app.stopService(i) }; bg.value = BackgroundStatus.Off }
+            return
+        }
+        if (!plan.canStart) {
+            lastPlan = plan
+            runCatching { app.stopService(i) }
+            fail(plan.problem ?: "Android does not allow it with the current permissions.")
+            return
+        }
+        val current = bg.value
+        if (!force && plan == lastPlan && (current is BackgroundStatus.Running || current == BackgroundStatus.Starting)) return
+        lastPlan = plan
+        val token = ++startToken
+        bg.value = BackgroundStatus.Starting
+        i.putExtra(SurveyService.EXTRA_CONNECTED, plan.connectedDevice).putExtra(SurveyService.EXTRA_LOCATION, plan.location)
+            .putExtra(SurveyService.EXTRA_TOKEN, token)
+        try { app.startForegroundService(i) } catch (e: Exception) {
+            fail("Android refused to start it (${e.javaClass.simpleName}: ${e.message})."); return
+        }
+        // The service confirms; no answer means Android never ran it.
+        mainHandler.postDelayed({ if (startToken == token && bg.value == BackgroundStatus.Starting)
+            fail("Android did not start it within ${START_TIMEOUT_MS / 1000} s.") }, START_TIMEOUT_MS)
+    }
+
+    private fun fail(reason: String) {
+        val wasFailed = bg.value is BackgroundStatus.Failed
+        bg.value = BackgroundStatus.Failed(reason)
+        if (!wasFailed) engine.event("Background logging is not running: $reason")
+    }
+
+    /** Called by [SurveyService] on the main thread. */
+    internal fun onServiceStarted(token: Long, location: Boolean) {
+        if (token != startToken || !surveyActive) return
+        bg.value = BackgroundStatus.Running(location, lastPlan?.warnings.orEmpty())
+    }
+    internal fun onServiceFailed(token: Long, reason: String) { if (token == startToken && surveyActive) fail(reason) }
+    /** The service went away. Expected after Disconnect; otherwise Android stopped it and logging can stop with the screen locked. */
+    internal fun onServiceStopped() {
+        if (surveyActive && bg.value is BackgroundStatus.Running) fail("Android stopped it.")
+    }
+
+    override fun openAppSettings(): Boolean = try {
+        app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+    } catch (_: Exception) { false }
 
     override fun openBatterySettings(): Boolean = try {
         app.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true

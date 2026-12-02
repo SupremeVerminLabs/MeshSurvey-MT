@@ -7,12 +7,18 @@ changed docs, screenshots and one README link only. Brief: the Codex reconciliat
 
 | Item | Status | Commit | Evidence |
 |---|---|---|---|
-| IND-01 Windows duplicate launch | done, CI pending | (this commit) | `DataDirLockTest` 6/6 offline (Linux); Windows CI real-launch check added |
-| IND-02 + IND-06 Android service and statements | next | | |
-| Community manual-only, retry recheck, offline map mode | queued | | |
+| IND-01 Windows duplicate launch | done | `07f4f53` | `DataDirLockTest` 6/6 offline; CI run 46793315976 all green; the installed Windows app was launched for real: launch 2 refused in about 1 s with launch 1 still running, launch 3 started after launch 1 was killed |
+| IND-02 + IND-06 Android service and statements | done, CI pending | (this commit) | `BackgroundPlanTest` 9/9 offline; Android code compiled by CI only |
+| Community manual-only, retry recheck, offline map mode | next | | |
 
-**Next:** IND-02 (foreground-service types by transport, GPS mode and permissions; visible service status and a retry action),
-with IND-06 (close compiled statements in `AndroidSqlDriver`).
+**Next:** Community: suspend unattended uploads (old standing permissions and scheduled retries included) while keeping receipts,
+pending records and withdrawal tokens; manual upload after preview; a manual retry rechecks privacy exclusions; offline map mode.
+
+**IND-02 device checks still needed (Android 14 or 15):** Bluetooth granted + location denied + phone GPS selected → service runs,
+bar says "without positions", screen-off log still has receptions; location granted → bar clears; deny Bluetooth with a USB radio →
+service still runs; a forced failure shows Retry. **IND-06:** no native Android test exists. A native write/migration fixture needs an
+instrumented test and an emulator CI job (new test dependencies); not added in this batch, so the real Android SQLite path is still
+verified only by use.
 
 **Not verified by a person:** a real second launch on a Windows desktop; behaviour when the data folder is on a network drive.
 

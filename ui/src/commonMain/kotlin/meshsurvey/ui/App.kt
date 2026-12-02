@@ -250,6 +250,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 if (tab != Tab.MAP) TopBar(model, onSettings = { showSettings = true })
                 PresetBanner(model)
+                BackgroundNotice(platform)
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
@@ -558,3 +559,21 @@ private fun SilenceNotice(model: UiModel) {
 }
 
 const val SILENCE_MS = 10 * 60_000L
+
+/**
+ * Android: background logging failed to start or runs without positions (audit IND-02). Shown on every tab, because the
+ * failure only shows up later, when the screen locks.
+ */
+@Composable
+private fun BackgroundNotice(platform: PlatformServices) {
+    val st by platform.backgroundStatus.collectAsState()
+    if (!st.isProblem) return
+    var msg by remember { mutableStateOf<String?>(null) }
+    val pal = LocalPalette.current
+    Row(Modifier.fillMaxWidth().background(pal.banner).padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(st.summary + (msg?.let { " · $it" } ?: ""), fontSize = 12.sp, color = pal.onBanner, modifier = Modifier.weight(1f))
+        if (st is meshsurvey.core.background.BackgroundStatus.Failed) TextButton(onClick = { msg = null; platform.retryBackground() }) { Text("Retry") }
+        TextButton(onClick = { if (!platform.openAppSettings()) msg = "Open the app's settings from Android Settings → Apps" }) { Text("App settings") }
+    }
+}

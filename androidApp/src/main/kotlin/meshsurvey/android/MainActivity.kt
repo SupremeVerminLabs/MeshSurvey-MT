@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
 
     /** No unattended transmission: leaving the screen stops automated tests. Passive logging continues. */
     override fun onStop() { super.onStop(); app.station.onAppBackground() }
-    override fun onStart() { super.onStart(); app.station.onAppForeground() }
+    override fun onStart() { super.onStart(); app.station.onAppForeground(); app.platform.onForeground() }
 
     override fun onDestroy() {
         fileScope.cancel()
@@ -147,32 +147,54 @@ class MainActivity : ComponentActivity() {
  */
 class SurveyService : Service() {
     private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private val platform get() = (application as MeshSurveyApplication).platform
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val EXTRA_CONNECTED = "connectedDevice"
+        const val EXTRA_LOCATION = "location"
+        const val EXTRA_TOKEN = "token"
+    }
 
     override fun onDestroy() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        platform.onServiceStopped()
         super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val token = intent?.getLongExtra(EXTRA_TOKEN, -1L) ?: -1L
+        // Only the types whose prerequisites are met (chosen by BackgroundPlan): asking for location without location
+        // permission makes Android refuse the whole service (audit IND-02).
+        val connected = intent?.getBooleanExtra(EXTRA_CONNECTED, true) ?: true
+        val location = intent?.getBooleanExtra(EXTRA_LOCATION, false) ?: false
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("survey", "Passive logging", NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "survey")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("MeshSurvey is logging receptions")
-            .setContentText("Passive logging continues with the screen locked. Disconnect in the app to stop.")
+            .setContentText(if (location) "Passive logging continues with the screen locked. Disconnect in the app to stop."
+                else "Logging continues with the screen locked, without phone positions. Disconnect in the app to stop.")
             .setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .build()
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-            else startForeground(1, n)
-        } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
+            if (Build.VERSION.SDK_INT >= 29) {
+                var types = 0
+                if (connected) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                if (location) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                startForeground(1, n, types)
+            } else startForeground(1, n)
+        } catch (e: Exception) {
+            platform.onServiceFailed(token, "Android refused it (${e.javaClass.simpleName}: ${e.message}).")
+            stopSelf(); return START_NOT_STICKY
+        }
         if (wakeLock == null) {
             wakeLock = getSystemService(android.os.PowerManager::class.java)
                 .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MeshSurvey:logging").apply { setReferenceCounted(false); acquire() }
         }
+        platform.onServiceStarted(token, location)
         return START_NOT_STICKY
     }
 }

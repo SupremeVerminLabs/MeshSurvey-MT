@@ -138,6 +138,11 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Text("While a radio is connected, logging continues with the screen locked (Android shows a notification). " +
                     "Automated test sessions and DM answers keep going for up to ${meshsurvey.core.abtest.AbTestController.BACKGROUND_GRACE_MS / 60_000} min after the app " +
                     "leaves the screen, then stop. Use STOP to end them at once.", fontSize = 12.sp)
+                val bgStatus by platform.backgroundStatus.collectAsState()
+                if (bgStatus != meshsurvey.core.background.BackgroundStatus.NotNeeded)
+                    Text("Status: " + bgStatus.summary, fontSize = 12.sp, color = if (bgStatus.isProblem) Pal.warn else androidx.compose.ui.graphics.Color.Unspecified)
+                if (bgStatus is meshsurvey.core.background.BackgroundStatus.Failed)
+                    OutlinedButton(onClick = { platform.retryBackground() }) { Text("Retry background logging") }
                 OutlinedButton(onClick = { if (!platform.openBatterySettings()) msg = "Not needed on this platform" }) {
                     Text("Battery settings (allow unrestricted background use)")
                 }

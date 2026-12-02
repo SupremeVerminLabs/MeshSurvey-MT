@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Android background logging reports what really started (IND-02, IND-06), 2026-12-01
+
+* The foreground service always asked for both the `location` and `connectedDevice` types. On Android 14+ a missing prerequisite for
+  either type makes Android refuse the whole service, so a Bluetooth user who denied location lost background logging; the
+  service then stopped silently and the app still showed the radio as logging until the screen locked.
+* The types are now chosen per start by `BackgroundPlan` (core): `location` only while phone GPS is the selected source and location
+  is granted and switched on; `connectedDevice` whenever a radio is connected. The manifest adds the install-time
+  `CHANGE_NETWORK_STATE` permission, which Android 14 accepts as the `connectedDevice` prerequisite, so USB and TCP radios qualify
+  with Bluetooth denied. Switching GPS source re-promotes the service with the new types (only while the app is on screen).
+* The service now reports back: Running (with or without phone location), Failed with Android's reason, no confirmation within
+  15 s, or stopped by Android. A bar on every tab shows a failure or "logging without positions", with **Retry** and **App settings**;
+  Settings → Background logging shows the status. Coming back to the app re-checks permissions and retries a failed start.
+* IND-06: `AndroidSqlDriver` closes each compiled write/insert statement on success and on failure.
+* **Tests:** `BackgroundPlanTest` (9) for the type choice, including Bluetooth granted / location denied. RED: missing symbols.
+  **Verification:** core tests pass offline. The Android service, status reporting and statement closing are compiled by CI only;
+  no native Android test or device run (there is no instrumented-test setup; see docs/CHECKPOINT.md).
+
 ## Unreleased: one app per data folder on Windows (IND-01), 2026-12-01
 
 * A second normal launch of the desktop app used the same database and ran startup recovery against it, marking the first copy's live
