@@ -1,5 +1,27 @@
 # Checkpoint
 
+## Dual page per protocol pair, Stop, A/B and Android basics, 2026-12-02: 0.1.138 (`b59ea95`)
+
+**Shipped:** `d302ac8` (Dual: one comparison per protocol pair via `DualPairing.sections`; a large Stop per pair that freezes the run
+and stops that pair's transmit tests via `Station.stopPair`; a compact red "Stop" first in the top bar's status chip row on every tab,
+thin strip on the Map tab, shown only while a Dual run is live or the app is sending). CI run #136 green, main fast-forwarded.
+0.1.136 **crashed** as radios connected (unkeyed `collectAsState` loops in `stoppableRunning`); fixed in `b59ea95`, CI run #138 green
+(https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/46928284438), main fast-forwarded. Attempt 1 of 3.
+
+* **Windows, four radios, 0.1.138 (owner's report):** both sections counting; one pair's Stop freezes it while the other runs; a MeshCore
+  disconnect/reconnect leaves the Meshtastic run alone; top-bar Stop from Monitor stops both runs. Top-bar Stop seen missing once on
+  Monitor with one run live, not reproduced (screen capture showed it). Section screenshots not taken.
+* **A/B transmit test (owner-requested, Meshtastic COM4 → COM8):** run 1 inconclusive (COM4's link stalled 09:08:07–09:09:57, session
+  ended "radio connection lost", 0 of 2 heard; cause unknown); run 2 **5 of 5 delivered and logged by B**. RSSI null for pings 2–5.
+* **Android 13 (S20 FE SM-G781U), Meshtastic "SVA1" over Bluetooth, 0.1.138:** logging, foreground service and notification correct;
+  logging continued with the screen off and locked for ~13 min (333 → 385), **but the phone was charging over USB**, so Doze was not
+  exercised. Not run: the 308c334 denied-permission checks (all permissions already granted), Dual/top-bar Stop on the phone (one radio).
+  Android 14/15 foreground-service rules still need a newer phone. MeshCore over Bluetooth on Android: n.a. (MM-01).
+* **Not run:** IND-01 (second launch refused).
+* **Open:** the COM4 link stall at the start of run 1; RSSI missing on B's test receptions; the once-missing top-bar Stop.
+* adb: Google platform-tools 37.0.3 in `%LOCALAPPDATA%\platform-tools` (outside the repo, not on PATH).
+* Details: `HARDWARE_VALIDATION.md`, 2026-12-02 rows.
+
 ## 4-radio passive RX smoke test, 2026-12-01: 0.1.133 (`06ad307`)
 
 Two USB Meshtastic radios (COM4 T-Beam, COM8 Heltec) and two Bluetooth MeshCore radios (RAK "SVA4", Heltec "SVA2", both v1.18.0)
