@@ -171,10 +171,13 @@ object MeshProto {
     fun decodePacket(b: ByteArray): MeshPacketRx {
         val f = Wire.parse(b)
         val decoded = f.f(4)?.bytes?.let { Wire.parse(it) }
-        val rssi = f.f(12)?.int
-        // proto3 omits 0.0. rx_snr and rx_rssi are set together by the radio driver, so an
-        // absent SNR alongside a present RSSI means 0.0 dB; with neither, it is unknown.
-        val snr = f.f(8)?.float ?: if (rssi != null) 0f else null
+        // proto3 omits zeros. rx_snr and rx_rssi are set together by the radio driver, so an absent SNR alongside a present
+        // RSSI means 0.0 dB, and an absent RSSI alongside a present SNR means 0 dBm (a strong signal, e.g. two radios side
+        // by side: 24 such receptions on 2026-12-02, all with SNR 5.5–11 dB); with neither, both are unknown.
+        val rawRssi = f.f(12)?.int
+        val rawSnr = f.f(8)?.float
+        val rssi = rawRssi ?: if (rawSnr != null) 0 else null
+        val snr = rawSnr ?: if (rawRssi != null) 0f else null
         return MeshPacketRx(
             from = f.f(1)?.u32 ?: 0,
             to = f.f(2)?.u32 ?: 0,

@@ -3,6 +3,12 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: RSSI of 0 dBm no longer recorded as unknown, 2026-12-02
+
+* A Meshtastic packet received at exactly 0 dBm (two radios side by side) has no RSSI field on the wire (protobuf omits zeros);
+  MeshSurvey recorded it as "RSSI unknown". Like SNR already, an absent RSSI with SNR present is now read as 0 dBm
+  (`MeshProto.decodePacket`; test `ProtocolTest.snrZeroVsUnknown`). Found in the 2026-12-02 A/B test: 24 of 7,971 receptions.
+
 ## Unreleased: Dual page per protocol pair, and a prominent Stop, 2026-12-02
 
 * **Dual page with four radios.** One comparison section per protocol (Meshtastic A vs B, MeshCore A vs B), each with its own run,
