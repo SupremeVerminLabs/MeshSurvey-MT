@@ -15,10 +15,14 @@ thin strip on the Map tab, shown only while a Dual run is live or the app is sen
   ended "radio connection lost", 0 of 2 heard; cause unknown); run 2 **5 of 5 delivered and logged by B**. RSSI null for pings 2–5.
 * **Android 13 (S20 FE SM-G781U), Meshtastic "SVA1" over Bluetooth, 0.1.138:** logging, foreground service and notification correct;
   logging continued with the screen off and locked for ~13 min (333 → 385), **but the phone was charging over USB**, so Doze was not
-  exercised. Not run: the 308c334 denied-permission checks (all permissions already granted), Dual/top-bar Stop on the phone (one radio).
+  exercised. Not run: the 308c334 denied-permission checks (all permissions already granted); Dual (one radio on the phone).
   Android 14/15 foreground-service rules still need a newer phone. MeshCore over Bluetooth on Android: n.a. (MM-01).
-* **Not run:** IND-01 (second launch refused).
-* **Open:** the COM4 link stall at the start of run 1; RSSI missing on B's test receptions; the once-missing top-bar Stop.
+* **IND-01 pass:** a second launch was refused with the "already running" dialog; the running copy was unaffected.
+* **PC → Android A/B (owner-requested):** T-Beam on the PC → "SVA1" on the phone: ping 1 rejected `PKI_UNKNOWN_PUBKEY` (first DM
+  between the nodes), pings 2–5 delivered; the phone's Device B recorded 4 of 4 (first hardware run of the Android B role).
+* **Top-bar Stop on the phone:** first chip in the status row (wraps to two rows); shown only while something stoppable ran.
+* **Open:** the COM4 link stall at the start of run 1; RSSI missing on the PC Heltec's test receptions; the once-missing top-bar Stop;
+  3 Bluetooth helpers for 2 MeshCore radios.
 * adb: Google platform-tools 37.0.3 in `%LOCALAPPDATA%\platform-tools` (outside the repo, not on PATH).
 * Details: `HARDWARE_VALIDATION.md`, 2026-12-02 rows.
 
