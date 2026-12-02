@@ -115,11 +115,17 @@ fun stopDualAndTransmissions(model: UiModel, runs: Collection<DualRun>, pair: Du
 @Composable
 fun stoppableRunning(model: UiModel): Boolean {
     val receivers by model.station.receivers.collectAsState()
-    val sending = receivers.map { e ->
-        val ab = e.abState.collectAsState().value; val ref = e.referenceState.collectAsState().value
-        ab.autoRunning || ab.restartPin != null || ref.ackDms
-    }.any { it }
-    val ready = receivers.filter { e -> e.radioStatus.collectAsState().value.state == RadioState.READY }
+    // One keyed group per radio: the radio list changes while radios connect, and unkeyed collectAsState calls in a loop
+    // would then read another radio's (or another flow's) remembered state (0.1.136 crash: RadioStatus cast to AbState).
+    var sending = false
+    val ready = ArrayList<SurveyEngine>()
+    receivers.forEach { e ->
+        androidx.compose.runtime.key(e) {
+            val ab = e.abState.collectAsState().value; val ref = e.referenceState.collectAsState().value
+            if (ab.autoRunning || ab.restartPin != null || ref.ackDms) sending = true
+            if (e.radioStatus.collectAsState().value.state == RadioState.READY) ready += e
+        }
+    }
     // a run counts while both of its radios are live (a run whose radio dropped out waits, and needs no Stop)
     return sending || model.dualRuns.values.any { !it.stopped && it.a in ready && it.b in ready }
 }
