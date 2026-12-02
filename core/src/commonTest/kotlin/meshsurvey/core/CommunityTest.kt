@@ -26,22 +26,46 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A stand-in for the sheet with the script's duplicate rules (accepted batch ids, completed session keys). Not Google. */
+/**
+ * A stand-in for the community server with the script's rules (tools/community/Code.gs): parts recognised by batch id only,
+ * completed session keys, the withdrawal hash kept from the first accepted part, withdrawal by token, and no re-adding of a
+ * withdrawn session. Not Google, not Cloudflare: nothing here leaves the test.
+ */
 class FakeSheet {
-    val batches = HashMap<String, Int>(); val complete = HashSet<String>(); val bodies = ArrayList<String>()
+    val batches = HashMap<String, Int>(); val complete = HashSet<String>(); val bodies = ArrayList<String>(); val urls = ArrayList<String>()
+    val deleteHash = HashMap<String, String>(); val withdrawn = HashSet<String>()
     var failAfter = Int.MAX_VALUE; var calls = 0
-    fun post(@Suppress("UNUSED_PARAMETER") url: String, body: String): String {
-        calls++
+    /** Calls (1-based) the server processes in full but whose reply is lost on the way back (a timeout after acceptance). */
+    val lostReplies = HashSet<Int>()
+    fun post(url: String, body: String): String {
+        calls++; urls += url
         if (calls > failAfter) throw RuntimeException("offline")
         bodies += body
+        val reply = handle(body)
+        if (calls in lostReplies) throw RuntimeException("timeout: reply lost")
+        return reply
+    }
+    fun rowsHeld(sessionKey: String) = batches.filterKeys { it.startsWith(sessionKey) }.values.sum()
+    private fun handle(body: String): String {
         val o = Json.parseToJsonElement(body).jsonObject
         fun s(k: String) = (o[k] as JsonPrimitive).content
-        if (s("type") == "withdraw") return """{"ok":true,"message":"2 rows removed"}"""
+        if (s("type") == "withdraw") {
+            val key = s("session_key")
+            if (key in withdrawn) return """{"ok":true,"message":"already withdrawn"}"""
+            val h = deleteHash[key] ?: return """{"ok":false,"message":"unknown session"}"""
+            if (Community.sha(s("token")) != h) return """{"ok":false,"message":"token does not match"}"""
+            val removed = rowsHeld(key)
+            batches.keys.removeAll { it.startsWith(key) }; complete -= key; withdrawn += key
+            return """{"ok":true,"message":"$removed rows removed"}"""
+        }
         if (s("provenance") != "local_rf") return """{"ok":false,"message":"only real"}"""
         val key = s("session_key"); val id = s("batch_id")
-        if (key in complete || id in batches) return """{"ok":true,"message":"already accepted","receipt":{"batch_id":"$id","accepted":0,"already":true}}"""
+        if (key in withdrawn) return """{"ok":false,"message":"this session was withdrawn"}"""
+        if (key in complete) return """{"ok":true,"message":"already accepted","receipt":{"batch_id":"$id","accepted":0,"already":true,"complete":true}}"""
+        batches[id]?.let { n -> return """{"ok":true,"message":"already accepted","receipt":{"batch_id":"$id","accepted":$n,"already":true}}""" }
         val n = o["rows"]!!.jsonArray.size
         batches[id] = n
+        deleteHash.getOrPut(key) { s("delete_hash") }
         if (batches.keys.count { it.startsWith(key) } == s("parts").toInt()) complete += key
         return """{"ok":true,"message":"$n rows added","receipt":{"batch_id":"$id","accepted":$n}}"""
     }
@@ -342,7 +366,198 @@ class CommunityTest {
         assertTrue(m1.startsWith("Not resumed") && m1.contains("equipment"), m1); assertTrue(posts.isEmpty())
         c.update(c.settings.copy(shareRadioModel = true, includeFlagged = false))
         val m2 = c.upload(ses.id, day, emptySet(), 7) { u, _ -> posts += u; "{}" }
-        assertTrue(m2.startsWith("Not resumed"), m2); assertTrue(posts.isEmpty())
+        assertTrue(m2.startsWith("Not resumed") && m2.contains("quality-flagged"), m2); assertTrue(posts.isEmpty())
+        assertTrue(c.canWithdraw(c.status(ses.id)))                                                    // the failed attempt may be on the server
+    }
+
+    // ---------------- Community batch 2: withdrawal of unfinished uploads, resume check, lost replies ----------------
+
+    /** A finished session of 700 squares (3 parts: 300, 300, 100), all heard from [heard], receptions at ms 1000..1699. */
+    private fun bigSession(st: SqlStore, heard: String = "mt:!0000abcd"): SurveySession {
+        val ses = session(); st.insertSession(ses)
+        for (i in 0 until 700) st.insertObservation(obs(37.97 + i * 0.001, -122.03, ses.id, heard = heard, ms = 1_000L + i))
+        return ses
+    }
+    /** A zone over squares in the second part (rows 300..599), which has not been sent after a drop after part 1. */
+    private val zoneOverPart2 = PrivacyZone(37.97 + 500 * 0.001, -122.03, 300.0, "Work")
+
+    @Test fun aPartialUploadBlockedByANewZoneCanStillBeWithdrawnFromTheServer() {
+        val st = SqlStore(testDriver()); val ses = bigSession(st)
+        val c = ready(st); val sheet = FakeSheet().apply { failAfter = 1 }
+        assertTrue(c.upload(ses.id, day, emptySet(), 5, sheet::post).contains("Partly uploaded"))
+        sheet.failAfter = Int.MAX_VALUE
+        c.update(c.settings.copy(zones = c.settings.zones + zoneOverPart2))
+        val blockedMsg = c.upload(ses.id, day, emptySet(), 6, sheet::post)
+        assertTrue(blockedMsg.startsWith("Not resumed") && blockedMsg.contains("Withdraw"), blockedMsg)
+        val rec = c.status(ses.id)!!
+        assertEquals(ContributionStatus.PARTIAL, rec.status); assertTrue(c.canWithdraw(rec))         // offered although Resume is blocked
+        val key = Community.sessionKey(ses.id)
+        assertEquals(300, sheet.rowsHeld(key))
+        val m = c.withdraw(ses.id, 7, sheet::post)
+        assertTrue(m.startsWith("Withdrawn: 300 rows removed"), m)
+        assertEquals(worker, sheet.urls.last())                                                        // the destination the upload went to
+        assertTrue(sheet.bodies.last().contains(rec.deleteToken!!))
+        assertEquals(0, sheet.rowsHeld(key)); assertTrue(key in sheet.withdrawn)
+        val after = c.status(ses.id)!!
+        assertEquals(ContributionStatus.WITHDRAWN, after.status)
+        assertEquals(rec.receipt, after.receipt); assertEquals(rec.deleteToken, after.deleteToken)    // history kept
+        assertFalse(c.canWithdraw(after))
+        // a withdrawn session is not sent again, even with the zone removed
+        c.update(c.settings.copy(zones = listOf(zone)))
+        val calls = sheet.calls
+        assertTrue(c.upload(ses.id, day, emptySet(), 8, sheet::post).contains("withdrawn")); assertEquals(calls, sheet.calls)
+        assertEquals(700, st.observations().size)                                                      // local data untouched
+    }
+
+    @Test fun aFailedWithdrawalKeepsTheReceiptAndTokenAndCanBeTriedAgain() {
+        val st = SqlStore(testDriver()); val ses = bigSession(st)
+        val c = ready(st); val sheet = FakeSheet().apply { failAfter = 1 }
+        c.upload(ses.id, day, emptySet(), 5, sheet::post)
+        sheet.failAfter = Int.MAX_VALUE
+        val rec = c.status(ses.id)!!
+        fun assertKept() {
+            val now = c.status(ses.id)!!
+            assertEquals(rec.status, now.status); assertEquals(rec.receipt, now.receipt); assertEquals(rec.deleteToken, now.deleteToken)
+            assertEquals(rec.partsJson, now.partsJson); assertEquals(rec.acked, now.acked); assertTrue(c.canWithdraw(now))
+        }
+        val m1 = c.withdraw(ses.id, 7) { _, _ -> throw RuntimeException("timeout") }
+        assertTrue(m1.startsWith("Withdrawal failed: timeout") && m1.contains("token are kept"), m1)
+        assertKept(); assertTrue(c.status(ses.id)!!.error!!.startsWith("withdrawal failed"))
+        val m2 = c.withdraw(ses.id, 8) { _, _ -> """{"ok":false,"message":"token does not match"}""" }
+        assertTrue(m2.startsWith("Withdrawal refused: token does not match"), m2)
+        assertKept()
+        assertTrue(c.withdraw(ses.id, 9, sheet::post).startsWith("Withdrawn"))
+        assertEquals(ContributionStatus.WITHDRAWN, c.status(ses.id)!!.status)
+    }
+
+    @Test fun withdrawalGoesToTheRecordsOwnDestinationAndNeedsItsToken() {
+        val st = SqlStore(testDriver())
+        st.setMeta(Contributions.KEY_SETTINGS, """{"destination":"DEFAULT","zones_confirmed":true}""")
+        val ses = session(); st.insertSession(ses)
+        val failed = meshsurvey.core.community.Contribution(ses.id, "default", ContributionStatus.FAILED, Community.sessionKey(ses.id), "[\"p\"]",
+            emptySet(), 0, 3, null, "tok", null, "network", null, 1L)
+        st.saveContribution(failed)
+        val c = Contributions(st, "t")
+        assertEquals(Destination.DEFAULT, c.settings.destination)                                      // kept on the legacy sheet: it holds a record
+        assertTrue(c.canWithdraw(c.status(ses.id)))
+        val urls = ArrayList<String>()
+        assertTrue(c.withdraw(ses.id, 5) { u, _ -> urls += u; """{"ok":true,"message":"0 rows removed"}""" }.startsWith("Withdrawn"))
+        assertEquals(listOf(Community.DEFAULT_ENDPOINT), urls)
+        assertEquals("Already withdrawn", c.withdraw(ses.id, 6) { _, _ -> error("must not post") })
+        assertEquals(Community.COMMUNITY_ENDPOINT, Contributions.endpointFor("custom:" + Community.COMMUNITY_ENDPOINT))
+        // not offered without a token, for kept-local sessions, once withdrawn, or before anything was attempted
+        assertFalse(c.canWithdraw(failed.copy(deleteToken = null)))
+        assertFalse(c.canWithdraw(failed.copy(status = ContributionStatus.EXCLUDED)))
+        assertFalse(c.canWithdraw(failed.copy(status = ContributionStatus.WITHDRAWN)))
+        assertFalse(c.canWithdraw(failed.copy(status = ContributionStatus.PENDING)))
+        assertFalse(c.canWithdraw(failed.copy(destination = "off")))
+        assertTrue(c.canWithdraw(failed.copy(status = ContributionStatus.PARTIAL)))
+        assertTrue(c.canWithdraw(failed.copy(status = ContributionStatus.UPLOADED)))
+    }
+
+    @Test fun resumeIsNotRefusedWhenARadioWasUnpluggedOrTheTimeZoneChanged() {
+        val east = { ms: Long -> if (ms < 1_350) "2026-11-27" else "2026-11-28" }                       // some receptions just after local midnight
+        val west = { _: Long -> "2026-11-27" }                                                          // the same receptions seen from further west
+        val both = setOf(0x111L, 0x222L)
+        for ((dayNow, ownNow) in listOf(east to setOf(0x111L), west to both, west to emptySet<Long>())) {
+            val st = SqlStore(testDriver()); val ses = bigSession(st, heard = "mt:!00000222")          // radio A heard radio B directly
+            val c = ready(st); val sheet = FakeSheet().apply { failAfter = 1 }
+            assertTrue(c.upload(ses.id, east, both, 5, sheet::post).contains("Partly uploaded"))      // prepared with both radios connected
+            val frozen = c.status(ses.id)!!.parts
+            assertTrue(frozen[1].contains("\"heard_from\":\"own_radio\"")); assertTrue(frozen[2].contains("\"day\":\"2026-11-28\""))
+            sheet.failAfter = Int.MAX_VALUE
+            val m = c.upload(ses.id, dayNow, ownNow, 6, sheet::post)
+            assertTrue(m.startsWith("Uploaded: 700 of 700"), m)
+            assertEquals(frozen.drop(1), sheet.bodies.drop(1))                                         // the rest went exactly as prepared: same batch ids and rows
+            assertEquals(700, sheet.batches.values.sum())
+        }
+    }
+
+    @Test fun aNewlyExcludedSquareStillBlocksTheRetryWhateverTheRadiosOrTimeZone() {
+        val st = SqlStore(testDriver()); val ses = bigSession(st, heard = "mt:!00000222")
+        val c = ready(st); val sheet = FakeSheet().apply { failAfter = 1 }
+        c.upload(ses.id, day, setOf(0x111L, 0x222L), 5, sheet::post)
+        sheet.failAfter = Int.MAX_VALUE
+        c.update(c.settings.copy(zones = c.settings.zones + zoneOverPart2))
+        val calls = sheet.calls
+        val m = c.upload(ses.id, { _: Long -> "2026-11-26" }, emptySet(), 6, sheet::post)
+        assertTrue(m.startsWith("Not resumed") && m.contains("privacy zone"), m)
+        assertEquals(calls, sheet.calls)
+        // a zone touching only one reception of a square that holds several still blocks: the frozen summary includes it
+        val grid = meshsurvey.core.map.Grid(Community.CELL_M)
+        val b = grid.bounds(grid.key(37.97, -122.03))
+        val north = b.centerLat + 10 / 111_320.0                                                        // 10 m north of the centre: same square
+        assertEquals(Community.cellIdAt(b.centerLat, b.centerLon), Community.cellIdAt(north, b.centerLon))
+        val st2 = SqlStore(testDriver()); val s2 = session(); st2.insertSession(s2)
+        st2.insertObservation(obs(b.centerLat, b.centerLon, s2.id, ms = 1_000))
+        st2.insertObservation(obs(north, b.centerLon, s2.id, ms = 1_001))
+        val c2 = ready(st2)
+        c2.upload(s2.id, day, emptySet(), 5) { _, _ -> throw RuntimeException("offline") }
+        c2.update(c2.settings.copy(zones = c2.settings.zones + PrivacyZone(north, b.centerLon, 2.0, "Tiny")))
+        assertTrue(c2.summary(s2.id, day, emptySet(), 6)!!.rows.isNotEmpty())                         // a fresh upload would still share the square…
+        assertTrue(c2.upload(s2.id, day, emptySet(), 6) { _, _ -> error("must not post") }.startsWith("Not resumed"))   // …but not the frozen summary
+    }
+
+    @Test fun aChangedEquipmentValueDoesNotBlockButAStoppedCategoryDoes() {
+        val st = SqlStore(testDriver())
+        st.upsertProfile(meshsurvey.core.model.EquipmentProfile("p", "rig", antennaGainDbi = 2.0))
+        val ses = session().copy(profileId = "p"); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
+        val c = ready(st); c.update(c.settings.copy(shareAntennaCategory = true))
+        c.upload(ses.id, day, emptySet(), 5) { _, _ -> throw RuntimeException("offline") }
+        st.upsertProfile(meshsurvey.core.model.EquipmentProfile("p", "rig", antennaGainDbi = 5.0))      // the profile is edited afterwards
+        val sheet = FakeSheet()
+        assertTrue(c.upload(ses.id, day, emptySet(), 6, sheet::post).startsWith("Uploaded"))
+        assertTrue(sheet.bodies.single().contains("gain_below_3dbi"))                                  // sent as prepared
+        // the same, but the category is no longer shared
+        val st2 = SqlStore(testDriver())
+        st2.upsertProfile(meshsurvey.core.model.EquipmentProfile("p", "rig", antennaGainDbi = 2.0))
+        val s2 = session().copy(profileId = "p"); st2.insertSession(s2); st2.insertObservation(obs(37.97, -122.03, s2.id))
+        val c2 = ready(st2); c2.update(c2.settings.copy(shareAntennaCategory = true))
+        c2.upload(s2.id, day, emptySet(), 5) { _, _ -> throw RuntimeException("offline") }
+        c2.update(c2.settings.copy(shareAntennaCategory = false))
+        assertTrue(c2.upload(s2.id, day, emptySet(), 6) { _, _ -> error("must not post") }.contains("equipment"))
+    }
+
+    @Test fun aLostReplyIsResumedUnchangedAndTheServerDoesNotCountItTwice() {
+        val st = SqlStore(testDriver()); val ses = bigSession(st)
+        val c = ready(st); val sheet = FakeSheet().apply { lostReplies += 2 }                        // part 2 is stored, its reply never arrives
+        val m0 = c.upload(ses.id, day, emptySet(), 5, sheet::post)
+        assertTrue(m0.startsWith("Partly uploaded (1 of 3 parts)"), m0)
+        assertTrue(m0.contains("Press Resume") && !m0.contains("will resume"), m0)                      // manual-only wording (#4)
+        val frozen = c.status(ses.id)!!.parts
+        assertEquals(600, sheet.rowsHeld(Community.sessionKey(ses.id)))                               // the server has more than the app knows
+        assertTrue(c.upload(ses.id, day, emptySet(), 6, sheet::post).startsWith("Uploaded: 700 of 700"))
+        assertEquals(frozen[1], sheet.bodies[2])                                                       // resent byte for byte, answered "already accepted"
+        assertEquals(3, sheet.batches.size); assertEquals(700, sheet.batches.values.sum())             // nothing counted twice
+    }
+
+    @Test fun aLostReplyAfterAcceptanceIsNeverReplacedByAChangedUpload() {
+        val st = SqlStore(testDriver())
+        val ses = session(); st.insertSession(ses); st.insertObservation(obs(37.97, -122.03, ses.id))
+        val c = ready(st); c.update(c.settings.copy(shareRadioModel = true))
+        val sheet = FakeSheet().apply { lostReplies += 1 }                                            // the only part is stored, the reply is lost
+        val m0 = c.upload(ses.id, day, emptySet(), 5, sheet::post)
+        assertTrue(m0.startsWith("Upload failed") && m0.contains("Press Resume"), m0)
+        val rec = c.status(ses.id)!!
+        assertEquals(ContributionStatus.FAILED, rec.status); assertTrue(rec.acked.isEmpty())          // no acknowledgement here…
+        val key = Community.sessionKey(ses.id)
+        assertEquals(1, sheet.rowsHeld(key))                                                           // …but the server accepted it
+        st.saveContribution(rec.copy(status = ContributionStatus.UPLOADING))                           // as left by an interrupted attempt
+        c.update(c.settings.copy(shareRadioModel = false))                                             // the user stops sharing the radio model
+        val calls = sheet.calls
+        val m1 = c.upload(ses.id, day, emptySet(), 6, sheet::post)
+        assertTrue(m1.startsWith("Not resumed") && m1.contains("cannot tell") && m1.contains("Withdraw"), m1)
+        assertEquals(calls, sheet.calls)                                                               // no rebuilt upload, under any identity
+        val blocked = c.status(ses.id)!!
+        assertEquals(ContributionStatus.FAILED, blocked.status)                                        // shown as failed, so it can be withdrawn
+        assertEquals(rec.partsJson, blocked.partsJson); assertEquals(rec.deleteToken, blocked.deleteToken)
+        assertTrue(c.canWithdraw(blocked))
+        // withdrawal with the original token removes what the server kept
+        val w = c.withdraw(ses.id, 7, sheet::post)
+        assertTrue(w.startsWith("Withdrawn: 1 rows removed"), w)
+        assertEquals(0, sheet.rowsHeld(key)); assertTrue(key in sheet.withdrawn)
+        assertTrue(c.upload(ses.id, day, emptySet(), 8, sheet::post).contains("withdrawn"))
+        assertEquals(calls + 1, sheet.calls)                                                           // only the withdrawal was sent
     }
 
     @Test fun uploadsGoOnlyToTheSelectedEndpointAfterZonesAreConfirmed() {

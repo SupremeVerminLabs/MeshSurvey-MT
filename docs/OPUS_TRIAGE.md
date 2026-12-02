@@ -20,6 +20,14 @@ upload by hand is not built.*
 unused). COM-01 fixed (resume rechecks privacy). COM-02 addressed in the UI (shared settings state). COM-08 cannot occur while
 manual-only. See CHANGELOG.
 
+**Ultrareview of `27a4577..e6eeabe` (2026-12-01):** findings 1–4 fixed in Community batch 2 (see CHANGELOG): false resume
+refusals, Withdraw for partial/failed uploads (closes the partial half of COM-07; deleted sessions still open), no unsafe restart
+after a blocked resume, stale "will resume" text. Still open: **#5 consent cleanup** (an old auto-upload permission is shown as
+kept but has no revoke control; it would become active again if `AUTOMATIC_UPLOADS_ENABLED` were turned back on; fix with a Revoke
+action or by clearing it on upgrade). **#6 Android device follow-up** (Android 14+: Location switched on from quick settings does not
+re-plan the foreground service, so screen-off phone positions stay off until the next `onStart`; needs a provider/mode-change
+receiver and a device check). **#7 deferred** (re-selecting phone GPS restarts the foreground service twice).
+
 ## Batch 1: transmit safeguards (Opus high; touches RadioClient permits, links, Windows helper)
 | Item | Priority | Evidence | Why Opus | Blocks | Closes when |
 |---|---|---|---|---|---|

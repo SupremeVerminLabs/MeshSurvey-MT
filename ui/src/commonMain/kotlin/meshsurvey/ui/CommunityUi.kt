@@ -171,17 +171,27 @@ fun SessionContributions(model: UiModel, sessions: List<SurveySession>) {
                 } + " · ${c.settings.destinationLabel}", fontSize = 11.sp, color = if (st?.status == ContributionStatus.FAILED) Pal.warn else Pal.muted, maxLines = 2)
             }
             val active = s.status == meshsurvey.core.model.SessionStatus.ACTIVE && s.originDevice == null
-            when {
-                active -> Text("recording", fontSize = 11.sp, color = Pal.ok)
-                s.source != meshsurvey.core.model.Source.LOCAL_RF || c.settings.destination == Destination.OFF -> {}
-                st?.status == ContributionStatus.UPLOADED -> TextButton(onClick = {
+            val withdraw: @Composable () -> Unit = {
+                TextButton(onClick = {
                     scope.launch {
                         val r = withContext(Dispatchers.Default) { c.withdraw(s.id, model.station.clock.wallMs()) { u, b -> model.platform.httpPost(u, b) } }
                         model.communityStatus = r; version++
                     }
                 }) { Text("Withdraw", color = Pal.bad) }
+            }
+            val unfinished = st?.status == ContributionStatus.PARTIAL || st?.status == ContributionStatus.FAILED
+            when {
+                active -> Text("recording", fontSize = 11.sp, color = Pal.ok)
+                s.source != meshsurvey.core.model.Source.LOCAL_RF || c.settings.destination == Destination.OFF -> {}
+                st?.status == ContributionStatus.UPLOADED -> withdraw()
                 st?.status == ContributionStatus.WITHDRAWN -> {}
-                else -> TextButton(onClick = { open = s.id }) { Text(if (st?.status == ContributionStatus.PARTIAL || st?.status == ContributionStatus.FAILED) "Resume…" else "Upload…") }
+                // A partial or failed upload may have reached the server (a reply can be lost), so it can be withdrawn too, even
+                // when the current privacy settings block Resume.
+                unfinished -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (c.canWithdraw(st)) withdraw()
+                    TextButton(onClick = { open = s.id }) { Text("Resume…") }
+                }
+                else -> TextButton(onClick = { open = s.id }) { Text("Upload…") }
             }
         }
     }
@@ -232,7 +242,8 @@ fun CommunitySettings(model: UiModel) {
             fontSize = 11.sp, color = Pal.muted)
         val unfinished = remember(s) { c.unfinished().size }
         if (unfinished > 0) Text("$unfinished unfinished upload(s) to ${s.destinationLabel}. They wait for you: press Resume next to the session " +
-            "in Settings → Data → Community upload status, or in History → Sessions on that day. A resumed upload is checked against your current privacy zones and sharing choices first.",
+            "in Settings → Data → Community upload status, or in History → Sessions on that day. A resumed upload is checked against your current privacy zones and sharing choices first. " +
+            "Withdraw (next to Resume) removes whatever the server may already hold for a session.",
             fontSize = 11.sp, color = Pal.warn)
         Text("Privacy zones", fontWeight = FontWeight.Bold, fontSize = 13.sp)
         ZoneEditor(model)

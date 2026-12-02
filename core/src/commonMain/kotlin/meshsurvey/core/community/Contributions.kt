@@ -99,6 +99,14 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         const val OFFLINE_MESSAGE = "Offline mode is on (Settings → Map tiles): nothing was sent"
         const val FIRST_RETRY_MS = 30 * 60_000L
         const val MAX_RETRY_MS = 24 * 3_600_000L
+
+        /** The address a record's destination key ([ShareSettings.destinationKey]) stands for; "" if none. */
+        fun endpointFor(destinationKey: String): String = when {
+            destinationKey == "default" -> Community.DEFAULT_ENDPOINT
+            destinationKey.startsWith("custom:") -> destinationKey.removePrefix("custom:").trim()
+            else -> ""
+        }
+        private val SESSION_KEY = Regex("^[0-9a-f]{24}$")
     }
 
     var settings: ShareSettings = load(); private set
@@ -139,12 +147,18 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         return m
     }
 
+    /** Equipment keys ([equipmentFor]) whose category the user currently shares. */
+    private fun sharedEquipmentKeys(s: ShareSettings): Set<String> = buildSet {
+        if (s.shareRadioModel) add("radio_model"); if (s.shareAntennaCategory) add("antenna_category")
+        if (s.shareAntennaInternalExternal) add("antenna"); if (s.shareInstallation) add("installation"); if (s.shareTxPower) add("tx_power_dbm")
+    }
+
     /** What would be shared from [sessionId], after privacy filtering. */
     fun summary(sessionId: String, dayOf: (Long) -> String, ownNodes: Set<Long>, nowMs: Long): SessionSummary? {
         val session = store.sessions().firstOrNull { it.id == sessionId } ?: return null
         val obs = store.observations(ObsFilter(sessionId = sessionId))
         val (all, ex) = Community.build(obs, settings, dayOf, ownNodes)
-        val flagged = all.filter { r -> r.flags.any { it != Community.Flag.SINGLE_RECEPTION && it != Community.Flag.HEARD_FROM_AMBIGUOUS } }
+        val flagged = all.filter { Community.isQualityFlagged(it.flags) }
         val rows = if (settings.includeFlagged) all else all - flagged.toSet()
         val inelig = when {
             session.source != Source.LOCAL_RF -> "simulated or unknown-provenance data is never shared"
@@ -172,13 +186,17 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         if (c?.status == ContributionStatus.UPLOADED) return "Already uploaded"
         if (c?.status == ContributionStatus.WITHDRAWN) return "This session was withdrawn; it is not uploaded again"
         if (c != null && c.partsJson != null) {
-            // Resuming: the parts were frozen when first prepared. Check them against the current privacy settings first, so a
-            // retry never sends squares or details the user has excluded since. The existing record and receipt are kept.
-            val sum = summary(sessionId, dayOf, ownNodes, nowMs) ?: return "Session not found"
-            frozenProblem(c, sum)?.let { why ->
-                store.saveContribution(c.copy(error = "not resumed: $why", nextRetryMs = null, updatedMs = nowMs))
-                return "Not resumed: $why. Nothing more was sent; what the server already accepted is unchanged" +
-                    (if (c.acked.isNotEmpty()) " and can be withdrawn." else ".")
+            // Resuming: the parts were frozen when first prepared and are resent unchanged (same batch ids and bodies), but only
+            // if the current privacy and sharing choices still allow them. Otherwise nothing is sent and the record, receipt,
+            // withdrawal token and frozen parts are kept. No new upload is prepared: zero acknowledgements here do not prove the
+            // server holds nothing (a reply can be lost after the server accepted a part), and the server would answer a changed
+            // part under the same batch id with "already accepted" (see blockedAdvice).
+            frozenProblem(c, sessionId, dayOf, ownNodes)?.let { why ->
+                // a record left UPLOADING/PENDING by an interrupted attempt is shown as what it is, so it can be withdrawn
+                val kept = c.copy(status = if (c.acked.isEmpty()) ContributionStatus.FAILED else ContributionStatus.PARTIAL,
+                    error = "not resumed: $why", nextRetryMs = null, updatedMs = nowMs)
+                store.saveContribution(kept)
+                return "Not resumed: $why. Nothing more was sent. " + blockedAdvice(kept)
             }
         }
         if (c == null || c.partsJson == null) {
@@ -217,35 +235,80 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         return "Uploaded: $accepted of ${c.cells} squares accepted in ${parts.size} part(s)"
     }
 
-    /** Why the not-yet-acknowledged frozen parts may no longer be sent under the current settings, or null if they may. */
-    private fun frozenProblem(c: Contribution, sum: SessionSummary): String? {
-        sum.ineligible?.let { return it }
-        fun key(cell: String?, day: String?, protocol: String?, preset: String?, heard: String?) = listOf(cell, day, protocol, preset, heard)
-        val allowed = sum.rows.map { key(it.cellId, it.day, it.protocol, it.preset, it.heardFrom) }.toSet()
+    /**
+     * Why the not-yet-acknowledged frozen parts may no longer be sent under the current privacy and sharing choices, or null if
+     * they may. Only what those choices decide is checked, square by square and detail by detail:
+     *  - a square holding any reception now inside a privacy zone, or no longer built from this session at all, blocks;
+     *  - a quality-flagged square blocks while flagged squares are not shared;
+     *  - an equipment detail blocks when its category is no longer shared (a changed value of a category still shared does not).
+     * Labels that only depend on the moment of the check do not count: which radios are connected now (own-radio names in
+     * `heard_from`) and the local day of a reception (time zone) can differ from when the parts were frozen.
+     */
+    private fun frozenProblem(c: Contribution, sessionId: String, dayOf: (Long) -> String, ownNodes: Set<Long>): String? {
+        val s = settings
+        val session = store.sessions().firstOrNull { it.id == sessionId } ?: return "the session is no longer on this device"
+        if (session.source != Source.LOCAL_RF) return "simulated or unknown-provenance data is never shared"
+        val obs = store.observations(ObsFilter(sessionId = sessionId))
+        // Squares with at least one reception the current zones and filters allow. Square ids do not depend on day or radios.
+        val stillBuilt = Community.build(obs, s, dayOf, ownNodes).first.map { it.cellId }.toSet()
+        // Squares holding any reception now inside a zone: a frozen summary of such a square was computed with that reception.
+        val touchedByZone = obs.mapNotNull { o ->
+            val la = o.lat; val lo = o.lon
+            if (la != null && lo != null && Community.inHomeZone(la, lo, s)) Community.cellIdAt(la, lo) else null
+        }.toSet()
+        val equipmentShared = sharedEquipmentKeys(s)
+        val unreadable = "the prepared upload cannot be read"
         for ((i, body) in c.parts.withIndex()) {
             if (i in c.acked) continue
-            val o = runCatching { Json.parseToJsonElement(body) as JsonObject }.getOrNull() ?: return "the prepared upload cannot be read"
-            (o["equipment"] as? JsonObject)?.forEach { (k, v) ->
-                if (sum.equipment[k] != (v as? JsonPrimitive)?.content) return "it includes equipment details you have since stopped sharing"
+            val o = runCatching { Json.parseToJsonElement(body) as JsonObject }.getOrNull() ?: return unreadable
+            (o["equipment"] as? JsonObject)?.keys?.forEach { k ->
+                if (k !in equipmentShared) return "it includes equipment details you have since stopped sharing"
             }
-            val rows = o["rows"] as? JsonArray ?: return "the prepared upload cannot be read"
+            val rows = o["rows"] as? JsonArray ?: return unreadable
             for (r in rows) {
-                val ro = r as? JsonObject ?: return "the prepared upload cannot be read"
+                val ro = r as? JsonObject ?: return unreadable
                 fun t(k: String) = (ro[k] as? JsonPrimitive)?.content
-                if (key(t("cell_id"), t("day"), t("protocol"), t("preset"), t("heard_from")) !in allowed)
-                    return "part of it is now inside a privacy zone or excluded by your current sharing settings"
+                val cell = t("cell_id") ?: return unreadable
+                if (cell in touchedByZone || cell !in stillBuilt)
+                    return "part of it is now inside a privacy zone or no longer eligible"
+                if (!s.includeFlagged && Community.isQualityFlagged(t("flags").orEmpty().split(';')))
+                    return "it includes quality-flagged squares you have since chosen not to share"
             }
         }
         return null
     }
+
+    /**
+     * What a user can do about a blocked resume. The server contract (tools/community/Code.gs) gives no safe way to replace a
+     * prepared upload: it recognises parts by batch id only (a changed part under the same id is answered "already accepted" and
+     * dropped), keeps the withdrawal hash of the first part it accepted, and has no status query, so a lost reply cannot be told
+     * apart from "nothing accepted". The prepared parts and the token therefore stay; withdrawal stays available.
+     */
+    private fun blockedAdvice(c: Contribution): String {
+        val held = if (c.acked.isNotEmpty()) "The server holds ${c.acked.size} of ${c.parts.size} parts of this upload."
+            else "The app cannot tell whether the server kept part of the earlier attempt (a reply can be lost after the server " +
+                "accepted it), so it does not prepare a different upload for this session."
+        val w = if (canWithdraw(c)) " Withdraw asks the server to remove anything it holds for this session; a withdrawn session is not uploaded again." else ""
+        return "$held$w Restoring the earlier setting lets Resume continue with the upload as prepared."
+    }
+
+    /**
+     * Whether Withdraw is offered: something may be on the server (uploaded, or a partial or failed attempt — zero local
+     * acknowledgements do not prove the server accepted nothing), and the record holds what withdrawal needs: the session key,
+     * the private token and an address for the destination it was made for. Not affected by privacy settings that block Resume.
+     */
+    fun canWithdraw(c: Contribution?): Boolean = c != null && c.deleteToken != null &&
+        (c.status == ContributionStatus.UPLOADED || c.status == ContributionStatus.PARTIAL || c.status == ContributionStatus.FAILED) &&
+        SESSION_KEY.matches(c.sessionKey) && endpointFor(c.destination).isNotBlank()
 
     private fun fail(c: Contribution, acked: Set<Int>, accepted: Int, receipts: List<kotlinx.serialization.json.JsonElement>, nowMs: Long, why: String, retry: Boolean = true): String {
         val prevWait = c.nextRetryMs?.let { (it - c.updatedMs).coerceAtLeast(FIRST_RETRY_MS) } ?: (FIRST_RETRY_MS / 2)
         val wait = (prevWait * 2).coerceIn(FIRST_RETRY_MS, MAX_RETRY_MS)
         store.saveContribution(c.copy(status = if (acked.isEmpty()) ContributionStatus.FAILED else ContributionStatus.PARTIAL, acked = acked, acceptedCells = accepted,
             receipt = JsonArray(receipts).toString(), error = why, nextRetryMs = if (retry) nowMs + wait else null, updatedMs = nowMs))
+        // Manual-only: nothing resumes by itself, whatever nextRetryMs says.
         return (if (acked.isEmpty()) "Upload failed" else "Partly uploaded (${acked.size} of ${c.parts.size} parts)") + ": $why" +
-            if (retry) " — will resume without duplicating" else ""
+            if (retry) ". Press Resume to continue; parts the server already accepted are not counted twice" else ""
     }
 
     /**
@@ -265,18 +328,32 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         }.map { it.id }
     }
 
-    /** Asks the sheet to delete this session's contribution, using the private token. Local data is unchanged. */
+    /**
+     * Asks the destination the upload was made for to delete this session's contribution, using the private token. Works for
+     * uploaded, partial and failed uploads ([canWithdraw]), whatever the current privacy settings say. If it fails, the record,
+     * receipt, token and frozen parts stay as they were, so it can be tried again. Local data is unchanged.
+     */
     fun withdraw(sessionId: String, nowMs: Long, post: (String, String) -> String): String {
         val c = store.contribution(sessionId, settings.destinationKey) ?: return "Nothing was uploaded"
+        if (c.status == ContributionStatus.WITHDRAWN) return "Already withdrawn"
         val token = c.deleteToken ?: return "No withdrawal token for this upload"
+        if (!canWithdraw(c)) return "Nothing to withdraw for this upload (${c.status.label.lowercase()})"
         if (offline) return OFFLINE_MESSAGE
         val body = buildJsonObject {
             put("schema", Community.SCHEMA); put("type", "withdraw"); put("session_key", c.sessionKey); put("token", token); put("submitter", submitter)
         }.toString()
-        val r = try { parseReply(post(settings.endpoint, body)) } catch (e: Exception) { return "Withdrawal failed: ${e.message}" }
-        if (!r.ok) return "Withdrawal refused: ${r.message}"
+        val r = try { parseReply(post(endpointFor(c.destination), body)) } catch (e: Exception) {
+            return keepAfterFailedWithdrawal(c, nowMs, "Withdrawal failed: ${e.message ?: e::class.simpleName}")
+        }
+        if (!r.ok) return keepAfterFailedWithdrawal(c, nowMs, "Withdrawal refused: ${r.message ?: "no reason given"}")
         store.saveContribution(c.copy(status = ContributionStatus.WITHDRAWN, updatedMs = nowMs, error = null, nextRetryMs = null))
-        return "Withdrawn: ${r.message ?: "removed from the community sheet"}"
+        return "Withdrawn: ${r.message ?: "removed from the community server"}"
+    }
+
+    /** Records why a withdrawal did not happen; status, receipt, token and frozen parts are untouched. */
+    private fun keepAfterFailedWithdrawal(c: Contribution, nowMs: Long, msg: String): String {
+        store.saveContribution(c.copy(error = msg.replaceFirstChar { it.lowercase() }, updatedMs = nowMs))
+        return "$msg. Nothing changed here: the receipt and withdrawal token are kept, so you can try again."
     }
 
     /** Marks a session as "keep local only" for this destination (the session itself is untouched). */

@@ -3,6 +3,37 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Community batch 2 (ultrareview findings 1–4), 2026-12-01
+
+* **Withdraw for partial and failed uploads (finding 2, COM-07 partial half).** Withdraw is offered for Uploaded, Partially uploaded
+  and Failed sessions whenever the record holds its session key, its private token and an address for the destination it was made
+  for (`Contributions.canWithdraw`), including when the current privacy settings block Resume. Zero local acknowledgements do not
+  prove the server holds nothing, so a failed attempt counts. Withdrawal goes to the record's own destination (`endpointFor`). If it
+  fails or is refused, status, receipt, token and frozen parts stay as they were and the error is shown; it can be tried again.
+* **Resume check without false refusals (finding 1).** The check on frozen parts no longer compares them with a freshly built summary,
+  whose own-radio names (connected radios) and local days (time zone) can legitimately differ. It now checks what privacy and sharing
+  choices decide: a square holding any reception now inside a privacy zone, or no longer built from the session, blocks; a
+  quality-flagged square blocks while flagged squares are not shared; an equipment detail blocks when its category is no longer
+  shared (a changed value of a still-shared category does not). Eligible retries resend the original parts byte for byte.
+* **No unsafe restart (finding 3).** A blocked resume never prepares a new upload, even with zero local acknowledgements: a reply can be
+  lost after the server accepted a part, and the server contract (`tools/community/Code.gs`) recognises parts by batch id only,
+  keeps the first accepted part's withdrawal hash and has no status query, so the app cannot establish that nothing was accepted, and
+  a changed part under the same batch id would be answered "already accepted" and dropped. The message says so and points to
+  Withdraw; restoring the earlier setting lets Resume continue. A record left Uploading by an interrupted attempt is shown as
+  Failed/Partial when blocked, so it can be withdrawn.
+* **Wording (finding 4).** A failed manual upload no longer says "will resume without duplicating"; it says to press Resume.
+* **Tests:** `CommunityTest` 24 → 32, against a fake server with the script's rules (batch-id dedupe, delete hash from the first accepted
+  part, token-checked withdrawal, "unknown session", no re-adding after withdrawal) plus replies lost after acceptance. New: a partial
+  upload blocked by a new zone is withdrawn from the server; a failed withdrawal keeps receipt and token and can be retried;
+  withdrawal goes to the record's destination and needs its token; unplugging a radio or changing time zone does not block a resume
+  and the remaining parts go byte for byte; a newly excluded square (also one only partly covered by a zone) still blocks; a changed
+  equipment value does not block but a stopped category does; a lost reply is resumed unchanged and not counted twice; a lost reply
+  after acceptance is never replaced by a changed upload and is withdrawn with the original token. **Verification:** no JDK on the
+  development machine, so these ran in CI only (see CHECKPOINT for the run).
+* **Tracked, not changed:** #5 old auto-upload permission cannot be revoked (consent cleanup); #6 Android 14+ does not re-plan the
+  foreground service when Location is switched back on (device follow-up: screen-off position logging); #7 re-selecting phone GPS
+  restarts the service twice (deferred).
+
 ## Unreleased: manual-only community uploads, rechecked resumes, offline mode, 2026-12-01
 
 * **Manual-only.** Every upload is a session the user approves with Upload after its preview. `ShareSettings.AUTOMATIC_UPLOADS_ENABLED`
