@@ -23,6 +23,7 @@ import meshsurvey.core.util.ManualClock
 import meshsurvey.core.util.toHex
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -98,8 +99,7 @@ class MeshCoreTest {
     }
 
     /** Stream-like link whose protocol is unknown until probed. */
-    class ProbeLink(private val known: MeshProtocol? = null) : RadioLink {
-        override val kind = LinkKind.SERIAL
+    class ProbeLink(private val known: MeshProtocol? = null, override val kind: LinkKind = LinkKind.SERIAL) : RadioLink {
         override val description = "probe"
         var l: RadioLink.Listener? = null
         val sent = ArrayList<ByteArray>(); val mc = ArrayList<ByteArray>()
@@ -191,6 +191,30 @@ class MeshCoreTest {
         assertEquals(MeshCore.CMD_APP_START, link.mc.first()[0].toInt())
         clock.advance(8_100); rc.tick(); clock.advance(8_100); rc.tick(); clock.advance(8_100); rc.tick()
         assertEquals(RadioState.FAILED, rc.state)                            // gives up after three unanswered tries
+    }
+
+    private fun failureOfBluetoothMeshCore(frames: List<ByteArray>): String {
+        val clock = ManualClock(); val rc = RadioClient(clock); val link = ProbeLink(MeshProtocol.MESHCORE, LinkKind.BLE)
+        val details = ArrayList<String>()
+        rc.addListener(object : RadioListener { override fun onRadioState(state: RadioState, detail: String) { details += detail } })
+        rc.connect(link)
+        frames.forEach { link.l!!.onMeshCoreFrame(it) }
+        repeat(3) { clock.advance(8_100); rc.tick() }
+        assertEquals(RadioState.FAILED, rc.state)
+        assertTrue(link.mc.all { (it[0].toInt() and 0xff) in MeshCore.ALLOWED_COMMANDS })   // only local requests
+        assertTrue(link.sent.isEmpty())
+        return details.last()
+    }
+
+    @Test fun silentBluetoothMeshCoreRadioSuggestsTheEsp32ReconnectIssueAsAPossibleCause() {
+        val msg = failureOfBluetoothMeshCore(emptyList())                   // connected, accepted requests, sent nothing back
+        assertEquals(RadioClient.MESHCORE_SILENT_ON_BLE, msg)
+        assertTrue(msg.contains("possible cause") && msg.contains("removing its Bluetooth pairing"))
+        assertFalse(Regex("""\d+\.\d+""").containsMatchIn(msg))              // names no firmware version
+    }
+
+    @Test fun bluetoothMeshCoreRadioThatAnsweredSomethingKeepsTheGeneralMessage() {
+        assertEquals(RadioClient.MESHCORE_NO_ANSWER, failureOfBluetoothMeshCore(listOf(deviceInfo())))   // answered, but no settings
     }
 
     @Test fun ambiguousPrefixesAreShownAsPossible() {
