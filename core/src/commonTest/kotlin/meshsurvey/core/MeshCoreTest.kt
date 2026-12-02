@@ -14,6 +14,7 @@ import meshsurvey.core.radio.MeshCoreIds
 import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.RadioLink
+import meshsurvey.core.radio.RadioListener
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.store.ObsFilter
 import meshsurvey.core.store.SqlStore
@@ -118,6 +119,20 @@ class MeshCoreTest {
         clock.advance(2_600); rc.tick()
         assertEquals(MeshProtocol.MESHTASTIC, link.set); assertEquals(1, link.sent.size)
         assertEquals(MeshProtocol.MESHTASTIC, rc.info.protocol)
+    }
+
+    @Test fun silentUsbRadioIsReportedAsPossiblyBluetoothOnlyMeshCoreFirmware() {
+        val clock = ManualClock(); val rc = RadioClient(clock); val link = ProbeLink()
+        val details = ArrayList<String>()
+        rc.addListener(object : RadioListener { override fun onRadioState(state: RadioState, detail: String) { details += detail } })
+        rc.connect(link)
+        clock.advance(2_600); rc.tick()                                     // probe unanswered -> Meshtastic config request
+        repeat(3) { clock.advance(21_000); rc.tick() }                      // tries 2 and 3, then gives up
+        assertEquals(RadioState.FAILED, rc.state)
+        assertEquals(RadioClient.NO_REPLY_ON_USB, details.last())
+        assertTrue(details.last().contains("Bluetooth-only companion firmware"))
+        assertEquals(1, link.mc.size)                                       // still only the one harmless MeshCore query
+        assertEquals(3, link.sent.size)                                     // three config requests, nothing else
     }
 
     @Test fun meshCoreRadioIsListenedToAndEveryReceptionTaggedAndAttributed() {

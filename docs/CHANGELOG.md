@@ -3,6 +3,16 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: USB warning for Bluetooth-only MeshCore firmware, 2026-12-01
+
+* **USB probe message.** When a USB radio answers neither the MeshCore identity request nor three Meshtastic config requests, the
+  failure now says it may be a MeshCore radio running Bluetooth-only companion firmware (a `companion_radio_ble` build has no USB
+  companion interface) and suggests Bluetooth (`RadioClient.NO_REPLY_ON_USB`). Nothing else changed: same requests, same timing.
+  Prompted by the RAK4631 bench (COM5): its firmware is `RAK_4631_companion_radio_ble`, confirmed by the owner, and it never
+  answered over USB. **Implemented**, test `MeshCoreTest.silentUsbRadioIsReportedAsPossiblyBluetoothOnlyMeshCoreFirmware`
+  (compiled and run in CI only; no local JDK). The MM-02 probe-timing change is dropped for now: the silent USB radio is explained
+  by its firmware, not by probe timing.
+
 ## Unreleased: Community batch 2 (ultrareview findings 1–4), 2026-12-01
 
 * **Withdraw for partial and failed uploads (finding 2, COM-07 partial half).** Withdraw is offered for Uploaded, Partially uploaded
