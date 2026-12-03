@@ -21,8 +21,11 @@ thin strip on the Map tab, shown only while a Dual run is live or the app is sen
 * **PC → Android A/B (owner-requested):** T-Beam on the PC → "SVA1" on the phone: ping 1 rejected `PKI_UNKNOWN_PUBKEY` (first DM
   between the nodes), pings 2–5 delivered; the phone's Device B recorded 4 of 4 (first hardware run of the Android B role).
 * **Top-bar Stop on the phone:** first chip in the status row (wraps to two rows); shown only while something stoppable ran.
-* **Two-phone wardrive (owner-reported):** S20 FE locked, OnePlus screen on and charging, one node each, ~10–20 miles listen-only,
-  both uploaded; reported normal by the owner and a web Claude session. Per-phone counts and gaps not seen in this record.
+* **Two-phone wardrive (not confirmed):** S20 FE locked, OnePlus screen on and charging, one node each, ~10–20 miles listen-only;
+  both uploaded. Community server returned data for the area; today's two uploads not individually confirmed (the public aggregate
+  has no upload times or sessions; it holds MEDIUM_FAST and LONG_FAST squares from all uploads). Still needed: each phone's preset,
+  upload receipts (accepted parts) and session details (duration, observations, nodes heard, gaps on the locked S20 FE).
+  Privacy-zone question for the busiest (likely stationary) square is with the owner.
 * **Quick pass (explained):** the COM4 stall was the T-Beam dropping off USB (Windows "surprise removed" 09:09:47), not the app;
   the missing RSSI was 0 dBm omitted by protobuf (decoder fixed, `ProtocolTest.snrZeroVsUnknown`); 3 Bluetooth helpers = keep-awake
   + 2 MeshCore links (correct). No new crash on either device.
@@ -147,7 +150,8 @@ Nothing in this batch changes transmit paths, RF measurement or A/B verdicts.
 
 **Later passes (not started):** passive evidence isolation (bundled simulated samples in the live store); map reliability
 (IND-05 tile retry, IND-04 truncated flag, IND-07 antimeridian); D1 evidence (deployed Worker identity, withdrawal end to end,
-COM-12 contributor count; the Worker source is not in this repo); transmit safety (Opus batch 1); measurement integrity (Opus
+COM-12 contributor count; how the Worker counts squares that show 0 receptions with pending-review entries, 66 seen in the
+aggregate on 2026-12-02; the Worker source is not in this repo); transmit safety (Opus batch 1); measurement integrity (Opus
 batch 2 and IND-03); credits entry and attribution. An Android instrumented test plus emulator CI job would give native SQLite and
 service evidence for IND-02/IND-06; it needs new test dependencies, so it is your call.
 
