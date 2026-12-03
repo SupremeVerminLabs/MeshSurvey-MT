@@ -21,6 +21,8 @@ thin strip on the Map tab, shown only while a Dual run is live or the app is sen
 * **PC → Android A/B (owner-requested):** T-Beam on the PC → "SVA1" on the phone: ping 1 rejected `PKI_UNKNOWN_PUBKEY` (first DM
   between the nodes), pings 2–5 delivered; the phone's Device B recorded 4 of 4 (first hardware run of the Android B role).
 * **Top-bar Stop on the phone:** first chip in the status row (wraps to two rows); shown only while something stoppable ran.
+* **Two-phone wardrive (owner-reported):** S20 FE locked, OnePlus screen on and charging, one node each, ~10–20 miles listen-only,
+  both uploaded; reported normal by the owner and a web Claude session. Per-phone counts and gaps not seen in this record.
 * **Quick pass (explained):** the COM4 stall was the T-Beam dropping off USB (Windows "surprise removed" 09:09:47), not the app;
   the missing RSSI was 0 dBm omitted by protobuf (decoder fixed, `ProtocolTest.snrZeroVsUnknown`); 3 Bluetooth helpers = keep-awake
   + 2 MeshCore links (correct). No new crash on either device.
