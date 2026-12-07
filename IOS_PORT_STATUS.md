@@ -11,4 +11,10 @@
 | Lifecycle | Foreground-only recording, session boundary and shared reconnect backoff | Owner background/lock/reconnect validation required |
 | IPA | ARM64 device packaging, simulator zip and SHA-256 manifest | macOS CI and subsequent owner signing required |
 
+Current implementation SHA `48ce254dd07c833df92cf21cbb50654894a25bdb`. Core, Compose UI and test sources compiled to Kotlin/Native libraries for both Apple ARM64 targets using the Apple platform libraries and a header-derived SQLite binding. Xcode project parsing, workflow lint and shell checks passed. These checks did not execute the iOS binaries, test the Apple SDK linkage or produce an IPA.
+
+The first macOS run was cancelled before setup because GitHub could not assign a hosted runner. GitHub reported Apple Silicon capacity constraints. The optional Intel builder cross-compiles the same ARM64 apps and runs the shared tests on an Intel iOS simulator. [First macOS run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47944221664)
+
 [Foundation GitHub regression run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47944221574) passed the core SQLite/protocol suite, Android APK and unit tests, Linux screen renders and simulated bench, and Windows MSI installation/self-test. Local Linux Gradle dependency resolution failed after the distribution was downloaded and verified. Local community script tests passed.
+
+The [passive app regression run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47945315709) passed the same core, Android, Windows, render and simulated-bench jobs.
