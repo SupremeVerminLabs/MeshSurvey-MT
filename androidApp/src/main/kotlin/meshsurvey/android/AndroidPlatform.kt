@@ -52,6 +52,7 @@ private val post: (Runnable) -> Unit = { mainHandler.post(it) }
 @SuppressLint("MissingPermission")
 class AndroidPlatform(private val app: Context, private val engine: SurveyEngine) : PlatformServices {
     override val platformName = "Android ${android.os.Build.VERSION.RELEASE}"
+    override val uiVariant = meshsurvey.ui.UiVariant.ANDROID
     private val tiles = TileDiskCache(File(app.cacheDir, "tiles"), "MeshSurvey/0.1.0 (Android; Meshtastic RF survey tool)") { openMbtiles(it) }
     private val simGps = SimGps(engine.clock, post)
     private var locListener: LocationListener? = null
