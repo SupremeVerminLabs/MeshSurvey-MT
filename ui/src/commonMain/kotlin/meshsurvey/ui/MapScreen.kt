@@ -132,6 +132,9 @@ fun MapScreen(model: UiModel) {
     }
 
     val textMeasurer = rememberTextMeasurer()
+    val phone = LocalUiVariant.current == UiVariant.ANDROID
+    // Phone: one sheet at a time over the map (Layers or Filters); the map stays where it is.
+    var sheet by remember { mutableStateOf<String?>(null) }
     var pickNodes by remember { mutableStateOf(false) }
     var predDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openPrediction) { if (model.openPrediction) { predDialog = true; model.openPrediction = false } }
@@ -152,8 +155,10 @@ fun MapScreen(model: UiModel) {
         model.communityMapInfo = (r.fetchedMs?.let { "updated ${model.platform.formatDateTime(it).substring(5, 16)}" } ?: "not downloaded yet") + (r.message?.let { " · $it" } ?: "")
     }
     Column(Modifier.fillMaxSize()) {
-        FilterBar(model, data?.presets ?: emptyList(), { predDialog = true }) { pickNodes = true }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // Desktop keeps the filter strip; phones get Layers, Filters and Prediction buttons on the map instead.
+        if (!phone) FilterBar(model, data?.presets ?: emptyList(), { predDialog = true }) { pickNodes = true }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val mapHeight = maxHeight
             val d = data
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
@@ -308,9 +313,14 @@ fun MapScreen(model: UiModel) {
                         drawCircle(Color.White, 9f, p); drawCircle(Color(0xFF1976D2), 7f, p)
                     }
                 })
-            Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (phone) Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhoneMapEntries(model, sheet, onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
+                MapStatusPill(model, Modifier.padding(end = 60.dp))
+            }
+            Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = if (phone) 12.dp else 8.dp, bottom = 8.dp, top = if (phone) 76.dp else 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 4.dp)) {
                 val zp = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                val zm = Modifier.size(44.dp)
+                val zm = Modifier.size(if (phone) Dimens.touch else 44.dp)
                 Button(onClick = { model.map.zoom = (model.map.zoom + 1).coerceAtMost(19.0) }, zm, contentPadding = zp) { Text("+", fontSize = 18.sp) }
                 Button(onClick = { model.map.zoom = (model.map.zoom - 1).coerceAtLeast(2.0) }, zm, contentPadding = zp) { Text("−", fontSize = 18.sp) }
                 Button(onClick = { fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }, zm, contentPadding = zp) { Text("◎", fontSize = 16.sp) }
@@ -325,18 +335,30 @@ fun MapScreen(model: UiModel) {
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 11.sp)
                 MapModeBar(model, Modifier.padding(bottom = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)) {
-                        Text(if (legend) "Hide legend" else "Legend", fontSize = 12.sp)
+                    androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
+                        Text(if (legend) "Hide legend" else "Legend", fontSize = if (phone) 14.sp else 12.sp)
                     }
-                    MapStatusPill(model)
+                    // phone: the status sits at the top of the map, under Layers/Filters/Prediction
+                    if (!phone) MapStatusPill(model)
                 }
                 if (data?.truncated == true) Text("Showing the latest ${MAP_OBS_LIMIT / 1000}k receptions — choose a shorter time range to see older data",
                     fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 4.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
-            data?.let { d -> if (d.pred != null) PredictionCard(model, d, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = 60.dp)) }
+            data?.let { d -> if (d.pred != null) PredictionCard(model, d, Modifier.align(Alignment.TopStart)
+                .padding(start = if (phone) 12.dp else 8.dp, top = if (phone) 120.dp else 8.dp, end = if (phone) 72.dp else 60.dp)) }
             Text(model.tiles.attribution, fontSize = 10.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
                 .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp))
+            // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.
+            if (phone) when (sheet) {
+                "layers" -> MapSheet("Layers", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f)) {
+                    LayersSheet(model) { sheet = null; pickNodes = true }
+                }
+                "filters" -> MapSheet("Filters", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
+                    action = "Reset" to { model.mapFilter = model.mapFilter.withFiltersCleared() }) {
+                    FilterControls(model, data?.presets ?: emptyList())
+                }
+            }
         }
     }
     selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
@@ -414,20 +436,8 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
         FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
-        CheckMenu("Layers", listOf(
-            Triple("Tile colours", f.showGrid) { set(model.mapFilter.copy(showGrid = !model.mapFilter.showGrid)) },
-            Triple("Points", f.showPoints) { set(model.mapFilter.copy(showPoints = !model.mapFilter.showPoints)) },
-            Triple("Track", f.showTrack) { set(model.mapFilter.copy(showTrack = !model.mapFilter.showTrack)) },
-            Triple("Known nodes", f.showKnown) { set(model.mapFilter.copy(showKnown = !model.mapFilter.showKnown)) },
-            Triple("Heard from (per node)", f.showHeard) { set(model.mapFilter.copy(showHeard = !model.mapFilter.showHeard)) },
-            Triple("Tests", f.showTests) { set(model.mapFilter.copy(showTests = !model.mapFilter.showTests)) },
-            Triple("Pings heard (sender squares)", f.showPingSenders) { set(model.mapFilter.copy(showPingSenders = !model.mapFilter.showPingSenders)) },
-            Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
-            Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
-            Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
-        ))
-        val active = listOfNotNull(f.protocol, f.preset, f.minSnr, f.maxAccuracyM, f.receiverNode, f.onlyMyDevices.takeIf { it },
-            f.range.takeIf { it != TimeRange.ALL && f.window == null }).size
+        CheckMenu("Layers", layerItems(model))
+        val active = activeFilters(f)
         OutlinedButton(onClick = { filters = true }) { Text("Filters" + if (active > 0) " ($active)" else "", fontSize = 13.sp) }
         OutlinedButton(onClick = onPickNodes) { Text(f.heardGroups?.let { "Nodes: ${it.size}" } ?: "Nodes: all", fontSize = 13.sp) }
         OutlinedButton(onClick = onPrediction) { Text(if (f.predictionId != null) "Prediction ✓" else "Prediction…", fontSize = 13.sp) }
@@ -437,7 +447,36 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
         confirmButton = { TextButton(onClick = { filters = false }) { Text("Done") } },
         dismissButton = { TextButton(onClick = { set(f.withFiltersCleared()) }) { Text("Reset filters") } },
         title = { Text("Map filters") },
-        text = {
+        text = { FilterControls(model, presets) })
+}
+
+
+/** The map's layer switches (desktop Layers menu, phone Layers sheet). */
+private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>> {
+    val f = model.mapFilter
+    fun set(n: MapFilter) { model.mapFilter = n }
+    return listOf(
+        Triple("Tile colours", f.showGrid) { set(model.mapFilter.copy(showGrid = !model.mapFilter.showGrid)) },
+        Triple("Points", f.showPoints) { set(model.mapFilter.copy(showPoints = !model.mapFilter.showPoints)) },
+        Triple("Track", f.showTrack) { set(model.mapFilter.copy(showTrack = !model.mapFilter.showTrack)) },
+        Triple("Known nodes", f.showKnown) { set(model.mapFilter.copy(showKnown = !model.mapFilter.showKnown)) },
+        Triple("Heard from (per node)", f.showHeard) { set(model.mapFilter.copy(showHeard = !model.mapFilter.showHeard)) },
+        Triple("Tests", f.showTests) { set(model.mapFilter.copy(showTests = !model.mapFilter.showTests)) },
+        Triple("Pings heard (sender squares)", f.showPingSenders) { set(model.mapFilter.copy(showPingSenders = !model.mapFilter.showPingSenders)) },
+        Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
+        Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
+        Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
+    )
+}
+
+/** Number of filters that hide receptions (shown on the Filters button). */
+private fun activeFilters(f: MapFilter) = listOfNotNull(f.protocol, f.preset, f.minSnr, f.maxAccuracyM, f.receiverNode, f.onlyMyDevices.takeIf { it },
+    f.range.takeIf { it != TimeRange.ALL && f.window == null }).size
+
+/** The map filters (desktop dialog, phone Filters sheet). */
+@Composable
+private fun FilterControls(model: UiModel, presets: List<String>) {
+    fun set(n: MapFilter) { model.mapFilter = n }
             val g = model.mapFilter
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterRow("Protocol") { Menu(when (g.protocol) { "meshtastic" -> "Meshtastic"; "meshcore" -> "MeshCore"; else -> "Both" },
@@ -463,7 +502,6 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
                 }
                 Text("Filters that hide receptions also hide \"surveyed, nothing heard\" cells, which would otherwise mislead.", fontSize = 11.sp, color = Pal.muted)
             }
-        })
 }
 
 @Composable
@@ -746,21 +784,84 @@ fun fmt(v: Double, decimals: Int): String {
 
 
 /** The map tab has no top bar: radio and position state as one small pill; tap it for Setup. */
+/** Radio activity and GPS in one pill: listening, sending, connection lost; GPS accuracy, stale, waiting, denied or off. Tap: Radios. */
 @Composable
-private fun MapStatusPill(model: UiModel) {
-    val radios = activeReceivers(model)
-    val fix by model.engine.fix.collectAsState()
-    val states = radios.map { it.radioStatus.collectAsState().value.state }
-    val state = when {
-        states.isEmpty() -> meshsurvey.core.radio.RadioState.DISCONNECTED
-        states.all { it == meshsurvey.core.radio.RadioState.READY } -> meshsurvey.core.radio.RadioState.READY
-        states.any { it == meshsurvey.core.radio.RadioState.FAILED } -> meshsurvey.core.radio.RadioState.FAILED
-        else -> meshsurvey.core.radio.RadioState.CONNECTING
+private fun MapStatusPill(model: UiModel, modifier: Modifier = Modifier) {
+    val sv = stationView(model)
+    val phone = LocalUiVariant.current == UiVariant.ANDROID
+    val text = sv.label + " · " + gpsShort(model)
+    Text(text, color = Color.White, fontSize = if (phone) 13.sp else 11.sp, maxLines = if (phone) 2 else 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier.widthIn(max = if (phone) 300.dp else 220.dp).background(activityColor(sv.activity), RoundedCornerShape(10.dp))
+            .clickable { model.tabRequest = Tab.SETUP }.padding(horizontal = if (phone) 12.dp else 8.dp, vertical = if (phone) 8.dp else 4.dp))
+}
+
+/** Phone: the map's entry points, always visible and full size. */
+@Composable
+private fun PhoneMapEntries(model: UiModel, open: String?, onSheet: (String) -> Unit, onPrediction: () -> Unit) {
+    val f = model.mapFilter
+    val active = activeFilters(f)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @Composable fun Entry(label: String, on: Boolean, click: () -> Unit) {
+            androidx.compose.material3.FilledTonalButton(onClick = click, modifier = Modifier.weight(1f).heightIn(min = Dimens.touch),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                colors = if (on) androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary) else androidx.compose.material3.ButtonDefaults.filledTonalButtonColors()) {
+                Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 14.sp)
+            }
+        }
+        Entry("Layers", open == "layers") { onSheet("layers") }
+        Entry("Filters" + if (active > 0) " ($active)" else "", open == "filters") { onSheet("filters") }
+        Entry(if (f.predictionId != null) "Prediction ✓" else "Prediction", false, onPrediction)
     }
-    val text = (if (radios.size > 1) "${radios.size} radios · " else "") + radioLabel(state) + " · " + gpsLabel(fix, model.engine, model)
-    Text(text, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = Modifier.widthIn(max = 220.dp).background(radioColor(state), RoundedCornerShape(10.dp))
-            .clickable { model.tabRequest = Tab.SETUP }.padding(horizontal = 8.dp, vertical = 4.dp))
+}
+
+/** Phone sheet over the map: title, an optional action, Done; the content scrolls. Back closes it. */
+@Composable
+private fun MapSheet(title: String, onClose: () -> Unit, modifier: Modifier, action: Pair<String, () -> Unit>? = null,
+                     content: @Composable () -> Unit) {
+    PlatformBackHandler(enabled = true, onBack = onClose)
+    androidx.compose.material3.Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        tonalElevation = 3.dp, shadowElevation = 8.dp) {
+        Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                action?.let { (l, a) -> TextButton(onClick = a, modifier = Modifier.heightIn(min = Dimens.touch)) { Text(l) } }
+                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Done") }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+        }
+    }
+}
+
+/** Phone Layers sheet: colour metric, square size, which nodes, and the layer switches (the same state as the desktop strip). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
+    val f = model.mapFilter
+    fun set(n: MapFilter) { model.mapFilter = n }
+    Text("Colour squares by", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
+        FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
+    }
+    Text("Square size", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(37, 100, 250, 500, 1000, 2000).forEach { m ->
+            FilterChip(f.cellM == m, { set(f.copy(cellM = m)) }, { Text(if (m >= 1000) "${m / 1000} km" else "$m m") })
+        }
+    }
+    Text("Nodes", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
+    OutlinedButton(onClick = onPickNodes, modifier = Modifier.heightIn(min = Dimens.touch)) {
+        Text(f.heardGroups?.let { "${it.size} chosen · change" } ?: "All nodes · choose")
+    }
+    Text("Show on the map", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
+    layerItems(model).forEach { (label, on, toggle) ->
+        Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).clickable(onClick = toggle), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(on, { toggle() })
+            Text(label, fontSize = 15.sp)
+        }
+    }
 }
 
 /**
@@ -771,10 +872,8 @@ private fun MapStatusPill(model: UiModel) {
  */
 @Composable
 fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
-    val receivers by model.station.receivers.collectAsState()
-    val abStates = receivers.map { it.abState.collectAsState().value }
-    val refStates = receivers.map { it.referenceState.collectAsState().value }
-    val sending = abStates.any { it.autoRunning || it.restartPin != null } || refStates.any { it.ackDms }
+    // one keyed read of every radio (see stationView): the radio list changes while radios connect
+    val sending = stationView(model).sending
     val expTx by model.station.shared.experimentalTx.collectAsState()
     val rxOnly by model.station.shared.rxOnly.collectAsState()
     val ab by model.engine.abState.collectAsState()

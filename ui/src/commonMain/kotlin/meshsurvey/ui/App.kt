@@ -556,6 +556,53 @@ fun activeReceivers(model: UiModel): List<SurveyEngine> {
     return out
 }
 
+/**
+ * One read of the station for status displays: each radio in use, whether this app is sending, and the overall activity
+ * label (listening, sending, connection lost). Per-radio reads are keyed, because the radio list changes while radios connect.
+ */
+data class StationView(val radios: List<meshsurvey.core.status.StatusText.RadioView>, val sending: Boolean,
+                       val activity: meshsurvey.core.status.StatusText.Activity, val label: String)
+
+@Composable
+fun stationView(model: UiModel): StationView {
+    val all by model.station.receivers.collectAsState()
+    val views = ArrayList<meshsurvey.core.status.StatusText.RadioView>()
+    var sending = false
+    all.forEach { e -> androidx.compose.runtime.key(e) {
+        val wanted = e.connectionWanted.collectAsState().value
+        val st = e.radioStatus.collectAsState().value.state
+        val ab = e.abState.collectAsState().value
+        val ref = e.referenceState.collectAsState().value
+        if (ab.autoRunning || ab.restartPin != null || ref.ackDms) sending = true
+        val kind = when {
+            st == RadioState.READY -> meshsurvey.core.status.StatusText.RadioView.Kind.READY
+            st == RadioState.CONNECTING || st == RadioState.DOWNLOADING_CONFIG -> meshsurvey.core.status.StatusText.RadioView.Kind.CONNECTING
+            st == RadioState.FAILED || wanted -> meshsurvey.core.status.StatusText.RadioView.Kind.LOST
+            else -> null // not in use
+        }
+        if (kind != null) views += meshsurvey.core.status.StatusText.RadioView(kind)
+    } }
+    val (a, label) = meshsurvey.core.status.StatusText.activity(views, sending)
+    return StationView(views, sending, a, label)
+}
+
+fun activityColor(a: meshsurvey.core.status.StatusText.Activity) = when (a) {
+    meshsurvey.core.status.StatusText.Activity.LISTENING -> ChipColors.good
+    meshsurvey.core.status.StatusText.Activity.SENDING -> ChipColors.busy
+    meshsurvey.core.status.StatusText.Activity.CONNECTION_LOST -> ChipColors.bad
+    meshsurvey.core.status.StatusText.Activity.CONNECTING -> ChipColors.busy
+    meshsurvey.core.status.StatusText.Activity.NO_RADIO -> ChipColors.idle
+}
+
+/** GPS in a few words: the fix (with accuracy or staleness), or why there is none (off, no permission, location off, waiting). */
+@Composable
+fun gpsShort(model: UiModel): String {
+    val fix by model.engine.fix.collectAsState()
+    val f = fix
+    return if (f != null) gpsLabel(f, model.engine, model)
+        else meshsurvey.core.status.StatusText.gpsWithoutFix(model.gpsOption != null, model.gpsStatus)
+}
+
 /** True in phone-width layouts (below 600 dp). */
 val LocalCompact = staticCompositionLocalOf { false }
 
