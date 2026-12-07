@@ -68,10 +68,13 @@ fun MonitorScreen(model: UiModel) {
     val info = radio.info
 
     val tight = LocalCompact.current
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Short phone screens (landscape): the status card folds away behind a Status chip so packet rows keep the space.
+    val short = phone && maxHeight < 420.dp
+    var statusOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(if (phone) 12.dp else if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (tight) 2.dp else 6.dp)) {
         val compactCard = LocalCompact.current
-        Card(Modifier.fillMaxWidth()) {
+        if (!short || statusOpen) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = if (compactCard) 4.dp else 10.dp)) {
                 // Always shown: one status line and one summary line. Everything else behind "Details".
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,6 +116,7 @@ fun MonitorScreen(model: UiModel) {
         if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") })
             androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") })
+            if (short) androidx.compose.material3.FilterChip(statusOpen, { statusOpen = !statusOpen }, { Text("Status") })
             if (activeReceivers(model).size > 1) {
                 androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
                 androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
