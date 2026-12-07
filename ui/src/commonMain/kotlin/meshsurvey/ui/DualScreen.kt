@@ -67,6 +67,7 @@ import meshsurvey.core.analysis.PairClass
 import meshsurvey.core.analysis.Results
 import meshsurvey.core.engine.LinkHealth
 import meshsurvey.core.engine.SurveyEngine
+import androidx.compose.foundation.layout.heightIn
 import meshsurvey.core.radio.RadioState
 
 /** Fixed colours that read on both themes and stay distinct for most colour-blind viewers. */
@@ -152,15 +153,22 @@ private class DualView(val score: DualScore, val quality: LinkQuality, val healt
 @Composable
 fun DualScreen(model: UiModel) {
     val receivers by model.station.receivers.collectAsState()
-    val states = receivers.map { it.radioStatus.collectAsState().value }
-    val live = receivers.filterIndexed { i, e -> states[i].state == RadioState.READY && e.radio.info.myNodeNum != null }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val live = ArrayList<SurveyEngine>()
+    receivers.forEach { e -> androidx.compose.runtime.key(e) {     // keyed: the radio list changes while radios connect
+        if (e.radioStatus.collectAsState().value.state == RadioState.READY && e.radio.info.myNodeNum != null) live += e
+    } }
+    val phone = LocalUiVariant.current == UiVariant.ANDROID
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (phone) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
         if (live.size < 2) {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Dual radio", fontWeight = FontWeight.Bold)
-                    Text("Connect a second radio (Setup → Radio → connect another) to compare two radios or antennas live. " +
-                        "This tab appears on its own while two radios are connected.", fontSize = 12.sp, color = Pal.muted)
+                Column(Modifier.padding(if (phone) Dimens.gutter else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (live.isEmpty()) "No radio connected" else "One radio connected", fontWeight = FontWeight.Bold)
+                    Text("Compare needs two radios of the same kind (two Meshtastic or two MeshCore) connected at once, to compare radios or " +
+                        "antennas live." + if (phone) "" else " This tab appears on its own while two radios are connected.",
+                        fontSize = if (phone) 14.sp else 12.sp, color = Pal.muted)
+                    androidx.compose.material3.Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
+                        modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (live.isEmpty()) "Connect a radio" else "Connect another radio") }
                 }
             }
             return@Column
@@ -233,15 +241,20 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AntennaPanel(a, "A", DualColors.a, view?.score?.scoreA, view?.score?.let { it.aOnly to it.bOnly }, view?.score?.let { it.both + it.aOnly },
-                view?.healthA, Modifier.weight(1f))
-            AntennaPanel(b, "B", DualColors.b, view?.score?.scoreB, view?.score?.let { it.bOnly to it.aOnly }, view?.score?.let { it.both + it.bOnly },
-                view?.healthB, Modifier.weight(1f))
+        val panels: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AntennaPanel(a, "A", DualColors.a, view?.score?.scoreA, view?.score?.let { it.aOnly to it.bOnly }, view?.score?.let { it.both + it.aOnly },
+                    view?.healthA, Modifier.weight(1f))
+                AntennaPanel(b, "B", DualColors.b, view?.score?.scoreB, view?.score?.let { it.bOnly to it.aOnly }, view?.score?.let { it.both + it.bOnly },
+                    view?.healthB, Modifier.weight(1f))
+            }
         }
+        // Desktop: the two radios first. Phone: the pair and its prerequisites lead, then match quality, then per-radio results.
+        val phone = LocalUiVariant.current == UiVariant.ANDROID
+        if (!phone) panels()
 
         val v = view
-        if (v == null) { Text("Comparing…", color = Pal.muted); return@Column }
+        if (v == null) { if (phone) panels(); Text("Comparing…", color = Pal.muted); return@Column }
         val mins = (run.endMs() - run.startMs) / 60_000
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -259,6 +272,7 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                 }
             }
         }
+        if (phone) panels()
         ExportRow(model, run, v)
         var details by remember { mutableStateOf(false) }
         TextButton(onClick = { details = !details }) { Text(if (details) "Hide signal details" else "Signal details (SNR difference)…") }

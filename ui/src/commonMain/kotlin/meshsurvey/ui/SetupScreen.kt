@@ -40,6 +40,7 @@ import meshsurvey.core.radio.RadioState
 @Composable
 fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole?) -> Unit) {
     var connectOpen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(model.connectRequest) { if (model.connectRequest) { connectOpen = true; model.connectRequest = false } }
     val radios = activeReceivers(model)
     val fix by model.engine.fix.collectAsState()
     val phone = LocalUiVariant.current == UiVariant.ANDROID
@@ -68,7 +69,9 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
             Button(onClick = { connectOpen = true }) { Text(if (radios.isEmpty()) "Connect radio" else "Connect another radio") }
         }
         Step("2", "Position") {
-            Text(fix?.let { gpsLabel(it, model.engine, model) } ?: "No position yet: receptions are logged without one until a fix arrives.", fontSize = 13.sp)
+            // the same short GPS state as the map pill (off, no permission, location off, waiting, stale, accuracy)
+            Text(if (fix != null) gpsShort(model) else gpsShort(model) + ": receptions are logged without a position until a fix arrives.",
+                fontSize = if (phone) 15.sp else 13.sp)
             if (model.gpsStatus.isNotBlank() && model.gpsStatus != "GPS off") Text(model.gpsStatus, fontSize = 12.sp, color = Pal.muted, maxLines = 3,
                 overflow = TextOverflow.Ellipsis)
             (listOf(RADIO_GPS_OPTION) + model.platform.gpsOptions()).filter { !it.needsManual }.forEach { g ->
