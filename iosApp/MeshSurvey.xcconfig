@@ -16,5 +16,5 @@ KOTLIN_TARGET[sdk=iphonesimulator*] = IosSimulatorArm64
 KOTLIN_BUILD_DIR[sdk=iphoneos*] = iosArm64
 KOTLIN_BUILD_DIR[sdk=iphonesimulator*] = iosSimulatorArm64
 FRAMEWORK_SEARCH_PATHS = $(inherited) "$(SRCROOT)/../ui/build/bin/$(KOTLIN_BUILD_DIR)/releaseFramework"
-OTHER_LDFLAGS = $(inherited) -framework MeshSurveyShared -lsqlite3
+OTHER_LDFLAGS = $(inherited) -framework MeshSurveyShared -framework CoreBluetooth -framework CoreLocation -lsqlite3
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon

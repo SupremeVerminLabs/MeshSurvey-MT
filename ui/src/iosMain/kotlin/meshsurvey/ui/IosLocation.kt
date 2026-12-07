@@ -8,6 +8,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.util.Clock
 import platform.CoreLocation.*
 import platform.Foundation.NSError
+import platform.Foundation.timeIntervalSince1970
 import platform.darwin.NSObject
 
 /** Location callbacks, authorization changes and lifecycle transitions are delivered on the main queue. */
@@ -78,7 +79,7 @@ internal class IosLocation(private val clock: Clock, private val clearFix: () ->
         val altitude = location.altitude.takeIf { location.verticalAccuracy >= 0 }
         fix?.invoke(Fix(lat, lon, location.horizontalAccuracy, altitude, now, clock.monotonicMs() - age,
             FixSource.OS_LOCATION, positionTimeMs = measured))
-        status?.invoke(if (manager.accuracyAuthorization == CLAccuracyAuthorizationReducedAccuracy)
+        status?.invoke(if (manager.accuracyAuthorization == CLAccuracyAuthorization.CLAccuracyAuthorizationReducedAccuracy)
             "Approximate iPhone location. Enable Precise Location for finer coverage." else "iPhone location available.")
     }
 
@@ -88,10 +89,5 @@ internal class IosLocation(private val clock: Clock, private val clearFix: () ->
             clearFix()
             applyAuthorization()
         } else status?.invoke("Waiting for iPhone location: ${didFailWithError.localizedDescription}")
-    }
-
-    private companion object {
-        // CLError.denied is stable across iOS; the generated enum constant is a UInt on some SDKs.
-        const val kCLErrorDenied = 1L
     }
 }

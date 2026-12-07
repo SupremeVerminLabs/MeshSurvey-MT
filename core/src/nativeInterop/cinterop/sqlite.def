@@ -2,3 +2,4 @@ headers = sqlite3.h
 headerFilter = sqlite3.h
 package = meshsurvey.sqlite
 linkerOpts = -lsqlite3
+noStringConversion = sqlite3_bind_text

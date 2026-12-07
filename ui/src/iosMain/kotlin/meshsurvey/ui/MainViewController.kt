@@ -1,4 +1,4 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlin.experimental.ExperimentalNativeApi::class)
 
 package meshsurvey.ui
 
@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import meshsurvey.core.engine.Station
-import meshsurvey.core.model.Edition
+import meshsurvey.core.engine.Edition
 import meshsurvey.core.store.IosSqlDriver
 import meshsurvey.core.store.SqlStore
 import platform.Foundation.NSBundle

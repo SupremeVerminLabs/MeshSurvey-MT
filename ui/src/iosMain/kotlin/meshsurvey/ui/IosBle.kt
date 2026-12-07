@@ -133,6 +133,7 @@ internal class IosBle(private val clock: Clock) : NSObject(), CBCentralManagerDe
         links[didFailToConnectPeripheral.id()]?.fail(error?.localizedDescription ?: "Bluetooth could not connect.")
     }
 
+    @ObjCSignatureOverride
     override fun centralManager(central: CBCentralManager, didDisconnectPeripheral: CBPeripheral, error: NSError?) {
         if (didDisconnectPeripheral.state == CBPeripheralStateDisconnected)
             links[didDisconnectPeripheral.id()]?.fail(error?.localizedDescription ?: "Bluetooth connection lost.")
@@ -141,7 +142,7 @@ internal class IosBle(private val clock: Clock) : NSObject(), CBCentralManagerDe
     private inner class IosBleLink(
         private val peripheral: CBPeripheral,
         name: String,
-    ) : NSObject(), CBPeripheralDelegateProtocol, RadioLink {
+    ) : RadioLink {
         override val kind = LinkKind.BLE
         override val description = "Bluetooth $name"
         override val detectedProtocol get() = radio?.protocol
@@ -161,6 +162,70 @@ internal class IosBle(private val clock: Clock) : NSObject(), CBCentralManagerDe
         private val writes = ArrayDeque<ByteArray>()
         private var awaitingCapacity = false
 
+        private val delegate = object : NSObject(), CBPeripheralDelegateProtocol {
+            override fun peripheral(peripheral: CBPeripheral, didDiscoverServices: NSError?) {
+                if (closed) return
+                if (didDiscoverServices != null) return fail(didDiscoverServices.localizedDescription)
+                val services = peripheral.services.orEmpty().filterIsInstance<CBService>()
+                val profile = GattRadio.entries.firstOrNull { entry -> services.any { it.UUID == entry.service } }
+                    ?: return fail("The radio did not expose the Meshtastic or MeshCore BLE service.")
+                radio = profile
+                peripheral.discoverCharacteristics(listOfNotNull(profile.write, profile.notify, profile.read),
+                    forService = services.first { it.UUID == profile.service })
+            }
+
+            override fun peripheral(peripheral: CBPeripheral, didDiscoverCharacteristicsForService: CBService, error: NSError?) {
+                if (closed) return
+                if (error != null) return fail(error.localizedDescription)
+                val profile = radio ?: return
+                val characteristics = didDiscoverCharacteristicsForService.characteristics.orEmpty().filterIsInstance<CBCharacteristic>()
+                write = characteristics.firstOrNull { it.UUID == profile.write }
+                read = characteristics.firstOrNull { it.UUID == profile.read }
+                val signal = characteristics.firstOrNull { it.UUID == profile.notify }
+                if (write == null || signal == null || (profile.read != null && read == null))
+                    return fail("${profile.protocol.label} BLE characteristics unavailable.")
+                notify = signal
+                peripheral.setNotifyValue(true, forCharacteristic = signal)
+            }
+
+            @ObjCSignatureOverride
+            override fun peripheral(peripheral: CBPeripheral, didUpdateNotificationStateForCharacteristic: CBCharacteristic, error: NSError?) {
+                if (closed || didUpdateNotificationStateForCharacteristic != notify || ready) return
+                if (error != null || !didUpdateNotificationStateForCharacteristic.isNotifying)
+                    return fail(error?.localizedDescription ?: "Bluetooth notifications could not be enabled.")
+                ready = true
+                deadline = 0
+                listener?.onLinkState(LinkState.CONNECTED, "${radio?.protocol?.label} Bluetooth connected")
+                if (read != null) requestRead()
+            }
+
+            @ObjCSignatureOverride
+            override fun peripheral(peripheral: CBPeripheral, didWriteValueForCharacteristic: CBCharacteristic, error: NSError?) {
+                if (closed || !busy || didWriteValueForCharacteristic != write) return
+                if (error != null) return fail(error.localizedDescription)
+                finishOperation()
+            }
+
+            override fun peripheralIsReadyToSendWriteWithoutResponse(peripheral: CBPeripheral) = pump()
+
+            @ObjCSignatureOverride
+            override fun peripheral(peripheral: CBPeripheral, didUpdateValueForCharacteristic: CBCharacteristic, error: NSError?) {
+                if (!ready || closed) return
+                val characteristic = didUpdateValueForCharacteristic
+                if (error != null) return fail(error.localizedDescription)
+                if (characteristic == notify) {
+                    if (radio == GattRadio.MESHTASTIC) requestRead()
+                    else characteristic.value?.toByteArray()?.takeIf { it.isNotEmpty() }?.let { listener?.onMeshCoreFrame(it) }
+                } else if (characteristic == read && busy) {
+                    characteristic.value?.toByteArray()?.takeIf { it.isNotEmpty() }?.let {
+                        wantRead = true
+                        listener?.onFromRadio(it)
+                    }
+                    finishOperation()
+                }
+            }
+        }
+
         override fun start(listener: RadioLink.Listener) {
             this.listener = listener
             val problem = problem()
@@ -173,7 +238,7 @@ internal class IosBle(private val clock: Clock) : NSObject(), CBCentralManagerDe
                 return
             }
             links[id] = this
-            peripheral.delegate = this
+            peripheral.delegate = delegate
             deadline = clock.monotonicMs() + 20_000
             listener.onLinkState(LinkState.CONNECTING, description)
             if (peripheral.state == CBPeripheralStateConnected) discoverServices()
@@ -183,42 +248,6 @@ internal class IosBle(private val clock: Clock) : NSObject(), CBCentralManagerDe
         fun discoverServices() {
             if (closed) return
             peripheral.discoverServices(GattRadio.entries.map { it.service })
-        }
-
-        override fun peripheral(peripheral: CBPeripheral, didDiscoverServices: NSError?) {
-            if (closed) return
-            if (didDiscoverServices != null) return fail(didDiscoverServices.localizedDescription)
-            val services = peripheral.services.orEmpty().filterIsInstance<CBService>()
-            val profile = GattRadio.entries.firstOrNull { entry -> services.any { it.UUID == entry.service } }
-                ?: return fail("The radio did not expose the Meshtastic or MeshCore BLE service.")
-            radio = profile
-            peripheral.discoverCharacteristics(listOfNotNull(profile.write, profile.notify, profile.read),
-                forService = services.first { it.UUID == profile.service })
-        }
-
-        override fun peripheral(peripheral: CBPeripheral, didDiscoverCharacteristicsForService: CBService, error: NSError?) {
-            if (closed) return
-            if (error != null) return fail(error.localizedDescription)
-            val profile = radio ?: return
-            val characteristics = didDiscoverCharacteristicsForService.characteristics.orEmpty().filterIsInstance<CBCharacteristic>()
-            write = characteristics.firstOrNull { it.UUID == profile.write }
-            read = characteristics.firstOrNull { it.UUID == profile.read }
-            val signal = characteristics.firstOrNull { it.UUID == profile.notify }
-            if (write == null || signal == null || (profile.read != null && read == null))
-                return fail("${profile.protocol.label} BLE characteristics unavailable.")
-            notify = signal
-            peripheral.setNotifyValue(true, forCharacteristic = signal)
-        }
-
-        @ObjCSignatureOverride
-        override fun peripheral(peripheral: CBPeripheral, didUpdateNotificationStateForCharacteristic: CBCharacteristic, error: NSError?) {
-            if (closed || didUpdateNotificationStateForCharacteristic != notify || ready) return
-            if (error != null || !didUpdateNotificationStateForCharacteristic.isNotifying)
-                return fail(error?.localizedDescription ?: "Bluetooth notifications could not be enabled.")
-            ready = true
-            deadline = 0
-            listener?.onLinkState(LinkState.CONNECTED, "${radio?.protocol?.label} Bluetooth connected")
-            if (read != null) requestRead()
         }
 
         override fun send(toRadio: ByteArray): Boolean {
@@ -285,32 +314,6 @@ internal class IosBle(private val clock: Clock) : NSObject(), CBCentralManagerDe
                 lastRead = clock.monotonicMs()
                 deadline = lastRead + 12_000
                 peripheral.readValueForCharacteristic(fromRadio)
-            }
-        }
-
-        @ObjCSignatureOverride
-        override fun peripheral(peripheral: CBPeripheral, didWriteValueForCharacteristic: CBCharacteristic, error: NSError?) {
-            if (closed || !busy || didWriteValueForCharacteristic != write) return
-            if (error != null) return fail(error.localizedDescription)
-            finishOperation()
-        }
-
-        override fun peripheralIsReadyToSendWriteWithoutResponse(peripheral: CBPeripheral) = pump()
-
-        @ObjCSignatureOverride
-        override fun peripheral(peripheral: CBPeripheral, didUpdateValueForCharacteristic: CBCharacteristic, error: NSError?) {
-            if (!ready || closed) return
-            val characteristic = didUpdateValueForCharacteristic
-            if (error != null) return fail(error.localizedDescription)
-            if (characteristic == notify) {
-                if (radio == GattRadio.MESHTASTIC) requestRead()
-                else characteristic.value?.toByteArray()?.takeIf { it.isNotEmpty() }?.let { listener?.onMeshCoreFrame(it) }
-            } else if (characteristic == read && busy) {
-                characteristic.value?.toByteArray()?.takeIf { it.isNotEmpty() }?.let {
-                    wantRead = true
-                    listener?.onFromRadio(it)
-                }
-                finishOperation()
             }
         }
 

@@ -1,4 +1,4 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlin.experimental.ExperimentalNativeApi::class)
 
 package meshsurvey.ui
 
@@ -45,7 +45,7 @@ internal class IosFiles : NSObject(), UIDocumentPickerDelegateProtocol {
         if (importResult != null) return done(null)
         importResult = done
         // Import mode gives the app a copy it can read without holding a security-scoped bookmark.
-        val picker = UIDocumentPickerViewController(documentTypes = listOf("public.data"), inMode = UIDocumentPickerModeImport)
+        val picker = UIDocumentPickerViewController(documentTypes = listOf("public.data"), inMode = UIDocumentPickerMode.UIDocumentPickerModeImport)
         picker.delegate = this
         presenter.presentViewController(picker, animated = true, completion = null)
     }

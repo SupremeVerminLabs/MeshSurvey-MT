@@ -76,7 +76,8 @@ class IosSqlDriver(path: String) : SqlDriver {
             else -> {
                 // Passing the byte count preserves embedded NULs, including in imported text.
                 val value = arg.toString()
-                sqlite3_bind_text(stmt, index, value, value.encodeToByteArray().size, transient)
+                val encoded = value.cstr
+                memScoped { sqlite3_bind_text(stmt, index, encoded.getPointer(this), encoded.size - 1, transient) }
             }
         }
         requireOk(result)
@@ -120,10 +121,12 @@ class IosSqlDriver(path: String) : SqlDriver {
         } finally { depth-- }
     }
 
-    override fun close() = locked {
-        connection?.let {
-            requireOk(sqlite3_close(it))
-            connection = null
+    override fun close() {
+        locked {
+            connection?.let {
+                requireOk(sqlite3_close(it))
+                connection = null
+            }
         }
     }
 
