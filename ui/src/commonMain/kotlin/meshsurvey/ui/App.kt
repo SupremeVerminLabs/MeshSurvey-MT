@@ -137,7 +137,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
         // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
         // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
         val cs = contributions.settings
-        if (cs.destination == meshsurvey.core.community.Destination.COMMUNITY && cs.downloadMap) mapFilter = mapFilter.copy(showCommunity = true)
+        if (!platform.passiveSurveyOnly && cs.destination == meshsurvey.core.community.Destination.COMMUNITY && cs.downloadMap) mapFilter = mapFilter.copy(showCommunity = true)
     }
     /** Session waiting for the end-of-session "contribute?" prompt. */
     var promptSession by mutableStateOf<String?>(null)
@@ -198,8 +198,13 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     val model = remember { UiModel(station, platform, scope).also(onModel) }
     val engine = model.engine
     // First screen: Setup until a radio is connected, then the map.
-    var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) Tab.MAP else Tab.SETUP) }
-    LaunchedEffect(model.tabRequest) { model.tabRequest?.let { tab = it; model.tabRequest = null } }
+    val availableTabs = remember(platform) {
+        if (platform.passiveSurveyOnly) Tab.entries - setOf(Tab.TEST, Tab.LAB) else Tab.entries
+    }
+    var tab by remember { mutableStateOf(initialTab?.takeIf { it in availableTabs } ?: if (station.anyWanted()) Tab.MAP else Tab.SETUP) }
+    LaunchedEffect(model.tabRequest) {
+        model.tabRequest?.let { if (it in availableTabs) tab = it; model.tabRequest = null }
+    }
     var showSettings by remember { mutableStateOf(initialSettings) }
     // Bluetooth pairing asks for the PIN only when the radio wants one (Windows; Android shows its own dialog)
     androidx.compose.runtime.DisposableEffect(platform) {
@@ -227,10 +232,12 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             delay(1000)
         }
     }
-    LaunchedEffect(Unit) { if (model.gpsOption == null) platform.defaultGps()?.let { model.startGps(it) } }
+    if (!platform.passiveSurveyOnly) LaunchedEffect(Unit) {
+        if (model.gpsOption == null) platform.defaultGps()?.let { model.startGps(it) }
+    }
     // End of a real session: offer to contribute it (only if the user wants to be asked and it has not been decided).
     val receiversNow by station.receivers.collectAsState()
-    receiversNow.filter { !station.isSimulated(it) }.forEach { e ->
+    if (!platform.passiveSurveyOnly) receiversNow.filter { !station.isSimulated(it) }.forEach { e ->
         val ended by e.lastEndedSession.collectAsState()
         LaunchedEffect(ended) {
             val id = ended ?: return@LaunchedEffect
@@ -243,7 +250,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     // ticks the engine: on Android a service ticks it, and this loop used to never start there (audit GUI-04).
     // Manual-only in this version (ShareSettings.AUTOMATIC_UPLOADS_ENABLED = false): the loop is not started at all, so neither an
     // earlier standing permission nor a scheduled retry can post in the background.
-    if (allowAutoUpload && meshsurvey.core.community.ShareSettings.AUTOMATIC_UPLOADS_ENABLED) LaunchedEffect(Unit) {
+    if (!platform.passiveSurveyOnly && allowAutoUpload && meshsurvey.core.community.ShareSettings.AUTOMATIC_UPLOADS_ENABLED) LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
             // only with the user's standing permission; one session per minute at most, failed ones wait for their retry time
@@ -278,7 +285,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                     when (tab) {
                         Tab.SETUP -> SetupScreen(model, onSettings = { showSettings = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
-                            tab = t
+                            if (t in availableTabs) tab = t
                         }
                         Tab.MAP -> MapScreen(model)
                         Tab.MONITOR -> MonitorScreen(model)
@@ -292,7 +299,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 val allRx by station.receivers.collectAsState()
                 val readyCount = allRx.count { it.radioStatus.collectAsState().value.state == RadioState.READY }
                 NavigationBar {
-                    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
+                    val shown = availableTabs.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
                     // seven tabs on a phone: labels stay on one line (they used to wrap mid-word)
                     val labelSize = if (shown.size >= 7 && LocalCompact.current) 10.sp else androidx.compose.ui.unit.TextUnit.Unspecified
                     shown.forEach { t ->
@@ -341,27 +348,30 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
             }
             Chip(gpsLabel(fix, engine, model), if (fix != null) ChipColors.good else ChipColors.idle)
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
-            val rxOnly by model.station.shared.rxOnly.collectAsState()
-            // Always visible: whether this app may transmit. Tap to change (with an explanation in Settings).
-            val expTx by model.station.shared.experimentalTx.collectAsState()
-            var confirmTx by remember { mutableStateOf(false) }
-            // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
-            Text((if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else ""), color = Color.White,
-                fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                modifier = Modifier.background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
-                    .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) }.padding(horizontal = 8.dp, vertical = 2.dp))
-            if (confirmTx) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmTx = false },
-                title = { Text("Allow transmissions?") },
-                text = { Text("The app may then send tests you start (and, if switched on in the Lab tab, experimental pings and answers). " +
-                    "Passive logging never transmits.") },
-                confirmButton = { TextButton(onClick = { model.station.setRxOnly(false); confirmTx = false }) { Text("Allow") } },
-                dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
-            val tx by engine.appTx.collectAsState()
-            if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
+            if (model.platform.passiveSurveyOnly) Chip("Passive", ChipColors.good)
+            else {
+                val rxOnly by model.station.shared.rxOnly.collectAsState()
+                // Always visible: whether this app may transmit. Tap to change (with an explanation in Settings).
+                val expTx by model.station.shared.experimentalTx.collectAsState()
+                var confirmTx by remember { mutableStateOf(false) }
+                // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
+                Text((if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else ""), color = Color.White,
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    modifier = Modifier.background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
+                        .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) }.padding(horizontal = 8.dp, vertical = 2.dp))
+                if (confirmTx) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmTx = false },
+                    title = { Text("Allow transmissions?") },
+                    text = { Text("The app may then send tests you start (and, if switched on in the Lab tab, experimental pings and answers). " +
+                        "Passive logging never transmits.") },
+                    confirmButton = { TextButton(onClick = { model.station.setRxOnly(false); confirmTx = false }) { Text("Allow") } },
+                    dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
+                val tx by engine.appTx.collectAsState()
+                if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
+            }
         }
         // compact, so the bar is only as tall as its chips
         Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
-            modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 2.dp))
+            modifier = Modifier.clickable(onClickLabel = "Open Settings", onClick = onSettings).padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 

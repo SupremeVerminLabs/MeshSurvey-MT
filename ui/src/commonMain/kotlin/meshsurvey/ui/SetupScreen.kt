@@ -69,15 +69,21 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
                     Text(g.label, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            TextButton(onClick = onSettings) { Text("Fixed position and more in Settings") }
+            if (model.platform.passiveSurveyOnly) {
+                TextButton(onClick = { model.platform.openAppSettings() }) { Text("iOS permissions") }
+            } else TextButton(onClick = onSettings) { Text("Fixed position and more in Settings") }
         }
         Step("3", "What to do") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(onClick = { onChoose(Tab.MAP, null) }) { Text("Just listen") }
-                OutlinedButton(onClick = { onChoose(Tab.TEST, TestRole.A_SURVEY) }) { Text("Send tests (A)") }
-                OutlinedButton(onClick = { onChoose(Tab.TEST, TestRole.B_REFERENCE) }) { Text("Receive tests (B)") }
+                if (!model.platform.passiveSurveyOnly) {
+                    OutlinedButton(onClick = { onChoose(Tab.TEST, TestRole.A_SURVEY) }) { Text("Send tests (A)") }
+                    OutlinedButton(onClick = { onChoose(Tab.TEST, TestRole.B_REFERENCE) }) { Text("Receive tests (B)") }
+                }
             }
-            Text("Listening never transmits. Tests are short private messages to one radio whose operator takes part.", fontSize = 12.sp, color = Pal.muted)
+            Text(if (model.platform.passiveSurveyOnly) "Logging starts when the radio is ready and pauses when the app leaves the foreground."
+                else "Listening never transmits. Tests are short private messages to one radio whose operator takes part.",
+                fontSize = 12.sp, color = Pal.muted)
         }
         OutlinedButton(onClick = onSettings) { Text("Settings") }
     }

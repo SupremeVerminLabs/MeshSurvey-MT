@@ -1,5 +1,14 @@
 # Experimental iOS status
 
-The iPhone and Apple Silicon simulator targets are configured. The initial build job compiles both architectures, runs shared tests against Apple SQLite, and stages unsigned artifacts. Native Bluetooth, positioning, lifecycle and the full survey UI are the next milestone.
+| Surface | Implementation | Verification |
+| --- | --- | --- |
+| Build, app launch and icon | UIKit host, iPhone and Apple Silicon simulator frameworks, shared Compose app | macOS CI required |
+| BLE | CoreBluetooth discovery, native pairing, separate peripheral links, Meshtastic and MeshCore protocol adapters | Owner iPhone validation required |
+| GPS | CoreLocation While Using and Precise Location status; radio position still available | Owner iPhone validation required |
+| Persistence | Apple SQLite, shared migrations and logging, sandbox Application Support | Simulator database startup and reopen/rollback tests configured |
+| Map, Monitor and History | Existing coverage, RSSI/SNR, history and dual comparison | Simulator launch and owner UI walkthrough pending |
+| CSV and GeoJSON | Existing exporters and UIKit share sheet | Owner validation required |
+| Lifecycle | Foreground-only recording, session boundary and shared reconnect backoff | Owner background/lock/reconnect validation required |
+| IPA | ARM64 device packaging, simulator zip and SHA-256 manifest | macOS CI and subsequent owner signing required |
 
-The Linux baseline Gradle invocation could not reach its download host directly. Community script tests passed independently.
+[Foundation GitHub regression run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47944221574) passed the core SQLite/protocol suite, Android APK and unit tests, Linux screen renders and simulated bench, and Windows MSI installation/self-test. Local Linux Gradle dependency resolution failed after the distribution was downloaded and verified. Local community script tests passed.

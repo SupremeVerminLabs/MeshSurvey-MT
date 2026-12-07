@@ -80,7 +80,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
                 ConnectionSection(model)
                 }
-                Fold("Radio settings", (if (engine.configEditor.savedFor(radio.info.myNodeNum) != null) "saved copy kept" else "no saved copy") +
+                if (!platform.passiveSurveyOnly) Fold("Radio settings", (if (engine.configEditor.savedFor(radio.info.myNodeNum) != null) "saved copy kept" else "no saved copy") +
                     " · edit preset, region, power, role", open, { open = it }) {
                 RadioSettingsSection(model)
                 }
@@ -115,12 +115,13 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     Text("Copies the radio's current position into a fixed position (source MANUAL) that you have confirmed; " +
                         "the confirmation is recorded in the event log.", fontSize = 11.sp, color = Pal.muted)
                 }
+                if (platform.passiveSurveyOnly) OutlinedButton(onClick = { platform.openAppSettings() }) { Text("iOS permissions") }
                 if (model.gpsOption != null) OutlinedButton(onClick = { model.stopGps() }) { Text("Stop GPS") }
                 }
                 Fold("Equipment profile", engine.profiles.collectAsState().value.firstOrNull { it.id == engine.activeProfileId.collectAsState().value }?.name ?: "none", open, { open = it }) {
                 EquipmentSection(model)
                 }
-                Fold("Transmissions (RX-only)", (if (model.station.shared.rxOnly.collectAsState().value) "RX-only" else "tests allowed") + " · ${engine.appTx.collectAsState().value.count} sent", open, { open = it }) {
+                if (!platform.passiveSurveyOnly) Fold("Transmissions (RX-only)", (if (model.station.shared.rxOnly.collectAsState().value) "RX-only" else "tests allowed") + " · ${engine.appTx.collectAsState().value.count} sent", open, { open = it }) {
                 val rxOnly by model.station.shared.rxOnly.collectAsState()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("RX-only mode", modifier = Modifier.weight(1f))
@@ -134,7 +135,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Text("This session: ${tx.count} transmission(s) requested by the app on ${engine.radioLabel()}, " +
                     "estimated ${fmt(tx.estAirtimeMs / 1000, 1)} s airtime (first transmissions only; ACK retries can add up to 2 more each).", fontSize = 12.sp)
                 }
-                Fold("Background logging", "screen-off logging, battery", open, { open = it }) {
+                if (!platform.passiveSurveyOnly) Fold("Background logging", "screen-off logging, battery", open, { open = it }) {
                 Text("While a radio is connected, logging continues with the screen locked (Android shows a notification). " +
                     "Automated test sessions and DM answers keep going for up to ${meshsurvey.core.abtest.AbTestController.BACKGROUND_GRACE_MS / 60_000} min after the app " +
                     "leaves the screen, then stop. Use STOP to end them at once.", fontSize = 12.sp)
@@ -156,15 +157,16 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("Map tiles", if (model.offlineMode) "offline mode" else model.tiles.attribution, open, { open = it }) {
                 OutlinedTextField(model.tiles.urlTemplate, { model.tiles.urlTemplate = it; model.tiles.clearMemory() },
-                    label = { Text("Tile URL template ({z}/{x}/{y}); file:// for a local tile folder") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text(if (platform.supportsLocalTileFiles) "Tile URL template ({z}/{x}/{y}); file:// for a local tile folder" else "HTTPS tile URL ({z}/{x}/{y})") }, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(model.offlineMode, { model.updateOfflineMode(it) })
-                    Text("  Offline mode: map tiles only from the cache or a local MBTiles file or folder, and no community requests " +
+                    Text(if (!platform.supportsLocalTileFiles) "  Offline mode shows cached tiles and your logged coverage."
+                        else "  Offline mode: map tiles only from the cache or a local MBTiles file or folder, and no community requests " +
                         "(no community map download, upload, withdrawal or report). Saved community squares and your own data stay on the map. " +
                         "Radio connections, including TCP, are not affected.", fontSize = 12.sp)
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedButton(enabled = !pickingMap, onClick = {
+                    if (platform.supportsLocalTileFiles) OutlinedButton(enabled = !pickingMap, onClick = {
                         pickingMap = true
                         platform.pickMbtiles { path ->
                             pickingMap = false
@@ -201,11 +203,11 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         msg = runCatching { platform.removeUnusedMbtiles(activeMap) }
                             .fold({ "Removed $it unused map copies" }, { "Could not remove map copies: ${it.message}" })
                     }) { Text("Remove copies") } })
-                Text("Viewed online tiles are cached for offline use. Bulk downloading from tile.openstreetmap.org is not allowed by its usage policy. " +
+                if (platform.supportsLocalTileFiles) Text("Viewed online tiles are cached for offline use. Bulk downloading from tile.openstreetmap.org is not allowed by its usage policy. " +
                     "For offline areas use a raster MBTiles file (PNG/JPEG/WebP; vector .pbf MBTiles are not supported), your own tile server, " +
                     "or a local file:// {z}/{x}/{y} folder.", fontSize = 11.sp, color = Pal.muted)
                 }
-                Fold("Community", model.shareSettings.let { c -> if (c.destination == meshsurvey.core.community.Destination.OFF) "off"
+                if (!platform.passiveSurveyOnly) Fold("Community", model.shareSettings.let { c -> if (c.destination == meshsurvey.core.community.Destination.OFF) "off"
                     else c.destinationLabel + " · upload when you choose" }, open, { open = it }) {
                     CommunitySettings(model)
                 }
@@ -232,7 +234,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                                 }
                             }
                             exportRow("Observations (CSV)", "every logged reception, for spreadsheets") { export("meshsurvey-observations.csv", "text/csv") { Csv.observations(engine.store.observations()) } }
-                            exportRow("Tests (CSV)", "controlled-test sends and results") { export("meshsurvey-tests.csv", "text/csv") { Csv.tests(engine.store.testTx()) } }
+                            if (!platform.passiveSurveyOnly) exportRow("Tests (CSV)", "controlled-test sends and results") { export("meshsurvey-tests.csv", "text/csv") { Csv.tests(engine.store.testTx()) } }
                             exportRow("Map data (GeoJSON)", "observations, track and tests for GIS tools") { export("meshsurvey.geojson", "application/geo+json") {
                                 GeoJson.export(engine.store.observations(), engine.store.track(), engine.store.testTx()) } }
                             exportRow("Full bundle (JSON)", "everything, to import on another device") { export("meshsurvey-${engine.deviceId}.bundle.json", "application/json") {
@@ -253,9 +255,11 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                   } } }) { Text("Import JSON bundle…") }
                 importMsg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
                 SessionList(model)
-                var contrib by remember { mutableStateOf(false) }
-                TextButton(onClick = { contrib = !contrib }) { Text(if (contrib) "Hide community status" else "Community upload status…") }
-                if (contrib) SessionContributions(model, model.station.store.sessions().take(30))
+                if (!platform.passiveSurveyOnly) {
+                    var contrib by remember { mutableStateOf(false) }
+                    TextButton(onClick = { contrib = !contrib }) { Text(if (contrib) "Hide community status" else "Community upload status…") }
+                    if (contrib) SessionContributions(model, model.station.store.sessions().take(30))
+                }
                 if (!confirmDelete) TextButton(onClick = { confirmDelete = true }) { Text("Delete all logged data…", color = Pal.bad) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Delete everything except registered devices?", modifier = Modifier.weight(1f), fontSize = 12.sp)
@@ -265,7 +269,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
                 Text("MeshSurvey ${engine.edition} ${engine.appVersion} on ${platform.platformName} · device id ${engine.deviceId} · database schema v${engine.store.schemaVersion()}", fontSize = 12.sp)
-                Text("Passive by default: this app only transmits when you start a controlled test to a device you registered. " +
+                Text(if (platform.passiveSurveyOnly) "Foreground passive logging. Map colours show your measurements."
+                    else "Passive by default: this app only transmits when you start a controlled test to a device you registered. " +
                     "Map colours show measurements only; nothing is interpolated.", fontSize = 12.sp, color = Pal.muted)
                 }
             }

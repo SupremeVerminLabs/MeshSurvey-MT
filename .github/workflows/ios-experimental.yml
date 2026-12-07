@@ -40,15 +40,23 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           bash ./gradlew --version
+      - name: Select and boot the iOS 18.5 simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for d in json.load(sys.stdin)["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-18-5"] if d["name"] == "iPhone 16"))')
+          echo "IOS_SIMULATOR_UDID=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
       - name: Compile Kotlin and run shared tests on the iOS simulator
         run: |
           mkdir -p ios-out
-          bash ./gradlew :core:iosSimulatorArm64Test :ui:linkReleaseFrameworkIosSimulatorArm64 --stacktrace 2>&1 | tee ios-out/gradle-simulator.log
+          bash ./gradlew :core:iosSimulatorArm64Test :ui:linkReleaseFrameworkIosSimulatorArm64 -PiosSimulatorId="$IOS_SIMULATOR_UDID" --stacktrace 2>&1 | tee ios-out/gradle-simulator.log
       - name: Build the iOS simulator app
         run: |
           xcodebuild -project iosApp/MeshSurvey.xcodeproj -scheme MeshSurvey -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios-out/simulator \
             MESHSURVEY_KOTLIN_PREBUILT=YES CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-out/xcode-simulator.log
+      - name: Launch MeshSurvey and verify its database on the simulator
+        run: bash iosApp/smoke-simulator.sh 2>&1 | tee ios-out/smoke-simulator.log
       - name: Build the unsigned ARM64 iPhone app
         run: |
           bash ./gradlew :ui:linkReleaseFrameworkIosArm64 --stacktrace 2>&1 | tee ios-out/gradle-device.log
@@ -69,6 +77,7 @@ jobs:
           name: MeshSurvey-iOS-diagnostics
           path: |
             ios-out/*.log
+            ios-out/simulator-setup.png
             core/build/reports/tests/iosSimulatorArm64Test/
             core/build/test-results/iosSimulatorArm64Test/
           if-no-files-found: ignore

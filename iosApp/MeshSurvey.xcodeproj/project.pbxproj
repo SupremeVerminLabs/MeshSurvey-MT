@@ -15,7 +15,7 @@
         };
         0A0000000000000000000006 = {
             isa = PBXGroup;
-            children = (0A0000000000000000000001, 0A0000000000000000000002);
+            children = (0A0000000000000000000001, 0A0000000000000000000002, 0A0000000000000000000013);
             path = MeshSurvey;
             sourceTree = "<group>";
         };
@@ -44,7 +44,7 @@
         0A000000000000000000000A = {
             isa = PBXNativeTarget;
             buildConfigurationList = 0A000000000000000000000B;
-            buildPhases = (0A0000000000000000000009, 0A0000000000000000000008);
+            buildPhases = (0A0000000000000000000009, 0A0000000000000000000008, 0A0000000000000000000015);
             buildRules = ();
             dependencies = ();
             name = MeshSurvey;
@@ -83,6 +83,9 @@
         0A0000000000000000000010 = {isa = XCBuildConfiguration; baseConfigurationReference = 0A0000000000000000000012; buildSettings = {}; name = Debug; };
         0A0000000000000000000011 = {isa = XCBuildConfiguration; baseConfigurationReference = 0A0000000000000000000012; buildSettings = {}; name = Release; };
         0A0000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = MeshSurvey.xcconfig; sourceTree = SOURCE_ROOT; };
+        0A0000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        0A0000000000000000000014 = {isa = PBXBuildFile; fileRef = 0A0000000000000000000013; };
+        0A0000000000000000000015 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (0A0000000000000000000014); runOnlyForDeploymentPostprocessing = 0; };
     };
     rootObject = 0A000000000000000000000C;
 }

@@ -34,6 +34,9 @@ val RADIO_GPS_OPTION = GpsOption(RADIO_GPS_ID, "Radio's own GPS (stationary rece
 /** Everything the shared UI needs from Android or desktop. */
 interface PlatformServices {
     val platformName: String
+    /** This build exposes passive measurement and local data tools only. */
+    val passiveSurveyOnly: Boolean get() = false
+    val supportsLocalTileFiles: Boolean get() = true
     /** May take a few seconds (BLE scan). Must include unavailable options with a [ConnectionOption.note] explaining why. */
     suspend fun discoverConnections(): List<ConnectionOption>
     /** Creates (does not start) a link. Throws with a user-readable message on failure. */

@@ -227,11 +227,11 @@ class ProtocolTest {
         val rnd = kotlin.random.Random(20261128)
         repeat(200) { round ->
             val frames = List(rnd.nextInt(1, 12)) { ByteArray(rnd.nextInt(0, meshsurvey.core.radio.StreamFramer.MAX_LEN + 1)) { rnd.nextInt(256).toByte() } }
-            val stream = java.io.ByteArrayOutputStream()
+            val stream = ArrayList<Byte>()
             frames.forEach { f ->
                 // boot/debug text between frames: printable bytes only (never 0x94, which starts a header)
-                repeat(rnd.nextInt(0, 40)) { stream.write(rnd.nextInt(0x20, 0x7f)) }
-                stream.write(meshsurvey.core.radio.StreamFramer.encode(f))
+                repeat(rnd.nextInt(0, 40)) { stream += rnd.nextInt(0x20, 0x7f).toByte() }
+                stream.addAll(meshsurvey.core.radio.StreamFramer.encode(f).asList())
             }
             val all = stream.toByteArray()
             val got = ArrayList<ByteArray>()

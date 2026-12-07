@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -39,4 +40,8 @@ android {
     compileSdk = 35
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+
+providers.gradleProperty("iosSimulatorId").orNull?.let { simulatorId ->
+    tasks.withType<KotlinNativeSimulatorTest>().configureEach { deviceId = simulatorId }
 }
