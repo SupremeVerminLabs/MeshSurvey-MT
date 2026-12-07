@@ -13,6 +13,10 @@ on:
         description: Run only the experimental iOS workflow (select experimental/ios-port)
         type: boolean
         default: false
+      ios_intel_builder:
+        description: Use an Intel macOS runner for the experimental iOS build
+        type: boolean
+        default: false
 
 env:
   # Tag builds use the tag (v0.1.0 -> 0.1.0); other builds use 0.1.<run number>.
@@ -25,6 +29,8 @@ jobs:
   experimental-ios:
     if: github.event_name == 'workflow_dispatch' && inputs.ios_only && github.ref_name == 'experimental/ios-port'
     uses: ./.github/workflows/ios-experimental.yml
+    with:
+      intel_builder: ${{ inputs.ios_intel_builder }}
     permissions:
       contents: read
 

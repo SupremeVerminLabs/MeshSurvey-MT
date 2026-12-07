@@ -12,7 +12,9 @@ kotlin {
     jvm("desktop")
     // Kotlin/Native Apple targets require Xcode. Android and desktop still configure on Windows and Linux.
     if (System.getProperty("os.name") == "Mac OS X") {
-        listOf(iosArm64(), iosSimulatorArm64()).forEach { target: KotlinNativeTarget ->
+        val iosTargets = mutableListOf(iosArm64(), iosSimulatorArm64())
+        if (providers.gradleProperty("iosIntelTests").orNull == "true") iosTargets += iosX64()
+        iosTargets.forEach { target: KotlinNativeTarget ->
             target.compilations.getByName("main").cinterops.create("sqlite") {
                 defFile(project.file("src/nativeInterop/cinterop/sqlite.def"))
             }
