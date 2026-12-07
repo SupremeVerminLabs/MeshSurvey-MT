@@ -54,7 +54,8 @@ jobs:
         with: { name: ui-screens, path: screens/ }
       - name: Print screens (base64, for review tools that cannot download artifacts)
         if: always()
-        run: for f in screens/*.png; do echo "SCREEN-BEGIN $(basename $f)"; base64 -w 0 "$f"; echo; echo "SCREEN-END"; done
+        # wrapped at 1000 characters: the job log drops very long lines
+        run: for f in screens/*.png; do echo "SCREEN-BEGIN $(basename $f)"; base64 -w 1000 "$f"; echo "SCREEN-END"; done
 
   android:
     runs-on: ubuntu-latest
@@ -65,13 +66,15 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
       - name: Android unit tests and installable APK
-        run: bash ./gradlew :core:testDebugUnitTest :androidApp:assembleRelease --stacktrace
+        run: bash ./gradlew :core:testDebugUnitTest :androidApp:assembleRelease :androidApp:assembleDebug --stacktrace
       - name: Name the APK
         run: |
           mkdir -p out
           cp androidApp/build/outputs/apk/release/*.apk "out/MeshSurvey-Lite-${APP_VERSION#v}${FILE_SUFFIX}.apk"
       - uses: actions/upload-artifact@v4
         with: { name: MeshSurvey-Android-APK, path: out/*.apk }
+      - uses: actions/upload-artifact@v4
+        with: { name: MeshSurvey-Android-debug-APK, path: androidApp/build/outputs/apk/debug/*.apk }
 
   windows:
     runs-on: windows-latest
