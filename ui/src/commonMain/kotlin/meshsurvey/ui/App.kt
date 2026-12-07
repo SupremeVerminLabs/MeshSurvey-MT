@@ -51,12 +51,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
 enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), DUAL("Dual"), LAB("Lab") }
+
+/** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
+val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.DUAL || this == Tab.LAB
+
+/**
+ * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
+ * shortcuts still name [Tab]s); each maps onto a phone tab, and Tools holds Compare radios, Link test and Lab.
+ */
+enum class PhoneTab(val label: String, val target: Tab?) {
+    MAP("Map", Tab.MAP), LIVE("Live", Tab.MONITOR), HISTORY("History", Tab.HISTORY), RADIOS("Radios", Tab.SETUP), TOOLS("Tools", null)
+}
+
+/** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
+fun Tab.phoneParent(): PhoneTab = when (this) {
+    Tab.MAP -> PhoneTab.MAP; Tab.MONITOR -> PhoneTab.LIVE; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
+    Tab.TEST, Tab.DUAL, Tab.LAB -> PhoneTab.TOOLS
+}
+
+/** Which layout family is in use (set once at the top of the app). */
+val LocalUiVariant = staticCompositionLocalOf { UiVariant.DESKTOP }
 
 /** UI-wide state that outlives tab switches. */
 class UiModel(val station: Station, val platform: PlatformServices, scope: CoroutineScope) {
@@ -193,13 +214,24 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
 fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boolean, initialTab: Tab? = null,
                   /** Community auto-upload loop (needs the user's standing permission too). Off only for screen renders. */
                   allowAutoUpload: Boolean = true,
-                  initialSettings: Boolean = false, onModel: (UiModel) -> Unit = {}) {
+                  initialSettings: Boolean = false,
+                  /** Overrides the platform's layout family (screen renders draw the Android layout on desktop). */
+                  uiVariant: UiVariant? = null, onModel: (UiModel) -> Unit = {}) {
+    val variant = uiVariant ?: platform.uiVariant
+    val phone = variant == UiVariant.ANDROID
     val scope = rememberCoroutineScope()
     val model = remember { UiModel(station, platform, scope).also(onModel) }
     val engine = model.engine
     // First screen: Setup until a radio is connected, then the map.
     var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) Tab.MAP else Tab.SETUP) }
-    LaunchedEffect(model.tabRequest) { model.tabRequest?.let { tab = it; model.tabRequest = null } }
+    // Where a child screen (Compare radios, Link test, Lab) was opened from, so Back returns there.
+    var childFrom by remember { mutableStateOf<Tab?>(null) }
+    fun openTab(t: Tab) {
+        if (t.isChild && !tab.isChild) childFrom = tab
+        if (!t.isChild) childFrom = null
+        tab = t
+    }
+    LaunchedEffect(model.tabRequest) { model.tabRequest?.let { openTab(it); model.tabRequest = null } }
     var showSettings by remember { mutableStateOf(initialSettings) }
     // Bluetooth pairing asks for the PIN only when the radio wants one (Windows; Android shows its own dialog)
     androidx.compose.runtime.DisposableEffect(platform) {
@@ -266,10 +298,16 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
-           CompositionLocalProvider(LocalCompact provides (maxWidth < 600.dp), LocalPlatform provides platform) {
+           CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant) {
+            // Android Back: sheets and dialogs close themselves first (their own handlers are innermost); then a child screen
+            // returns to where it was opened from, another tab returns to the Map, and Back on the Map leaves the app.
+            PlatformBackHandler(enabled = phone && tab != Tab.MAP) {
+                if (tab.isChild) { tab = childFrom ?: Tab.MAP; childFrom = null } else tab = Tab.MAP
+            }
             Column(Modifier.fillMaxSize()) {
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
-                if (tab != Tab.MAP) TopBar(model, onSettings = { showSettings = true })
+                // Phone: Settings lives in the Radios header, so the status bar carries status only.
+                if (tab != Tab.MAP) TopBar(model, onSettings = if (phone) null else ({ showSettings = true }))
                 else if (stoppableRunning(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
                 BackgroundNotice(platform)
@@ -278,7 +316,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                     when (tab) {
                         Tab.SETUP -> SetupScreen(model, onSettings = { showSettings = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
-                            tab = t
+                            openTab(t)
                         }
                         Tab.MAP -> MapScreen(model)
                         Tab.MONITOR -> MonitorScreen(model)
@@ -289,17 +327,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                     }
                 }
                 // The Dual tab appears while two or more radios are ready (and stays while it is open)
-                val allRx by station.receivers.collectAsState()
-                val readyCount = allRx.count { it.radioStatus.collectAsState().value.state == RadioState.READY }
-                NavigationBar {
-                    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
-                    // seven tabs on a phone: labels stay on one line (they used to wrap mid-word)
-                    val labelSize = if (shown.size >= 7 && LocalCompact.current) 10.sp else androidx.compose.ui.unit.TextUnit.Unspecified
-                    shown.forEach { t ->
-                        NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                            icon = { TabIcon(t) }, label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = labelSize) })
-                    }
-                }
+                if (phone) PhoneNavBar(tab) { openTab(it) }
+                else DesktopNavBar(model, tab) { openTab(it) }
             }
             if (showSettings) SettingsDialog(model) { showSettings = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
@@ -310,9 +339,73 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     }
 }
 
+/** Desktop (any window width): the tab row as before, with Dual shown while two radios are ready. */
+@Composable
+private fun DesktopNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
+                val allRx by model.station.receivers.collectAsState()
+                var readyCount = 0
+                allRx.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) readyCount++ } }
+                NavigationBar {
+                    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
+                    // seven tabs on a phone: labels stay on one line (they used to wrap mid-word)
+                    val labelSize = if (shown.size >= 7 && LocalCompact.current) 10.sp else androidx.compose.ui.unit.TextUnit.Unspecified
+                    shown.forEach { t ->
+                        NavigationBarItem(selected = tab == t, onClick = { onOpen(t) },
+                            icon = { TabIcon(t) }, label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = labelSize) })
+                    }
+                }
+}
+
+/**
+ * Android phone bar: Map, Live, History, Radios, Tools. Tools opens a short menu (Compare radios, Link test, Lab); the
+ * open child screen highlights Tools.
+ */
+@Composable
+private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
+    var tools by remember { mutableStateOf(false) }
+    NavigationBar {
+        PhoneTab.entries.forEach { p ->
+            NavigationBarItem(selected = tab.phoneParent() == p,
+                onClick = { val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } },
+                icon = {
+                    Box {
+                        when (p) {
+                            PhoneTab.MAP -> TabIcon(Tab.MAP); PhoneTab.LIVE -> TabIcon(Tab.MONITOR); PhoneTab.HISTORY -> TabIcon(Tab.HISTORY)
+                            PhoneTab.RADIOS -> TabIcon(Tab.SETUP); PhoneTab.TOOLS -> ToolsIcon()
+                        }
+                        if (p == PhoneTab.TOOLS) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
+                            listOf(Triple(Tab.DUAL, "Compare radios", "Two radios side by side"),
+                                Triple(Tab.TEST, "Link test", "Short tests to one radio you choose"),
+                                Triple(Tab.LAB, "Lab", "Experimental analyses and features")).forEach { (t, title, sub) ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Column { Text(title, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (tab == t) FontWeight.Bold else null)
+                                        Text(sub, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Pal.muted) } },
+                                    onClick = { tools = false; onOpen(t) }, modifier = Modifier.heightIn(min = Dimens.touch))
+                            }
+                        }
+                    }
+                },
+                label = { Text(p.label, maxLines = 1, softWrap = false) })
+        }
+    }
+}
+
+/** Tools: four small squares. */
+@Composable
+private fun ToolsIcon() {
+    val c = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+        val s = size.width * 0.36f; val g = size.width * 0.14f; val sw = size.width * 0.09f
+        for (x in 0..1) for (y in 0..1) drawRoundRect(c, androidx.compose.ui.geometry.Offset(x * (s + g) + sw / 2, y * (s + g) + sw / 2),
+            androidx.compose.ui.geometry.Size(s, s), androidx.compose.ui.geometry.CornerRadius(s * 0.25f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = sw))
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopBar(model: UiModel, onSettings: () -> Unit) {
+private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
     val engine = model.engine
     val radio by engine.radioStatus.collectAsState()
     val fix by engine.fix.collectAsState()
@@ -329,7 +422,7 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
             val receivers = activeReceivers(model)
             val pm1 by engine.radioMetrics.collectAsState()
             if (receivers.size <= 1) Chip(radioLabel(radio.state) + (if (radio.info.protocol == MeshProtocol.MESHCORE) " · MeshCore" else ""), radioColor(radio.state), pm1)
-            else receivers.forEach { e ->
+            else receivers.forEach { e -> androidx.compose.runtime.key(e) {
                 val st by e.radioStatus.collectAsState()
                 val pm by e.radioMetrics.collectAsState()
                 // one chip per radio; ▸ marks the one shown in the screens below; tap to switch
@@ -338,7 +431,7 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
                     Text((if (e === engine) "▸ " else "") + "${e.radioLabel()} · ${radioLabel(st.state)}", color = Color.White, fontSize = 12.sp, maxLines = 1)
                     BatteryBadge(pm, Color.White)
                 }
-            }
+            } }
             Chip(gpsLabel(fix, engine, model), if (fix != null) ChipColors.good else ChipColors.idle)
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
             val rxOnly by model.station.shared.rxOnly.collectAsState()
@@ -360,7 +453,7 @@ private fun TopBar(model: UiModel, onSettings: () -> Unit) {
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
         }
         // compact, so the bar is only as tall as its chips
-        Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
+        if (onSettings != null) Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
             modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
@@ -453,7 +546,14 @@ fun batteryShort(m: meshsurvey.core.radio.RadioMetrics?): String = when {
 @Composable
 fun activeReceivers(model: UiModel): List<SurveyEngine> {
     val all by model.station.receivers.collectAsState()
-    return all.filter { it.connectionWanted.collectAsState().value || it.radioStatus.collectAsState().value.state != RadioState.DISCONNECTED }
+    // keyed per radio and both reads unconditional: the list changes while radios connect (see stoppableRunning)
+    val out = ArrayList<SurveyEngine>()
+    all.forEach { e -> androidx.compose.runtime.key(e) {
+        val wanted = e.connectionWanted.collectAsState().value
+        val state = e.radioStatus.collectAsState().value.state
+        if (wanted || state != RadioState.DISCONNECTED) out += e
+    } }
+    return out
 }
 
 /** True in phone-width layouts (below 600 dp). */

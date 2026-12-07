@@ -12,7 +12,11 @@ kotlin {
 
     sourceSets {
         // JVM code shared by the Android and desktop targets (java.net/java.io), compiled into both.
-        androidMain { kotlin.srcDir("src/jvmShared/kotlin") }
+        androidMain {
+            kotlin.srcDir("src/jvmShared/kotlin")
+            // BackHandler for the Android phone navigation (already used by the Android app module)
+            dependencies { implementation(libs.activity.compose) }
+        }
         val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin") }
         commonMain.dependencies {
             api(project(":core"))
