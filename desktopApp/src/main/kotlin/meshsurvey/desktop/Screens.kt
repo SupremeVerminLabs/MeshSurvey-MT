@@ -43,7 +43,7 @@ import kotlin.math.sin
 object Screens {
     private data class Shot(val name: String, val wDp: Int, val hDp: Int, val density: Float, val tab: Tab, val theme: ThemeMode,
                             val startOpen: Boolean = false, val prediction: Boolean = false, val heard: Boolean = false, val settings: Boolean = false,
-                            val fold: String? = null)
+                            val fold: String? = null, val fontScale: Float = 1f)
 
     fun run(out: File): Int {
         out.mkdirs()
@@ -93,6 +93,17 @@ object Screens {
             Shot("phone-dual-light", 412, 892, 2f, Tab.DUAL, ThemeMode.LIGHT),
             Shot("phone-dual-landscape-dark", 892, 412, 2f, Tab.DUAL, ThemeMode.DARK),
             Shot("desktop-dual-dark", 1280, 800, 1f, Tab.DUAL, ThemeMode.DARK),
+            // Android UI polish review: 360 dp, 412 dp light, short landscape and enlarged system text (1.3x)
+            Shot("p360-map-dark", 360, 780, 2f, Tab.MAP, ThemeMode.DARK),
+            Shot("p360-monitor-dark", 360, 780, 2f, Tab.MONITOR, ThemeMode.DARK),
+            Shot("p360-setup-dark", 360, 780, 2f, Tab.SETUP, ThemeMode.DARK),
+            Shot("p360-dual-dark", 360, 780, 2f, Tab.DUAL, ThemeMode.DARK),
+            Shot("p412-map-light", 412, 892, 2f, Tab.MAP, ThemeMode.LIGHT),
+            Shot("p412-setup-light", 412, 892, 2f, Tab.SETUP, ThemeMode.LIGHT),
+            Shot("p412-monitor-font130-dark", 412, 892, 2f, Tab.MONITOR, ThemeMode.DARK, fontScale = 1.3f),
+            Shot("p412-map-font130-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, fontScale = 1.3f),
+            Shot("land-map-dark", 780, 360, 2f, Tab.MAP, ThemeMode.DARK),
+            Shot("land-monitor-dark", 780, 360, 2f, Tab.MONITOR, ThemeMode.DARK),
         )
         val dual = dualStation(tmp)
         // the video chart the Dual tab exports, drawn from the same scripted run
@@ -109,7 +120,7 @@ object Screens {
         var failures = 0
         for (s in shots) {
             try {
-                val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density)) {
+                val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {
                     val st = if (s.tab == Tab.DUAL) dual.first else station
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings) { m ->
                         if (s.tab == Tab.DUAL) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else m.engine = sim
