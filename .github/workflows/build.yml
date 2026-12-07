@@ -8,6 +8,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      ios_only:
+        description: Run only the experimental iOS workflow (select experimental/ios-port)
+        type: boolean
+        default: false
 
 env:
   # Tag builds use the tag (v0.1.0 -> 0.1.0); other builds use 0.1.<run number>.
@@ -17,7 +22,14 @@ env:
   FILE_SUFFIX: ${{ !startsWith(github.ref, 'refs/tags/v') && '-dev-untested' || '' }}
 
 jobs:
+  experimental-ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.ios_only && github.ref_name == 'experimental/ios-port'
+    uses: ./.github/workflows/ios-experimental.yml
+    permissions:
+      contents: read
+
   core-tests:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.ios_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -33,6 +45,7 @@ jobs:
         with: { name: core-test-report, path: core/build/reports/tests/ }
 
   screens:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.ios_only }}
     # Renders the real UI off-screen with simulated data (phone and desktop sizes, dark and light) for review.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -58,6 +71,7 @@ jobs:
         run: for f in screens/*.png; do echo "SCREEN-BEGIN $(basename $f)"; base64 -w 1000 "$f"; echo "SCREEN-END"; done
 
   android:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.ios_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -77,6 +91,7 @@ jobs:
         with: { name: MeshSurvey-Android-debug-APK, path: androidApp/build/outputs/apk/debug/*.apk }
 
   windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.ios_only }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

@@ -1,0 +1,19 @@
+ARCHS = arm64
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SDKROOT = iphoneos
+IPHONEOS_DEPLOYMENT_TARGET = 16.0
+TARGETED_DEVICE_FAMILY = 1
+PRODUCT_NAME = MeshSurvey
+PRODUCT_BUNDLE_IDENTIFIER = com.supremeverminlabs.meshsurvey.ios.experimental
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+INFOPLIST_FILE = MeshSurvey/Info.plist
+GENERATE_INFOPLIST_FILE = NO
+SWIFT_VERSION = 5.0
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+KOTLIN_TARGET[sdk=iphoneos*] = IosArm64
+KOTLIN_TARGET[sdk=iphonesimulator*] = IosSimulatorArm64
+KOTLIN_BUILD_DIR[sdk=iphoneos*] = iosArm64
+KOTLIN_BUILD_DIR[sdk=iphonesimulator*] = iosSimulatorArm64
+FRAMEWORK_SEARCH_PATHS = $(inherited) "$(SRCROOT)/../ui/build/bin/$(KOTLIN_BUILD_DIR)/releaseFramework"
+OTHER_LDFLAGS = $(inherited) -framework MeshSurveyShared -lsqlite3

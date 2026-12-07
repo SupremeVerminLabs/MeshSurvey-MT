@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
@@ -7,6 +9,15 @@ kotlin {
     jvmToolchain(17)
     androidTarget()
     jvm("desktop")
+    // Kotlin/Native Apple targets require Xcode. Android and desktop still configure on Windows and Linux.
+    if (System.getProperty("os.name") == "Mac OS X") {
+        listOf(iosArm64(), iosSimulatorArm64()).forEach { target: KotlinNativeTarget ->
+            target.compilations.getByName("main").cinterops.create("sqlite") {
+                defFile(project.file("src/nativeInterop/cinterop/sqlite.def"))
+            }
+            target.binaries.all { linkerOpts("-lsqlite3") }
+        }
+    }
 
     sourceSets {
         // JVM code shared by the Android and desktop targets (java.net/java.io), compiled into both.
