@@ -95,6 +95,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var centeredOnce = false
     /** Lets a screen switch tabs (e.g. the map's status pill opens Setup). */
     var tabRequest by mutableStateOf<Tab?>(null)
+    /** Opens the Radios tab with the connect dialog (from Compare radios when only one radio is connected). */
+    var connectRequest by mutableStateOf(false)
     /** Set by the test wizard: open the map's prediction import. */
     var openPrediction by mutableStateOf(false)
     /** Set by the test wizard: which automated session type the Device A controls show first. */
