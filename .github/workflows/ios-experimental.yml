@@ -57,18 +57,25 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath ios-out/device \
             MESHSURVEY_KOTLIN_PREBUILT=YES CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build 2>&1 | tee ios-out/xcode-device.log
+      - name: Package the unsigned device IPA
+        run: bash iosApp/package-ci.sh device
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeshSurvey-iPhone-unsigned
+          path: ios-out/artifacts/device/
+          if-no-files-found: error
       - name: Build the ARM64 iOS simulator app
         run: |
           bash ./gradlew :ui:linkReleaseFrameworkIosSimulatorArm64 --stacktrace 2>&1 | tee ios-out/gradle-simulator.log
           xcodebuild -project iosApp/MeshSurvey.xcodeproj -scheme MeshSurvey -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios-out/simulator \
             MESHSURVEY_KOTLIN_PREBUILT=YES CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ios-out/xcode-simulator.log
-      - name: Package the unsigned device IPA and simulator app
-        run: bash iosApp/package-ci.sh
+      - name: Package the ARM64 iOS simulator app
+        run: bash iosApp/package-ci.sh simulator
       - uses: actions/upload-artifact@v4
         with:
-          name: MeshSurvey-iOS-experimental
-          path: ios-out/artifacts/
+          name: MeshSurvey-iOS-Simulator
+          path: ios-out/artifacts/simulator/
           if-no-files-found: error
       - name: Select and boot the iOS 18.5 simulator
         timeout-minutes: 12
