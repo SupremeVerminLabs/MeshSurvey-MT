@@ -31,10 +31,12 @@ A release exists once a maintainer pushes a version tag (see "Publishing a relea
 2. Open it. Android asks to allow installs from that app (browser / file manager): allow it.
 3. Open **MeshSurvey Lite** and allow Location, Nearby devices (Bluetooth) and Notifications.
    Notifications are what keep logging running with the screen locked.
-4. Newer builds install over older ones and keep your data, because every build is signed with the
-   same public test key.
-   * This test key is published in the repository, so it proves nothing about who made the APK. Only
-     install APKs from a source you trust.
+4. Newer builds install over older ones and keep your data, because they are signed with the same key.
+   * Builds made before the private release key was introduced were signed with a public test key
+     (published in the repository, so it proves nothing about who made the APK). Android refuses to
+     install a build signed with the new private key over one of those: export your data, uninstall
+     once, then install. Builds after that update normally. See `docs/SIGNING.md`.
+   * Only install APKs from a source you trust.
 
 **Windows 10/11**
 1. Double-click the `.msi`.

@@ -9,6 +9,13 @@ plugins {
 val appVersion = (System.getenv("APP_VERSION") ?: "0.1.0").removePrefix("v")
 val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
 
+// The private release key is used only when the keystore file and all three secrets are present.
+val hasReleaseKey = !System.getenv("ANDROID_KEYSTORE_FILE").isNullOrBlank() &&
+    File(System.getenv("ANDROID_KEYSTORE_FILE")).isFile &&
+    !System.getenv("ANDROID_KEYSTORE_PASSWORD").isNullOrEmpty() &&
+    !System.getenv("ANDROID_KEY_ALIAS").isNullOrEmpty() &&
+    !System.getenv("ANDROID_KEY_PASSWORD").isNullOrEmpty()
+
 android {
     namespace = "meshsurvey.android"
     compileSdk = 35
@@ -20,20 +27,35 @@ android {
         versionName = appVersion
     }
     signingConfigs {
-        // PUBLIC test key committed to the repository so every CI build has the same signature and
-        // installs as an update over the previous one. Not suitable for app-store distribution.
+        // PUBLIC test key committed to the repository. Debug builds always use it, so debug APKs install over
+        // each other. Anyone can sign an APK with it, so release builds only use it when no private key is given.
         create("ciTest") {
             storeFile = file("ci-test.keystore")
             storePassword = "meshsurvey-test"
             keyAlias = "meshsurvey-test"
             keyPassword = "meshsurvey-test"
         }
+        // PRIVATE release key, supplied only through the environment (GitHub Actions secrets in CI). Nothing about
+        // it is stored in the repository.
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = File(System.getenv("ANDROID_KEYSTORE_FILE"))
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("ciTest") }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("ciTest")
+            // Tagged releases set REQUIRE_RELEASE_KEY=true: a missing key fails the build instead of quietly
+            // shipping an APK signed with the public test key.
+            if (!hasReleaseKey && System.getenv("REQUIRE_RELEASE_KEY") == "true") {
+                throw GradleException("REQUIRE_RELEASE_KEY is set but the private release key is not available")
+            }
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "ciTest")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
