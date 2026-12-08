@@ -83,24 +83,37 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             list += ConnectionOption("ble:none", LinkKind.BLE, "Bluetooth is off", available = false)
         } else {
             val found = LinkedHashMap<String, String>()
+            /** Address -> protocol, when the scan saw which service the radio advertises. */
+            val seenAs = HashMap<String, meshsurvey.core.radio.MeshProtocol>()
             // Android 12+: reading paired devices needs Nearby Devices. Without it this throws, which used to abort the whole
             // search, so USB and TCP radios were not listed either.
             try { bt.bondedDevices?.forEach { found[it.address] = (it.name ?: "?") + " (paired)" } } catch (_: SecurityException) {}
             val scanner = try { bt.bluetoothLeScanner } catch (_: SecurityException) { null }
             val cb = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, r: ScanResult) {
-                    found.putIfAbsent(r.device.address, (r.device.name ?: r.scanRecord?.deviceName ?: "Meshtastic") + " ${r.rssi} dBm")
+                    val uuids = r.scanRecord?.serviceUuids.orEmpty().map { it.uuid }
+                    val p = if (BleLink.NUS_SERVICE in uuids) meshsurvey.core.radio.MeshProtocol.MESHCORE else meshsurvey.core.radio.MeshProtocol.MESHTASTIC
+                    seenAs[r.device.address] = p
+                    found.putIfAbsent(r.device.address, (r.device.name ?: r.scanRecord?.deviceName ?: p.label) + " ${r.rssi} dBm")
                 }
             }
             try {
-                scanner?.startScan(listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(BleLink.SERVICE)).build()),
+                scanner?.startScan(listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(BleLink.SERVICE)).build(),
+                    ScanFilter.Builder().setServiceUuid(ParcelUuid(BleLink.NUS_SERVICE)).build()),
                     ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
                 delay(4000)
             } catch (e: SecurityException) {
                 list += ConnectionOption("ble:perm", LinkKind.BLE, "Bluetooth permission missing", available = false, note = e.message)
             } finally { try { scanner?.stopScan(cb) } catch (_: Exception) {} }
-            found.forEach { (addr, label) -> list += ConnectionOption("ble:$addr", LinkKind.BLE, label,
-                note = "Close the official Meshtastic app first: a node accepts one Bluetooth client at a time.") }
+            found.forEach { (addr, label) ->
+                val note = when (seenAs[addr]) {
+                    meshsurvey.core.radio.MeshProtocol.MESHCORE -> "MeshCore companion radio: listen-only. Close the MeshCore app first. " +
+                        "Android asks to pair: enter the PIN shown on the radio (123456 on radios without a screen)."
+                    meshsurvey.core.radio.MeshProtocol.MESHTASTIC -> "Close the official Meshtastic app first: a node accepts one Bluetooth client at a time."
+                    null -> "Meshtastic or MeshCore, detected when connecting. Close the radio's own app first."
+                }
+                list += ConnectionOption("ble:$addr", LinkKind.BLE, if (seenAs[addr] == meshsurvey.core.radio.MeshProtocol.MESHCORE) "$label · MeshCore" else label, note = note)
+            }
         }
         val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
         UsbSerialProber.getDefaultProber().findAllDrivers(usb).forEachIndexed { i, d ->
