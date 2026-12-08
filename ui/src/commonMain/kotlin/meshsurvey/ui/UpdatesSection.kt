@@ -1,7 +1,7 @@
 package meshsurvey.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -36,7 +36,7 @@ fun UpdatesSection(model: UiModel) {
         return
     }
     support as UpdateSupport.Available
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         UpdateChannel.entries.forEach { c ->
             FilterChip(updater.channel == c, { updater.selectChannel(c) }, { Text(c.label) }, enabled = !updater.busy,
                 modifier = Modifier.heightIn(min = 48.dp))
