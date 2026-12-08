@@ -27,3 +27,7 @@ The current core, Windows, Android and screen jobs passed. A Linux native smoke 
 ## First Xcode device build
 
 The Intel build for `635bec34a7e96f0ad564a498021d04e7c6fb1073` completed the unsigned ARM64 iPhone Xcode build. The simulator build began immediately afterward. GitHub recorded the Apple Silicon attempt as a failure before setup because no runner acquired the job. [Intel build](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) · [Apple Silicon capacity failure](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724621)
+
+## Xcode builds and packaging repair
+
+The Intel run completed both the iPhone and simulator ARM64 applications. Its first package step failed because Apple's `lipo -verify_arch` consumes all trailing arguments as architectures and expects the input earlier. `691950db8f977fa63c3070ae59dac94980c77fcf` corrects the order and uploads the iPhone IPA and checksum before the simulator build. The updated packaging script passed archive and checksum checks using a Linux fixture. The maintained Intel retry is running on real Xcode. [First Xcode run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) · [Current Intel retry](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47954957299)
