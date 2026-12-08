@@ -7,7 +7,9 @@
 Windows MSI. CI publishes the rolling `alpha` pre-release from every green `main` build (first: build 171) and beta releases
 from `vX.Y.0` tags. Owner guide: `docs/UPDATES.md`. Offline tests: UpdatesTest 14, UpdateFilesTest 4.
 
-**Not verified on a device:** install prompt and "Install unknown apps" flow on Android, msiexec upgrade and app close on
+**Owner test, 2026-12-08:** build 171 found alpha 172 and updated to it in the app (owner reported "it worked").
+
+**Still to check:** whichever platform was not tried of: install prompt and "Install unknown apps" flow on Android, msiexec upgrade and app close on
 Windows. First Android install of a private-key build needs one uninstall (export data first). No beta tagged yet.
 
 ## Android release signing, 2026-12-08 (`android-release-signing`)
