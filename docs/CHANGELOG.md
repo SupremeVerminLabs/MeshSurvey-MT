@@ -3,6 +3,18 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: In-app updates (Alpha and Beta channels), 2026-12-08
+
+* **Settings → Updates** (Android release builds and the installed Windows app): choose **Beta** (default) or **Alpha**, tap
+  **Check for updates**, then **Download and install**. Nothing is contacted until you tap; offline mode disables it.
+* The download is checked against the build's `update.json` (HTTPS only, size and SHA-256) and handed to the system installer:
+  Android asks you to confirm (and once, to allow installs from MeshSurvey); Windows runs the MSI and MeshSurvey closes.
+* CI: every green push to `main` replaces the rolling `alpha` pre-release; a tag `vX.Y.0` publishes a beta release. Both carry
+  `update.json`. Alpha versions now follow the latest beta (`<X.Y>.<run>`, `0.1.<run>` before the first beta) so Windows always
+  upgrades; tags that are not `vX.Y.0` fail. Releases no longer pick up the debug APK.
+* Tests: `UpdatesTest` (14), `UpdateFilesTest` (4), run offline against real code. App, Android and Windows parts are
+  **unverified** until CI and a device run. See `docs/UPDATES.md`.
+
 ## Unreleased: Android release signing with a private key, 2026-12-08
 
 * Release APKs are signed with a private key supplied only through GitHub Actions secrets

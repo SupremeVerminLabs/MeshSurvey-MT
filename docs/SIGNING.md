@@ -36,3 +36,5 @@ After that, updates work normally as long as the key never changes.
 The MSI keeps a fixed `upgradeUuid`, so a newer MSI replaces an older install. It is **not code-signed**, so SmartScreen
 warns about an unknown publisher. Code signing (for example SignPath Foundation for open-source projects, Azure Trusted
 Signing, or a purchased certificate) is not set up. Eligibility and prices have not been checked.
+
+In-app updates (Settings → Updates) rely on this: see `docs/UPDATES.md`.

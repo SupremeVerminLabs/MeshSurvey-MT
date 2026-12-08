@@ -95,7 +95,10 @@ private fun runApp(home: File) {
             }
             exitApplication()
         }
-        Window(onCloseRequest = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); closing = true },
+        val closeApp = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); closing = true }
+        // After Settings → Updates starts the Windows installer, close the same way as the window's close button.
+        LaunchedEffect(Unit) { platform.closeForUpdate = closeApp }
+        Window(onCloseRequest = closeApp,
             title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
             // No unattended transmission: a minimised window stops any automated test session.
             LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) station.onAppBackground() else station.onAppForeground() }

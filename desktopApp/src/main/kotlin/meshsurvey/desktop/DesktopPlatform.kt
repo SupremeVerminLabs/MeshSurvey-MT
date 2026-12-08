@@ -24,6 +24,10 @@ import meshsurvey.ui.PlatformServices
 import meshsurvey.ui.SIM_GPS_ID
 import meshsurvey.ui.SimGps
 import meshsurvey.ui.TileDiskCache
+import meshsurvey.ui.UpdateDownload
+import meshsurvey.ui.UpdateResult
+import meshsurvey.ui.UpdateSupport
+import meshsurvey.core.update.UpdateOffer
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -217,6 +221,32 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun utcOffsetMs(ms: Long) = Formats.utcOffsetMs(ms)
     override fun localDayStart(ms: Long, daysBack: Long) = Formats.localDayStart(ms, daysBack)
     override fun loadPlaces() = runCatching { Formats.places(DesktopPlatform::class.java.getResourceAsStream("/places/places.tsv.gz")) }.getOrNull()
+
+    // ---- In-app updates (Settings → Updates; only when the user asks) ----
+    /** Set by Main: closes the app the normal way (radios disconnected and restored first). */
+    var closeForUpdate: (() -> Unit)? = null
+
+    override val updateSupport: UpdateSupport get() {
+        val build = System.getProperty("meshsurvey.build")?.toIntOrNull() ?: 0
+        return when {
+            !System.getProperty("os.name").orEmpty().startsWith("Windows") ->
+                UpdateSupport.Unavailable("In-app updates are only available in the Windows app.")
+            // Set by the installed app's launcher; absent when run from source or Gradle.
+            System.getProperty("jpackage.app-path") == null ->
+                UpdateSupport.Unavailable("Updates work in the installed Windows app, not when MeshSurvey runs from source.")
+            build <= 0 -> UpdateSupport.Unavailable("This build has no CI build number, so it cannot tell which builds are newer.")
+            else -> UpdateSupport.Available("windows", build)
+        }
+    }
+
+    override fun installUpdate(offer: UpdateOffer, progress: (Float) -> Unit): UpdateResult {
+        val msi = UpdateDownload.fetch(offer, File(home, "updates"), progress)
+        // Same upgrade code and a higher version: the MSI replaces this install (per user, no administrator rights).
+        ProcessBuilder("msiexec", "/i", msi.absolutePath).start()
+        val close = closeForUpdate
+        if (close != null) javax.swing.SwingUtilities.invokeLater { close() }
+        return UpdateResult("Installer started. MeshSurvey is closing so it can be replaced; start it again when the installer finishes.")
+    }
 }
 
 /** Meshtastic over USB serial (115200 8N1), using jSerialComm. */

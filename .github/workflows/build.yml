@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
 
 env:
-  # Tag builds use the tag (v0.1.0 -> 0.1.0); other builds use 0.1.<run number>.
-  APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('0.1.{0}', github.run_number) }}
+  # APP_VERSION is set per job by tools/ci/version.sh: a beta tag vX.Y.0 -> X.Y.0; other builds -> <latest beta X.Y>.<run>.
+  # APP_VERSION_CODE (the run number) is the build number the in-app updater compares; it only ever increases.
   APP_VERSION_CODE: ${{ github.run_number }}
   # Files from ordinary pushes are marked as development builds so they can't be mistaken for a tagged, validated release.
   FILE_SUFFIX: ${{ !startsWith(github.ref, 'refs/tags/v') && '-dev-untested' || '' }}
@@ -65,6 +65,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Version
+        run: bash tools/ci/version.sh
       - name: Private release key (from repository secrets; empty on forks and pull requests)
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -117,6 +119,9 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Version
+        shell: bash
+        run: bash tools/ci/version.sh
       - name: Build Windows Bluetooth helper (C++/WinRT, static runtime)
         shell: pwsh
         run: ./desktopApp/native/windows-ble/build.ps1
@@ -199,25 +204,78 @@ jobs:
         with: { name: windows-self-test-report, path: "selftest.json", if-no-files-found: ignore }
 
   release:
+    # A tag vX.Y.0 publishes a beta: a normal GitHub release, which the app's Beta channel finds via releases/latest.
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [core-tests, android, windows]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        run: bash tools/ci/version.sh
+      # Named downloads only: the debug APK (public test key) and other artifacts must not end up in the release.
       - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
-      - name: SHA-256 checksums
-        run: cd dist && sha256sum *.apk *.msi > SHA256SUMS.txt && cat SHA256SUMS.txt
+        with: { name: MeshSurvey-Android-APK, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: MeshSurvey-Windows-Installer, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: windows-self-test-report, path: dist }
+      - name: update.json and SHA-256 checksums
+        run: |
+          python3 tools/ci/update_manifest.py --channel beta --tag "$GITHUB_REF_NAME" --version "$APP_VERSION" \
+            --build "$APP_VERSION_CODE" --commit "$GITHUB_SHA" --dir dist > dist/update.json
+          cat dist/update.json
+          cd dist && sha256sum *.apk *.msi update.json > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/*.apk
             dist/*.msi
             dist/selftest.json
+            dist/update.json
             dist/SHA256SUMS.txt
           body: |
-            MeshSurvey Lite ${{ github.ref_name }} — Android APK and Windows installer.
+            MeshSurvey Lite ${{ github.ref_name }} (beta, build ${{ github.run_number }}) — Android APK and Windows installer.
             Hardware compatibility is NOT yet verified; see docs/HARDWARE_VALIDATION.md.
             The APK is signed with the MeshSurvey private release key; the build log prints its certificate fingerprint.
             The Windows installer is not code-signed yet, so Windows SmartScreen may warn about an unknown publisher.
             Check downloads against SHA256SUMS.txt (e.g. `certutil -hashfile <file> SHA256` on Windows).
+
+  alpha:
+    # Every green push to main replaces the single rolling "alpha" pre-release that the app's Alpha channel installs from.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [core-tests, android, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    # One publisher at a time; an older run that finishes late does not replace a newer alpha (checked below).
+    concurrency: { group: alpha-release, cancel-in-progress: false }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        run: bash tools/ci/version.sh
+      - uses: actions/download-artifact@v4
+        with: { name: MeshSurvey-Android-APK, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: MeshSurvey-Windows-Installer, path: dist }
+      - name: Is a newer alpha already published?
+        id: newer
+        run: |
+          cur=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/alpha/update.json" | python3 -c 'import json,sys; print(int(json.load(sys.stdin)["build"]))' || echo 0)
+          echo "Published alpha build: $cur, this build: $APP_VERSION_CODE"
+          if [ "$cur" -ge "$APP_VERSION_CODE" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "::notice::Alpha build $cur is already published; not replacing it"; fi
+      - name: update.json and SHA-256 checksums
+        if: steps.newer.outputs.skip != 'true'
+        run: |
+          python3 tools/ci/update_manifest.py --channel alpha --tag alpha --version "$APP_VERSION" \
+            --build "$APP_VERSION_CODE" --commit "$GITHUB_SHA" --dir dist > dist/update.json
+          cat dist/update.json
+          cd dist && sha256sum *.apk *.msi update.json > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Replace the alpha pre-release
+        if: steps.newer.outputs.skip != 'true'
+        run: |
+          gh release delete alpha --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create alpha dist/*.apk dist/*.msi dist/update.json dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Alpha $APP_VERSION (build $APP_VERSION_CODE)" \
+            --notes "Latest green build of main (${GITHUB_SHA::7}). Untested: for the app's Alpha update channel. Hardware compatibility is NOT verified. The APK is signed with the MeshSurvey private release key; the Windows installer is not code-signed."
