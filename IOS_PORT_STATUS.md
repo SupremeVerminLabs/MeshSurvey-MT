@@ -2,7 +2,7 @@
 
 | Surface | Implementation | Verification |
 | --- | --- | --- |
-| Build, app launch and icon | UIKit host, iPhone and Apple Silicon simulator frameworks, shared Compose app | macOS CI required |
+| Build, app launch and icon | UIKit host, iPhone and Apple Silicon simulator frameworks, shared Compose app | Xcode iPhone build passed; simulator build and app launch verification pending |
 | BLE | CoreBluetooth discovery, native pairing, separate peripheral links, Meshtastic and MeshCore protocol adapters | Owner iPhone validation required |
 | GPS | CoreLocation While Using and Precise Location status; radio position still available | Owner iPhone validation required |
 | Persistence | Apple SQLite, shared migrations and logging, sandbox Application Support | Simulator database startup and reopen/rollback tests configured |
@@ -19,4 +19,4 @@ The first macOS run was cancelled before setup because GitHub could not assign a
 
 The [passive app regression run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47945315709) passed the same core, Android, Windows, render and simulated-bench jobs.
 
-The latest branch [regression run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724652) passed. The Intel fallback reached the device build on the current workflow. Follow the [Intel dispatch](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) and [Apple Silicon run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724621) for Xcode build and artifact status. At this checkpoint, neither had published an IPA.
+The latest branch [regression run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724652) passed. The Intel fallback built the unsigned ARM64 iPhone app on the current workflow and began the Apple Silicon simulator build. Follow the [Intel dispatch](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) and [Apple Silicon run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724621) for Xcode build and artifact status. At this checkpoint, neither had published an IPA.

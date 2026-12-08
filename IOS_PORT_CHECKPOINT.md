@@ -23,3 +23,7 @@ Remote Android, Windows, protocol, database and screen checks passed on `069b275
 The current workflow `635bec34a7e96f0ad564a498021d04e7c6fb1073` builds the iPhone and simulator bundles and uploads their archives before executing the simulator tests. The Intel fallback acquired a runner and reached the ARM64 device build. Watch for completed Xcode steps and an artifact before pursuing signing. [Intel build](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) · [Apple Silicon build](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724621)
 
 The current core, Windows, Android and screen jobs passed. A Linux native smoke fixture confirmed rollback and reopen against real SQLite with the production binding code and a POSIX lock standing in for Apple's lock. The next Apple-specific check is the first settled build/test result. [Latest regressions](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724652)
+
+## First Xcode device build
+
+The Intel build for `635bec34a7e96f0ad564a498021d04e7c6fb1073` completed the unsigned ARM64 iPhone Xcode build. The simulator build began immediately afterward. GitHub recorded the Apple Silicon attempt as a failure before setup because no runner acquired the job. [Intel build](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) · [Apple Silicon capacity failure](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724621)
