@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Android release signing with a private key, 2026-12-08
+
+* Release APKs are signed with a private key supplied only through GitHub Actions secrets
+  (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Debug APKs keep the
+  public test key. Forks and pull requests have no secrets and fall back to the test key with a warning.
+* Tagged `v*` builds set `REQUIRE_RELEASE_KEY=true`: the build fails instead of signing with the public test key.
+* CI prints which key signed each APK (certificate SHA-256) and fails if a configured private key did not sign the release APK.
+* **One-time effect:** the first build signed with the new key cannot update an APK signed with the old test key.
+  Export data, uninstall once, install the new build. See `docs/SIGNING.md`.
+* **Unverified** until the CI run for this change finishes: nothing here was compiled or run locally. Windows is not code-signed.
+
 ## Unreleased: RSSI of 0 dBm no longer recorded as unknown, 2026-12-02
 
 * A Meshtastic packet received at exactly 0 dBm (two radios side by side) has no RSSI field on the wire (protobuf omits zeros);
