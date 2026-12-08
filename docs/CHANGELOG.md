@@ -3,6 +3,16 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: MeshCore over Bluetooth on Android, 2026-12-08
+
+* Android's Bluetooth link was Meshtastic-only: a paired MeshCore radio was listed but failed with "Not a Meshtastic device".
+  `BleLink` now picks the protocol from the services the radio offers. MeshCore companion radios use the Nordic UART service
+  (write RX, notify TX, one companion frame per write/notification, no serial framing). Listen-only as on Windows: only the
+  core's allowlisted local requests are sent (`RadioClient.sendMc`).
+* MeshCore radios require pairing: the link reports Connected only after notifications are enabled, retrying every 3 s (up to
+  15 tries) while Android's PIN dialog is open. The scan now also finds MeshCore radios and labels them.
+* **Unverified:** compiled in CI only; not yet tried with a MeshCore radio on a phone.
+
 ## Unreleased: In-app updates (Alpha and Beta channels), 2026-12-08
 
 * **Settings → Updates** (Android release builds and the installed Windows app): choose **Beta** (default) or **Alpha**, tap
