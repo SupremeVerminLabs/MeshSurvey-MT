@@ -1,5 +1,15 @@
 # Checkpoint
 
+## In-app updates, 2026-12-08 (main, CI build #171)
+
+**Done:** Settings → Updates (Android release builds, installed Windows app): Beta (default) or Alpha channel, manual
+"Check for updates" only, download verified against `update.json` (HTTPS, size, SHA-256), then Android's installer or the
+Windows MSI. CI publishes the rolling `alpha` pre-release from every green `main` build (first: build 171) and beta releases
+from `vX.Y.0` tags. Owner guide: `docs/UPDATES.md`. Offline tests: UpdatesTest 14, UpdateFilesTest 4.
+
+**Not verified on a device:** install prompt and "Install unknown apps" flow on Android, msiexec upgrade and app close on
+Windows. First Android install of a private-key build needs one uninstall (export data first). No beta tagged yet.
+
 ## Android release signing, 2026-12-08 (`android-release-signing`)
 
 **Done:** release APKs sign with a private key supplied by four GitHub Actions secrets (names in `docs/SIGNING.md`). Debug APKs keep the
