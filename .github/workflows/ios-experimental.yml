@@ -22,6 +22,7 @@ on:
       - 'gradle.properties'
       - 'settings.gradle.kts'
       - 'build.gradle.kts'
+      - 'build.ios.gradle.kts'
       - '.github/workflows/ios-experimental.yml'
 
 permissions:
@@ -36,6 +37,7 @@ jobs:
         shell: bash
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      ORG_GRADLE_PROJECT_iosOnly: 'true'
       ORG_GRADLE_PROJECT_iosIntelTests: ${{ inputs.intel_builder == true }}
     steps:
       - uses: actions/checkout@v5

@@ -18,7 +18,7 @@
 
 | Area | Entry points and decisions |
 | --- | --- |
-| Build | `core/build.gradle.kts` and `ui/build.gradle.kts` register `iosArm64` and `iosSimulatorArm64` on macOS. `ui` produces a static `MeshSurveyShared` framework. Existing Kotlin/Compose/AGP versions are retained. |
+| Build | `settings.gradle.kts` selects the Apple build files when `-PiosOnly=true` is set. `core/build.ios.gradle.kts` and `ui/build.ios.gradle.kts` register `iosArm64` and `iosSimulatorArm64`. `ui` produces a static `MeshSurveyShared` framework. The Apple entry point avoids resolving the Android Gradle plugin. Existing Kotlin/Compose/AGP versions are retained. |
 | Native host | `iosApp/MeshSurvey/MeshSurveyApp.swift` owns the application window. `iosApp/MeshSurvey.xcconfig` configures the framework, iOS 16 deployment target and experimental bundle ID. `Info.plist` contains Bluetooth and When In Use location purposes and enables both landscape orientations. The icon is derived from the existing MeshSurvey asset. |
 | Application | `ui/src/iosMain/kotlin/meshsurvey/ui/MainViewController.kt` opens the Application Support database, restores or sets theme, enforces RX-only, starts the shared app, and observes iOS background and active notifications. Native status and callbacks enter the existing `PlatformServices` interface. |
 | Transport | `ui/src/iosMain/kotlin/meshsurvey/ui/IosBle.kt` routes a single main-queue central to one link per peripheral. Meshtastic uses FromNum and drains FromRadio with a timed idle poll. MeshCore uses the Windows helper's Nordic UART profile and the shared decoder. Only local app-config/heartbeat/disconnect and MeshCore's existing local allowlist pass the transport. |

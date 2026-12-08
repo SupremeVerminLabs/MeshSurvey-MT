@@ -39,7 +39,7 @@
             name = "Link Kotlin framework";
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/bash;
-            shellScript = "if [[ \"$MESHSURVEY_KOTLIN_PREBUILT\" != YES ]]; then\n  cd \"$SRCROOT/..\"\n  bash ./gradlew \":ui:linkReleaseFramework$KOTLIN_TARGET\"\nfi\n";
+            shellScript = "if [[ \"$MESHSURVEY_KOTLIN_PREBUILT\" != YES ]]; then\n  cd \"$SRCROOT/..\"\n  bash ./gradlew -PiosOnly=true \":ui:linkReleaseFramework$KOTLIN_TARGET\"\nfi\n";
         };
         0A000000000000000000000A = {
             isa = PBXNativeTarget;

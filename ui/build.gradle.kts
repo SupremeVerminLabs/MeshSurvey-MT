@@ -9,15 +9,6 @@ kotlin {
     jvmToolchain(17)
     androidTarget()
     jvm("desktop")
-    if (System.getProperty("os.name") == "Mac OS X") {
-        listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-            target.binaries.framework {
-                baseName = "MeshSurveyShared"
-                isStatic = true
-                linkerOpts("-lsqlite3")
-            }
-        }
-    }
 
     sourceSets {
         // JVM code shared by the Android and desktop targets (java.net/java.io), compiled into both.

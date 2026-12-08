@@ -1,6 +1,3 @@
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
-import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
-
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
@@ -10,17 +7,6 @@ kotlin {
     jvmToolchain(17)
     androidTarget()
     jvm("desktop")
-    // Kotlin/Native Apple targets require Xcode. Android and desktop still configure on Windows and Linux.
-    if (System.getProperty("os.name") == "Mac OS X") {
-        val iosTargets = mutableListOf(iosArm64(), iosSimulatorArm64())
-        if (providers.gradleProperty("iosIntelTests").orNull == "true") iosTargets += iosX64()
-        iosTargets.forEach { target: KotlinNativeTarget ->
-            target.compilations.getByName("main").cinterops.create("sqlite") {
-                defFile(project.file("src/nativeInterop/cinterop/sqlite.def"))
-            }
-            target.binaries.all { linkerOpts("-lsqlite3") }
-        }
-    }
 
     sourceSets {
         // JVM code shared by the Android and desktop targets (java.net/java.io), compiled into both.
@@ -42,8 +28,4 @@ android {
     compileSdk = 35
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-}
-
-providers.gradleProperty("iosSimulatorId").orNull?.let { simulatorId ->
-    tasks.withType<KotlinNativeSimulatorTest>().configureEach { deviceId = simulatorId }
 }
