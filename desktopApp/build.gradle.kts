@@ -11,8 +11,10 @@ kotlin { jvmToolchain(17) }
 // Bundled data shared with Android (offline place names for the History tab).
 sourceSets { main { resources.srcDir(rootProject.file("data/resources")) } }
 
-// From the git tag in CI (v0.1.3 -> 0.1.3); MSI versions must be numeric MAJOR.MINOR.BUILD.
+// Set by CI (tools/ci/version.sh); MSI versions must be numeric MAJOR.MINOR.BUILD.
 val appVersion = (System.getenv("APP_VERSION") ?: "0.1.0").removePrefix("v")
+// CI run number: what the in-app updater compares. 0 for local builds, which therefore never offer updates.
+val appBuild = (System.getenv("APP_VERSION_CODE") ?: "0").toInt()
 
 dependencies {
     implementation(project(":ui"))
@@ -25,7 +27,7 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "meshsurvey.desktop.MainKt"
-        jvmArgs += listOf("-Dmeshsurvey.version=$appVersion")
+        jvmArgs += listOf("-Dmeshsurvey.version=$appVersion", "-Dmeshsurvey.build=$appBuild")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             // resources/windows/meshsurvey-ble.exe (Windows Bluetooth helper) is built by CI from native/windows-ble

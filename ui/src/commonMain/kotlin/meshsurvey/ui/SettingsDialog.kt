@@ -263,6 +263,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
                 }
                 }
+                Fold("Updates", updatesSummary(model), open, { open = it }) { UpdatesSection(model) }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
                 Text("MeshSurvey ${engine.edition} ${engine.appVersion} on ${platform.platformName} · device id ${engine.deviceId} · database schema v${engine.store.schemaVersion()}", fontSize = 12.sp)
                 Text("Passive by default: this app only transmits when you start a controlled test to a device you registered. " +

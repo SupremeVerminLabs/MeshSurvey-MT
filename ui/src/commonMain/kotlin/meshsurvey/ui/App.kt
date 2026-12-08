@@ -60,6 +60,8 @@ enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor
 
 /** UI-wide state that outlives tab switches. */
 class UiModel(val station: Station, val platform: PlatformServices, scope: CoroutineScope) {
+    /** Settings → Updates (contacts GitHub only when the user taps Check for updates). */
+    val updater = AppUpdater(platform, station.store, scope)
     /** The radio the screens currently show (each connected radio has its own engine). */
     var engine by mutableStateOf(station.primary)
     /** Which connection option each engine was connected with, to refuse connecting the same radio twice. */

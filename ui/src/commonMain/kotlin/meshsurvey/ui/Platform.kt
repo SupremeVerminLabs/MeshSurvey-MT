@@ -98,7 +98,25 @@ interface PlatformServices {
     fun loadPlaces(): meshsurvey.core.history.Places? = null
     /** Default GPS source to start automatically (phone GPS on Android), or null. */
     fun defaultGps(): GpsOption? = null
+    /** Whether this install can update itself (Settings → Updates), and if not, why. */
+    val updateSupport: UpdateSupport get() = UpdateSupport.Unavailable("Updates are not available on this platform.")
+    /**
+     * Downloads [offer]'s file into app storage, checks its size and SHA-256 against update.json, and hands it to the system
+     * installer. Blocking: call off the UI thread. [progress] gets 0..1. Throws with a user-readable message on failure.
+     */
+    fun installUpdate(offer: meshsurvey.core.update.UpdateOffer, progress: (Float) -> Unit): UpdateResult =
+        throw UnsupportedOperationException("Updates are not available on this platform.")
 }
+
+/** Whether this install can download and install newer builds. */
+sealed interface UpdateSupport {
+    /** [platform] is the update.json file kind ("android" or "windows"); [build] is this build's CI run number. */
+    data class Available(val platform: String, val build: Int) : UpdateSupport
+    data class Unavailable(val reason: String) : UpdateSupport
+}
+
+/** [message] for the user; [tryAgain] = nothing was installed and the same offer should stay on screen (e.g. permission needed). */
+data class UpdateResult(val message: String, val tryAgain: Boolean = false)
 
 private val NOT_NEEDED = kotlinx.coroutines.flow.MutableStateFlow<BackgroundStatus>(BackgroundStatus.NotNeeded)
 

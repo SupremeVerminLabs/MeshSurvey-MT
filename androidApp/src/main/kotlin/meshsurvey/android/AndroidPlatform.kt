@@ -40,6 +40,10 @@ import meshsurvey.ui.PlatformServices
 import meshsurvey.ui.SIM_GPS_ID
 import meshsurvey.ui.SimGps
 import meshsurvey.ui.TileDiskCache
+import meshsurvey.ui.UpdateDownload
+import meshsurvey.ui.UpdateResult
+import meshsurvey.ui.UpdateSupport
+import meshsurvey.core.update.UpdateOffer
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -216,6 +220,31 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override fun utcOffsetMs(ms: Long) = Formats.utcOffsetMs(ms)
     override fun localDayStart(ms: Long, daysBack: Long) = Formats.localDayStart(ms, daysBack)
     override fun loadPlaces() = runCatching { Formats.places(app.assets.open("places/places.tsv.gz")) }.getOrNull()
+
+    // ---- In-app updates (Settings → Updates; only when the user asks) ----
+    override val updateSupport: UpdateSupport get() = when {
+        BuildConfig.DEBUG -> UpdateSupport.Unavailable("This is a debug build, signed with the public test key. Android installs an " +
+            "update only if it has the same signing key, so install an alpha or beta (release) build to get updates.")
+        BuildConfig.VERSION_CODE <= 1 -> UpdateSupport.Unavailable("This build has no CI build number (local build), so it cannot " +
+            "tell which builds are newer.")
+        else -> UpdateSupport.Available("android", BuildConfig.VERSION_CODE)
+    }
+
+    override fun installUpdate(offer: UpdateOffer, progress: (Float) -> Unit): UpdateResult {
+        // The user allows "Install unknown apps" for MeshSurvey once. Ask before downloading anything.
+        if (!app.packageManager.canRequestPackageInstalls()) {
+            app.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                android.net.Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return UpdateResult("Allow MeshSurvey to install apps in the screen that opened, come back, then tap " +
+                "Download and install again.", tryAgain = true)
+        }
+        val apk = UpdateDownload.fetch(offer, File(app.cacheDir, "updates"), progress)
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.updates", apk)
+        app.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+        return UpdateResult("Downloaded and verified. Confirm in Android's installer; MeshSurvey then restarts as the new version " +
+            "(installing stops any logging in progress).")
+    }
 
     // ---- Background logging (foreground service), audit IND-02 ----
     private var surveyActive = false

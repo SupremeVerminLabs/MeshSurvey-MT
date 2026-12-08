@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- TCP radios and map tiles -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updates: hands a downloaded, checksum-verified APK to Android's installer, which asks the user to confirm.
+         The user also has to allow "Install unknown apps" for MeshSurvey once. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
@@ -39,6 +42,11 @@
             </intent-filter>
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/usb_device_filter" />
         </activity>
+        <!-- Shares only cache/updates/ (the downloaded update APK) with the system package installer. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
         <service android:name=".SurveyService" android:exported="false" android:foregroundServiceType="connectedDevice|location" />
     </application>
 </manifest>
