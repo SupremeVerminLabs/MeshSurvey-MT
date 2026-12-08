@@ -31,3 +31,7 @@ The Intel build for `635bec34a7e96f0ad564a498021d04e7c6fb1073` completed the uns
 ## Xcode builds and packaging repair
 
 The Intel run completed both the iPhone and simulator ARM64 applications. Its first package step failed because Apple's `lipo -verify_arch` consumes all trailing arguments as architectures and expects the input earlier. `691950db8f977fa63c3070ae59dac94980c77fcf` corrects the order and uploads the iPhone IPA and checksum before the simulator build. The updated packaging script passed archive and checksum checks using a Linux fixture. The maintained Intel retry is running on real Xcode. [First Xcode run](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) · [Current Intel retry](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47954957299)
+
+## Apple-only Gradle configuration
+
+The first packaging retry stopped before compilation because that GitHub runner could not retrieve the Android Gradle plugin. The Apple workflow and Xcode build phase now use `-PiosOnly=true` and load only the Apple build files for `:core` and `:ui`. The versions and Kotlin sources are shared with the existing build. `bash ./gradlew -PiosOnly=true projects` configured the Apple build in the Linux verification environment. [Android plugin resolution failure](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47954957299) · [Apple-only retry](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47955720211)
