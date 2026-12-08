@@ -1,5 +1,15 @@
 # Checkpoint
 
+## Android release signing, 2026-12-08 (`android-release-signing`)
+
+**Done:** release APKs sign with a private key supplied by four GitHub Actions secrets (names in `docs/SIGNING.md`). Debug APKs keep the
+public test key. Tagged `v*` builds fail without the key. CI run #166 (build, branch `android-release-signing`) passed all jobs; its log
+shows the release APK signed with a private key (SHA-256 `46ebef4d...23801`) and the debug APK with the test key.
+
+**Not done / unverified:** not installed on a device. The first build signed with the new key cannot update an APK signed with the old
+test key, so each phone needs one uninstall (export data first). Windows MSI is not code-signed. There is still no in-app updater.
+No release, tag or Worker/D1 change.
+
 ## Dual page per protocol pair, Stop, A/B and Android basics, 2026-12-02: 0.1.138 (`b59ea95`)
 
 **Shipped:** `d302ac8` (Dual: one comparison per protocol pair via `DualPairing.sections`; a large Stop per pair that freezes the run
