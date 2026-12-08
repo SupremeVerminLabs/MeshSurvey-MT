@@ -17,3 +17,9 @@ The foundation passed the existing GitHub core, Android, Windows and screen-rend
 The Kotlin/Native 2.0.21 compiler produced core, UI and test libraries for both Apple ARM64 targets using Apple platform libraries and a header-derived SQLite interop definition. It exposed Kotlin declarations that needed explicit Objective-C selectors, enum qualification and native opt-ins. Those corrections are in `e9c39b1b775a2100d89beee67adabda8337e3e2d`. The same commit corrected Xcode project syntax and checked unsigned packaging and simulator startup behavior. This was a library compile and static project check. Full macOS build and device behavior remain separate.
 
 Remote Android, Windows, protocol, database and screen checks passed on `069b2758383456247a38f48891a190f6d3ce6adb`. The first macOS job failed to acquire a runner. `48ce254dd07c833df92cf21cbb50654894a25bdb` adds a manually selectable Intel fallback. The next checkpoint should record the first macOS build and whether the artifact contains an unsigned device app.
+
+## Current CI
+
+The current workflow `635bec34a7e96f0ad564a498021d04e7c6fb1073` builds the iPhone and simulator bundles and uploads their archives before executing the simulator tests. The Intel fallback acquired a runner and reached the ARM64 device build. Watch for completed Xcode steps and an artifact before pursuing signing. [Intel build](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949723927) · [Apple Silicon build](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724621)
+
+The current core, Windows, Android and screen jobs passed. A Linux native smoke fixture confirmed rollback and reopen against real SQLite with the production binding code and a POSIX lock standing in for Apple's lock. The next Apple-specific check is the first settled build/test result. [Latest regressions](https://github.com/SupremeVerminLabs/MeshSurvey-MT/actions/runs/47949724652)
