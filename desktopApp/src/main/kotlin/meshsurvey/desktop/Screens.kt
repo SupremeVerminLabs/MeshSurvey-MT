@@ -43,7 +43,9 @@ import kotlin.math.sin
 object Screens {
     private data class Shot(val name: String, val wDp: Int, val hDp: Int, val density: Float, val tab: Tab, val theme: ThemeMode,
                             val startOpen: Boolean = false, val prediction: Boolean = false, val heard: Boolean = false, val settings: Boolean = false,
-                            val fold: String? = null, val fontScale: Float = 1f)
+                            val fold: String? = null, val fontScale: Float = 1f,
+                            /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
+                            val android: Boolean = name.startsWith("phone") || name.startsWith("p360") || name.startsWith("p412") || name.startsWith("land"))
 
     fun run(out: File): Int {
         out.mkdirs()
@@ -104,6 +106,8 @@ object Screens {
             Shot("p412-map-font130-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, fontScale = 1.3f),
             Shot("land-map-dark", 780, 360, 2f, Tab.MAP, ThemeMode.DARK),
             Shot("land-monitor-dark", 780, 360, 2f, Tab.MONITOR, ThemeMode.DARK),
+            Shot("p360-history-dark", 360, 780, 2f, Tab.HISTORY, ThemeMode.DARK),
+            Shot("p360-lab-dark", 360, 780, 2f, Tab.LAB, ThemeMode.DARK),
         )
         val dual = dualStation(tmp)
         // the video chart the Dual tab exports, drawn from the same scripted run
@@ -122,7 +126,8 @@ object Screens {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {
                     val st = if (s.tab == Tab.DUAL) dual.first else station
-                    MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings) { m ->
+                    MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings,
+                        uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP) { m ->
                         if (s.tab == Tab.DUAL) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else m.engine = sim
                         m.settingsFold = s.fold
                         m.theme = s.theme

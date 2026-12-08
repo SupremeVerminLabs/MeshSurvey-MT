@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,9 +40,17 @@ import meshsurvey.core.radio.RadioState
 @Composable
 fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole?) -> Unit) {
     var connectOpen by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(model.connectRequest) { if (model.connectRequest) { connectOpen = true; model.connectRequest = false } }
     val radios = activeReceivers(model)
     val fix by model.engine.fix.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val phone = LocalUiVariant.current == UiVariant.ANDROID
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 8.dp)) {
+        // Phone: the Radios tab carries Settings in its header (the status bar shows status only).
+        if (phone) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Settings") }
+        }
         Step("1", "Radio") {
             if (radios.isEmpty()) Text("No radio connected.", fontSize = 13.sp, color = Pal.muted)
             radios.forEach { e ->
@@ -60,7 +69,9 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
             Button(onClick = { connectOpen = true }) { Text(if (radios.isEmpty()) "Connect radio" else "Connect another radio") }
         }
         Step("2", "Position") {
-            Text(fix?.let { gpsLabel(it, model.engine, model) } ?: "No position yet: receptions are logged without one until a fix arrives.", fontSize = 13.sp)
+            // the same short GPS state as the map pill (off, no permission, location off, waiting, stale, accuracy)
+            Text(if (fix != null) gpsShort(model) else gpsShort(model) + ": receptions are logged without a position until a fix arrives.",
+                fontSize = if (phone) 15.sp else 13.sp)
             if (model.gpsStatus.isNotBlank() && model.gpsStatus != "GPS off") Text(model.gpsStatus, fontSize = 12.sp, color = Pal.muted, maxLines = 3,
                 overflow = TextOverflow.Ellipsis)
             (listOf(RADIO_GPS_OPTION) + model.platform.gpsOptions()).filter { !it.needsManual }.forEach { g ->
@@ -79,7 +90,7 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
             }
             Text("Listening never transmits. Tests are short private messages to one radio whose operator takes part.", fontSize = 12.sp, color = Pal.muted)
         }
-        OutlinedButton(onClick = onSettings) { Text("Settings") }
+        if (!phone) OutlinedButton(onClick = onSettings) { Text("Settings") }
     }
     if (connectOpen) ConnectDialog(model) { connectOpen = false }
 }

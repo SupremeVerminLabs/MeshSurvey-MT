@@ -22,6 +22,22 @@ shows the release APK signed with a private key (SHA-256 `46ebef4d...23801`) and
 test key, so each phone needs one uninstall (export data first). Windows MSI is not code-signed. There is still no in-app updater.
 No release, tag or Worker/D1 change.
 
+## Android UI polish, 2026-12-07 (merged to main 2026-12-08)
+
+Branch commits `0b0b46d`..`eb0968e` on top of main `867e2a5`; CI run 47944122420 (#153) green; debug APK artifact
+`MeshSurvey-Android-debug-APK`. Before/after: `docs/screenshots/android-ui-polish-before-after.png`. Merged to main on 2026-12-08 at the owner's request,
+after in-app updates; the device checks below are still open and reach testers through the alpha channel.
+
+**Needs a real Android device (none of this is shown by renders):**
+1. System Back and the predictive back gesture: child screen → origin, tab → Map, Map → exit; map sheets and packet details close first.
+2. Insets: status bar, gesture bar, display cutout, keyboard over the Settings page and filters; landscape with the nav bar at the side.
+3. System font size at the largest setting and display size Large: phone bar labels, map entry buttons, packet rows.
+4. Tools menu opening and closing; Settings page scroll; map sheet scroll while panning the map behind it.
+5. The map keeps its position and zoom across tab switches and after Back.
+6. With radios: no radio, one, two (Compare), a reconnect (pill says Connection lost, then Listening), GPS denied (pill says GPS: no
+   permission), location off, and an active test (pill says Sending, Stop strip visible with a sheet open; Stop ends sending and
+   logging continues). Active tests need your explicit go-ahead.
+
 ## Dual page per protocol pair, Stop, A/B and Android basics, 2026-12-02: 0.1.138 (`b59ea95`)
 
 **Shipped:** `d302ac8` (Dual: one comparison per protocol pair via `DualPairing.sections`; a large Stop per pair that freezes the run

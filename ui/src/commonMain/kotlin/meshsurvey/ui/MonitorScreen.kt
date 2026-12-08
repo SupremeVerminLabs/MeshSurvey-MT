@@ -3,6 +3,9 @@ package meshsurvey.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.horizontalScroll
@@ -54,16 +57,24 @@ fun MonitorScreen(model: UiModel) {
     val receivers by model.station.receivers.collectAsState()
     var allRadios by remember { mutableStateOf(true) }
     // With several radios, show every radio's receptions merged (newest first), each row tagged with radio and preset.
+    // (keyed per radio: the radio list changes while radios connect)
+    val lists = ArrayList<Pair<meshsurvey.core.engine.SurveyEngine, List<meshsurvey.core.model.Observation>>>()
+    receivers.forEach { e -> androidx.compose.runtime.key(e) { lists += e to e.recent.collectAsState().value } }
     val merged = if (receivers.size > 1 && allRadios) {
-        val lists = receivers.map { e -> e to e.recent.collectAsState().value }
         lists.flatMap { (e, l) -> l.map { e to it } }.sortedByDescending { it.second.rxMs }.take(300)
     } else recent.map { engine to it }
+    val phone = LocalUiVariant.current == UiVariant.ANDROID
+    var opened by remember { mutableStateOf<Pair<meshsurvey.core.engine.SurveyEngine, meshsurvey.core.model.Observation>?>(null) }
     val info = radio.info
 
     val tight = LocalCompact.current
-    Column(Modifier.fillMaxSize().padding(if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 6.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Short phone screens (landscape): the status card folds away behind a Status chip so packet rows keep the space.
+    val short = phone && maxHeight < 420.dp
+    var statusOpen by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(if (phone) 12.dp else if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (tight) 2.dp else 6.dp)) {
         val compactCard = LocalCompact.current
-        Card(Modifier.fillMaxWidth()) {
+        if (!short || statusOpen) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = if (compactCard) 4.dp else 10.dp)) {
                 // Always shown: one status line and one summary line. Everything else behind "Details".
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -101,7 +112,17 @@ fun MonitorScreen(model: UiModel) {
                 }
             }
         }
-        FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Phone: Packets / Events and the receiving-radio choice as chips, always on screen.
+        if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") })
+            androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") })
+            if (short) androidx.compose.material3.FilterChip(statusOpen, { statusOpen = !statusOpen }, { Text("Status") })
+            if (activeReceivers(model).size > 1) {
+                androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
+                androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
+            }
+        }
+        else FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text((if (LocalCompact.current) "Live" else "Live receptions") + " (${merged.size})", fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
             if (activeReceivers(model).size > 1) TextButton(onClick = { allRadios = !allRadios }) {
                 Text(if (allRadios) "Only ${engine.radioLabel()}" else "All radios")
@@ -109,7 +130,18 @@ fun MonitorScreen(model: UiModel) {
             TextButton(onClick = { showEvents = !showEvents }) { Text(if (showEvents) "Packets" else "Event log (${events.size})") }
         }
         if (showEvents) {
-            LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = 12.sp, fontFamily = FontFamily.Monospace) } }
+            LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = FontFamily.Monospace,
+                modifier = if (phone) Modifier.padding(vertical = 4.dp) else Modifier) } }
+        } else if (phone) {
+            // Phone: one packet per row, scrolling vertically; tap for every field.
+            val multi = activeReceivers(model).size > 1
+            if (merged.isEmpty()) Text("Nothing received yet. Receptions appear here as your radio hears them.", color = Pal.muted)
+            LazyColumn(Modifier.weight(1f)) {
+                items(merged) { (rxEngine, o) ->
+                    PacketRow(model, rxEngine, o, nodes[o.fromNode] ?: rxEngine.nodes.value[o.fromNode], multi) { opened = rxEngine to o }
+                    HorizontalDivider(color = Pal.divider)
+                }
+            }
         } else {
           // The table keeps its column widths and scrolls sideways in narrow windows instead of squeezing or overflowing.
           val multi = activeReceivers(model).size > 1
@@ -148,6 +180,80 @@ fun MonitorScreen(model: UiModel) {
             }
            }
           }
+        }
+    }
+    opened?.let { (rx, o) -> PacketDetails(model, rx, o, nodes[o.fromNode] ?: rx.nodes.value[o.fromNode]) { opened = null } }
+    }
+}
+
+/** Phone packet row: who and how strong on the first line; what, when, hops and hardware on the second. */
+@Composable
+private fun PacketRow(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: meshsurvey.core.model.Observation,
+                      n: meshsurvey.core.proto.NodeRecord?, multi: Boolean, onOpen: () -> Unit) {
+    val name = n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode)
+    Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 56.dp).padding(vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+            Text(o.rssi?.let { "${minus(it.toString())} dBm" } ?: "RSSI ?", fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+            Text(" · ", fontSize = 14.sp, color = Pal.muted)
+            val snrBg = o.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
+            Text(o.snr?.let { snrSigned(it) + " dB" } ?: "SNR ?", fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = readableOn(snrBg),
+                modifier = Modifier.background(snrBg, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
+        }
+        Text(listOfNotNull(packetTypeLabel(o.type) + if (o.status == RxStatus.QUEUED_LATE) " (late)" else "", model.platform.formatTime(o.rxMs),
+            o.hopsAway?.let { if (it == 0) "direct" else if (it == 1) "1 hop" else "$it hops" }, if (multi) "via ${rx.radioLabel()}" else null,
+            n?.hwModel?.let { MeshEnums.hwModelName(it).replace('_', ' ') }).joinToString(" · "),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = Pal.muted, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+private fun minus(s: String) = s.replace('-', '−')
+private fun snrSigned(v: Double) = minus((if (v > 0) "+" else "") + fmt(v, 1))
+
+/** "Node info", "Position", "Store & forward": readable packet types for the phone rows and details. */
+fun packetTypeLabel(t: meshsurvey.core.model.PacketType): String = when (t) {
+    meshsurvey.core.model.PacketType.NODEINFO -> "Node info"
+    meshsurvey.core.model.PacketType.NEIGHBORINFO -> "Neighbor info"
+    meshsurvey.core.model.PacketType.MAP_REPORT -> "Map report"
+    meshsurvey.core.model.PacketType.RANGE_TEST -> "Range test"
+    meshsurvey.core.model.PacketType.STORE_FORWARD -> "Store & forward"
+    meshsurvey.core.model.PacketType.DETECTION_SENSOR -> "Detection sensor"
+    meshsurvey.core.model.PacketType.SURVEY_TEST -> "Survey test"
+    else -> t.name.lowercase().replaceFirstChar { it.uppercase() }
+}
+
+/** Phone packet details: every stored field of the reception (message text is never stored). Back or Done closes it. */
+@Composable
+private fun PacketDetails(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: meshsurvey.core.model.Observation,
+                          n: meshsurvey.core.proto.NodeRecord?, onClose: () -> Unit) {
+    PlatformBackHandler(enabled = true, onBack = onClose)
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose)) {
+        androidx.compose.material3.Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).clickable(enabled = false) {},
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), tonalElevation = 3.dp, shadowElevation = 8.dp) {
+            Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 2)
+                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Done") }
+                }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Info("From", listOfNotNull(n?.shortName, MeshEnums.nodeId(o.fromNode), n?.hwModel?.let { MeshEnums.hwModelName(it).replace('_', ' ') }).joinToString(" · "))
+                    Info("Type", packetTypeLabel(o.type) + (o.portnum?.let { " (port $it)" } ?: "") + if (o.status == RxStatus.QUEUED_LATE) " · queued/late" else "")
+                    Info("Received", model.platform.formatDateTime(o.rxMs))
+                    Info("Radio", listOfNotNull(rx.radioLabel(), o.preset, o.region).joinToString(" · "))
+                    Info("Signal", listOfNotNull(o.rssi?.let { "RSSI ${minus(it.toString())} dBm" }, o.snr?.let { "SNR ${snrSigned(it)} dB" }).joinToString(" · ").ifEmpty { "not reported" })
+                    Info("Hops", listOfNotNull(o.hopsAway?.let { if (it == 0) "heard directly" else "$it away" },
+                        if (o.hopStart != null && o.hopLimit != null) "start ${o.hopStart}, left ${o.hopLimit}" else null).joinToString(" · ").ifEmpty { "unknown" })
+                    Info("Relay byte", o.relayByte?.let { it.toString(16).padStart(2, '0') + " (last byte of the relaying node, not resolved)" } ?: "–")
+                    o.heardId?.let { Info("Heard from", it) }
+                    Info("Position", if (o.lat != null) "${fmt(o.lat!!, 5)}, ${fmt(o.lon!!, 5)}" + (o.accuracyM?.let { " ±${it.toInt()} m" } ?: "") +
+                        (o.fixSource?.let { " · $it" } ?: "") else "none at reception")
+                    Info("Packet", listOfNotNull("id " + o.packetId.toString(16), o.channel?.let { "channel $it" }, o.payloadLen?.let { "$it bytes" }).joinToString(" · "))
+                    o.summary?.let { Info("Summary", it) }
+                }
+            }
         }
     }
 }

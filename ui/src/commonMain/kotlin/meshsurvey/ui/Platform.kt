@@ -82,6 +82,8 @@ interface PlatformServices {
     fun retryBackground() {}
     /** Opens this app's page in the OS settings (permissions); false if not applicable. */
     fun openAppSettings(): Boolean = false
+    /** Which layout family to use. Android gets the phone navigation; a narrow desktop window keeps the desktop one. */
+    val uiVariant: UiVariant get() = UiVariant.DESKTOP
     /** Opens the OS setting that exempts the app from battery optimisation; false if not applicable. */
     fun openBatterySettings(): Boolean = false
     /** HTTP POST of a JSON body (community sharing). Blocking: call off the UI thread. Returns the response text or throws. */
@@ -119,6 +121,13 @@ sealed interface UpdateSupport {
 data class UpdateResult(val message: String, val tryAgain: Boolean = false)
 
 private val NOT_NEEDED = kotlinx.coroutines.flow.MutableStateFlow<BackgroundStatus>(BackgroundStatus.NotNeeded)
+
+/** Android phones get the five-tab phone bar, sheets and row lists; desktop keeps tabs, tables and dialogs at any width. */
+enum class UiVariant { DESKTOP, ANDROID }
+
+/** System Back (Android); a no-op on desktop. The innermost enabled handler wins. */
+@androidx.compose.runtime.Composable
+expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 expect fun decodeImage(bytes: ByteArray): ImageBitmap?
 /** PNG bytes of [img], or null if encoding failed. */
