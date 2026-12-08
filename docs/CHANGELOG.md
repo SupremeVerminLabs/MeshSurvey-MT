@@ -26,6 +26,32 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   Export data, uninstall once, install the new build. See `docs/SIGNING.md`.
 * **Unverified** until the CI run for this change finishes: nothing here was compiled or run locally. Windows is not code-signed.
 
+## Unreleased: Android UI polish, direction A "Survey", 2026-12-07 (merged 2026-12-08)
+
+Presentation and navigation only: engine, database, protocols, permissions, RX-only and transmit gates and community defaults unchanged.
+* **Phone bar** (Android only, `UiVariant.ANDROID`; a narrow Windows window keeps the desktop tabs): Map, Live, History, Radios, Tools.
+  Tools opens Compare radios, Link test and Lab; a child screen highlights Tools. Internal tab requests and shortcuts still name
+  the old routes. **Back:** sheets and dialogs close first; a child screen returns to where it was opened; another tab returns to
+  the Map; Back on the Map leaves the app. Settings moves to the Radios header.
+* **Tokens:** 16 dp gutters, 48 dp touch targets, one typography scale (14–16 sp rows).
+* **Map (phone):** Layers, Filters and Prediction buttons over the map replace the scrolling strip; Layers and Filters open a
+  scrollable sheet inside the map (max 70 %) built from the same `MapFilter` state and handlers as the desktop strip. Status pill:
+  listening / sending / connection lost (`StatusText`, tested) and GPS accuracy, stale, waiting, no permission, location off or
+  off. 48 dp zoom and recenter; attribution clear of overlays. The Stop strip above the map stays reachable with a sheet open.
+* **Live (phone):** one packet per row (name; RSSI and signed SNR; type, time, hops, receiving radio, hardware); tap for a details
+  sheet with every stored field. Packets / Events and receiving-radio chips; on short screens the status card folds behind Status.
+  Desktop keeps the table.
+* **Compare radios:** with fewer than two radios, a card and a Connect another radio button (opens Radios with the connect dialog);
+  on phones the pair and prerequisites lead, then the result and match quality, then the per-radio panels. Rules, verdicts,
+  exclusions, exports and Stop unchanged.
+* **Settings:** grouped (General; Radios and position; Logging; Map and sharing; Data and app) with summaries; full-screen page on
+  phones, dialog on desktop.
+* **Robustness:** per-radio state reads in the top bar, nav bar, `activeReceivers`, map mode bar, Monitor and Compare are keyed
+  (unkeyed and conditional reads in loops are the class of the 0.1.136 crash).
+* **Verification:** core suite including `StatusTextTest` (3) offline; CI run 47944122420 (#153) green on `eb0968e` (core, screens,
+  Android debug and release APKs, Windows MSI with installed self-test and real launches). Renders reviewed at 360 and 412 dp
+  portrait, short landscape, light and dark, 1.3× text, desktop and a narrow desktop window. Not run on an Android device.
+
 ## Unreleased: RSSI of 0 dBm no longer recorded as unknown, 2026-12-02
 
 * A Meshtastic packet received at exactly 0 dBm (two radios side by side) has no RSSI field on the wire (protobuf omits zeros);

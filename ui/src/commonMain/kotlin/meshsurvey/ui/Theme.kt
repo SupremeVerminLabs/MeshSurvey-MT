@@ -7,7 +7,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.pow
+
+/** Spacing and size tokens for the phone layout (Android): page gutters, touch targets, gaps. */
+object Dimens {
+    val gutter = 16.dp
+    val touch = 48.dp
+    val gap = 8.dp
+    val section = 16.dp
+    val corner = 12.dp
+}
+
+/** Ordinary row text 14–16 sp, titles 16–20 sp, small metadata 12 sp: one scale for every screen. */
+val AppTypography = androidx.compose.material3.Typography(
+    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium),
+)
 
 /** Dark is the default; System follows the OS where the platform reports it (otherwise dark). */
 enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("System") }
@@ -95,6 +121,6 @@ fun MeshSurveyTheme(mode: ThemeMode, systemDark: Boolean, content: @Composable (
     ) else lightColorScheme(primary = Color(0xFF6E5532), onPrimary = Color.White, secondary = Color(0xFF2E7D32),
         secondaryContainer = Color(0xFFEFE3CC), onSecondaryContainer = Color(0xFF2A1F0F), primaryContainer = Color(0xFFEFE3CC))
     CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = AppTypography, content = content)
     }
 }
