@@ -3,6 +3,18 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: map Follow, Hold, Fit and scale bar, 2026-12-09
+
+* Map buttons (top right), taken from what MeshMapper's map offers:
+  * **Follow**: keeps your position in the middle at the current zoom (MeshMapper's "Follow My Location"). Dragging the map by hand
+    turns it off; the button reads "Following" while on.
+  * **Hold**: locks the view so a bump or stray touch cannot pan or zoom it (taps on squares still open them). Reads "Held" while on.
+  * **Fit**: frames every logged reception, track point, probe, test and your position in one view.
+  * A **scale bar** (metric and imperial) above the attribution.
+* The frame and scale maths is `MapViewMath` in core, with 6 tests (**Simulator tested**; mutation-checked). The buttons and bar
+  are **Compiled** only after CI; not yet seen on a screen or on hardware (HV-98).
+* Not taken: base-map styles (dark, satellite), coverage modes, line-of-sight and 3D tools, URL sharing. Those are larger.
+
 ## Unreleased: connect list puts usable radios first, 2026-12-09
 
 * Connect a radio: **Ready to connect** (seen in this Bluetooth search, USB radio plugged in, serial port present) comes first,

@@ -127,7 +127,13 @@ fun SlippyMap(
     overlay: DrawScope.(Projector) -> Unit = {},
     /** A failing overlay layer is reported here and skipped for that frame instead of closing the app. */
     onDrawError: (Throwable) -> Unit = {},
+    /** Hold: touches and the wheel no longer move or zoom the map (taps still work). */
+    locked: Boolean = false,
+    /** The user dragged the map by hand (Follow switches itself off). */
+    onUserPan: () -> Unit = {},
 ) {
+    val isLocked by rememberUpdatedState(locked)
+    val userPan by rememberUpdatedState(onUserPan)
     // plain holder (not snapshot state): written during draw, read by gesture handlers
     val sizeRef = remember { arrayOf(Size(1f, 1f)) }
     val tapHandler by rememberUpdatedState(onTap)
@@ -136,6 +142,8 @@ fun SlippyMap(
             Modifier.matchParentSize()
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
+                        if (isLocked) return@detectTransformGestures
+                        if (zoom == 1f && (pan.x != 0f || pan.y != 0f)) userPan()
                         state.pan(pan.x, pan.y)
                         if (zoom != 1f) state.zoomBy(zoom, centroid, sizeRef[0])
                     }
@@ -148,7 +156,7 @@ fun SlippyMap(
                             if (e.type == PointerEventType.Scroll) {
                                 val ch = e.changes.firstOrNull() ?: continue
                                 val d = ch.scrollDelta.y
-                                if (d != 0f) state.zoomBy(if (d > 0) 0.8f else 1.25f, ch.position, sizeRef[0])
+                                if (d != 0f && !isLocked) state.zoomBy(if (d > 0) 0.8f else 1.25f, ch.position, sizeRef[0])
                                 ch.consume()
                             }
                         }

@@ -62,6 +62,8 @@ import meshsurvey.core.map.PredictionMap
 import meshsurvey.core.model.KnownNode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -138,6 +140,9 @@ fun MapScreen(model: UiModel) {
         }
     }
 
+    // Follow: keep the current position in the middle at the current zoom (turned off when the map is dragged by hand).
+    LaunchedEffect(model.mapFollow, fix) { if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon) } }
+
     val textMeasurer = rememberTextMeasurer()
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     // Phone: one sheet at a time over the map (Layers or Filters); the map stays where it is.
@@ -169,6 +174,7 @@ fun MapScreen(model: UiModel) {
             val d = data
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
+                locked = model.mapHold, onUserPan = { if (model.mapFollow) model.mapFollow = false },
                 onTap = { proj, off ->
                     if (d == null) return@SlippyMap
                     val (lat, lon) = proj.toLatLon(off)
@@ -373,6 +379,39 @@ fun MapScreen(model: UiModel) {
                 Button(onClick = { model.map.zoom = (model.map.zoom + 1).coerceAtMost(19.0) }, zm, contentPadding = zp) { Text("+", fontSize = 18.sp) }
                 Button(onClick = { model.map.zoom = (model.map.zoom - 1).coerceAtLeast(2.0) }, zm, contentPadding = zp) { Text("−", fontSize = 18.sp) }
                 Button(onClick = { fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }, zm, contentPadding = zp) { Text("◎", fontSize = 16.sp) }
+                // Follow keeps you in the middle; Hold locks the view against stray touches; Fit frames everything logged.
+                val on = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                val off = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer
+                val onTxt = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                val offTxt = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer
+                val tp = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                val tb = Modifier.heightIn(min = if (phone) Dimens.touch else 36.dp)
+                Button(onClick = {
+                    model.mapFollow = !model.mapFollow
+                    if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) }
+                }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = if (model.mapFollow) on else off, contentColor = if (model.mapFollow) onTxt else offTxt)) {
+                    Text(if (model.mapFollow) "Following" else "Follow", fontSize = 12.sp)
+                }
+                Button(onClick = { model.mapHold = !model.mapHold }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = if (model.mapHold) on else off, contentColor = if (model.mapHold) onTxt else offTxt)) {
+                    Text(if (model.mapHold) "Held" else "Hold", fontSize = 12.sp)
+                }
+                Button(onClick = {
+                    val pts = ArrayList<Pair<Double, Double>>()
+                    data?.let { dd ->
+                        dd.obs.forEach { o -> if (o.lat != null && o.lon != null) pts += o.lat!! to o.lon!! }
+                        dd.track.forEach { pts += it.lat to it.lon }
+                        dd.probes.forEach { pr -> if (pr.lat != null && pr.lon != null) pts += pr.lat!! to pr.lon!! }
+                        dd.tests.forEach { t -> if (t.lat != null && t.lon != null) pts += t.lat!! to t.lon!! }
+                    }
+                    fix?.let { pts += it.lat to it.lon }
+                    meshsurvey.core.map.MapViewMath.fit(pts, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())?.let {
+                        model.mapFollow = false; model.map.centerOn(it.lat, it.lon, it.zoom)
+                    }
+                }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = off, contentColor = offTxt)) {
+                    Text("Fit", fontSize = 12.sp)
+                }
             }
             val compact = LocalCompact.current
             // Legend starts closed; when open it is limited in size and scrolls, so the map stays visible.
@@ -402,6 +441,18 @@ fun MapScreen(model: UiModel) {
             }
             data?.let { d -> if (d.pred != null) PredictionCard(model, d, Modifier.align(Alignment.TopStart)
                 .padding(start = if (phone) 12.dp else 8.dp, top = if (phone) 120.dp else 8.dp, end = if (phone) 72.dp else 60.dp)) }
+            // Scale bar (metric and imperial) above the attribution, like MeshMapper's map.
+            run {
+                val mpp = 40_075_016.686 * kotlin.math.cos(Mercator.lat(model.map.cy) * kotlin.math.PI / 180) / model.map.worldPx
+                val bar = meshsurvey.core.map.MapViewMath.scaleBar(mpp, 110f * androidx.compose.ui.platform.LocalDensity.current.density)
+                val dp = (bar.px / androidx.compose.ui.platform.LocalDensity.current.density).dp
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 20.dp).background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalAlignment = Alignment.End) {
+                    Text(meshsurvey.core.map.MapViewMath.label(bar.meters, false) + "  ·  " + meshsurvey.core.map.MapViewMath.imperial(bar.meters),
+                        fontSize = 10.sp, color = Color(0xFF222222))
+                    Box(Modifier.width(dp).height(3.dp).background(Color(0xFF222222)))
+                }
+            }
             Text(model.tiles.attribution, fontSize = 10.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
                 .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp))
             // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.

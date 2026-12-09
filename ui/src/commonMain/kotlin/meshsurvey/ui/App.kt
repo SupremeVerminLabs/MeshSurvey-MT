@@ -95,6 +95,10 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var gpsStatus by mutableStateOf("GPS off")
     var peerSendsTests by mutableStateOf(false)
     var centeredOnce = false
+    /** Map Follow: the map keeps your position in the middle (dragging the map turns it off). */
+    var mapFollow by mutableStateOf(false)
+    /** Map Hold: the view is locked, so a bump or stray touch cannot move or zoom it. */
+    var mapHold by mutableStateOf(false)
     /** Lets a screen switch tabs (e.g. the map's status pill opens Setup). */
     var tabRequest by mutableStateOf<Tab?>(null)
     /** Opens the Radios tab with the connect dialog (from Compare radios when only one radio is connected). */
