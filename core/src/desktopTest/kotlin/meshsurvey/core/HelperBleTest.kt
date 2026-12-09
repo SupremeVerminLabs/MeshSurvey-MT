@@ -23,7 +23,8 @@ import kotlin.test.assertTrue
 class HelperBleTest {
     private val script = listOf("tools/fake-ble-helper.py", "../tools/fake-ble-helper.py").map(::File).firstOrNull { it.exists() }
     private val python = listOf("python3", "python").firstOrNull { p ->
-        runCatching { ProcessBuilder(p, "--version").start().waitFor(5, TimeUnit.SECONDS) }.getOrDefault(false)
+        // exit code 0 only: the Microsoft Store "python" stub on Windows starts fine but exits 9009 (hardware run 2026-12-09)
+        runCatching { ProcessBuilder(p, "--version").start().let { it.waitFor(5, TimeUnit.SECONDS) && it.exitValue() == 0 } }.getOrDefault(false)
     }
     private fun cmd(mode: String) = listOf(python!!, script!!.absolutePath, mode)
     private fun available() = (script != null && python != null).also { if (!it) println("HelperBleTest skipped: python3 or fake helper missing") }

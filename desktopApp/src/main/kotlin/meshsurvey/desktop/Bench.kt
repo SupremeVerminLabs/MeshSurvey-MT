@@ -111,7 +111,11 @@ object Bench {
             // B1: each radio connects and finishes its config download
             engines.forEachIndexed { i, e ->
                 check("B1.${i + 1}", "${names[i]}: connect and read configuration") { c ->
-                    if (!runFor(45) { e.radio.state == RadioState.READY }) { c.status = "FAIL"; c.detail = "state ${e.radio.state}"; return@check }
+                    if (!runFor(45) { e.radio.state == RadioState.READY }) {
+                        c.status = "FAIL"; c.detail = "state ${e.radio.state}" +
+                            " (no reply to the MeshCore or Meshtastic request: a Bluetooth-only MeshCore companion has no USB interface, or another program holds the port)"
+                        return@check
+                    }
                     val inf = e.radio.info
                     c.status = "PASS"
                     c.detail = "${inf.myNodeNum?.let(MeshEnums::nodeId)} · ${inf.hwModel?.let(MeshEnums::hwModelName) ?: "model ?"} · " +
