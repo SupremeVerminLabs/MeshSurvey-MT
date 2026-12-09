@@ -107,10 +107,16 @@ class BleLink(private val ctx: Context, private val address: String, private val
         enqueue(Op.Write(toRadio, permit)); return true
     }
 
-    /** One MeshCore companion frame (local requests only: identity, device info, contacts, battery). */
+    /** One MeshCore companion frame (local requests: identity, device info, contacts, battery, channel table). */
     override fun sendMeshCore(frame: ByteArray): Boolean {
         if (closed || protocol != MeshProtocol.MESHCORE || toRadio == null) return false
         enqueue(Op.Write(frame)); return true
+    }
+
+    /** A MeshCore frame that transmits (ping, discovery, trace): the permit is asked again when it reaches the front of the queue. */
+    override fun sendMeshCore(frame: ByteArray, permit: TxPermit): Boolean {
+        if (closed || protocol != MeshProtocol.MESHCORE || toRadio == null || !permit.allowed()) return false
+        enqueue(Op.Write(frame, permit)); return true
     }
 
     override fun close() {

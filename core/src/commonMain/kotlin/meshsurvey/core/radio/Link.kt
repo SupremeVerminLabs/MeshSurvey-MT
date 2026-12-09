@@ -64,6 +64,8 @@ interface RadioLink {
     fun setProtocol(p: MeshProtocol) {}
     /** Send one MeshCore companion frame (payload only; the link adds serial framing). False if unsupported. */
     fun sendMeshCore(frame: ByteArray): Boolean = false
+    /** A MeshCore frame that makes the radio transmit: like [send] with a permit, asked again before writing if the link queues. */
+    fun sendMeshCore(frame: ByteArray, permit: TxPermit): Boolean = permit.allowed() && sendMeshCore(frame)
 
     interface Listener {
         fun onLinkState(state: LinkState, detail: String = "")

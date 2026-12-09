@@ -147,6 +147,10 @@ class SurveyEngine(
         set(v) { store.setMeta("ping_position", if (v) "1" else "0") }
     /** Remote admin (read status, reboot) for nodes that list this radio as an admin. */
     val remoteAdmin = meshsurvey.core.admin.RemoteAdmin(radio, clock) { shared.experimentalTx.value }
+    /** Active probes: MeshCore TX ping / discovery / trace (MeshMapper-style), Meshtastic traceroute / private-channel ping. */
+    val probes = meshsurvey.core.probe.ProbeController(store, radio, clock, fix = { logger.freshFix() }, sessionId = { logger.session?.id },
+        experimentalAllowed = { shared.experimentalTx.value },
+        blocked = { presets.sendBlocker() ?: if (ab.state.autoRunning) "An automated A/B test is running on this radio" else null })
     private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())
     val remoteAdminState: StateFlow<meshsurvey.core.admin.RemoteAdminState> = _remote
     val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t, still -> if (shared.experimentalTx.value) radio.sendAckText(to, t) { shared.experimentalTx.value && still() } else null },
@@ -402,6 +406,7 @@ class SurveyEngine(
         }
         radioGps.tick()
         ab.tick()
+        probes.tick()
         reference.tick()
         remoteAdmin.tick()
         presets.tick()
@@ -540,6 +545,7 @@ class SurveyEngine(
             onPositionHeard?.let { cb -> p.payload?.let { pl -> meshsurvey.core.proto.MeshProto.decodePositionInfo(pl)?.let { cb(p.from, it) } } }
         logger.onPacket(rx, radio.info)
         ab.onPacket(rx)
+        probes.onPacket(rx)
         reference.onPacket(rx, radio.info.myNodeNum, late = logger.isLate(rx))
         remoteAdmin.onPacket(rx)
         _stats.value = logger.stats
@@ -552,7 +558,10 @@ class SurveyEngine(
     override fun onMeshCoreRx(rx: meshsurvey.core.radio.MeshCore.RxPacket, phoneTimeMs: Long, duringSetup: Boolean) {
         logger.onMeshCore(rx, phoneTimeMs, radio.info)
         _stats.value = logger.stats
+        probes.onMeshCoreRx(rx)
     }
+
+    override fun onMeshCoreResponse(frame: ByteArray) = probes.onMeshCoreResponse(frame)
 
     override fun onMeshCoreNode(publicKeyHex: String, type: Int, name: String?, lat: Double?, lon: Double?, fromContacts: Boolean) {
         val pos = lat != null && lon != null && meshsurvey.core.util.Geo.validLatLon(lat, lon)

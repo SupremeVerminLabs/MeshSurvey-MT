@@ -79,6 +79,8 @@ interface RadioListener {
     fun onMeshCoreNode(publicKeyHex: String, type: Int, name: String?, lat: Double?, lon: Double?, fromContacts: Boolean) {}
     /** MeshCore: battery voltage reported by the radio. */
     fun onMeshCoreBattery(millivolts: Int) {}
+    /** MeshCore answers used by active probing (channel table, discovery, trace, OK/ERR/SENT after a command). */
+    fun onMeshCoreResponse(frame: ByteArray) {}
 }
 
 /**
@@ -123,6 +125,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     val protocol: MeshProtocol get() = info.protocol
 
     companion object {
+        /** Name of this app's own private Meshtastic channel for channel pings. */
+        const val MESHSURVEY_CHANNEL = "meshsurvey"
         /**
          * Firmware's "config only" want_config nonce (PhoneAPI SPECIAL_NONCE_ONLY_CONFIG, 2.6+): the radio sends
          * my_info, its own NodeInfo (full-precision position from its node database), metadata, channels and config,
@@ -317,6 +321,84 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         return if (l.send(MeshProto.sendAdminRemote(to, adminPayload, id), permit(id, "remote admin request"))) { appTransmissions++; id } else null
     }
 
+    // ---------------- active probing (only meshsurvey.core.probe.ProbeController calls these) ----------------
+
+    /** Meshtastic channel slots from the last config download: index -> (name, role 0 disabled / 1 primary / 2 secondary). */
+    var channelSlots: Map<Int, Pair<String, Int>> = emptyMap(); private set
+    /** MeshCore channel slots the radio has (from its device info); 8 if it did not say. */
+    var mcMaxChannels = 8; private set
+
+    /** Index of this app's own private Meshtastic channel ("meshsurvey", secondary), if the radio has it. */
+    fun meshSurveyChannelIndex(): Int? = channelSlots.entries.firstOrNull { it.value.first == MESHSURVEY_CHANNEL && it.value.second == 2 }?.key
+
+    /**
+     * Adds the private "meshsurvey" channel (random 256-bit key, secondary) to the first disabled slot 1..7 of the local radio,
+     * then re-reads the config. Never replaces a used slot. Returns the slot, or null (not ready, no free slot, already there).
+     */
+    fun addMeshSurveyChannel(psk: ByteArray): Int? {
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC || meshSurveyChannelIndex() != null) return null
+        require(psk.size == 32) { "the meshsurvey channel uses a 256-bit key" }
+        val free = (1..7).firstOrNull { (channelSlots[it]?.second ?: 0) == 0 } ?: return null
+        if (!sendAdminToLocalNode(MeshProto.adminSetChannel(free, MESHSURVEY_CHANNEL, psk))) return null
+        listeners.forEach { it.onDebugText("added private channel \"$MESHSURVEY_CHANNEL\" in slot $free") }
+        refreshConfig()
+        return free
+    }
+
+    /** Traceroute to one other node (never broadcast, never this radio). Returns the packet id, or null if refused. */
+    fun sendTraceroute(to: Long): Long? {
+        val l = link ?: return null
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
+        require(to != BROADCAST && to != 0L && to != info.myNodeNum) { "traceroute goes to one other node" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
+        val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
+        return if (l.send(MeshProto.sendTraceroute(to, id), permit(id, "traceroute"))) { appTransmissions++; id } else null
+    }
+
+    /**
+     * A ping broadcast on this app's own private "meshsurvey" channel only (no one else has its key), with want_ack so the
+     * firmware reports an implicit acknowledgement when it hears a neighbour repeat it. Returns the packet id, or null.
+     */
+    fun sendChannelProbe(payload: ByteArray): Long? {
+        val l = link ?: return null
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
+        val ch = meshSurveyChannelIndex() ?: return null
+        require(payload.size in 1..32) { "channel pings are short" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
+        val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
+        return if (l.send(MeshProto.sendPacket(BROADCAST, Port.PRIVATE, payload, id, wantAck = true, channel = ch), permit(id, "channel ping"))) { appTransmissions++; id } else null
+    }
+
+    /** Reads every MeshCore channel slot (answers arrive as RESP_CHANNEL_INFO through onMeshCoreResponse). */
+    fun mcReadChannels(): Boolean {
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        return (0 until mcMaxChannels).all { sendMc(MeshCoreTx.getChannel(it)) }
+    }
+
+    /** Writes the public #wardriving channel into slot [index], which the caller saw empty. Nothing else is ever written. */
+    fun mcAddWardrivingChannel(index: Int): Boolean {
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE || index !in 0 until mcMaxChannels) return false
+        val frame = MeshCoreTx.setChannel(index, MeshCoreTx.WARDRIVING_NAME, MeshCoreTx.WARDRIVING_SECRET)
+        listeners.forEach { it.onDebugText("adding MeshCore channel ${MeshCoreTx.WARDRIVING_NAME} in slot $index") }
+        return link?.sendMeshCore(frame) == true
+    }
+
+    /**
+     * A MeshCore command that transmits: a #wardriving ping (channel message starting "MS:"), a zero-hop discovery or a
+     * zero-hop trace. RX-only, Stop and [still] are asked again before the frame is written.
+     */
+    fun sendMcRadiating(frame: ByteArray, what: String, still: () -> Boolean = { true }): Boolean {
+        val l = link ?: return false
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        val code = frame.firstOrNull()?.toInt()?.and(0xff) ?: return false
+        require(code in MeshCoreTx.RADIATING_COMMANDS) { "MeshCore command $code is not a probe" }
+        if (code == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG) {
+            require(frame.size > 7 && frame.copyOfRange(7, frame.size).decodeToString().startsWith(MeshCoreTx.PING_PREFIX)) { "only MeshSurvey pings are sent" }
+        }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
+        return if (l.sendMeshCore(frame, permit(-1, what, still))) { appTransmissions++; true } else false
+    }
+
     // ---------------- RadioLink.Listener ----------------
 
     override fun onLinkState(state: LinkState, detail: String) {
@@ -373,7 +455,10 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
             is FromRadioMsg.DeviceConfig -> updateInfo(info.copy(deviceRaw = msg.raw))
             is FromRadioMsg.PositionConfig -> updateInfo(info.copy(positionRaw = msg.raw))
             is FromRadioMsg.Metadata -> updateInfo(applyMeta(msg.meta))
-            is FromRadioMsg.Channel -> if (msg.role == 1) updateInfo(info.copy(primaryChannelName = msg.name))
+            is FromRadioMsg.Channel -> {
+                channelSlots = channelSlots + (msg.index to (msg.name to msg.role))
+                if (msg.role == 1) updateInfo(info.copy(primaryChannelName = msg.name))
+            }
             is FromRadioMsg.ConfigComplete -> if (msg.nonce == nonce) setState(RadioState.READY, "config received ($configItems items)")
                 else if (msg.nonce == NONCE_ONLY_CONFIG) ownInfoReplies++
                 else listeners.forEach { it.onDebugText("ignored config_complete_id ${msg.nonce} (waiting for $nonce)") }
@@ -430,6 +515,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
 
     private fun requestConfig(detail: String) {
         val l = link ?: return
+        channelSlots = emptyMap()
         nonce = random.nextLong(1, 0x7fffffffL)
         configItems = 0
         lastBootTextMs = null
@@ -492,8 +578,9 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
 
     private fun sendMc(frame: ByteArray): Boolean {
         val code = frame.firstOrNull()?.toInt()?.and(0xff) ?: return false
-        // Last line of defence: only local, non-transmitting requests ever reach a MeshCore radio from this app.
-        check(code in MeshCore.ALLOWED_COMMANDS) { "MeshCore command $code is not permitted" }
+        // Last line of defence: only local, non-transmitting requests go through here. Transmissions use [sendMcRadiating];
+        // SET_CHANNEL only through [mcAddWardrivingChannel].
+        check(code in MeshCore.ALLOWED_COMMANDS || code == MeshCoreTx.CMD_GET_CHANNEL) { "MeshCore command $code is not permitted" }
         return link?.sendMeshCore(frame) == true
     }
 
@@ -562,6 +649,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
             MeshCore.RESP_DEVICE_INFO -> MeshCore.decodeDeviceInfo(f)?.let { d ->
                 val fw = listOfNotNull("MeshCore", d.version ?: "fw ${d.firmwareCode}", d.buildDate?.let { "($it)" }).joinToString(" ")
                 updateInfo(info.copy(firmware = fw + (d.model?.let { " · $it" } ?: "")))
+                d.maxChannels?.let { mcMaxChannels = it }
             }
             MeshCore.RESP_CONTACTS_START -> { mcStageMs = clock.monotonicMs() }
             MeshCore.RESP_CONTACT, MeshCore.PUSH_NEW_ADVERT -> MeshCore.decodeContact(f)?.let { c ->
@@ -570,7 +658,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 listeners.forEach { it.onMeshCoreNode(c.keyHex, c.type, c.name.ifEmpty { null }, c.lat, c.lon, true) }
             }
             MeshCore.RESP_END_OF_CONTACTS -> if (mcStage == McStage.CONTACTS) mcReady("$mcContacts known nodes")
-            MeshCore.RESP_ERR -> if (mcStage == McStage.CONTACTS) mcReady("contact list not available")
+            MeshCore.RESP_ERR -> if (mcStage == McStage.CONTACTS) mcReady("contact list not available") else listeners.forEach { it.onMeshCoreResponse(f) }
             MeshCore.RESP_BATT_AND_STORAGE -> MeshCore.decodeBatteryMv(f)?.let { mv -> listeners.forEach { it.onMeshCoreBattery(mv) } }
             MeshCore.PUSH_LOG_RX_DATA -> {
                 val rx = try { MeshCore.decodeRx(f) } catch (_: Exception) { null }
@@ -578,6 +666,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 rx.advert?.let { a -> listeners.forEach { it.onMeshCoreNode(a.keyHex, a.type, a.name, a.lat, a.lon, false) } }
                 listeners.forEach { it.onMeshCoreRx(rx, clock.wallMs(), state != RadioState.READY) }
             }
+            MeshCore.RESP_OK, MeshCoreTx.RESP_SENT, MeshCoreTx.RESP_CHANNEL_INFO, MeshCoreTx.PUSH_CONTROL_DATA, MeshCoreTx.PUSH_TRACE_DATA ->
+                listeners.forEach { it.onMeshCoreResponse(f) }
             else -> {}   // adverts by key, message-waiting notices etc.: not needed for listening
         }
     }
