@@ -935,14 +935,42 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
                 Text("STOP", fontWeight = FontWeight.Bold)
             }
         }
-        val last = st.recent.firstOrNull()
-        val status = listOfNotNull(
-            if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}" else null,
-            last?.let { "Last ${it.kind.label}: ${it.summary}" },
-        ).joinToString(" · ").ifEmpty { null }
+        st.recent.firstOrNull()?.let { LastProbeCard(model, it) }
+        val status = if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}" else null
         status?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
         msg?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
     }
+}
+
+/**
+ * The newest probe, big and colour-coded so a result is obvious at a glance while driving, even inside a square that is already
+ * green: blue while listening (with a countdown), green HEARD, orange NOT HEARD, red FAILED. Large for 20 s after the result,
+ * then a one-line reminder. The "N s ago" and the probe time change with every new probe, so two results in a row are told apart.
+ */
+@Composable
+private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult) {
+    val clock = model.engine.clock
+    var now by remember { mutableStateOf(clock.wallMs()) }
+    LaunchedEffect(p.id, p.outcome) { while (true) { now = clock.wallMs(); kotlinx.coroutines.delay(500) } }
+    val ago = ((now - p.sentMs) / 1000).coerceAtLeast(0)
+    val pending = p.outcome == meshsurvey.core.probe.ProbeOutcome.PENDING
+    val (bg, head) = when (p.outcome) {
+        meshsurvey.core.probe.ProbeOutcome.PENDING -> Color(0xFF1565C0) to "LISTENING ${((p.kind.timeoutMs / 1000) - ago).coerceAtLeast(0)} s"
+        meshsurvey.core.probe.ProbeOutcome.HEARD -> ChipColors.good to "✓ HEARD"
+        meshsurvey.core.probe.ProbeOutcome.NONE -> ChipColors.busy to "✗ NOT HEARD"
+        meshsurvey.core.probe.ProbeOutcome.FAILED -> ChipColors.bad to "✗ FAILED"
+    }
+    val fresh = pending || ago <= p.kind.timeoutMs / 1000 + 20
+    if (fresh) Column(Modifier.padding(top = 4.dp).widthIn(min = 220.dp, max = 420.dp).background(bg, RoundedCornerShape(10.dp))
+        .padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text(head, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        Text(if (pending) "${p.kind.label} sent ${ago} s ago" else "${p.kind.label} · ${p.summary}", color = Color.White, fontSize = 14.sp)
+        if (!pending && p.heard.isNotEmpty() && p.kind != meshsurvey.core.probe.ProbeKind.MT_CHANNEL)
+            Text(p.heard.take(6).joinToString("  ") { h -> h.id.removePrefix("mc:").removePrefix("mt:") + (h.snr?.let { " ${kotlin.math.round(it * 10) / 10} dB" } ?: "") },
+                color = Color.White, fontSize = 12.sp)
+        Text("${ago} s ago", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+    } else Text("Last ${p.kind.label}: ${p.summary} (${if (ago < 120) "$ago s" else "${ago / 60} min"} ago)", fontSize = 11.sp, color = Pal.onOverlay,
+        modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
 /** Stops everything this app transmits on every radio (automated tests, adaptive pings, beacon, DM answers). Logging continues. */
