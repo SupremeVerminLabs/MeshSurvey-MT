@@ -377,7 +377,7 @@ class SurveyEngine(
      * square, backing off when stopped — with the default limits (15–60 s, 2 h). All adaptive-ping checks apply (experimental
      * switch, RX-only, participation, airtime caps, busy channel, background stop). Returns an error or null.
      */
-    fun startHybrid(stationaryBackoff: Boolean = true): String? = ab.startAdaptive(meshsurvey.core.abtest.AdaptiveKind.MOBILE,
+    fun startAdaptivePings(stationaryBackoff: Boolean = true): String? = ab.startAdaptive(meshsurvey.core.abtest.AdaptiveKind.MOBILE,
         meshsurvey.core.abtest.AdaptivePings.DEFAULT_MIN_S, meshsurvey.core.abtest.AdaptivePings.DEFAULT_MAX_S,
         meshsurvey.core.abtest.AdaptivePings.MOBILE_DEFAULT_SESSION_S, stationaryBackoff = stationaryBackoff)
 
