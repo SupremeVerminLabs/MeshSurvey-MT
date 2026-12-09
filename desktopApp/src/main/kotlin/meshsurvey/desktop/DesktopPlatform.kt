@@ -49,7 +49,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         val list = ArrayList<ConnectionOption>()
         SerialPort.getCommPorts().forEach { p ->
             list += ConnectionOption("serial:${p.systemPortName}", LinkKind.SERIAL, "${p.systemPortName} — ${p.descriptivePortName}",
-                note = "Meshtastic or MeshCore (USB companion firmware); detected automatically when connecting.")
+                note = "Meshtastic or MeshCore (USB companion firmware); detected automatically when connecting.", foundNow = true)
         }
         if (list.isEmpty()) list += ConnectionOption("serial:none", LinkKind.SERIAL, "No serial ports found", available = false,
             note = "Plug the radio in with a data-capable USB cable; on Linux add yourself to the 'dialout' group.")
@@ -98,7 +98,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
                     val extra = listOfNotNull(d.rssi?.let { "$it dBm" }, if (d.paired) "paired" else null).joinToString(", ")
                     val proto = d.protocol?.label ?: "protocol found on connect"
                     ConnectionOption("ble:${d.address}", LinkKind.BLE, "${d.name} (${d.address}, $proto${if (extra.isEmpty()) "" else ", $extra"})",
-                        needsPin = true, note = if (d.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE)
+                        needsPin = true, foundNow = true, note = if (d.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE)
                             "MeshCore companion radio (pings from the Pings screen). PIN is shown on its screen, or 123456 by default. Not yet verified with a real radio."
                         else "Windows Bluetooth (verified with a T-Beam Supreme).")
                 }

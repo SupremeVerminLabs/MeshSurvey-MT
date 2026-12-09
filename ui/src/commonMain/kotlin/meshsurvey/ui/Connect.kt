@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,14 +78,23 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
         if (options.any { it.needsPin } && pin == "123456") Text("123456 is the factory PIN: anyone nearby can pair with a radio that " +
             "still uses it. Consider changing it in the radio's own settings (Meshtastic: Bluetooth config; MeshCore: companion settings).",
             fontSize = 11.sp, color = Pal.warn)
-        options.forEach { o ->
+        // Ready-to-use radios first, then the ones already connected, then everything else (the full list stays visible).
+        fun inUse(o: ConnectionOption) = model.connectedOption.any { (e, id) -> id == o.id && e.connectionWanted.value && o.kind != LinkKind.SIMULATED }
+        val ready = options.filter { it.foundNow && it.available && !inUse(it) }
+        val connected = options.filter { inUse(it) }
+        val other = options - ready.toSet() - connected.toSet()
+        listOf("Ready to connect" to ready, "Connected" to connected, "Other options" to other).forEach { (title, group) ->
+            if (group.isEmpty()) return@forEach
+            Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp,
+                color = if (title == "Ready to connect") Pal.ok else Pal.muted, modifier = Modifier.padding(top = 6.dp))
+            group.forEach { o ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${o.kind.label}: ${o.label}", color = if (o.available) Color.Unspecified else Color.Gray)
                     o.note?.let { Text(it, fontSize = 11.sp, color = Pal.muted) }
                 }
-                val inUse = model.connectedOption.any { (e, id) -> id == o.id && e.connectionWanted.value && o.kind != LinkKind.SIMULATED }
-                Button(enabled = o.available && !inUse, onClick = {
+                val used = inUse(o)
+                Button(enabled = o.available && !used, onClick = {
                     try {
                         // First radio uses the empty slot; any further radio gets its own engine and becomes the selected one.
                         // Simulated radios always get their own engine on the separate simulation database.
@@ -110,9 +120,12 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
                         }
                         onConnected()
                     } catch (e: Exception) { msg = e.message ?: e.toString() }
-                }) { Text(when { inUse -> "Connected"; wanted -> "Connect another"; else -> "Connect" }) }
+                }) { Text(when { used -> "Connected"; wanted -> "Connect another"; else -> "Connect" }) }
+            }
             }
         }
+        if (!scanning && ready.isEmpty() && connected.isEmpty()) Text("No radio found ready right now: turn it on, bring it close, plug in the USB " +
+            "cable, or close the radio's own app, then Search again.", fontSize = 12.sp, color = Pal.warn)
         if (radio.state == RadioState.DISCONNECTED && options.isEmpty() && !scanning) Text("No radios found.", fontSize = 12.sp)
         msg?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }
     }
