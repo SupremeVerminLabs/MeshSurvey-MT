@@ -3,6 +3,16 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: TX marks and MeshCore / Meshtastic split on the map, 2026-12-09
+
+* Square fill stays what you **received** (best SNR/RSSI). New corner marks show what your **sends** got there, one corner each so
+  all can show at once: cyan top-left = heard back two-way (probe answered, test reached B), orange top-right = sent but ACK failed
+  (Meshtastic test with no ACK, channel ping nobody repeated), purple bottom-right = failed (no echo/answer, not received, refused).
+  They count every probe in the time range, with or without the Probes layer.
+* **Both · MeshCore · Meshtastic** switch above the map's mode bar. With Both, a square holding data from both protocols is split
+  diagonally: MeshCore top-left half, Meshtastic bottom-right half, each coloured by its own signal.
+* Square details list the send counts. Tests: CoverageTxTest (2).
+
 ## Unreleased: obvious ping results on the map, 2026-12-09
 
 * Tap the result card on the Map (or any row in Tools → Pings) for the full list: every repeater that answered, strongest first,
