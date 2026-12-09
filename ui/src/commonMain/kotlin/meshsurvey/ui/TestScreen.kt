@@ -64,9 +64,10 @@ fun TestScreen(model: UiModel) {
     if (radio.info.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${engine.radioLabel()} is a MeshCore radio", fontWeight = FontWeight.Bold)
-            Text("MeshCore radios are listen-only in this version: the app logs what the radio hears and maps it, but sends nothing " +
-                "and never changes the radio's settings. A/B tests and preset changes are Meshtastic only. MeshCore trace tests may come later.")
-            Text("Select a Meshtastic radio in the top bar to run tests.", fontSize = 12.sp, color = Pal.muted)
+            Text("A/B tests and preset changes are Meshtastic only. For MeshCore, the Pings screen sends MeshMapper-style TX pings, " +
+                "discoveries and traces; otherwise the app only listens.")
+            OutlinedButton(onClick = { model.tabRequest = Tab.PINGS }) { Text("Open Pings") }
+            Text("Select a Meshtastic radio in the top bar to run A/B tests.", fontSize = 12.sp, color = Pal.muted)
         }
         return
     }

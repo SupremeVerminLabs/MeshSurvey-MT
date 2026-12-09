@@ -99,7 +99,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
                     val proto = d.protocol?.label ?: "protocol found on connect"
                     ConnectionOption("ble:${d.address}", LinkKind.BLE, "${d.name} (${d.address}, $proto${if (extra.isEmpty()) "" else ", $extra"})",
                         needsPin = true, note = if (d.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE)
-                            "MeshCore companion radio: listen-only. PIN is shown on its screen, or 123456 by default. Not yet verified with a real radio."
+                            "MeshCore companion radio (pings from the Pings screen). PIN is shown on its screen, or 123456 by default. Not yet verified with a real radio."
                         else "Windows Bluetooth (verified with a T-Beam Supreme).")
                 }
         }

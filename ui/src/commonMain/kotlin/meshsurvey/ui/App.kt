@@ -57,10 +57,10 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), DUAL("Dual"), LAB("Lab") }
+enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
-val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.DUAL || this == Tab.LAB
+val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB
 
 /**
  * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
@@ -73,7 +73,7 @@ enum class PhoneTab(val label: String, val target: Tab?) {
 /** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
 fun Tab.phoneParent(): PhoneTab = when (this) {
     Tab.MAP -> PhoneTab.MAP; Tab.MONITOR -> PhoneTab.LIVE; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
-    Tab.TEST, Tab.DUAL, Tab.LAB -> PhoneTab.TOOLS
+    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB -> PhoneTab.TOOLS
 }
 
 /** Which layout family is in use (set once at the top of the app). */
@@ -326,6 +326,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.MONITOR -> MonitorScreen(model)
                         Tab.HISTORY -> HistoryScreen(model)
                         Tab.TEST -> TestScreen(model)
+                        Tab.PINGS -> PingsScreen(model)
                         Tab.LAB -> LabScreen(model)
                         Tab.DUAL -> DualScreen(model)
                     }
@@ -380,6 +381,7 @@ private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
                         if (p == PhoneTab.TOOLS) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
                             listOf(Triple(Tab.DUAL, "Compare radios", "Two radios side by side"),
                                 Triple(Tab.TEST, "Link test", "Short tests to one radio you choose"),
+                                Triple(Tab.PINGS, "Pings", "TX pings, discovery and traceroutes (MeshCore and Meshtastic)"),
                                 Triple(Tab.LAB, "Lab", "Experimental analyses and features")).forEach { (t, title, sub) ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Column { Text(title, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
@@ -645,6 +647,11 @@ private fun TabIcon(t: Tab) {
             Tab.DUAL -> { // two masts
                 for (x in listOf(0.28f, 0.72f)) { line(x, 0.9f, x, 0.25f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(x * w, 0.2f * h)) }
                 line(0.12f, 0.9f, 0.88f, 0.9f)
+            }
+            Tab.PINGS -> { // a ping going up from a radio, with echoes
+                line(0.5f, 0.9f, 0.5f, 0.55f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.5f * w, 0.5f * h))
+                for (r in listOf(0.18f, 0.32f)) drawArc(c, 215f, 110f, false, androidx.compose.ui.geometry.Offset(w * (0.5f - r), h * (0.5f - r)),
+                    androidx.compose.ui.geometry.Size(w * 2 * r, h * 2 * r), style = stroke)
             }
             Tab.TEST -> {
                 drawCircle(c, w * 0.08f, center)

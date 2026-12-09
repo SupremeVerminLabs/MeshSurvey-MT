@@ -93,6 +93,8 @@ private class MapData(
     val testsTruncated: Boolean = false,
     /** Per-send evidence for [tests] (GUI-02): the same table Results and Compare use, so B's log colours the map too. */
     val testOutcomes: Map<Long, meshsurvey.core.abtest.Outcome> = emptyMap(),
+    /** Active probes with a position, newest first. */
+    val probes: List<meshsurvey.core.probe.ProbeResult> = emptyList(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
@@ -261,6 +263,33 @@ fun MapScreen(model: UiModel) {
                         val path = Path().apply { moveTo(p.x, p.y - 8); lineTo(p.x + 8, p.y); lineTo(p.x, p.y + 8); lineTo(p.x - 8, p.y); close() }
                         drawPath(path, col); drawPath(path, Color.Black, style = Stroke(1.5f))
                     }
+                    if (f.showProbes) {
+                        // Active probes: lines to the repeaters/nodes that answered (when their position is known), then a dot
+                        // coloured by outcome: answered / nothing heard / failed / waiting.
+                        for (pr in d.probes.take(300)) {
+                            if (pr.outcome != meshsurvey.core.probe.ProbeOutcome.HEARD) continue
+                            val p = proj.toOffset(pr.lat ?: continue, pr.lon ?: continue)
+                            for (h in pr.heard) {
+                                val k = if (h.id.startsWith("mc:")) d.known.filter { it.protocol == "meshcore" && it.nodeId.startsWith(h.id.removePrefix("mc:")) && it.lat != null }.singleOrNull()
+                                    else d.known.firstOrNull { it.protocol == "meshtastic" && it.nodeId == h.id.removePrefix("mt:") && it.lat != null }
+                                k ?: continue
+                                val col = h.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
+                                drawLine(col.copy(alpha = 0.55f), p, proj.toOffset(k.lat!!, k.lon!!), 2f,
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+                            }
+                        }
+                        for (pr in d.probes) {
+                            val p = proj.toOffset(pr.lat ?: continue, pr.lon ?: continue)
+                            if (p.x < -10 || p.y < -10 || p.x > size.width + 10 || p.y > size.height + 10) continue
+                            val col = when (pr.outcome) {
+                                meshsurvey.core.probe.ProbeOutcome.HEARD -> pr.heard.mapNotNull { it.snr }.maxOrNull()?.let { argb(Scales.snr(it)) } ?: argb(Scales.TEST_OK)
+                                meshsurvey.core.probe.ProbeOutcome.NONE -> argb(Scales.TEST_NOT_RECEIVED)
+                                meshsurvey.core.probe.ProbeOutcome.FAILED -> argb(Scales.TEST_NO_ACK)
+                                meshsurvey.core.probe.ProbeOutcome.PENDING -> argb(Scales.TEST_UNKNOWN)
+                            }
+                            drawCircle(Color.White, 7.5f, p); drawCircle(col, 6f, p)
+                        }
+                    }
                     if (f.showPingSenders) for (t in d.pingSenders) {
                         // "a ping sent from this square was heard here": the sender's ≈37 m square, coloured by how this device heard it
                         val la = t.senderLat ?: continue; val lo = t.senderLon ?: continue
@@ -416,15 +445,18 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
     val ps = if (f.showPingSenders) store.mapPingSenders(from, to, MAP_PING_LIMIT) else emptyList()
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes)
+    val probes = if (f.showProbes) store.probes(from, to, MAP_PING_LIMIT)
+        .filter { it.lat != null && (f.protocol == null || it.kind.protocol.tag == f.protocol) && (f.maxAccuracyM == null || (it.accuracyM ?: Double.MAX_VALUE) <= f.maxAccuracyM!!) }
+        else emptyList()
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
         PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
     }
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, testsTruncated, outcomes)
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, testsTruncated, outcomes, probes)
 }
 
 @Composable
@@ -463,6 +495,7 @@ private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>
         Triple("Heard from (per node)", f.showHeard) { set(model.mapFilter.copy(showHeard = !model.mapFilter.showHeard)) },
         Triple("Tests", f.showTests) { set(model.mapFilter.copy(showTests = !model.mapFilter.showTests)) },
         Triple("Pings heard (sender squares)", f.showPingSenders) { set(model.mapFilter.copy(showPingSenders = !model.mapFilter.showPingSenders)) },
+        Triple("Probes (TX pings, traces)", f.showProbes) { set(model.mapFilter.copy(showProbes = !model.mapFilter.showProbes)) },
         Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
         Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
         Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
