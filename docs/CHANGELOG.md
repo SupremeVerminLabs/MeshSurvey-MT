@@ -3,6 +3,13 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: obvious ping results on the map, 2026-12-09
+
+* The Map tab shows the newest probe as a large colour-coded card: blue **LISTENING n s** while it waits, then green **✓ HEARD**
+  (repeaters and SNR), orange **✗ NOT HEARD** or red **✗ FAILED**, with "n s ago" so back-to-back results are told apart even in a
+  square that is already green. It stays large for 20 s after the result, then shrinks to one line.
+* Windows test fixes from the owner's PC run (Store python stub; lock release timing); bench explains a silent USB radio.
+
 ## Unreleased: Active mode and #wardriving on connect (MeshMapper flow), 2026-12-09
 
 * **"Hybrid" is now "Active"** and works like MeshMapper's Hybrid: each interval sends one probe, a MeshCore TX ping and a discovery
