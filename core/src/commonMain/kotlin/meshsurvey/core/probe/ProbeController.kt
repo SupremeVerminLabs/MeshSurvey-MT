@@ -31,6 +31,12 @@ data class ProbeState(
     val message: String? = null,
     val shareCoordinates: Boolean = false,
     val traceTarget: String? = null,
+    /** Hybrid skips a square that already has a heard probe of this protocol from the last [ProbeController.SMART_RECENT_MS]. */
+    val smartPinging: Boolean = true,
+    /** MeshCore: echoes and discovery answers at or above [ProbeMatch.STRONG_RSSI] dBm are dropped (a car-mounted repeater). */
+    val rssiFilter: Boolean = true,
+    /** MeshCore: public key (hex) of the user's own vehicle repeater, or null. */
+    val carpeater: String? = null,
 )
 
 /**
@@ -66,9 +72,19 @@ class ProbeController(
         /** MeshMapper's smart-pinging square, about 300 m. */
         const val SQUARE_M = 300.0
         const val SHARE_COORDS_KEY = "probe_share_coordinates"
+        /** Smart pinging: a heard probe younger than this marks its square as covered (MeshMapper does not publish its window). */
+        const val SMART_RECENT_MS = 24 * 3600_000L
+        const val SMART_KEY = "probe_smart_pinging"
+        const val RSSI_FILTER_KEY = "probe_rssi_filter"
+        const val CARPEATER_KEY = "probe_carpeater"
     }
 
-    private val _state = MutableStateFlow(ProbeState(shareCoordinates = store.getMeta(SHARE_COORDS_KEY) == "1"))
+    private val _state = MutableStateFlow(ProbeState(
+        shareCoordinates = store.getMeta(SHARE_COORDS_KEY) == "1",
+        smartPinging = store.getMeta(SMART_KEY) != "0",
+        rssiFilter = store.getMeta(RSSI_FILTER_KEY) != "0",
+        carpeater = store.getMeta(CARPEATER_KEY)?.ifEmpty { null },
+    ))
     val state: StateFlow<ProbeState> = _state
 
     private class Pending(var result: ProbeResult, val deadlineMono: Long)
@@ -90,6 +106,7 @@ class ProbeController(
     private var squareDiscoveryDone = false
     private var squareFloodMono = 0L
     private var squareTraceDue = false
+    private var squareCovered = false
 
     private fun publish(f: (ProbeState) -> ProbeState) { _state.value = f(_state.value) }
     private fun say(m: String): String { publish { it.copy(message = m) }; return m }
@@ -100,6 +117,25 @@ class ProbeController(
         store.setMeta(SHARE_COORDS_KEY, if (on) "1" else "0")
         publish { it.copy(shareCoordinates = on) }
     }
+
+    fun setSmartPinging(on: Boolean) {
+        store.setMeta(SMART_KEY, if (on) "1" else "0")
+        publish { it.copy(smartPinging = on) }
+    }
+
+    fun setRssiFilter(on: Boolean) {
+        store.setMeta(RSSI_FILTER_KEY, if (on) "1" else "0")
+        publish { it.copy(rssiFilter = on) }
+    }
+
+    /** [keyHex]: the user's own vehicle repeater (public key, hex), or null for none. */
+    fun setCarpeater(keyHex: String?) {
+        val k = keyHex?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it.all { c -> c in "0123456789abcdef" } }
+        store.setMeta(CARPEATER_KEY, k ?: "")
+        publish { it.copy(carpeater = k) }
+    }
+
+    private fun echoFilter() = _state.value.let { ProbeMatch.Filter(it.rssiFilter, it.carpeater) }
 
     /** MeshCore: a repeater hash (hex, 1 byte = 2 digits); Meshtastic: a node as "!xxxxxxxx". */
     fun setTraceTarget(t: String?) = publish { it.copy(traceTarget = t?.trim()?.ifEmpty { null }) }
@@ -271,7 +307,7 @@ class ProbeController(
     fun onMeshCoreRx(rx: MeshCore.RxPacket) {
         val now = clock.monotonicMs()
         pending.entries.filter { it.value.result.kind == ProbeKind.MC_PING && now <= it.value.deadlineMono }.map { it.key }.forEach { key ->
-            val h = ProbeMatch.echo(rx, key) ?: return@forEach
+            val h = ProbeMatch.echo(rx, key, echoFilter()) ?: return@forEach
             update(key, { r -> r.copy(heard = ProbeMatch.merge(r.heard, h)) })
         }
     }
@@ -283,6 +319,7 @@ class ProbeController(
             MeshCoreTx.PUSH_CONTROL_DATA -> MeshCoreTx.decodeDiscovery(f)?.let { d ->
                 val key = d.tag.toString()
                 if (pending[key]?.result?.kind != ProbeKind.MC_DISCOVER) return@let
+                if (!ProbeMatch.keepDiscovery(d.keyHex, d.rssi, echoFilter())) return@let
                 update(key, { r -> r.copy(heard = ProbeMatch.merge(r.heard,
                     ProbeHeard(ProbeMatch.mcId(d.keyHex), snr = d.snr, rssi = d.rssi, hops = 0, remoteSnr = d.remoteSnr))) })
             }
@@ -389,6 +426,12 @@ class ProbeController(
         if (sq != lastSquare) {
             lastSquare = sq; lastNewSquareMono = now
             squareFloodDone = false; squareDiscoveryDone = false; squareTraceDue = _state.value.traceTarget != null
+            // Smart pinging (MeshMapper): a square with a recent heard result is skipped. Fails open: no data, no skip.
+            squareCovered = _state.value.smartPinging && runCatching { recentlyHeard(sq, f.lat) }.getOrDefault(false)
+        }
+        if (squareCovered) {
+            publish { it.copy(hybridNote = "this square was already heard in the last ${SMART_RECENT_MS / 3600_000} h: skipped ($hybridProbes probes)") }
+            return
         }
         if (!squareFloodDone) {
             val wait = HYBRID_FLOOD_GAP_MS - (now - lastFloodMono)
@@ -410,6 +453,20 @@ class ProbeController(
             return
         }
         publish { it.copy(hybridNote = "waiting for the next square ($hybridProbes probes)") }
+    }
+
+    /** Does square [sq] hold a heard flood or discovery probe of this radio's protocol, sent within [SMART_RECENT_MS]? */
+    private fun recentlyHeard(sq: Pair<Long, Long>, lat: Double): Boolean {
+        val dLat = SQUARE_M / 111_320.0
+        val dLon = SQUARE_M / (111_320.0 * cos(lat * kotlin.math.PI / 180).coerceAtLeast(0.01))
+        val kinds = when (radio.protocol) {
+            MeshProtocol.MESHCORE -> listOf(ProbeKind.MC_PING, ProbeKind.MC_DISCOVER)
+            MeshProtocol.MESHTASTIC -> listOf(ProbeKind.MT_CHANNEL)
+        }.map { it.name }
+        // a slightly larger box, then the exact square test (the box edges and the square grid use the same formulas)
+        return store.heardProbePositions(kinds, clock.wallMs() - SMART_RECENT_MS,
+            (sq.first - 1) * dLat, (sq.first + 2) * dLat, (sq.second - 1) * dLon, (sq.second + 2) * dLon)
+            .any { (la, lo) -> square(la, lo) == sq }
     }
 
     /** About [SQUARE_M] metres on a side. */

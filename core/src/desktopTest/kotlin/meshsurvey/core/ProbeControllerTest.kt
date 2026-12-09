@@ -186,6 +186,113 @@ class ProbeControllerTest {
         assertTrue(!m.eng.probes.state.value.hybrid)
     }
 
+    // ---------------------------------------------------------------- MeshMapper parity: smart pinging, CARpeater, RSSI filter
+
+    private fun pingCount(m: Mc) = m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG }
+    private fun lastTag(m: Mc) = m.link.mc.last { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG }
+        .let { it.copyOfRange(7, it.size).decodeToString().removePrefix("MS:") }
+    private fun hex(b: ByteArray) = b.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+    /** A manual ping at the current fix that a repeater echoes, finished and stored as HEARD. */
+    private fun heardPingHere(m: Mc) {
+        m.eng.probes.ping()
+        m.frame(rx(5, listOf(0xa3), wardrivingPayload("MS:${lastTag(m)}"), snr = 6.0, rssi = -90))
+        m.clock.advance(5_100); m.eng.tick()
+        check(m.store.probes().first().outcome == ProbeOutcome.HEARD)
+    }
+
+    @Test fun hybridSkipsASquareThatAlreadyHasAHeardPingButManualPingsStillGo() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.clock.advance(31_000); m.fix()
+        m.eng.probes.startHybrid(); m.eng.tick()
+        assertEquals(1, pingCount(m))                                        // covered square: no flood ping
+        m.clock.advance(13_000); m.fix(); m.eng.tick()
+        assertEquals(0, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CONTROL_DATA }) // and no discovery
+        assertTrue(m.eng.probes.state.value.hybridNote!!.contains("already heard"), m.eng.probes.state.value.hybridNote)
+        m.eng.probes.ping()                                                  // manual pings are never deferred
+        assertEquals(2, pingCount(m))
+        m.clock.advance(31_000); m.fix(45.41, -75.70); m.eng.tick()          // a square with no recent result: pinged
+        assertEquals(3, pingCount(m))
+    }
+
+    @Test fun smartPingingOffPingsCoveredSquaresAndOldResultsDoNotCount() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.eng.probes.setSmartPinging(false)
+        m.clock.advance(31_000); m.fix()
+        m.eng.probes.startHybrid(); m.eng.tick()
+        assertEquals(2, pingCount(m))
+        m.eng.probes.stopHybrid()
+
+        val o = Mc()                                                         // a heard ping older than the window does not defer
+        o.eng.shared.setExperimentalTx(true)
+        o.setUpChannel()
+        o.fix()
+        heardPingHere(o)
+        o.clock.advance(meshsurvey.core.probe.ProbeController.SMART_RECENT_MS + 60_000); o.fix()
+        o.eng.probes.startHybrid(); o.eng.tick()
+        assertEquals(2, pingCount(o))
+    }
+
+    @Test fun rssiFilterDropsVeryStrongEchoesAndDiscoveryAnswers() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        m.eng.probes.ping()
+        m.frame(rx(5, listOf(0x5c), wardrivingPayload("MS:${lastTag(m)}"), snr = 12.0, rssi = -25))  // -25 dBm: a car-mounted repeater
+        m.frame(rx(5, listOf(0xa3), wardrivingPayload("MS:${lastTag(m)}"), snr = 6.0, rssi = -90))
+        m.clock.advance(5_100); m.eng.tick()
+        assertEquals(listOf("mc:a3"), m.store.probes().first().heard.map { it.id })
+
+        m.clock.advance(1_000)
+        m.eng.probes.discover()
+        val tag = m.link.mc.last().copyOfRange(3, 7)
+        m.frame(byteArrayOf(0x8E.toByte(), 24, (-20).toByte(), 0, 0x92.toByte(), (-6).toByte()) + tag + key(0xb7))
+        m.frame(byteArrayOf(0x8E.toByte(), 24, (-95).toByte(), 0, 0x92.toByte(), (-6).toByte()) + tag + key(0xc1))
+        m.clock.advance(7_100); m.eng.tick()
+        assertEquals(listOf("mc:c1"), m.store.probes().first().heard.map { it.id })
+
+        m.eng.probes.setRssiFilter(false)                                    // turned off: the strong echo counts
+        m.clock.advance(1_000)
+        m.eng.probes.ping()
+        m.frame(rx(5, listOf(0x5c), wardrivingPayload("MS:${lastTag(m)}"), snr = 12.0, rssi = -25))
+        m.clock.advance(5_100); m.eng.tick()
+        assertEquals(listOf("mc:5c"), m.store.probes().first().heard.map { it.id })
+    }
+
+    @Test fun myCarpeaterIsDroppedAsASingleHopAndStrippedFromLongerPaths() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        m.eng.probes.setCarpeater(hex(key(0xa3)))
+        m.eng.probes.ping()
+        val tag = lastTag(m)
+        m.frame(rx(5, listOf(0xa3), wardrivingPayload("MS:$tag"), snr = 11.0, rssi = -40))         // only through my CARpeater: dropped
+        m.frame(rx(5, listOf(0x5c, 0xa3), wardrivingPayload("MS:$tag"), snr = 11.0, rssi = -22))   // via 5c then my CARpeater
+        m.clock.advance(5_100); m.eng.tick()
+        val h = m.store.probes().first().heard.single()
+        assertEquals("mc:5c", h.id)                                          // the hop before the CARpeater is credited
+        assertNull(h.snr); assertNull(h.rssi)                                // its signal was not measured by us
+        assertEquals(1, h.hops)
+
+        m.clock.advance(1_000)
+        m.eng.probes.discover()
+        val dtag = m.link.mc.last().copyOfRange(3, 7)
+        m.frame(byteArrayOf(0x8E.toByte(), 24, (-60).toByte(), 0, 0x92.toByte(), (-6).toByte()) + dtag + key(0xa3)) // my CARpeater answers
+        m.clock.advance(7_100); m.eng.tick()
+        assertEquals(ProbeOutcome.NONE, m.store.probes().first().outcome)
+        assertEquals(hex(key(0xa3)), m.eng.probes.state.value.carpeater)
+    }
+
     // ---------------------------------------------------------------- Meshtastic
 
     @Test fun meshtasticChannelPingUsesOnlyItsOwnPrivateChannelAndReportsTheImplicitAck() {

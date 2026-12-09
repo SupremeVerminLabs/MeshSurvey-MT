@@ -3,6 +3,21 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: MeshMapper parity for Hybrid and echoes; hardware test script, 2026-12-08
+
+* **Skip squares already heard** (Pings → Hybrid, on by default): Hybrid sends nothing in a 300 m square where a ping or
+  discovery of the same protocol was heard in the last 24 h (from this device's own results; MeshMapper uses its online
+  coverage). Manual pings are never skipped. With no stored result the ping goes out as before.
+* **CARpeater filter** (MeshCore, Pings): pick your own vehicle repeater from the known repeaters. An echo only through it is
+  ignored; a longer path credits the repeater before it, without SNR/RSSI; its discovery answers are ignored.
+* **Ignore very strong signals** (MeshCore, on by default): echoes and discovery answers at −30 dBm or stronger are dropped,
+  as MeshMapper does (skipped for an echo whose CARpeater hop was removed).
+* Already in place and checked: firmware 1.14+ multi-byte path hashes are read from the path-length byte; the map links an
+  answer to a known repeater only when exactly one repeater matches the prefix. Not added: setting the radio's own TX path-hash
+  size (a radio setting; left to the MeshCore app).
+* **`docs/HARDWARE_TEST_SCRIPT.md`**: the order, safety notes and pass criteria for the hardware session (HV-83 to HV-97).
+* Tests: ProbeControllerTest +4 (14), each checked against a deliberately broken build. **Unverified on hardware.**
+
 ## Unreleased: Wrap-up batch (exports, Stop, screen-on, sessions, CI), 2026-12-08
 
 * **Exports include probes:** Settings → Data → Export has **Probes (CSV)** (one row per probe: kind, outcome, position, number heard,

@@ -112,9 +112,20 @@ fun PingsScreen(model: UiModel) {
                     "${meshsurvey.core.probe.ProbeController.HYBRID_FLOOD_GAP_MS / 1000} s apart), plus a traceroute to the chosen node if one is set.",
                     fontSize = 12.sp, color = Pal.muted)
                 Text("Stops after 2 h, after 30 min without a new square, on Stop or RX-only.", fontSize = 12.sp, color = Pal.muted)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Switch(st.smartPinging, { engine.probes.setSmartPinging(it) })
+                    Column {
+                        Text("Skip squares already heard")
+                        Text("No ping in a square where one of your pings was heard in the last " +
+                            "${meshsurvey.core.probe.ProbeController.SMART_RECENT_MS / 3600_000} h (like MeshMapper's smart pinging). " +
+                            "Manual pings always go.", fontSize = 12.sp, color = Pal.muted)
+                    }
+                }
                 st.hybridNote?.let { Text(it, fontSize = 13.sp) }
             }
         }
+
+        if (mc) CarpeaterCard(model, st.rssiFilter, st.carpeater)
 
         if (mc) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Switch(st.shareCoordinates, { engine.probes.setShareCoordinates(it) })
@@ -161,6 +172,42 @@ private fun TraceTarget(model: UiModel, mc: Boolean, current: String?, enabled: 
                     label = { Text(if (mc) "Repeater hex ID (e.g. a3)" else "Node (!xxxxxxxx)") })
                 Button(onClick = { engine.probes.trace(text) }, enabled = enabled && text.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(if (mc) "Trace" else "Traceroute")
+                }
+            }
+        }
+    }
+}
+
+/** MeshMapper's CARpeater filtering: a repeater on your own vehicle says nothing about coverage, so it is not credited. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CarpeaterCard(model: UiModel, rssiFilter: Boolean, carpeater: String?) {
+    val engine = model.engine
+    val dataVersion by engine.dataVersion.collectAsState()
+    val repeaters = remember(engine, dataVersion) {
+        engine.store.knownNodes("meshcore").filter { it.kind == "repeater" || it.kind == "room server" }.distinctBy { it.nodeId }.take(12)
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Filter my own repeater (CARpeater)", fontWeight = FontWeight.Bold)
+            Text("A repeater on your vehicle is not credited: an echo only through it is ignored; a longer path credits the repeater " +
+                "before it (without signal values). Its discovery answers are ignored.", fontSize = 12.sp, color = Pal.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(carpeater == null, { engine.probes.setCarpeater(null) }, { Text("None") }, modifier = Modifier.heightIn(min = 48.dp))
+                repeaters.forEach { n ->
+                    FilterChip(carpeater == n.nodeId.lowercase(), { engine.probes.setCarpeater(n.nodeId) },
+                        { Text("${n.name ?: "?"} (${n.nodeId.take(2)})") }, modifier = Modifier.heightIn(min = 48.dp))
+                }
+                if (carpeater != null && repeaters.none { it.nodeId.lowercase() == carpeater })
+                    FilterChip(true, {}, { Text("Saved: ${carpeater.take(6)}…") }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+            if (repeaters.isEmpty()) Text("No repeaters known yet: yours appears here after the radio hears its advert.", fontSize = 12.sp, color = Pal.muted)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(rssiFilter, { engine.probes.setRssiFilter(it) })
+                Column {
+                    Text("Ignore very strong signals")
+                    Text("Echoes and discovery answers at ${meshsurvey.core.probe.ProbeMatch.STRONG_RSSI} dBm or stronger are dropped " +
+                        "(almost always a repeater in or on the car).", fontSize = 12.sp, color = Pal.muted)
                 }
             }
         }
