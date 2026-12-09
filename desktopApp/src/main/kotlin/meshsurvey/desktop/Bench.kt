@@ -1,6 +1,7 @@
 package meshsurvey.desktop
 
 import com.fazecast.jSerialComm.SerialPort
+import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.analysis.LiveCompare
 import meshsurvey.core.analysis.BenchEvidence
 import meshsurvey.core.analysis.DualScoring
@@ -85,6 +86,8 @@ object Bench {
             if (sim) listOf(station.primary.also { watch(it, "SIM"); it.connect(SimulatedLink(world, clock, { world.centerLat to world.centerLon })) })
             else ports.mapIndexed { i, p -> (if (i == 0) station.primary else station.addReceiver()).also { watch(it, p); it.connect { SerialLink(p) } } }
         }
+        // The bench never writes a MeshCore channel by itself: the app's add-#wardriving-on-connect is off here (temporary database).
+        edt { engines.forEach { it.probes.setAutoChannel(false) } }
         /** Set when a settings restore was not confirmed: no further settings changes in this run. */
         var restoreUnconfirmed: String? = null
         val checks = ArrayList<Check>()
@@ -116,9 +119,12 @@ object Bench {
                 }
             }
             val ready = engines.filter { edt { it.radio.state == RadioState.READY } }
+            // Mixed radios: Meshtastic-only checks run on Meshtastic radios; MeshCore radios get their own read-only checks (B9).
+            val mt = ready.filter { edt { it.radio.protocol } == MeshProtocol.MESHTASTIC }
+            val mcs = ready.filter { edt { it.radio.protocol } == MeshProtocol.MESHCORE }
 
             // B2: the settings editor's three sections arrive (exact bytes)
-            ready.forEachIndexed { i, e ->
+            mt.forEachIndexed { i, e ->
                 check("B2.${i + 1}", "${names[engines.indexOf(e)]}: LoRa, device and position sections received") { c ->
                     val inf = edt { e.radio.info }
                     val missing = listOfNotNull("LoRa".takeIf { inf.loraRaw == null }, "device".takeIf { inf.deviceRaw == null },
@@ -131,7 +137,7 @@ object Bench {
 
             // B3 (U-80, VER-01): the radio answers the link-watch probes (heartbeat, then own-info request; local only, no RF).
             // Only a frame that can be a reply to the probe counts (RadioClient.heartbeatReplies / ownInfoReplies); other traffic does not.
-            ready.forEachIndexed { i, e ->
+            mt.forEachIndexed { i, e ->
                 check("B3.${i + 1}", "${names[engines.indexOf(e)]}: answers a heartbeat (link check) within 10 s") { c ->
                     runFor(3)    // let any config traffic settle
                     val hb0 = edt { e.radio.heartbeatReplies }
@@ -164,8 +170,8 @@ object Bench {
             // reception with this test's session, sequence and packet id counts; refusal, ACK and reception at B are reported apart.
             check("B5", "one test ping from the first radio to the second") { c ->
                 if (!allowTx) { c.detail = "needs --allow-tx"; return@check }
-                val a = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
-                val b = ready.getOrNull(1)
+                val a = mt.firstOrNull() ?: run { c.detail = "no Meshtastic radio"; return@check }
+                val b = mt.getOrNull(1)
                 val peer = if (sim) world.peerNodeNum else b?.radio?.info?.myNodeNum ?: run { c.detail = "needs two radios"; return@check }
                 val aNode = edt { a.radio.info.myNodeNum }
                 val bNode = b?.let { edt { it.radio.info.myNodeNum } }
@@ -192,7 +198,7 @@ object Bench {
             // B6 (U-81): settings editor round trip on the first radio (needs --allow-config)
             check("B6", "settings editor: change hop limit, confirm, Restore last save, confirm") { c ->
                 if (!allowConfig) { c.detail = "needs --allow-config"; return@check }
-                val e = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
+                val e = mt.firstOrNull() ?: run { c.detail = "no Meshtastic radio"; return@check }
                 val ed = e.configEditor
                 edt { ed.save() }?.let { c.status = "FAIL"; c.detail = "save: $it"; return@check }
                 val saved = edt { ed.savedFor(e.radio.info.myNodeNum)!! }
@@ -223,7 +229,7 @@ object Bench {
             check("B7", "temporary test preset, then restore") { c ->
                 if (!allowConfig) { c.detail = "needs --allow-config"; return@check }
                 restoreUnconfirmed?.let { c.detail = "not run: B6's restore was not confirmed, so no further settings changes"; return@check }
-                val e = ready.firstOrNull() ?: run { c.detail = "no radio"; return@check }
+                val e = mt.firstOrNull() ?: run { c.detail = "no Meshtastic radio"; return@check }
                 val cur = edt { e.radio.info.modemPreset ?: 0 }
                 val target = if (cur == 8) 6 else 8      // SHORT_TURBO ↔ SHORT_FAST: different from the current preset
                 val plan = edt { e.presets.plan(target) }
@@ -238,10 +244,10 @@ object Bench {
             }
 
             // B8: two radios side by side for 5 minutes: packets heard by both are matched (Dual tab scoring)
-            if (ready.size >= 2) check("B8", "two radios, 5 minutes of listening: Dual tab score") { c ->
+            if (mt.size >= 2) check("B8", "two Meshtastic radios, 5 minutes of listening: Dual tab score") { c ->
                 val start = clock.wallMs()
                 runFor(300)
-                val (a, b) = ready[0] to ready[1]
+                val (a, b) = mt[0] to mt[1]
                 val s = edt {
                     val now = clock.wallMs()
                     DualScoring.score(LiveCompare.compare(store, "A" to a.radio.info.myNodeNum!!, "B" to b.radio.info.myNodeNum!!, start, now,
@@ -255,6 +261,16 @@ object Bench {
                         s.excludedOther + s.excludedUnknownSettings > 0 -> " (nothing comparable: check both radios report the same preset and frequency)"
                         else -> " (no traffic heard; a quiet mesh is not a failure)"
                     }
+            }
+            // B9: MeshCore radios on USB: read the channel table (read-only) and say where #wardriving is or would go
+            mcs.forEach { e ->
+                check("B9.${mcs.indexOf(e) + 1}", "${names[engines.indexOf(e)]} (MeshCore): read the channel list") { c ->
+                    edt { e.probes.checkChannel() }
+                    runFor(8) { e.probes.state.value.channelNote?.let { !it.endsWith("…") } == true }
+                    val st = edt { e.probes.state.value }
+                    c.status = if (st.channelNote == null || st.channelNote!!.contains("did not list") || st.channelNote!!.endsWith("…")) "FAIL" else "PASS"
+                    c.detail = (st.channelNote ?: "no answer") + " · firmware ${edt { e.radio.info.firmware } ?: "?"}"
+                }
             }
         } finally {
             edt { engines.forEach { runCatching { it.disconnect() } } }
