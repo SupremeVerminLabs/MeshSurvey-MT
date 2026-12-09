@@ -52,7 +52,10 @@ class DataDirLockTest {
         assertIs<DataDirLock.Result.Busy>(DataDirLock.tryAcquire(dir))
         first.destroyForcibly() // abrupt death: no shutdown hooks, no release() call
         assertTrue(first.waitFor(10, TimeUnit.SECONDS))
-        val r = DataDirLock.tryAcquire(dir)
+        // Windows can take a moment to drop a killed process's file lock after waitFor() returns (≈0.2 s on 2026-12-09)
+        var r = DataDirLock.tryAcquire(dir)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (r !is DataDirLock.Result.Acquired && System.nanoTime() < deadline) { Thread.sleep(100); r = DataDirLock.tryAcquire(dir) }
         assertIs<DataDirLock.Result.Acquired>(r)
         r.lock.close()
     }
