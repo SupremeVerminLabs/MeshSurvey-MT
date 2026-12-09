@@ -3,6 +3,12 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: connect list puts usable radios first, 2026-12-09
+
+* Connect a radio: **Ready to connect** (seen in this Bluetooth search, USB radio plugged in, serial port present) comes first,
+  then **Connected**, then **Other options** (paired radios not seen now, network node, simulated). Nothing is hidden. A paired
+  Android radio that was not seen says so. If nothing is ready, the list says what to check.
+
 ## Unreleased: Settings button everywhere, 2026-12-09
 
 * **⚙ Settings** is now a real button on the top bar of every tab on phones too (it was only in the Radios header there), and the

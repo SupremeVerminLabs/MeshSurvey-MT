@@ -20,6 +20,8 @@ data class ConnectionOption(
     val needsHost: Boolean = false,
     /** Windows Bluetooth: Windows needs the radio's PIN to pair (Android shows its own pairing dialog). */
     val needsPin: Boolean = false,
+    /** The radio was found just now (seen in this Bluetooth scan, USB device plugged in, serial port present): listed first. */
+    val foundNow: Boolean = false,
 )
 
 data class GpsOption(val id: String, val label: String, val needsManual: Boolean = false, val note: String? = null)

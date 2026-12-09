@@ -116,15 +116,17 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
                     meshsurvey.core.radio.MeshProtocol.MESHCORE -> "MeshCore companion radio (pings from the Pings screen). Close the MeshCore app first. " +
                         "Android asks to pair: enter the PIN shown on the radio (123456 on radios without a screen)."
                     meshsurvey.core.radio.MeshProtocol.MESHTASTIC -> "Close the official Meshtastic app first: a node accepts one Bluetooth client at a time."
-                    null -> "Meshtastic or MeshCore, detected when connecting. Close the radio's own app first."
+                    null -> "Paired, but not seen in this search: it may be off, out of range, or connected to another app. " +
+                        "Meshtastic or MeshCore, detected when connecting."
                 }
-                list += ConnectionOption("ble:$addr", LinkKind.BLE, if (seenAs[addr] == meshsurvey.core.radio.MeshProtocol.MESHCORE) "$label · MeshCore" else label, note = note)
+                list += ConnectionOption("ble:$addr", LinkKind.BLE, if (seenAs[addr] == meshsurvey.core.radio.MeshProtocol.MESHCORE) "$label · MeshCore" else label,
+                    note = note, foundNow = seenAs.containsKey(addr))
             }
         }
         val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
         UsbSerialProber.getDefaultProber().findAllDrivers(usb).forEachIndexed { i, d ->
             list += ConnectionOption("usb:$i", LinkKind.SERIAL, "${d.device.productName ?: "USB serial"} (${d.device.deviceName})",
-                note = if (usb.hasPermission(d.device)) null else "Android will ask for USB permission on connect")
+                note = if (usb.hasPermission(d.device)) null else "Android will ask for USB permission on connect", foundNow = true)
         }
         list += ConnectionOption("tcp", LinkKind.TCP, "Network node (enter host above)", needsHost = true)
         list += ConnectionOption("sim", LinkKind.SIMULATED, "Simulated radio (development only, data marked SIMULATED)")
