@@ -36,11 +36,11 @@ class MapBarTest {
     @Test fun hybridNeedsExperimentalAndRespectsRxOnly() {
         val (st, _, _) = station()
         st.shared.setExperimentalTx(false)
-        assertNotNull(st.primary.startHybrid())                          // the gate still works when switched off
+        assertNotNull(st.primary.startAdaptivePings())                          // the gate still works when switched off
         st.shared.setExperimentalTx(true); st.setRxOnly(true)
-        assertNotNull(st.primary.startHybrid())                          // RX-only blocks it
+        assertNotNull(st.primary.startAdaptivePings())                          // RX-only blocks it
         st.setRxOnly(false)
-        assertNull(st.primary.startHybrid())
+        assertNull(st.primary.startAdaptivePings())
         assertEquals(AdaptiveKind.MOBILE, st.primary.ab.state.adaptive)
         assertTrue(st.anySending())
     }

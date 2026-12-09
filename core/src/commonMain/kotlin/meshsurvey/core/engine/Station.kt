@@ -146,7 +146,7 @@ class Station(
     private fun stopRadio(e: SurveyEngine, reason: String) {
         e.radio.revokeTransmissions()               // queued but unwritten sends are dropped (RF-01)
         e.ab.stop(reason)                           // also disarms an armed beacon restart, running or not
-        e.probes.stopHybrid("Hybrid stopped: $reason")
+        e.probes.stopActive("Active stopped: $reason")
         if (e.reference.state.ackDms) e.reference.setAckDms(false)
     }
 

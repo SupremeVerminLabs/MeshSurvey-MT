@@ -3,6 +3,20 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Active mode and #wardriving on connect (MeshMapper flow), 2026-12-09
+
+* **"Hybrid" is now "Active"** and works like MeshMapper's Hybrid: each interval sends one probe, a MeshCore TX ping and a discovery
+  alternating (Meshtastic: channel ping; traceroute every other interval when a target is set; never faster than 30 s).
+* **Liberal** (default: every 15 s, also while stopped, no square skipped) and **Conservative** (30 s, after moving 25 m, squares heard
+  in 24 h deferred) presets; interval 15/30/60 s, minimum distance none/25/50/100 m and skipping can each be changed (Custom).
+* Stops after 2 h, after 30 min without leaving a 150 m circle, after 1000 probes, on Stop / RX-only.
+* **#wardriving is added automatically** when a MeshCore radio connects (first empty slot only, kept on the radio; an existing one is
+  reused; not while RX-only or experimental transmit is off; switch in Pings).
+* **Map tab mode bar:** Passive / Send ping / Active / STOP now use the radio's own probes (one radio is enough), with a status line
+  ("Next ping 12 s", "Listening 5 s", "Deferred…", "Skipped…", last result). The older target-device adaptive pings stay in the Test tab.
+* Tests: ProbeControllerTest 17 (Active, presets, idle stop, auto channel), each checked against a deliberately broken build.
+  **Unverified on hardware.**
+
 ## Unreleased: MeshMapper parity for Hybrid and echoes; hardware test script, 2026-12-08
 
 * **Skip squares already heard** (Pings → Hybrid, on by default): Hybrid sends nothing in a 300 m square where a ping or

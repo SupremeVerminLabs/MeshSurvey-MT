@@ -65,8 +65,8 @@ fun PingsScreen(model: UiModel) {
             fontSize = 13.sp)
         if (!ready) { Text("Connect a radio (Radios tab) to send pings.", color = Pal.warn); return@Column }
         if (rxOnly) Text("RX-only is on: nothing is sent. Turn it off in Settings to use pings.", color = Pal.warn)
-        // Big Stop while Hybrid is sending: reachable with one thumb while driving (same Stop as the top bar)
-        if (st.hybrid) StopButton("Stop sending", Modifier.fillMaxWidth().heightIn(min = 64.dp)) { model.station.stopAllTransmissions() }
+        // Big Stop while Active is sending: reachable with one thumb while driving (same Stop as the top bar)
+        if (st.active) StopButton("Stop sending", Modifier.fillMaxWidth().heightIn(min = 64.dp)) { model.station.stopAllTransmissions() }
 
         // ---- channel set-up
         Card(Modifier.fillMaxWidth()) {
@@ -81,6 +81,14 @@ fun PingsScreen(model: UiModel) {
                         fontSize = 12.sp, color = Pal.muted)
                     Button(onClick = { engine.probes.addChannel() }, enabled = !rxOnly, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Add the channel to slot $slot")
+                    }
+                }
+                if (mc) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Switch(st.autoChannel, { engine.probes.setAutoChannel(it) })
+                    Column {
+                        Text("Add it automatically when the radio connects")
+                        Text("Into the first empty slot only, never over a used one; it stays on the radio. Not while RX-only is on.",
+                            fontSize = 12.sp, color = Pal.muted)
                     }
                 }
                 OutlinedButton(onClick = { engine.probes.checkChannel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Check again") }
@@ -99,31 +107,8 @@ fun PingsScreen(model: UiModel) {
         // ---- trace target
         TraceTarget(model, mc, st.traceTarget, enabled = !rxOnly)
 
-        // ---- Hybrid
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Switch(st.hybrid, { on -> if (on) engine.probes.startHybrid() else engine.probes.stopHybrid() }, enabled = canSend || st.hybrid)
-                    Text("Hybrid", fontWeight = FontWeight.Bold)
-                }
-                Text(if (mc) "While moving: a TX ping in each new ${meshsurvey.core.probe.ProbeController.SQUARE_M.toInt()} m square (at least " +
-                    "${meshsurvey.core.probe.ProbeController.HYBRID_FLOOD_GAP_MS / 1000} s apart), then a discovery. Passive logging continues."
-                    else "While moving: a channel ping in each new ${meshsurvey.core.probe.ProbeController.SQUARE_M.toInt()} m square (at least " +
-                    "${meshsurvey.core.probe.ProbeController.HYBRID_FLOOD_GAP_MS / 1000} s apart), plus a traceroute to the chosen node if one is set.",
-                    fontSize = 12.sp, color = Pal.muted)
-                Text("Stops after 2 h, after 30 min without a new square, on Stop or RX-only.", fontSize = 12.sp, color = Pal.muted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Switch(st.smartPinging, { engine.probes.setSmartPinging(it) })
-                    Column {
-                        Text("Skip squares already heard")
-                        Text("No ping in a square where one of your pings was heard in the last " +
-                            "${meshsurvey.core.probe.ProbeController.SMART_RECENT_MS / 3600_000} h (like MeshMapper's smart pinging). " +
-                            "Manual pings always go.", fontSize = 12.sp, color = Pal.muted)
-                    }
-                }
-                st.hybridNote?.let { Text(it, fontSize = 13.sp) }
-            }
-        }
+        // ---- Active (MeshMapper's Hybrid: ping and discovery alternating)
+        ActiveCard(engine, st, mc, canSend)
 
         if (mc) CarpeaterCard(model, st.rssiFilter, st.carpeater)
 
@@ -210,6 +195,52 @@ private fun CarpeaterCard(model: UiModel, rssiFilter: Boolean, carpeater: String
                         "(almost always a repeater in or on the car).", fontSize = 12.sp, color = Pal.muted)
                 }
             }
+        }
+    }
+}
+
+/** Active mode settings: Liberal / Conservative presets, or any mix (Custom). Also on the Map tab's mode bar. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ActiveCard(engine: meshsurvey.core.engine.SurveyEngine, st: meshsurvey.core.probe.ProbeState, mc: Boolean, canSend: Boolean) {
+    val pc = meshsurvey.core.probe.ProbeController
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(st.active, { on -> if (on) engine.probes.startActive() else engine.probes.stopActive() }, enabled = canSend || st.active)
+                Text("Active", fontWeight = FontWeight.Bold)
+            }
+            Text(if (mc) "Each interval: a TX ping on ${MeshCoreTx.WARDRIVING_NAME}, then a discovery, alternating (MeshMapper's Hybrid mode). " +
+                "Passive logging continues."
+                else "Each interval: a channel ping on the private channel; with a traceroute target set, a traceroute every other interval. " +
+                "Never faster than every ${pc.MESHTASTIC_MIN_INTERVAL_S} s on Meshtastic.", fontSize = 12.sp, color = Pal.muted)
+            Text("Stops after 2 h, after 30 min without moving 150 m, on Stop or RX-only.", fontSize = 12.sp, color = Pal.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                meshsurvey.core.probe.ActiveProfile.entries.forEach { p ->
+                    FilterChip(st.profile == p, { engine.probes.setActiveProfile(p) }, { Text(p.label) }, modifier = Modifier.heightIn(min = 48.dp))
+                }
+            }
+            Text("Liberal: every 15 s, also while stopped, no square skipped. Conservative: every 30 s, after moving 25 m, squares " +
+                "heard in the last ${pc.SMART_RECENT_MS / 3600_000} h skipped.", fontSize = 12.sp, color = Pal.muted)
+            Text("Interval", fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pc.INTERVALS_S.forEach { s -> FilterChip(st.intervalS == s, { engine.probes.setInterval(s) }, { Text("$s s") }, modifier = Modifier.heightIn(min = 48.dp)) }
+            }
+            Text("Minimum distance between probes", fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pc.MIN_DISTANCES_M.forEach { m -> FilterChip(st.minDistanceM == m, { engine.probes.setMinDistance(m) },
+                    { Text(if (m == 0) "None" else "$m m") }, modifier = Modifier.heightIn(min = 48.dp)) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Switch(st.smartPinging, { engine.probes.setSmartPinging(it) })
+                Column {
+                    Text("Skip squares already heard")
+                    Text("Holds a ping in a ${pc.SQUARE_M.toInt()} m square where one of your pings was heard in the last " +
+                        "${pc.SMART_RECENT_MS / 3600_000} h, until you reach a new one (MeshMapper's smart pinging). Manual pings always go.",
+                        fontSize = 12.sp, color = Pal.muted)
+                }
+            }
+            st.activeNote?.let { Text(it, fontSize = 13.sp) }
         }
     }
 }

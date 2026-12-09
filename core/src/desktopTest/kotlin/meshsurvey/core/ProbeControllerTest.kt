@@ -8,6 +8,8 @@ import meshsurvey.core.MeshCoreTest.Companion.selfInfo
 import meshsurvey.core.engine.SurveyEngine
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.FixSource
+import meshsurvey.core.probe.ActiveProfile
+import meshsurvey.core.probe.ProbeController
 import meshsurvey.core.probe.ProbeKind
 import meshsurvey.core.probe.ProbeOutcome
 import meshsurvey.core.proto.BROADCAST
@@ -17,6 +19,7 @@ import meshsurvey.core.proto.ProtoWriter
 import meshsurvey.core.proto.Wire
 import meshsurvey.core.radio.MeshCore
 import meshsurvey.core.radio.MeshCoreTx
+import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.sim.FromRadioEncoder
 import meshsurvey.core.store.SqlStore
@@ -168,24 +171,6 @@ class ProbeControllerTest {
         assertEquals("mc:b7", p.heard[0].id); assertEquals(6.0, p.heard[0].snr); assertEquals(-1.5, p.heard[0].remoteSnr)
     }
 
-    @Test fun hybridPingsEachNewSquareThenDiscovers() {
-        val m = Mc()
-        m.eng.shared.setExperimentalTx(true)
-        m.setUpChannel()
-        m.fix()
-        m.eng.probes.startHybrid()
-        m.eng.tick()
-        assertEquals(1, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG })
-        m.clock.advance(13_000); m.fix(); m.eng.tick()                      // same square: discovery after the ping
-        assertEquals(1, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CONTROL_DATA })
-        m.clock.advance(10_000); m.fix(); m.eng.tick()                      // still the same square: nothing more
-        assertEquals(1, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG })
-        m.clock.advance(10_000); m.fix(45.41, -75.70); m.eng.tick()          // new square, 33 s after the last ping
-        assertEquals(2, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG })
-        m.eng.shared.setRxOnly(true); m.clock.advance(1_000); m.eng.tick()
-        assertTrue(!m.eng.probes.state.value.hybrid)
-    }
-
     // ---------------------------------------------------------------- MeshMapper parity: smart pinging, CARpeater, RSSI filter
 
     private fun pingCount(m: Mc) = m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG }
@@ -199,46 +184,6 @@ class ProbeControllerTest {
         m.frame(rx(5, listOf(0xa3), wardrivingPayload("MS:${lastTag(m)}"), snr = 6.0, rssi = -90))
         m.clock.advance(5_100); m.eng.tick()
         check(m.store.probes().first().outcome == ProbeOutcome.HEARD)
-    }
-
-    @Test fun hybridSkipsASquareThatAlreadyHasAHeardPingButManualPingsStillGo() {
-        val m = Mc()
-        m.eng.shared.setExperimentalTx(true)
-        m.setUpChannel()
-        m.fix()
-        heardPingHere(m)
-        m.clock.advance(31_000); m.fix()
-        m.eng.probes.startHybrid(); m.eng.tick()
-        assertEquals(1, pingCount(m))                                        // covered square: no flood ping
-        m.clock.advance(13_000); m.fix(); m.eng.tick()
-        assertEquals(0, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CONTROL_DATA }) // and no discovery
-        assertTrue(m.eng.probes.state.value.hybridNote!!.contains("already heard"), m.eng.probes.state.value.hybridNote)
-        m.eng.probes.ping()                                                  // manual pings are never deferred
-        assertEquals(2, pingCount(m))
-        m.clock.advance(31_000); m.fix(45.41, -75.70); m.eng.tick()          // a square with no recent result: pinged
-        assertEquals(3, pingCount(m))
-    }
-
-    @Test fun smartPingingOffPingsCoveredSquaresAndOldResultsDoNotCount() {
-        val m = Mc()
-        m.eng.shared.setExperimentalTx(true)
-        m.setUpChannel()
-        m.fix()
-        heardPingHere(m)
-        m.eng.probes.setSmartPinging(false)
-        m.clock.advance(31_000); m.fix()
-        m.eng.probes.startHybrid(); m.eng.tick()
-        assertEquals(2, pingCount(m))
-        m.eng.probes.stopHybrid()
-
-        val o = Mc()                                                         // a heard ping older than the window does not defer
-        o.eng.shared.setExperimentalTx(true)
-        o.setUpChannel()
-        o.fix()
-        heardPingHere(o)
-        o.clock.advance(meshsurvey.core.probe.ProbeController.SMART_RECENT_MS + 60_000); o.fix()
-        o.eng.probes.startHybrid(); o.eng.tick()
-        assertEquals(2, pingCount(o))
     }
 
     @Test fun rssiFilterDropsVeryStrongEchoesAndDiscoveryAnswers() {
@@ -346,15 +291,133 @@ class ProbeControllerTest {
         assertEquals(MeshProto.decodeRouteDiscovery(route).route, listOf(0x55667788L))
     }
 
-    @Test fun stopEndsHybrid() {
+    // ---------------------------------------------------------------- Active mode (MeshMapper's Hybrid: ping and discovery alternating)
+
+    private fun discCount(m: Mc) = m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CONTROL_DATA }
+
+    @Test fun activeLiberalAlternatesPingAndDiscoveryEveryIntervalEvenWhenStationary() {
         val m = Mc()
         m.eng.shared.setExperimentalTx(true)
         m.setUpChannel()
         m.fix()
-        m.eng.probes.startHybrid()
-        assertTrue(m.eng.probes.state.value.hybrid)
-        m.eng.probes.stopHybrid("stopped by user")
-        assertTrue(!m.eng.probes.state.value.hybrid)
-        assertEquals(MeshCore.CMD_APP_START, MeshCore.CMD_APP_START)
+        assertEquals(ActiveProfile.LIBERAL, m.eng.probes.state.value.profile)   // default: 15 s, no distance, no square skipping
+        m.eng.probes.startActive(); m.eng.tick()
+        assertEquals(1, pingCount(m)); assertEquals(0, discCount(m))
+        m.clock.advance(10_000); m.fix(); m.eng.tick()
+        assertEquals(0, discCount(m))                                        // not yet: 15 s interval
+        assertTrue(m.eng.probes.state.value.activeNote!!.startsWith("Next disc"), m.eng.probes.state.value.activeNote)
+        m.clock.advance(5_100); m.fix(); m.eng.tick()
+        assertEquals(1, discCount(m))
+        m.clock.advance(15_100); m.fix(); m.eng.tick()                       // same spot: Liberal still pings
+        assertEquals(2, pingCount(m))
+        m.eng.shared.setRxOnly(true); m.clock.advance(1_000); m.eng.tick()
+        assertTrue(!m.eng.probes.state.value.active)
+    }
+
+    @Test fun activeConservativeDefersHeardSquaresAndSkipsWhileStationary() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.eng.probes.setActiveProfile(ActiveProfile.CONSERVATIVE)
+        assertEquals(30, m.eng.probes.state.value.intervalS)
+        assertEquals(25, m.eng.probes.state.value.minDistanceM)
+        assertTrue(m.eng.probes.state.value.smartPinging)
+        m.clock.advance(31_000); m.fix()
+        m.eng.probes.startActive(); m.eng.tick()
+        assertEquals(1, pingCount(m))                                        // heard square: the ping is held
+        assertTrue(m.eng.probes.state.value.activeNote!!.startsWith("Deferred"), m.eng.probes.state.value.activeNote)
+        m.eng.probes.ping()                                                  // manual pings are never held
+        assertEquals(2, pingCount(m))
+        m.clock.advance(5_100); m.eng.tick()
+        m.clock.advance(1_000); m.fix(45.41, -75.70); m.eng.tick()           // a square with no heard result: the held ping goes
+        assertEquals(3, pingCount(m))
+        m.clock.advance(30_100); m.fix(45.41, -75.70); m.eng.tick()          // next interval: discovery (first of its kind)
+        assertEquals(1, discCount(m))
+        m.clock.advance(30_100); m.fix(45.41, -75.70); m.eng.tick()          // not moved 25 m since the last ping: skipped
+        assertEquals(3, pingCount(m))
+        assertTrue(m.eng.probes.state.value.activeNote!!.startsWith("Skipped"), m.eng.probes.state.value.activeNote)
+        m.clock.advance(1_000); m.fix(45.4105, -75.70); m.eng.tick()         // about 55 m on: pinged
+        assertEquals(4, pingCount(m))
+    }
+
+    @Test fun oldHeardResultsDoNotHoldPings() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.eng.probes.setActiveProfile(ActiveProfile.CONSERVATIVE)
+        m.clock.advance(meshsurvey.core.probe.ProbeController.SMART_RECENT_MS + 60_000); m.fix()
+        m.eng.probes.startActive(); m.eng.tick()
+        assertEquals(2, pingCount(m))
+    }
+
+    @Test fun activeStopsAfter30MinutesWithoutMovingAndOnStop() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        m.eng.probes.startActive()
+        // wandering about 110 m back and forth inside the 150 m circle counts as not moving
+        repeat(119) { i -> m.clock.advance(15_000); m.fix(if (i % 2 == 0) 45.4010 else 45.40, -75.70); m.eng.tick() }
+        assertTrue(m.eng.probes.state.value.active)
+        repeat(3) { i -> m.clock.advance(15_000); m.fix(if (i % 2 == 0) 45.4010 else 45.40, -75.70); m.eng.tick() }
+        assertTrue(!m.eng.probes.state.value.active)
+        assertTrue(m.eng.probes.state.value.message!!.contains("30 min"))
+        m.eng.probes.startActive()
+        m.eng.probes.stopActive("stopped by user")
+        assertTrue(!m.eng.probes.state.value.active)
+    }
+
+    @Test fun meshtasticActiveIsNeverFasterThan30s() {
+        assertEquals(30, ProbeController.effectiveIntervalS(MeshProtocol.MESHTASTIC, 15))
+        assertEquals(15, ProbeController.effectiveIntervalS(MeshProtocol.MESHCORE, 15))
+        assertEquals(60, ProbeController.effectiveIntervalS(MeshProtocol.MESHTASTIC, 60))
+    }
+
+    // ---------------------------------------------------------------- #wardriving added on connect (MeshMapper's channel set-up)
+
+    private fun answerChannels(m: Mc, names: Map<Int, String> = mapOf(0 to "Public")) {
+        for (i in 0 until 8) m.channelInfo(i, names[i] ?: "", when {
+            names[i] == MeshCoreTx.WARDRIVING_NAME -> MeshCoreTx.WARDRIVING_SECRET
+            names[i] != null -> ByteArray(16) { 5 }
+            else -> ByteArray(16)
+        })
+    }
+
+    @Test fun wardrivingChannelIsAddedOnConnectIntoTheFirstEmptySlot() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.eng.tick()                                                         // ready + allowed: reads the channel list
+        assertEquals(8, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_GET_CHANNEL })
+        answerChannels(m)
+        val set = m.link.mc.single { frameCode(it) == MeshCoreTx.CMD_SET_CHANNEL }
+        assertEquals(1, set[1].toInt())
+        m.eng.tick()
+        assertEquals(8, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_GET_CHANNEL }) // once per connection, not every tick
+    }
+
+    @Test fun existingWardrivingChannelIsReusedAndNothingIsAddedWhenBlockedOrOff() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.eng.tick()
+        answerChannels(m, mapOf(0 to "Public", 3 to MeshCoreTx.WARDRIVING_NAME))
+        assertTrue(m.link.mc.none { frameCode(it) == MeshCoreTx.CMD_SET_CHANNEL })
+        assertEquals(3, m.eng.probes.state.value.channelSlot)
+
+        val r = Mc()                                                         // RX-only: not even read
+        r.eng.shared.setExperimentalTx(true); r.eng.shared.setRxOnly(true)
+        r.eng.tick()
+        assertTrue(r.link.mc.none { frameCode(it) == MeshCoreTx.CMD_GET_CHANNEL })
+
+        val o = Mc()                                                         // setting off: read but not added
+        o.eng.shared.setExperimentalTx(true)
+        o.eng.probes.setAutoChannel(false)
+        o.eng.tick()
+        answerChannels(o)
+        assertTrue(o.link.mc.none { frameCode(it) == MeshCoreTx.CMD_SET_CHANNEL })
+        assertEquals(1, o.eng.probes.state.value.freeSlot)
     }
 }

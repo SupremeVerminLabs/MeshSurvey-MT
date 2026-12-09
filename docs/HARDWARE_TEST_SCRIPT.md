@@ -30,7 +30,7 @@ Results go into `docs/HARDWARE_VALIDATION.md` (checks HV-83 to HV-97) with the b
 
 | Step | Check | TX? | Pass when |
 |---|---|---|---|
-| HV-87 | Tools → Pings → **Add the channel to slot N** (#wardriving into an empty slot) | Config write, no RF | Only slot N changed (compare with the list noted before); Pings shows "#wardriving in slot N" |
+| HV-87 | Turn RX-only off with the MeshCore radio connected (Pings → "Add it automatically" on) | Config write, no RF | #wardriving appears in the first empty slot by itself (or an existing #wardriving is reused); no other slot changed |
 | HV-88 | **TX ping**, anonymous (coordinates off), near a repeater | **TX: 1 channel message** | Result "N repeaters"; the echoing repeater's id matches its key prefix; nothing else sent (event log) |
 | HV-89 | **Discover repeaters** | **TX: 1 zero-hop request** | Nearby repeaters listed with SNR both ways within 7 s |
 | HV-90 | **Trace** one repeater picked from the list | **TX: 1 trace** | "via xx: … dB there, … dB back" |
@@ -44,13 +44,13 @@ Results go into `docs/HARDWARE_VALIDATION.md` (checks HV-83 to HV-97) with the b
 | HV-93 | **Channel ping** with the Heltec powered and nearby; then with the Heltec off | **TX: 2 broadcasts on the private channel** | Heltec on: "repeated by a neighbour"; Heltec off: "not repeated" / "no neighbour repeated it" |
 | HV-94 | **Traceroute** to the Heltec picked from the list | **TX: 1 traceroute (+ reply)** | Route and SNR both ways shown; a second traceroute within 30 s is refused |
 
-## Part 4 — Hybrid and Stop (phone, owner drives; RX-only off only for this part)
+## Part 4 — Active and Stop (phone, owner drives; RX-only off only for this part)
 
 | Step | Check | TX? | Pass when |
 |---|---|---|---|
-| HV-95 | Before driving: Hybrid on, then **top-bar Stop**; Hybrid on again, then the big **Stop sending** on Pings; Hybrid on again, then RX-only on | **TX: up to 3 pings** | Each one ends Hybrid at once (switch off, note "Hybrid stopped: …"); no send after it (event log) |
-| HV-96 | **Short drive** (10–15 min, through at least 5 new squares, then back over two of them), MeshCore radio on the phone | **TX: about one ping + one discovery per new square, ≥ 30 s apart** | Pings only in new squares; revisited squares that were heard show "already heard … skipped"; the map Probes layer matches the route |
-| HV-97 | Same drive with a Meshtastic radio (channel ping per square; traceroute if a target is set) | **TX: about one broadcast per new square, ≥ 30 s apart** | As HV-96; traceroutes at most every 30 s |
+| HV-95 | Before driving: Active on, then **top-bar Stop**; Active on again, then the big **Stop sending** on Pings; Active on again, then RX-only on | **TX: up to 3 pings** | Each one ends Active at once (switch off, note "Active stopped: …"); no send after it (event log) |
+| HV-96 | **Short drive** (10–15 min) from the **Map tab**, MeshCore radio on the phone: Active on Liberal for half, Conservative for the rest, through new squares and back over two heard ones | **TX: Liberal one probe every 15 s (ping and discovery alternating); Conservative every 30 s after 25 m** | Map status shows "Next ping / Listening / Deferred / Skipped" as expected; heard squares show "Deferred"; map Probes layer matches the route |
+| HV-97 | Same with a Meshtastic radio (channel ping each interval; traceroute every other interval if a target is set) | **TX: one broadcast every ≥ 30 s** | Never closer than 30 s, even on Liberal; traceroutes ≥ 30 s apart |
 
 ## Afterwards
 

@@ -136,9 +136,9 @@ Run in the order and with the safety notes of `docs/HARDWARE_TEST_SCRIPT.md` (ow
 | HV-92 | Meshtastic: private "meshsurvey" channel added to a free slot only; radio reconnects | Channel list before/after |
 | HV-93 | Meshtastic channel ping: repeated with a neighbour on, not repeated with it off | Pings results |
 | HV-94 | Meshtastic traceroute to a picked node: route and SNR both ways; 30 s gap enforced | Pings result |
-| HV-95 | Top-bar Stop, Pings "Stop sending" and RX-only each end Hybrid at once; nothing sent after | Event log |
-| HV-96 | MeshCore Hybrid drive: pings only in new squares; heard squares skipped on revisit; map Probes layer matches | Probes CSV, map screenshot |
-| HV-97 | Meshtastic Hybrid drive: one channel ping per new square; traceroutes ≥ 30 s apart | Probes CSV |
+| HV-95 | Map STOP, top-bar Stop, Pings "Stop sending" and RX-only each end Active at once; nothing sent after | Event log |
+| HV-96 | MeshCore Active drive from the Map tab, Liberal (ping/discovery alternating every 15 s) then Conservative (30 s, 25 m, heard squares deferred); #wardriving was added on connect; map Probes layer matches | Probes CSV, map screenshot |
+| HV-97 | Meshtastic Active drive: channel pings never closer than 30 s; traceroutes ≥ 30 s apart | Probes CSV |
 
 ## Results table
 | ID | Date | Firmware | Hardware | Transport/OS | Result (pass/fail/n.a.) | Evidence link | Notes |

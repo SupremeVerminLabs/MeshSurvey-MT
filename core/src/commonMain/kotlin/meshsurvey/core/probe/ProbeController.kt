@@ -18,6 +18,16 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.random.Random
 
+/**
+ * How freely Active sends. LIBERAL (default): MeshMapper's fastest — every 15 s, also while standing still, no square skipped.
+ * CONSERVATIVE: every 30 s, only after moving 25 m, squares already heard skipped. CUSTOM: the user changed a value.
+ */
+enum class ActiveProfile(val label: String, val intervalS: Int, val minDistanceM: Int, val smartPinging: Boolean) {
+    LIBERAL("Liberal", 15, 0, false),
+    CONSERVATIVE("Conservative", 30, 25, true),
+    CUSTOM("Custom", 30, 25, true);
+}
+
 data class ProbeState(
     val protocol: MeshProtocol? = null,
     /** MeshCore: #wardriving slot; Meshtastic: "meshsurvey" channel slot. Null = not set up (yet). */
@@ -25,14 +35,22 @@ data class ProbeState(
     /** An empty slot the channel could be added to, after the user confirms. */
     val freeSlot: Int? = null,
     val channelNote: String? = null,
-    val hybrid: Boolean = false,
-    val hybridNote: String? = null,
+    /** Active mode is running (MeshMapper's "Hybrid": TX ping and discovery alternating each interval). */
+    val active: Boolean = false,
+    /** Live status, MeshMapper-style: "Next ping 12 s", "Listening 5 s", "Deferred …", "Skipped …". */
+    val activeNote: String? = null,
+    val profile: ActiveProfile = ActiveProfile.LIBERAL,
+    val intervalS: Int = ActiveProfile.LIBERAL.intervalS,
+    /** 0 = also send while standing still. */
+    val minDistanceM: Int = ActiveProfile.LIBERAL.minDistanceM,
+    /** MeshCore: add #wardriving to an empty slot when the radio connects (kept on the radio). */
+    val autoChannel: Boolean = true,
     val recent: List<ProbeResult> = emptyList(),
     val message: String? = null,
     val shareCoordinates: Boolean = false,
     val traceTarget: String? = null,
-    /** Hybrid skips a square that already has a heard probe of this protocol from the last [ProbeController.SMART_RECENT_MS]. */
-    val smartPinging: Boolean = true,
+    /** Active holds a ping due in a square that already has a heard probe of this protocol from the last [ProbeController.SMART_RECENT_MS]. */
+    val smartPinging: Boolean = ActiveProfile.LIBERAL.smartPinging,
     /** MeshCore: echoes and discovery answers at or above [ProbeMatch.STRONG_RSSI] dBm are dropped (a car-mounted repeater). */
     val rssiFilter: Boolean = true,
     /** MeshCore: public key (hex) of the user's own vehicle repeater, or null. */
@@ -59,16 +77,25 @@ class ProbeController(
     companion object {
         /** Minimum gap between any two probes this app starts on one radio. */
         const val MIN_GAP_MS = 5_000L
-        /** Hybrid: at least this long between flood pings (MeshCore TX ping, Meshtastic channel ping). */
-        const val HYBRID_FLOOD_GAP_MS = 30_000L
-        /** Hybrid: discovery (MeshCore, zero-hop) this long after the square's TX ping. */
-        const val HYBRID_DISCOVERY_DELAY_MS = 12_000L
+        /** Active intervals offered (MeshMapper: 15, 30 or 60 s). */
+        val INTERVALS_S = listOf(15, 30, 60)
+        val MIN_DISTANCES_M = listOf(0, 25, 50, 100)
+        /** Meshtastic floods the whole mesh with its rebroadcast rules: never more often than this. */
+        const val MESHTASTIC_MIN_INTERVAL_S = 30
+        fun effectiveIntervalS(p: MeshProtocol, s: Int): Int =
+            if (p == MeshProtocol.MESHTASTIC) maxOf(s, MESHTASTIC_MIN_INTERVAL_S) else maxOf(s, INTERVALS_S.first())
+        /** Not moving (MeshMapper): staying inside this circle for [ACTIVE_IDLE_MS] stops Active. */
+        const val IDLE_RADIUS_M = 150.0
+        const val PROFILE_KEY = "probe_active_profile"
+        const val INTERVAL_KEY = "probe_active_interval"
+        const val MIN_DISTANCE_KEY = "probe_active_min_distance"
+        const val AUTO_CHANNEL_KEY = "probe_auto_channel"
         /** Meshtastic firmware throttles traceroutes; never ask more often than this. */
         const val TRACEROUTE_GAP_MS = 30_000L
-        /** Hybrid ends after this long, after this long without entering a new square, or after this many probes. */
-        const val HYBRID_MAX_MS = 2 * 3600_000L
-        const val HYBRID_IDLE_MS = 30 * 60_000L
-        const val HYBRID_MAX_PROBES = 1000
+        /** Active ends after this long, after this long without moving, or after this many probes. */
+        const val ACTIVE_MAX_MS = 2 * 3600_000L
+        const val ACTIVE_IDLE_MS = 30 * 60_000L
+        const val ACTIVE_MAX_PROBES = 1000
         /** MeshMapper's smart-pinging square, about 300 m. */
         const val SQUARE_M = 300.0
         const val SHARE_COORDS_KEY = "probe_share_coordinates"
@@ -79,12 +106,21 @@ class ProbeController(
         const val CARPEATER_KEY = "probe_carpeater"
     }
 
-    private val _state = MutableStateFlow(ProbeState(
+    private val _state = MutableStateFlow(loadSettings(ProbeState(
         shareCoordinates = store.getMeta(SHARE_COORDS_KEY) == "1",
-        smartPinging = store.getMeta(SMART_KEY) != "0",
         rssiFilter = store.getMeta(RSSI_FILTER_KEY) != "0",
         carpeater = store.getMeta(CARPEATER_KEY)?.ifEmpty { null },
-    ))
+        autoChannel = store.getMeta(AUTO_CHANNEL_KEY) != "0",
+    )))
+
+    private fun loadSettings(s: ProbeState): ProbeState {
+        val profile = store.getMeta(PROFILE_KEY)?.let { n -> ActiveProfile.entries.firstOrNull { it.name == n } } ?: ActiveProfile.LIBERAL
+        return if (profile == ActiveProfile.CUSTOM) s.copy(profile = profile,
+            intervalS = store.getMeta(INTERVAL_KEY)?.toIntOrNull()?.takeIf { it in INTERVALS_S } ?: profile.intervalS,
+            minDistanceM = store.getMeta(MIN_DISTANCE_KEY)?.toIntOrNull()?.takeIf { it in MIN_DISTANCES_M } ?: profile.minDistanceM,
+            smartPinging = store.getMeta(SMART_KEY)?.let { it != "0" } ?: profile.smartPinging)
+        else s.copy(profile = profile, intervalS = profile.intervalS, minDistanceM = profile.minDistanceM, smartPinging = profile.smartPinging)
+    }
     val state: StateFlow<ProbeState> = _state
 
     private class Pending(var result: ProbeResult, val deadlineMono: Long)
@@ -97,16 +133,19 @@ class ProbeController(
     private val mcChannels = HashMap<Int, MeshCoreTx.ChannelInfo>()
     private var mcReadMono: Long? = null
 
-    // Hybrid
-    private var hybridStartMono = 0L
-    private var hybridProbes = 0
-    private var lastSquare: Pair<Long, Long>? = null
-    private var lastNewSquareMono = 0L
-    private var squareFloodDone = false
-    private var squareDiscoveryDone = false
-    private var squareFloodMono = 0L
-    private var squareTraceDue = false
-    private var squareCovered = false
+    // Active
+    private var activeStartMono = 0L
+    private var activeProbes = 0
+    private var lastActiveMono = Long.MIN_VALUE / 2
+    /** Which probe the next interval sends: the flood ping first, then discovery (MeshCore) or a traceroute (Meshtastic, with a target). */
+    private var nextIsFlood = true
+    private var idleAnchor: Fix? = null
+    private var idleSinceMono = 0L
+    private val lastFixOfKind = HashMap<ProbeKind, Fix>()
+
+    // MeshCore channel set-up on connect, once per connection
+    private var autoChecked = false
+    private var autoAddPending = false
 
     private fun publish(f: (ProbeState) -> ProbeState) { _state.value = f(_state.value) }
     private fun say(m: String): String { publish { it.copy(message = m) }; return m }
@@ -118,9 +157,28 @@ class ProbeController(
         publish { it.copy(shareCoordinates = on) }
     }
 
-    fun setSmartPinging(on: Boolean) {
-        store.setMeta(SMART_KEY, if (on) "1" else "0")
-        publish { it.copy(smartPinging = on) }
+    fun setActiveProfile(p: ActiveProfile) {
+        store.setMeta(PROFILE_KEY, p.name)
+        if (p == ActiveProfile.CUSTOM) { publish { it.copy(profile = p) }; saveCustom(); return }
+        publish { it.copy(profile = p, intervalS = p.intervalS, minDistanceM = p.minDistanceM, smartPinging = p.smartPinging) }
+    }
+
+    private fun saveCustom() {
+        val s = _state.value
+        store.setMeta(PROFILE_KEY, ActiveProfile.CUSTOM.name)
+        store.setMeta(INTERVAL_KEY, s.intervalS.toString())
+        store.setMeta(MIN_DISTANCE_KEY, s.minDistanceM.toString())
+        store.setMeta(SMART_KEY, if (s.smartPinging) "1" else "0")
+    }
+
+    /** Changing one value makes the profile Custom (the values are kept). */
+    fun setInterval(s: Int) { if (s !in INTERVALS_S) return; publish { it.copy(intervalS = s, profile = ActiveProfile.CUSTOM) }; saveCustom() }
+    fun setMinDistance(m: Int) { if (m !in MIN_DISTANCES_M) return; publish { it.copy(minDistanceM = m, profile = ActiveProfile.CUSTOM) }; saveCustom() }
+    fun setSmartPinging(on: Boolean) { publish { it.copy(smartPinging = on, profile = ActiveProfile.CUSTOM) }; saveCustom() }
+
+    fun setAutoChannel(on: Boolean) {
+        store.setMeta(AUTO_CHANNEL_KEY, if (on) "1" else "0")
+        publish { it.copy(autoChannel = on) }
     }
 
     fun setRssiFilter(on: Boolean) {
@@ -144,6 +202,7 @@ class ProbeController(
 
     /** Looks up the channel the probes need on the radio, and an empty slot to add it to if it is missing. */
     fun checkChannel() {
+        autoChecked = true
         when (radio.protocol) {
             MeshProtocol.MESHCORE -> {
                 mcChannels.clear()
@@ -199,6 +258,9 @@ class ProbeController(
             free == null -> "no empty channel slot on this radio"
             else -> "needs ${MeshCoreTx.WARDRIVING_NAME} (slot $free is empty)"
         }) }
+        // MeshMapper's channel set-up: create #wardriving (or reuse it). Only into an empty slot; never on RX-only/Stop.
+        if (autoAddPending && wd == null && free != null && _state.value.autoChannel && experimentalAllowed() && radio.transmitBlock() == null) addChannel()
+        autoAddPending = false
     }
 
     // ------------------------------------------------------------------ probes
@@ -289,7 +351,8 @@ class ProbeController(
         )
         pending[key] = Pending(r, now + kind.timeoutMs)
         store.insertProbe(r); onStored()
-        if (_state.value.hybrid) hybridProbes++
+        if (_state.value.active) activeProbes++
+        f?.let { lastFixOfKind[kind] = it }
         showRecent(r)
     }
 
@@ -387,72 +450,106 @@ class ProbeController(
                 })
             }, finish = true)
         }
-        if (_state.value.hybrid) hybridStep(now)
+        autoChannelStep()
+        if (_state.value.active) activeStep(now)
     }
 
-    // ------------------------------------------------------------------ Hybrid (MeshMapper-style)
+    /** MeshCore: once per connection, when sending is allowed, read the channels and add #wardriving if it is missing. */
+    private fun autoChannelStep() {
+        if (!radio.isReady) { autoChecked = false; autoAddPending = false; return }
+        if (autoChecked || radio.protocol != MeshProtocol.MESHCORE) return
+        if (!experimentalAllowed() || radio.transmitBlock() != null || blocked() != null) return
+        autoAddPending = true
+        checkChannel()
+    }
 
-    fun startHybrid(): String {
+    // ------------------------------------------------------------------ Active (MeshMapper's Hybrid mode)
+
+    fun startActive(): String {
         blockReason(0)?.let { return say(it) }
         if (_state.value.channelSlot == null) return say(when (radio.protocol) {
             MeshProtocol.MESHCORE -> "Set up the ${MeshCoreTx.WARDRIVING_NAME} channel first"
             MeshProtocol.MESHTASTIC -> "Set up the private \"${RadioClient.MESHSURVEY_CHANNEL}\" channel first"
         })
-        hybridStartMono = clock.monotonicMs(); lastNewSquareMono = hybridStartMono; hybridProbes = 0; lastSquare = null
-        publish { it.copy(hybrid = true, hybridNote = "waiting for a GPS fix") }
-        return say("Hybrid on: a ping in each new ${SQUARE_M.toInt()} m square, at least ${HYBRID_FLOOD_GAP_MS / 1000} s apart (ends after 2 h)")
+        val now = clock.monotonicMs()
+        activeStartMono = now; activeProbes = 0; lastActiveMono = Long.MIN_VALUE / 2; nextIsFlood = true
+        idleAnchor = fix(); idleSinceMono = now; lastFixOfKind.clear()
+        publish { it.copy(active = true, activeNote = "starting") }
+        val st = _state.value
+        return say("Active on (${st.profile.label}): a probe every ${effectiveIntervalS(radio.protocol, st.intervalS)} s" +
+            (if (st.minDistanceM > 0) " after moving ${st.minDistanceM} m" else "") + "; ends after 2 h or 30 min without moving")
     }
 
-    fun stopHybrid(reason: String = "Hybrid stopped") {
-        if (!_state.value.hybrid) return
-        publish { it.copy(hybrid = false, hybridNote = null) }
+    fun stopActive(reason: String = "Active stopped") {
+        if (!_state.value.active) return
+        publish { it.copy(active = false, activeNote = null) }
         say(reason)
     }
 
-    private fun hybridStep(now: Long) {
+    private fun note(n: String) = publish { it.copy(activeNote = n) }
+
+    private fun activeStep(now: Long) {
+        val f = fix()
+        // not moving = staying inside a 150 m circle (MeshMapper's auto-stop after idle)
+        if (f != null) {
+            val a = idleAnchor
+            if (a == null || distanceM(a, f) > IDLE_RADIUS_M) { idleAnchor = f; idleSinceMono = now }
+        }
         val stopWhy = when {
-            !experimentalAllowed() -> "Hybrid stopped: experimental transmit features were turned off"
-            radio.transmitBlock() != null -> "Hybrid stopped: ${radio.transmitBlock()}"
-            blocked() != null -> "Hybrid stopped: ${blocked()}"
-            !radio.isReady -> "Hybrid stopped: the radio is not ready"
-            now - hybridStartMono > HYBRID_MAX_MS -> "Hybrid ended after 2 h"
-            now - lastNewSquareMono > HYBRID_IDLE_MS -> "Hybrid stopped: no new square for 30 min"
-            hybridProbes >= HYBRID_MAX_PROBES -> "Hybrid stopped after $HYBRID_MAX_PROBES probes"
+            !experimentalAllowed() -> "Active stopped: experimental transmit features were turned off"
+            radio.transmitBlock() != null -> "Active stopped: ${radio.transmitBlock()}"
+            blocked() != null -> "Active stopped: ${blocked()}"
+            !radio.isReady -> "Active stopped: the radio is not ready"
+            now - activeStartMono > ACTIVE_MAX_MS -> "Active ended after 2 h"
+            now - idleSinceMono > ACTIVE_IDLE_MS -> "Active stopped: not moving for 30 min"
+            activeProbes >= ACTIVE_MAX_PROBES -> "Active stopped after $ACTIVE_MAX_PROBES probes"
             else -> null
         }
-        if (stopWhy != null) { stopHybrid(stopWhy); return }
-        val f = fix() ?: run { publish { it.copy(hybridNote = "waiting for a GPS fix") }; return }
-        val sq = square(f.lat, f.lon)
-        if (sq != lastSquare) {
-            lastSquare = sq; lastNewSquareMono = now
-            squareFloodDone = false; squareDiscoveryDone = false; squareTraceDue = _state.value.traceTarget != null
-            // Smart pinging (MeshMapper): a square with a recent heard result is skipped. Fails open: no data, no skip.
-            squareCovered = _state.value.smartPinging && runCatching { recentlyHeard(sq, f.lat) }.getOrDefault(false)
+        if (stopWhy != null) { stopActive(stopWhy); return }
+        // listening window of the last probe
+        pending.values.filter { it.result.kind == ProbeKind.MC_PING || it.result.kind == ProbeKind.MC_DISCOVER || it.result.kind == ProbeKind.MT_CHANNEL }
+            .maxByOrNull { it.deadlineMono }?.let { p ->
+                val left = p.deadlineMono - now
+                if (left > 0) { note("Listening ${(left + 999) / 1000} s"); return }
+            }
+        val st = _state.value
+        val mc = radio.protocol == MeshProtocol.MESHCORE
+        val wantTrace = !mc && st.traceTarget != null && now - lastTracerouteMono >= TRACEROUTE_GAP_MS
+        val kind = when {
+            nextIsFlood -> if (mc) ProbeKind.MC_PING else ProbeKind.MT_CHANNEL
+            mc -> ProbeKind.MC_DISCOVER
+            wantTrace -> ProbeKind.MT_TRACEROUTE
+            else -> ProbeKind.MT_CHANNEL
         }
-        if (squareCovered) {
-            publish { it.copy(hybridNote = "this square was already heard in the last ${SMART_RECENT_MS / 3600_000} h: skipped ($hybridProbes probes)") }
-            return
+        val word = when (kind) { ProbeKind.MC_DISCOVER -> "disc"; ProbeKind.MT_TRACEROUTE -> "trace"; else -> "ping" }
+        val wait = effectiveIntervalS(radio.protocol, st.intervalS) * 1000L - (now - lastActiveMono)
+        if (wait > 0) { note("Next $word ${(wait + 999) / 1000} s · $activeProbes sent"); return }
+        if (f == null) { note("Waiting for a GPS fix"); return }
+        // minimum distance since the last probe of this kind (MeshMapper); 0 = also while standing still
+        val last = lastFixOfKind[kind]
+        if (st.minDistanceM > 0 && last != null && distanceM(last, f) < st.minDistanceM) {
+            note("Skipped: moved less than ${st.minDistanceM} m since the last $word"); return
         }
-        if (!squareFloodDone) {
-            val wait = HYBRID_FLOOD_GAP_MS - (now - lastFloodMono)
-            if (wait > 0) { publish { it.copy(hybridNote = "new square; next ping in ${(wait + 999) / 1000} s") }; return }
-            if (blockReason() != null) return
-            ping()
-            squareFloodDone = true; squareFloodMono = now
-            publish { it.copy(hybridNote = "pinged this square ($hybridProbes probes)") }
-            return
+        // smart pinging holds flood pings in a square already heard (fails open)
+        if (kind != ProbeKind.MT_TRACEROUTE && kind != ProbeKind.MC_DISCOVER && st.smartPinging &&
+            runCatching { recentlyHeard(square(f.lat, f.lon), f.lat) }.getOrDefault(false)) {
+            note("Deferred: this square was heard in the last ${SMART_RECENT_MS / 3600_000} h"); return
         }
-        if (radio.protocol == MeshProtocol.MESHCORE && !squareDiscoveryDone && now - squareFloodMono >= HYBRID_DISCOVERY_DELAY_MS) {
-            if (blockReason() != null) return
-            discover(); squareDiscoveryDone = true
-            publish { it.copy(hybridNote = "pinged and discovered this square ($hybridProbes probes)") }
-            return
+        if (blockReason() != null) { note(blockReason()!!); return }
+        when (kind) {
+            ProbeKind.MC_DISCOVER -> discover()
+            ProbeKind.MT_TRACEROUTE -> trace()
+            else -> ping()
         }
-        if (radio.protocol == MeshProtocol.MESHTASTIC && squareTraceDue && now - lastTracerouteMono >= TRACEROUTE_GAP_MS && blockReason() == null) {
-            trace(); squareTraceDue = false
-            return
-        }
-        publish { it.copy(hybridNote = "waiting for the next square ($hybridProbes probes)") }
+        lastActiveMono = now
+        nextIsFlood = !nextIsFlood
+        if (!mc && st.traceTarget == null) nextIsFlood = true
+    }
+
+    private fun distanceM(a: Fix, b: Fix): Double {
+        val dLat = (b.lat - a.lat) * 111_320.0
+        val dLon = (b.lon - a.lon) * 111_320.0 * cos((a.lat + b.lat) / 2 * kotlin.math.PI / 180)
+        return kotlin.math.sqrt(dLat * dLat + dLon * dLon)
     }
 
     /** Does square [sq] hold a heard flood or discovery probe of this radio's protocol, sent within [SMART_RECENT_MS]? */
