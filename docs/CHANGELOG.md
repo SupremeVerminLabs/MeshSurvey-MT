@@ -5,6 +5,12 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
 
 ## Unreleased: obvious ping results on the map, 2026-12-09
 
+* Tap the result card on the Map (or any row in Tools → Pings) for the full list: every repeater that answered, strongest first,
+  by name where the key prefix matches one known repeater ("possibly A or B" when it is shared), with SNR, RSSI, their SNR of us
+  and hops.
+* Tapping a map square (with the Probes layer on) lists the probes sent there and its three strongest repeaters by name.
+* Owner hardware note: a MeshCore Active ping got a repeater echo on the phone (alpha 0.1.191).
+
 * The Map tab shows the newest probe as a large colour-coded card: blue **LISTENING n s** while it waits, then green **✓ HEARD**
   (repeaters and SNR), orange **✗ NOT HEARD** or red **✗ FAILED**, with "n s ago" so back-to-back results are told apart even in a
   square that is already green. It stays large for 20 s after the result, then shrinks to one line.

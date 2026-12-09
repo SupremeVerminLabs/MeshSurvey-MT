@@ -3,6 +3,8 @@ package meshsurvey.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -125,7 +127,9 @@ fun PingsScreen(model: UiModel) {
         HorizontalDivider()
         Text("Recent probes", fontWeight = FontWeight.Bold)
         if (st.recent.isEmpty()) Text("None yet. Results are also saved with the session.", fontSize = 12.sp, color = Pal.muted)
-        st.recent.forEach { ProbeRow(it, model.platform::formatTime) }
+        var detail by remember { mutableStateOf<ProbeResult?>(null) }
+        st.recent.forEach { p -> Box(Modifier.fillMaxWidth().clickable { detail = p }) { ProbeRow(p, model.platform::formatTime) } }
+        detail?.let { d -> ProbeDetailDialog(model, st.recent.firstOrNull { it.id == d.id } ?: d) { detail = null } }
     }
 }
 
@@ -243,6 +247,34 @@ internal fun ActiveCard(engine: meshsurvey.core.engine.SurveyEngine, st: meshsur
             st.activeNote?.let { Text(it, fontSize = 13.sp) }
         }
     }
+}
+
+/** Everything one probe got back, strongest first, with repeater names from the radio's contact list where the prefix is unique. */
+@Composable
+internal fun ProbeDetailDialog(model: UiModel, p: ProbeResult, onClose: () -> Unit) {
+    val known = remember(p.id) { model.engine.store.knownNodes(p.kind.protocol.tag) }
+    val heard = remember(p) { meshsurvey.core.probe.ProbeMatch.strongest(listOf(p), Int.MAX_VALUE) }
+    androidx.compose.material3.AlertDialog(onDismissRequest = onClose,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") } },
+        title = { Text("${p.kind.label} · ${model.platform.formatDateTime(p.sentMs)}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(p.summary, fontWeight = FontWeight.Bold)
+                p.detail?.let { Text(it, fontSize = 13.sp) }
+                if (heard.isEmpty() && p.heard.any { it.repeated }) Text("A neighbour repeated it (Meshtastic does not say which).", fontSize = 13.sp)
+                heard.forEachIndexed { i, h ->
+                    Column {
+                        Text("${i + 1}. " + meshsurvey.core.map.Heard.label(meshsurvey.core.map.Heard.group(h.id), known), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(listOfNotNull(h.snr?.let { "SNR ${fmt1(it)} dB" }, h.rssi?.let { "RSSI $it dBm" },
+                            h.remoteSnr?.let { "they heard us at ${fmt1(it)} dB" }, h.hops?.let { if (it == 0) "direct" else "$it hop${if (it == 1) "" else "s"}" },
+                            "id ${h.id.removePrefix("mc:").removePrefix("mt:")}").joinToString(" · "), fontSize = 12.sp, color = Pal.muted)
+                    }
+                }
+                Text(if (p.lat != null) "On the map (GPS ±${p.accuracyM?.let { fmt1(it) } ?: "?"} m)" else "No GPS fix: not on the map",
+                    fontSize = 11.sp, color = Pal.muted)
+                Text("\"possibly A or B\" means two known repeaters share that key prefix.", fontSize = 11.sp, color = Pal.muted)
+            }
+        })
 }
 
 @Composable

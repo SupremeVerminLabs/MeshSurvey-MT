@@ -57,4 +57,15 @@ class ProbeExportTest {
         val geo = Json.parseToJsonElement(GeoJson.export(emptyList(), emptyList(), emptyList())).jsonObject
         assertEquals(0, geo["features"]!!.jsonArray.size)
     }
+
+    @Test fun strongestRepeatersAcrossProbesBestSnrEachTopThree() {
+        val a = probe("a", ProbeKind.MC_PING, 1.0, 1.0, ProbeOutcome.HEARD,
+            listOf(ProbeHeard("mc:ab", snr = 2.0), ProbeHeard("mc:cd", snr = -4.0), ProbeHeard("mc:ef", snr = null)))
+        val b = probe("b", ProbeKind.MC_DISCOVER, 1.0, 1.0, ProbeOutcome.HEARD,
+            listOf(ProbeHeard("mc:ab", snr = 7.5), ProbeHeard("mc:12", snr = 1.0), ProbeHeard("mt:neighbour", repeated = true)))
+        val top = meshsurvey.core.probe.ProbeMatch.strongest(listOf(a, b, noAnswer))
+        assertEquals(listOf("mc:ab", "mc:12", "mc:cd"), top.map { it.id })    // best SNR per repeater, strongest first, 3 at most
+        assertEquals(7.5, top[0].snr)
+        assertEquals(listOf("mc:ab", "mc:cd", "mc:ef"), meshsurvey.core.probe.ProbeMatch.strongest(listOf(a), 5).map { it.id }) // no SNR last
+    }
 }

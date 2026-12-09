@@ -98,6 +98,12 @@ object ProbeMatch {
     fun keepDiscovery(keyHex: String, rssi: Int?, filter: Filter): Boolean =
         !filter.isCarpeater(keyHex) && !(filter.rssiFilter && rssi != null && rssi >= STRONG_RSSI)
 
+    /** The [n] repeaters heard best across [probes]: each repeater's best SNR, strongest first, ones without SNR last. */
+    fun strongest(probes: List<ProbeResult>, n: Int = 3): List<ProbeHeard> =
+        probes.flatMap { it.heard }.filter { !it.repeated && it.id != "mt:neighbour" }
+            .groupBy { it.id }.values.map { hs -> hs.maxByOrNull { it.snr ?: Double.NEGATIVE_INFINITY }!! }
+            .sortedByDescending { it.snr ?: Double.NEGATIVE_INFINITY }.take(n)
+
     /** MeshMapper drops anything at or stronger than −30 dBm: a repeater that close is on the car, not coverage. */
     const val STRONG_RSSI = -30
 
