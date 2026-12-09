@@ -1,0 +1,59 @@
+# Hardware test script — probes, updates and the December 2026 batch
+
+The order to run the features that have only been compiled and unit-tested. It is written for one session with the owner
+present: **nothing here runs with the owner away**, and every step marked **TX** needs the owner's go-ahead for that step.
+Results go into `docs/HARDWARE_VALIDATION.md` (checks HV-83 to HV-97) with the build number, radios, transport and evidence.
+
+## Before starting
+
+* **Build:** the newest alpha (Settings → About shows the build number). Same build on the PC and the phone.
+* **Radios** (as on 2026-12-01): Meshtastic T-Beam `!33601b74` (USB) and Heltec V3 `!b03bce2c` (USB), US MEDIUM_FAST;
+  MeshCore RAK4631 "SVA4" and Heltec V3 "SVA2" (Bluetooth companion firmware). Android phone with phone GPS.
+* **MeshCore echoes need a MeshCore repeater in range** (one of yours or a local one). Companion radios do not repeat, so
+  with no repeater the MeshCore TX ping can only show "no repeater echoed it".
+* **Back up first:** Settings → Data → Export → Full bundle on each device. Note each radio's channel list (official app or
+  the Pings screen's "Check again"), so a channel added by the test can be compared and removed afterwards if wanted.
+* **Evidence for each step:** screenshot of the screen named, the event log line, and for exports the saved file.
+* **Stop rule:** anything unexpected on air (a send you did not press, a send after Stop/RX-only, a changed channel slot other
+  than the empty one): press Stop, turn RX-only on, write down the time, and stop the session there.
+
+## Part 1 — no transmissions
+
+| Step | Check | TX? | Pass when |
+|---|---|---|---|
+| HV-83 | Phone: Settings → Appearance → **Keep the screen on** on; leave the app in front 5 min; turn it off; screen dims as usual | No | Screen stays on only while the switch is on; the setting survives an app restart |
+| HV-84 | **History → Sessions**: delete one short test session (not the running one); its day updates or disappears; the running session shows "logging" and has no Delete | No | Deleted session gone from History and Settings → Data → Sessions; its probes gone from the map |
+| HV-85 | **Exports:** Settings → Data → Export → Probes (CSV) and Map data (GeoJSON), after Part 3 has made some probes | No | CSV opens in a spreadsheet, one row per probe; GeoJSON opens in a GIS viewer (e.g. geojson.io) with `kind: probe` points |
+| HV-86 | **In-app update** on the platform not tried yet (Android "Install unknown apps" prompt, or the Windows MSI upgrade): be one alpha behind, Settings → Updates → Alpha → Check → Download and install | No (download only) | Installs over the old build, data kept, About shows the new build |
+
+## Part 2 — MeshCore probes (RAK "SVA4" over Bluetooth; one radio is enough)
+
+| Step | Check | TX? | Pass when |
+|---|---|---|---|
+| HV-87 | Tools → Pings → **Add the channel to slot N** (#wardriving into an empty slot) | Config write, no RF | Only slot N changed (compare with the list noted before); Pings shows "#wardriving in slot N" |
+| HV-88 | **TX ping**, anonymous (coordinates off), near a repeater | **TX: 1 channel message** | Result "N repeaters"; the echoing repeater's id matches its key prefix; nothing else sent (event log) |
+| HV-89 | **Discover repeaters** | **TX: 1 zero-hop request** | Nearby repeaters listed with SNR both ways within 7 s |
+| HV-90 | **Trace** one repeater picked from the list | **TX: 1 trace** | "via xx: … dB there, … dB back" |
+| HV-91 | **CARpeater filter:** pick the nearest repeater as "my CARpeater", TX ping again; then "Ignore very strong signals" with the radio next to a repeater (≥ −30 dBm), ping once with the filter on and once off | **TX: 3 channel messages** | Echo only through the CARpeater is not credited; strong echo dropped with the filter on, credited with it off |
+
+## Part 3 — Meshtastic probes (T-Beam + Heltec on the PC, the second radio as the neighbour)
+
+| Step | Check | TX? | Pass when |
+|---|---|---|---|
+| HV-92 | Pings → **Add the channel to slot N** ("meshsurvey", random key) on the T-Beam | Config write (radio reloads) | Only slot N added; the radio reconnects by itself; no other setting changed |
+| HV-93 | **Channel ping** with the Heltec powered and nearby; then with the Heltec off | **TX: 2 broadcasts on the private channel** | Heltec on: "repeated by a neighbour"; Heltec off: "not repeated" / "no neighbour repeated it" |
+| HV-94 | **Traceroute** to the Heltec picked from the list | **TX: 1 traceroute (+ reply)** | Route and SNR both ways shown; a second traceroute within 30 s is refused |
+
+## Part 4 — Hybrid and Stop (phone, owner drives; RX-only off only for this part)
+
+| Step | Check | TX? | Pass when |
+|---|---|---|---|
+| HV-95 | Before driving: Hybrid on, then **top-bar Stop**; Hybrid on again, then the big **Stop sending** on Pings; Hybrid on again, then RX-only on | **TX: up to 3 pings** | Each one ends Hybrid at once (switch off, note "Hybrid stopped: …"); no send after it (event log) |
+| HV-96 | **Short drive** (10–15 min, through at least 5 new squares, then back over two of them), MeshCore radio on the phone | **TX: about one ping + one discovery per new square, ≥ 30 s apart** | Pings only in new squares; revisited squares that were heard show "already heard … skipped"; the map Probes layer matches the route |
+| HV-97 | Same drive with a Meshtastic radio (channel ping per square; traceroute if a target is set) | **TX: about one broadcast per new square, ≥ 30 s apart** | As HV-96; traceroutes at most every 30 s |
+
+## Afterwards
+
+* Turn RX-only back on if that is how the radios normally run. Remove the added channels if not wanted (official app).
+* Export Probes (CSV) from each device (HV-85) and keep the files with the session notes.
+* Fill in the HV-83 to HV-97 rows in `docs/HARDWARE_VALIDATION.md`, and move each covered item off `docs/UNVERIFIED.md`.

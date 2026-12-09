@@ -570,6 +570,16 @@ class SqlStore(private val db: SqlDriver) : Store {
                 meshsurvey.core.probe.ProbeJson.encode(p.heard), p.matchKey))
     }
 
+    /** Positions of heard probes of [kinds] sent since [sinceMs] inside the box (Hybrid's smart pinging). */
+    fun heardProbePositions(kinds: List<String>, sinceMs: Long, latMin: Double, latMax: Double, lonMin: Double, lonMax: Double): List<Pair<Double, Double>> {
+        if (kinds.isEmpty()) return emptyList()
+        val (loLat, hiLat) = minOf(latMin, latMax) to maxOf(latMin, latMax)
+        val (loLon, hiLon) = minOf(lonMin, lonMax) to maxOf(lonMin, lonMax)
+        return db.query("""SELECT lat, lon FROM probe WHERE outcome='HEARD' AND kind IN (${kinds.joinToString(",") { "?" }})
+            AND sent_ms>=? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 50""",
+            kinds + listOf(sinceMs, loLat, hiLat, loLon, hiLon)) { r -> (r.double(0) ?: 0.0) to (r.double(1) ?: 0.0) }
+    }
+
     fun probes(sinceMs: Long = 0, untilMs: Long = Long.MAX_VALUE, limit: Int = 5000): List<meshsurvey.core.probe.ProbeResult> = db.query(
         """SELECT id,session_id,radio_node,kind,sent_ms,lat,lon,accuracy_m,target,outcome,detail,heard_json,match_key FROM probe
             WHERE sent_ms>=? AND sent_ms<=? ORDER BY sent_ms DESC LIMIT ?""", listOf(sinceMs, untilMs, limit)) { r ->

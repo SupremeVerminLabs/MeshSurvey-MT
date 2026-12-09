@@ -30,4 +30,13 @@ database (probe table, deleted with their session); nothing is uploaded to MeshM
 square when a target is set; MAC not required for own-ping matching (random 32-bit tag); repeater IDs shown as 1-byte prefixes.
 
 **Not done / unverified:** no hardware run yet; MeshCore MAC derivation and multi-byte path hashes are unverified on real
-radios; probes are not part of community uploads or exports yet.
+radios; probes are not part of community uploads (they are in the CSV and GeoJSON exports since 2026-12-08).
+
+**Addendum 2026-12-08, MeshMapper parity** (same wiki page): Hybrid skips squares with a recent heard result ("smart
+pinging"; MeshMapper uses its online coverage, we use this device's own probes; on by default; manual pings never skipped;
+fails open). CARpeater: single hop through the user's own repeater dropped, longer paths credit the hop before it with no
+SNR/RSSI, its discovery answers dropped; −30 dBm RSSI filter on by default, skipped for an echo whose CARpeater hop was
+stripped. **Claude's calls:** the "recent" window is 24 h (MeshMapper does not publish its value); flood pings and MeshCore
+discoveries both count as covering a square, Meshtastic channel pings for Meshtastic; a covered square also skips the
+discovery / traceroute there; the CARpeater is picked from known repeaters (no typing) and matched on the shorter of the
+two key prefixes. Not done: setting the radio's TX path-hash size (a radio setting), regional CARpeater lists.

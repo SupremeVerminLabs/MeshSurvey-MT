@@ -3,6 +3,9 @@
 For a session where Claude runs locally on a laptop with radios on USB (and optionally an Android phone on ADB).
 Goal: turn the unverified list (docs/UNVERIFIED.md, docs/HARDWARE_VALIDATION.md) into verified or fixed, cheaply.
 
+**For the probes / updates / December 2026 features, follow `docs/HARDWARE_TEST_SCRIPT.md`** (step order, what transmits,
+pass criteria). The bench below does not cover probes.
+
 ## Setup (once)
 
 1. Two Meshtastic radios on USB, same preset and region, about 30 cm apart, antennas attached. Note their COM ports

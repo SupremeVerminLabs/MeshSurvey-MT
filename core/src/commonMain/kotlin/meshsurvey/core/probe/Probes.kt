@@ -80,10 +80,36 @@ object ProbeMatch {
      * echo is credited to that repeater with the SNR/RSSI we measured; a multi-hop echo to the last repeater in its path
      * (the one we actually heard). Returns null if [rx] is not an echo of the ping tagged [tag].
      */
-    fun echo(rx: MeshCore.RxPacket, tag: String): ProbeHeard? {
+    fun echo(rx: MeshCore.RxPacket, tag: String, filter: Filter = Filter.NONE): ProbeHeard? {
         if (rx.payloadType != MeshCore.PayloadType.GRP_TXT || rx.path.isEmpty() || !rx.isFlood) return null
         if (!MeshCoreTx.isOwnPing(rx.payload, tag)) return null
-        return ProbeHeard("mc:" + rx.path.last().toHex(), snr = rx.snr, rssi = rx.rssi, hops = rx.path.size)
+        val last = rx.path.last().toHex()
+        if (filter.isCarpeater(last)) {
+            // MeshMapper's CARpeater rule: through it alone = dropped; otherwise credit the hop before it, with no signal values
+            // (we did not hear that repeater ourselves), and skip the RSSI check (the strong signal was the CARpeater's).
+            if (rx.path.size == 1) return null
+            return ProbeHeard("mc:" + rx.path[rx.path.size - 2].toHex(), snr = null, rssi = null, hops = rx.path.size - 1)
+        }
+        if (filter.rssiFilter && rx.rssi >= STRONG_RSSI) return null
+        return ProbeHeard("mc:$last", snr = rx.snr, rssi = rx.rssi, hops = rx.path.size)
+    }
+
+    /** A discovery answer counts unless it is the user's CARpeater, or (with the RSSI filter) at or above [STRONG_RSSI]. */
+    fun keepDiscovery(keyHex: String, rssi: Int?, filter: Filter): Boolean =
+        !filter.isCarpeater(keyHex) && !(filter.rssiFilter && rssi != null && rssi >= STRONG_RSSI)
+
+    /** MeshMapper drops anything at or stronger than −30 dBm: a repeater that close is on the car, not coverage. */
+    const val STRONG_RSSI = -30
+
+    /** Echo / discovery filtering. [carpeater]: the user's own vehicle repeater, public key as hex (any prefix length). */
+    data class Filter(val rssiFilter: Boolean, val carpeater: String?) {
+        /** Hop ids are key prefixes of 1–3 bytes (firmware 1.14+), so match on the shorter of the two. */
+        fun isCarpeater(idHex: String): Boolean {
+            val c = carpeater?.lowercase() ?: return false
+            val i = idHex.lowercase()
+            return i.isNotEmpty() && (c.startsWith(i) || i.startsWith(c))
+        }
+        companion object { val NONE = Filter(rssiFilter = false, carpeater = null) }
     }
 
     /** Adds [h] to [list], keeping only the best SNR per responder (MeshMapper keeps the best SNR per repeater). */

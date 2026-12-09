@@ -120,6 +120,26 @@ USB GPS receiver with NMEA output.
 | HV-77 | Dual tab with two radios (one USB, one Bluetooth), same preset, 30 cm apart, 30 min: score moves, PNG and CSV save; turn the Bluetooth radio's phone link off for 2 min without disconnecting (or walk it out of range): "link silent" appears and the badge leaves "No link gaps detected"; swap antennas and repeat: the lead follows the antenna | Screenshots, PNG, CSV |
 | HV-76 | Test preset SHORT_TURBO with automatic restore, then Disconnect: radio comes back on LONG_FAST on its own (check its screen or the Meshtastic app); unplug mid-test and reconnect: app restores it | Screenshot / photo of the radio screen |
 
+## K. Active probes, updates and the December 2026 batch
+Run in the order and with the safety notes of `docs/HARDWARE_TEST_SCRIPT.md` (owner present; steps marked TX transmit).
+| ID | Check | Pass evidence |
+|---|---|---|
+| HV-83 | Keep the screen on (Android) holds the screen only while switched on; survives a restart | Owner note |
+| HV-84 | History → Sessions deletes one session (and its probes); the running session cannot be deleted | Screenshots before/after |
+| HV-85 | Probes (CSV) and GeoJSON exports open in a spreadsheet / GIS viewer with the session's probes | Saved files |
+| HV-86 | In-app update on the platform not yet tried (Android unknown-apps prompt or Windows MSI upgrade); data kept | About before/after |
+| HV-87 | MeshCore: #wardriving added to the empty slot only | Channel list before/after |
+| HV-88 | MeshCore TX ping echoed by a repeater; echo credited to its key prefix; nothing else sent | Pings result, event log |
+| HV-89 | MeshCore discovery lists nearby repeaters with SNR both ways | Pings result |
+| HV-90 | MeshCore trace through one repeater | Pings result |
+| HV-91 | CARpeater filter (single-hop dropped, longer path credits the hop before) and −30 dBm filter on/off | Pings results |
+| HV-92 | Meshtastic: private "meshsurvey" channel added to a free slot only; radio reconnects | Channel list before/after |
+| HV-93 | Meshtastic channel ping: repeated with a neighbour on, not repeated with it off | Pings results |
+| HV-94 | Meshtastic traceroute to a picked node: route and SNR both ways; 30 s gap enforced | Pings result |
+| HV-95 | Top-bar Stop, Pings "Stop sending" and RX-only each end Hybrid at once; nothing sent after | Event log |
+| HV-96 | MeshCore Hybrid drive: pings only in new squares; heard squares skipped on revisit; map Probes layer matches | Probes CSV, map screenshot |
+| HV-97 | Meshtastic Hybrid drive: one channel ping per new square; traceroutes ≥ 30 s apart | Probes CSV |
+
 ## Results table
 | ID | Date | Firmware | Hardware | Transport/OS | Result (pass/fail/n.a.) | Evidence link | Notes |
 |---|---|---|---|---|---|---|---|
