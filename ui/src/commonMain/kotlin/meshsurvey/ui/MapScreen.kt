@@ -388,6 +388,12 @@ fun MapScreen(model: UiModel) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         Text(if (legend) "Hide legend" else "Legend", fontSize = if (phone) 14.sp else 12.sp)
                     }
+                    // the map has no top bar, so Settings gets its own button here
+                    androidx.compose.material3.FilledTonalButton(onClick = { model.settingsOpen = true },
+                        modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
+                        Text("⚙ Settings", fontSize = if (phone) 14.sp else 12.sp)
+                    }
                     // phone: the status sits at the top of the map, under Layers/Filters/Prediction
                     if (!phone) MapStatusPill(model)
                 }

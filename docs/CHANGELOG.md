@@ -3,6 +3,11 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Settings button everywhere, 2026-12-09
+
+* **⚙ Settings** is now a real button on the top bar of every tab on phones too (it was only in the Radios header there), and the
+  Map, which has no top bar, has its own **⚙ Settings** button next to Legend.
+
 ## Unreleased: TX marks and MeshCore / Meshtastic split on the map, 2026-12-09
 
 * Square fill stays what you **received** (best SNR/RSSI). New corner marks show what your **sends** got there, one corner each so
