@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Active probes — MeshCore TX ping / discovery / trace, Meshtastic traceroute and channel ping, 2026-12-08
+
+* **Tools → Pings** (desktop: Pings tab), for the radio selected in the top bar. Nothing transmits until a button is pressed.
+* **MeshCore, modelled on MeshMapper:** TX ping on `#wardriving` (added to an empty channel slot after you confirm; text is an
+  anonymous random tag, coordinates optional and off by default), echo matching by decrypting repeaters' copies (1-hop credited
+  to that repeater, multi-hop to the last one, best SNR kept); zero-hop **discovery** (repeaters and room servers answer with
+  SNR both ways); zero-hop **trace** through one repeater.
+* **Meshtastic:** **channel ping** on the app's own private channel `meshsurvey` (random key, added to a free slot after you
+  confirm), reporting whether a neighbour repeated it (implicit ACK; the firmware does not say which neighbour); **traceroute**
+  to a node picked from the list, with route and SNR both ways.
+* **Hybrid:** a ping per new 300 m square (≥ 30 s apart), then a MeshCore discovery or a Meshtastic traceroute (if a target is
+  set). Ends after 2 h, 30 min without a new square, 1000 probes, Stop or RX-only.
+* **Map:** new "Probes" layer, coloured by outcome, with dashed lines to answering nodes whose position is known.
+* **Safety:** each kind of frame is whitelisted in `RadioClient`; every send carries a transmit permit (RX-only/Stop drop queued
+  sends); 5 s between probes, 30 s between traceroutes. Results stored locally (schema v13 `probe` table, deleted with the session).
+* Tests: ProbeProtocolTest (14), ProbeControllerTest (10). **Unverified on hardware.** Design: `docs/superpowers/specs/2026-12-08-active-probes-design.md`.
+
 ## Unreleased: MeshCore over Bluetooth on Android, 2026-12-08
 
 * Android's Bluetooth link was Meshtastic-only: a paired MeshCore radio was listed but failed with "Not a Meshtastic device".

@@ -1,5 +1,15 @@
 # Checkpoint
 
+## Active probes, 2026-12-08 (branch `active-probes`, CI build #178 green)
+
+**Done:** Tools → Pings. MeshCore TX ping / discovery / trace like MeshMapper; Meshtastic private-channel ping (implicit ACK)
+and traceroute; Hybrid; map Probes layer. Owner decisions recorded in `docs/superpowers/specs/2026-12-08-active-probes-design.md`.
+
+**Needs a hardware run (owner present; these transmit):** MeshCore: add #wardriving, TX ping heard by a nearby repeater (echo
+credited), discovery answers, trace. Meshtastic: add "meshsurvey" channel (the radio may reload), channel ping repeated by a
+second node, traceroute to it. Check that Stop and RX-only end Hybrid. Unverified: MeshCore MAC derivation (matching does not
+depend on it), firmware 1.14+ multi-byte path hashes in echoes.
+
 ## In-app updates, 2026-12-08 (main, CI build #171)
 
 **Done:** Settings → Updates (Android release builds, installed Windows app): Beta (default) or Alpha channel, manual
