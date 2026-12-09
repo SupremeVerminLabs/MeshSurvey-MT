@@ -1,6 +1,6 @@
 # Project status — MeshSurvey Lite
 
-Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28.
+Compact handoff file (kept current; details in `docs/`). Last updated 2026-12-08 (see the 2026-12-08 section at the end for what changed since).
 
 ## Version and build
 * Versions come from CI: `0.1.<run number>` on `main`, tags `v*` make releases. Unsigned MSI (decision: stay unsigned for now).
@@ -59,8 +59,8 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-11-28
   (opt-in; needs a schema change in the sheet script and a public, privacy-safe leaderboard response).
 * Done 2026-11-28: community security hardening (except a 2-submitter threshold: the user decided one contributor may publish
   valid-looking data) and adaptive pings.
-* Sidelined: SHORT_TURBO test default, multi-preset listen scan, Android keep-screen-on guidance, session list with delete,
-  TX power control, Site Planner auto-run, iOS review, GitHub Actions v5 updates.
+* Sidelined: SHORT_TURBO test default, multi-preset listen scan, TX power control, Site Planner auto-run, iOS review.
+  (Done 2026-12-08: keep-screen-on, session list with delete in History, GitHub Actions bumped to Node 24 versions.)
 
 ## Decisions
 * Passive-first; app transmits only on explicit user action; RX-only enforced in `RadioClient`. MeshCore: local commands only.
@@ -84,3 +84,16 @@ Optional before a tagged release: one independent review on Fable 5.2 (needs usa
 
 ## 2026-11-29 overnight checkpoint
 See docs/HANDOFF.md for what was done, what is next and which model to use for each item.
+
+## Status 2026-12-08
+* **Versions and updates:** CI run number = Android version code. Every green push to `main` replaces the rolling `alpha` pre-release;
+  a tag `vX.Y.0` publishes a beta. The app (Android release builds, installed Windows app) updates itself from Settings → Updates
+  (Alpha or Beta channel, manual check; SHA-256 verified). Owner confirmed an in-app update 171 → 172. See docs/UPDATES.md.
+* **Signing:** Android release APKs use a private key from GitHub secrets (docs/SIGNING.md); debug builds keep the public test key.
+  Windows MSI still unsigned (SignPath decision pending).
+* **Hardware-verified:** MeshCore over Bluetooth on Android connects (alpha 175). Everything else in "Not yet verified" above stands.
+* **New and unverified on hardware:** active probes (Tools → Pings): MeshCore TX ping/discovery/trace like MeshMapper, Meshtastic
+  private-channel ping and traceroute, Hybrid, map Probes layer, probes in CSV/GeoJSON exports (docs/superpowers/specs/2026-12-08-active-probes-design.md).
+  These transmit, so a hardware session needs the owner present.
+* **Open:** iOS port (branch `experimental/ios-port`, Codex; launch crash needs a MeshSurvey crash log), Windows signing, statistics rework,
+  review items #3/#4/#6, community sheet redeploy, LAN transfer, Ultra Lite ports, leaderboard.

@@ -128,6 +128,10 @@ class MainActivity : ComponentActivity() {
                 isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
             }
         }
+        app.platform.screenOnUi = { on ->
+            if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         setContent { MeshSurveyApp(app.station, app.platform, runTickLoop = false) }
     }
 
@@ -137,6 +141,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         fileScope.cancel()
+        app.platform.screenOnUi = null // the window is going away
         super.onDestroy()
     }
 }

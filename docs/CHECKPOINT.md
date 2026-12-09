@@ -1,5 +1,13 @@
 # Checkpoint
 
+## Wrap-up batch, 2026-12-08 (branch `wrapup-batch`)
+
+**Done:** probes in CSV/GeoJSON exports; Stop during Hybrid (top bar and big button on Pings); keep-screen-on (Android); sessions
+list with delete in History; CI actions on Node 24 versions; local stale branches deleted; status file refreshed.
+**Owner to do:** delete these remote branches on GitHub (this session cannot): community-batch2, docs/wardrive-2026-12-02,
+dual-pairs-stop, mc-ble-attempt1, mc-ble-silent-msg, review/codex-followups, rssi-zero, usb-ble-hint (its change is already in main).
+**Check after merge:** the alpha and beta jobs use the new artifact/release action versions; the next alpha publish is the first run of them.
+
 ## Active probes, 2026-12-08 (branch `active-probes`, CI build #178 green)
 
 **Done:** Tools → Pings. MeshCore TX ping / discovery / trace like MeshMapper; Meshtastic private-channel ping (implicit ACK)

@@ -117,6 +117,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Dark by default; stored with the app's settings. */
     var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
+    /** Keep the screen on while the app is in front (Android; for drives). Off by default; stored with the app's settings. */
+    var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
+    fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
     /** Map drawing failures go to the event log once each (they are bugs to report, not to hide). */
     fun reportDrawError(e: Throwable) {
@@ -294,6 +297,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     val systemDark = isSystemInDarkTheme()
     val appDark = when (model.theme) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
     LaunchedEffect(appDark) { platform.setDarkSystemBars(appDark) }
+    LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
     MeshSurveyTheme(model.theme, systemDark) {
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current

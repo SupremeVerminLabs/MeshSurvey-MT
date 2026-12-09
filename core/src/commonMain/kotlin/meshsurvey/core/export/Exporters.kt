@@ -32,6 +32,7 @@ import meshsurvey.core.model.TestTx
 import meshsurvey.core.model.TrackPoint
 import meshsurvey.core.model.TxStatus
 import meshsurvey.core.proto.BROADCAST
+import meshsurvey.core.probe.ProbeResult
 import meshsurvey.core.proto.MeshEnums
 import meshsurvey.core.store.Store
 import meshsurvey.core.util.Sha256
@@ -66,11 +67,21 @@ object Csv {
             t.accuracyM, t.fixAgeMs, t.wantAck, t.deliveryMode, t.hopLimit, t.preset, t.frequencyMhz, t.frequencySource,
             t.airtimeMs?.let { kotlin.math.round(it * 10) / 10 }, t.status, t.statusMs, t.routingError, t.source, t.originDevice))
     }
+
+    /** Active probes (TX pings, discovery, traces, traceroutes). Kept out of uploads; this is for your own analysis. */
+    fun probes(list: List<ProbeResult>): String = buildString {
+        append(row("sent_ms", "probe_id", "session_id", "radio_node", "kind", "target", "lat", "lon", "gps_accuracy_m",
+            "outcome", "detail", "heard_count", "best_snr", "heard"))
+        for (p in list) append(row(p.sentMs, p.id, p.sessionId, node(p.radioNode), p.kind.name, p.target, p.lat, p.lon, p.accuracyM,
+            p.outcome.name, p.detail, p.heard.size, p.heard.mapNotNull { it.snr }.maxOrNull(),
+            p.heard.joinToString("; ") { h -> listOfNotNull(h.id, h.snr?.let { "snr=$it" }, h.rssi?.let { "rssi=$it" }, h.hops?.let { "hops=$it" },
+                h.remoteSnr?.let { "remote_snr=$it" }, if (h.repeated) "repeated" else null).joinToString(" ") }))
+    }
 }
 
-/** RFC 7946 GeoJSON: reception points, test transmissions and track lines. */
+/** RFC 7946 GeoJSON: reception points, test transmissions, active probes and track lines. */
 object GeoJson {
-    fun export(obs: List<Observation>, track: List<TrackPoint>, tests: List<TestTx>): String {
+    fun export(obs: List<Observation>, track: List<TrackPoint>, tests: List<TestTx>, probes: List<ProbeResult> = emptyList()): String {
         val fc = buildJsonObject {
             put("type", "FeatureCollection")
             put("features", buildJsonArray {
@@ -91,6 +102,15 @@ object GeoJson {
                         put("sent_ms", t.sentMs); put("status", t.status.name); put("routing_error", t.routingError)
                         put("to", MeshEnums.nodeId(t.toNode)); put("gps_accuracy_m", t.accuracyM); put("source", t.source.name)
                         put("delivery_mode", t.deliveryMode?.name); put("preset", t.preset); put("frequency_mhz", t.frequencyMhz)
+                    }))
+                }
+                for (p in probes) {
+                    val lat = p.lat ?: continue; val lon = p.lon ?: continue
+                    add(feature(point(lat, lon), buildJsonObject {
+                        put("kind", "probe"); put("probe_id", p.id); put("probe_kind", p.kind.name); put("sent_ms", p.sentMs)
+                        put("outcome", p.outcome.name); put("detail", p.detail); put("target", p.target)
+                        put("heard_count", p.heard.size); put("best_snr", p.heard.mapNotNull { it.snr }.maxOrNull())
+                        put("gps_accuracy_m", p.accuracyM); put("session_id", p.sessionId)
                     }))
                 }
                 track.groupBy { it.sessionId ?: "" }.forEach { (sid, pts) ->

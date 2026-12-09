@@ -67,6 +67,12 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     /** Set by the activity: status/navigation bar icons dark or light to match the app's theme (not the phone's). */
     var barsUi: ((darkApp: Boolean) -> Unit)? = null
     override fun setDarkSystemBars(dark: Boolean) { barsUi?.invoke(dark) }
+    private var screenOn = false
+    /** Set by the activity; applies the wanted state straight away (the activity is recreated on rotation and the like). */
+    var screenOnUi: ((Boolean) -> Unit)? = null
+        set(v) { field = v; v?.invoke(screenOn) }
+    override val canKeepScreenOn: Boolean get() = true
+    override fun setKeepScreenOn(on: Boolean) { screenOn = on; screenOnUi?.invoke(on) }
 
     interface FileUi {
         fun save(name: String, mime: String, text: String, done: (String?) -> Unit) = saveBytes(name, mime, text.encodeToByteArray(), done)
