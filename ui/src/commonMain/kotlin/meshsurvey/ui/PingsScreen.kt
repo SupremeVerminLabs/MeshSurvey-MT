@@ -65,6 +65,8 @@ fun PingsScreen(model: UiModel) {
             fontSize = 13.sp)
         if (!ready) { Text("Connect a radio (Radios tab) to send pings.", color = Pal.warn); return@Column }
         if (rxOnly) Text("RX-only is on: nothing is sent. Turn it off in Settings to use pings.", color = Pal.warn)
+        // Big Stop while Hybrid is sending: reachable with one thumb while driving (same Stop as the top bar)
+        if (st.hybrid) StopButton("Stop sending", Modifier.fillMaxWidth().heightIn(min = 64.dp)) { model.station.stopAllTransmissions() }
 
         // ---- channel set-up
         Card(Modifier.fillMaxWidth()) {

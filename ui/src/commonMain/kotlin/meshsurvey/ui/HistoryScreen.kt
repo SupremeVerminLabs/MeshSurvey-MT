@@ -49,6 +49,7 @@ fun HistoryScreen(model: UiModel) {
     var beforeMs by remember(store, refresh, model.bundleImportVersion) { mutableStateOf<Long?>(null) }
     var open by remember(store) { mutableStateOf<DayRecord?>(null) }
     var sessionsOpen by remember { mutableStateOf(false) }
+    var allSessionsOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(store, refresh, model.bundleImportVersion, beforeMs) {
         val cursor = beforeMs
@@ -90,8 +91,19 @@ fun HistoryScreen(model: UiModel) {
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Survey history", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { allSessionsOpen = true }) { Text("Sessions") }
             TextButton(onClick = { refresh++ }) { Text("Refresh") }
         }
+        if (allSessionsOpen) androidx.compose.material3.AlertDialog(onDismissRequest = { allSessionsOpen = false },
+            confirmButton = { TextButton(onClick = { allSessionsOpen = false }) { Text("Close") } },
+            title = { Text("All sessions") },
+            text = {
+                Column(Modifier.androidxVerticalScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Deleting a session removes its receptions, track and probes from this device. Exports you already saved stay.",
+                        fontSize = 11.sp, color = Pal.muted)
+                    SessionRows(model, limit = 200, onDeleted = { beforeMs = null; refresh++ })
+                }
+            })
         val list = page?.days
         when {
             list == null -> Text("Reading the log…", color = Pal.muted)

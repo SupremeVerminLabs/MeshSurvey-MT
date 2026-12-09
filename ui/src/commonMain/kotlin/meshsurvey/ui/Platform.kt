@@ -53,6 +53,10 @@ interface PlatformServices {
     fun setPinPrompt(prompt: ((radio: String, answer: (String?) -> Unit) -> (() -> Unit))?) {}
     /** Android: light icons on the status and navigation bars for a dark app theme, dark icons for a light one. */
     fun setDarkSystemBars(dark: Boolean) {}
+    /** Android: can the app hold the screen on (for drives with the phone on a mount)? Desktop: no. */
+    val canKeepScreenOn: Boolean get() = false
+    /** Android: keep the screen on while the app is in front. Does nothing elsewhere. */
+    fun setKeepScreenOn(on: Boolean) {}
     /** Lets the user pick a local .mbtiles file; returns a readable local path (Android copies it into app storage). */
     fun pickMbtiles(done: (String?) -> Unit)
     /** Opens an MBTiles file read-only (null if it can't be opened). */

@@ -3,6 +3,20 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Wrap-up batch (exports, Stop, screen-on, sessions, CI), 2026-12-08
+
+* **Exports include probes:** Settings → Data → Export has **Probes (CSV)** (one row per probe: kind, outcome, position, number heard,
+  best SNR, who answered with SNR/RSSI/hops), and the **GeoJSON** map file carries probes with a position as `kind: "probe"` features.
+  Probes are not in the full JSON bundle and are never uploaded.
+* **Stop:** the top-bar Stop now also appears while **Hybrid** is running (it did not before; the Stop itself already ended Hybrid);
+  the Pings screen shows a large full-width **Stop sending** button while Hybrid runs.
+* **Keep the screen on** (Android; Settings → Appearance, off by default): holds the screen on while MeshSurvey is in front, for drives
+  with the phone on a mount.
+* **History → Sessions:** list every session with confirm-to-delete (same list as Settings → Data → Sessions; deleting also removes the
+  session's probes; a running session cannot be deleted).
+* **CI:** actions moved to Node 24 versions: upload-artifact v7, download-artifact v8, setup-gradle v6, action-gh-release v3.
+* Tests: ProbeExportTest (3). UI parts compile in CI only; **not tried on a device**.
+
 ## Unreleased: Active probes — MeshCore TX ping / discovery / trace, Meshtastic traceroute and channel ping, 2026-12-08
 
 * **Tools → Pings** (desktop: Pings tab), for the radio selected in the top bar. Nothing transmits until a button is pressed.

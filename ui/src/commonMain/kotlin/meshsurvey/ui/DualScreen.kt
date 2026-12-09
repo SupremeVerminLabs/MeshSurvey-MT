@@ -123,7 +123,8 @@ fun stoppableRunning(model: UiModel): Boolean {
     receivers.forEach { e ->
         androidx.compose.runtime.key(e) {
             val ab = e.abState.collectAsState().value; val ref = e.referenceState.collectAsState().value
-            if (ab.autoRunning || ab.restartPin != null || ref.ackDms) sending = true
+            val hybrid = e.probes.state.collectAsState().value.hybrid
+            if (ab.autoRunning || ab.restartPin != null || ref.ackDms || hybrid) sending = true
             if (e.radioStatus.collectAsState().value.state == RadioState.READY) ready += e
         }
     }

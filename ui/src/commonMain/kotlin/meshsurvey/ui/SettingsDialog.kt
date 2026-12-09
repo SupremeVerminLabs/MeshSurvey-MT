@@ -80,6 +80,14 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ThemeMode.entries.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }) }
                 }
+                if (model.platform.canKeepScreenOn) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.Switch(model.keepScreenOn, { model.updateKeepScreenOn(it) })
+                    Column(Modifier.weight(1f)) {
+                        Text("Keep the screen on")
+                        Text("While MeshSurvey is in front. For drives with the phone on a mount; uses more battery.", fontSize = 11.sp, color = Pal.muted)
+                    }
+                }
                 }
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
@@ -241,8 +249,9 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                             }
                             exportRow("Observations (CSV)", "every logged reception, for spreadsheets") { export("meshsurvey-observations.csv", "text/csv") { Csv.observations(engine.store.observations()) } }
                             exportRow("Tests (CSV)", "controlled-test sends and results") { export("meshsurvey-tests.csv", "text/csv") { Csv.tests(engine.store.testTx()) } }
-                            exportRow("Map data (GeoJSON)", "observations, track and tests for GIS tools") { export("meshsurvey.geojson", "application/geo+json") {
-                                GeoJson.export(engine.store.observations(), engine.store.track(), engine.store.testTx()) } }
+                            exportRow("Probes (CSV)", "TX pings, discovery, traces and traceroutes with what answered") { export("meshsurvey-probes.csv", "text/csv") { Csv.probes(engine.store.probes(limit = Int.MAX_VALUE)) } }
+                            exportRow("Map data (GeoJSON)", "observations, track, tests and probes for GIS tools") { export("meshsurvey.geojson", "application/geo+json") {
+                                GeoJson.export(engine.store.observations(), engine.store.track(), engine.store.testTx(), engine.store.probes(limit = Int.MAX_VALUE)) } }
                             exportRow("Full bundle (JSON)", "everything, to import on another device") { export("meshsurvey-${engine.deviceId}.bundle.json", "application/json") {
                                 Bundle.export(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs()) } }
                         }
@@ -328,13 +337,18 @@ const val SIM_GPS_ID = "sim"
 /** Recent survey sessions of the shown radio's database, each deletable on its own (with confirmation). */
 @Composable
 private fun SessionList(model: UiModel) {
-    val store = model.engine.store
     var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) { Text(if (open) "Hide sessions" else "Sessions…") }
+    if (open) SessionRows(model, limit = 30)
+}
+
+/** Sessions, newest first, each with a confirm-to-delete (a running session cannot be deleted). Used by Settings and History. */
+@Composable
+internal fun SessionRows(model: UiModel, limit: Int, onDeleted: () -> Unit = {}) {
+    val store = model.engine.store
     var version by remember { mutableStateOf(0) }
     var confirm by remember { mutableStateOf<String?>(null) }
-    TextButton(onClick = { open = !open }) { Text(if (open) "Hide sessions" else "Sessions…") }
-    if (!open) return
-    val sessions = remember(version) { store.sessions().take(30) }
+    val sessions = remember(version) { store.sessions().take(limit) }
     val counts = remember(version) { store.observationCountsBySession() }
     if (sessions.isEmpty()) Text("No sessions yet.", fontSize = 12.sp, color = Pal.muted)
     sessions.forEach { s ->
@@ -347,7 +361,7 @@ private fun SessionList(model: UiModel) {
             }
             if (s.status == meshsurvey.core.model.SessionStatus.ACTIVE && s.originDevice == null) Text("logging", fontSize = 11.sp, color = Pal.ok)
             else if (confirm == s.id) {
-                TextButton(onClick = { store.deleteSession(s.id); confirm = null; version++ }) { Text("Delete", color = Pal.bad) }
+                TextButton(onClick = { store.deleteSession(s.id); confirm = null; version++; onDeleted() }) { Text("Delete", color = Pal.bad) }
                 TextButton(onClick = { confirm = null }) { Text("Keep") }
             } else TextButton(onClick = { confirm = s.id }) { Text("Delete…", color = Pal.bad) }
         }
