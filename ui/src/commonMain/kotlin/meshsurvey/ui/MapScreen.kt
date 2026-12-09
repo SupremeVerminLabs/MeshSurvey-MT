@@ -171,6 +171,7 @@ fun MapScreen(model: UiModel) {
         if (!phone) FilterBar(model, data?.presets ?: emptyList(), { predDialog = true }) { pickNodes = true }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val mapHeight = maxHeight
+            val mapWpx = constraints.maxWidth.toFloat(); val mapHpx = constraints.maxHeight.toFloat()
             val d = data
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
@@ -406,7 +407,7 @@ fun MapScreen(model: UiModel) {
                         dd.tests.forEach { t -> if (t.lat != null && t.lon != null) pts += t.lat!! to t.lon!! }
                     }
                     fix?.let { pts += it.lat to it.lon }
-                    meshsurvey.core.map.MapViewMath.fit(pts, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())?.let {
+                    meshsurvey.core.map.MapViewMath.fit(pts, mapWpx, mapHpx)?.let {
                         model.mapFollow = false; model.map.centerOn(it.lat, it.lon, it.zoom)
                     }
                 }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = off, contentColor = offTxt)) {
