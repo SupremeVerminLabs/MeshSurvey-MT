@@ -445,7 +445,7 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
     val ps = if (f.showPingSenders) store.mapPingSenders(from, to, MAP_PING_LIMIT) else emptyList()
-    val probes = if (f.showProbes) store.probes(from, to, MAP_PING_LIMIT)
+    val probes = if (f.showProbes) store.probes(from ?: 0L, to ?: Long.MAX_VALUE, MAP_PING_LIMIT)
         .filter { it.lat != null && (f.protocol == null || it.kind.protocol.tag == f.protocol) && (f.maxAccuracyM == null || (it.accuracyM ?: Double.MAX_VALUE) <= f.maxAccuracyM!!) }
         else emptyList()
     val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes)
