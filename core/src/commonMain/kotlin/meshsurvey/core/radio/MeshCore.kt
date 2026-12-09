@@ -96,13 +96,14 @@ object MeshCore {
             if (f.size > 58) cstr(f, 58, 64) else "")
     }
 
-    data class DeviceInfo(val firmwareCode: Int, val buildDate: String?, val model: String?, val version: String?)
+    data class DeviceInfo(val firmwareCode: Int, val buildDate: String?, val model: String?, val version: String?, val maxChannels: Int? = null)
 
     /** RESP_DEVICE_INFO: fw version code, max contacts/2, max channels, ble pin (4), build date (12), model (40), version (20). */
     fun decodeDeviceInfo(f: ByteArray): DeviceInfo? {
         if (f.size < 2 || u8(f, 0) != RESP_DEVICE_INFO) return null
         if (f.size < 8) return DeviceInfo(u8(f, 1), null, null, null)
-        return DeviceInfo(u8(f, 1), cstr(f, 8, 12).ifEmpty { null }, cstr(f, 20, 40).ifEmpty { null }, cstr(f, 60, 20).ifEmpty { null })
+        return DeviceInfo(u8(f, 1), cstr(f, 8, 12).ifEmpty { null }, cstr(f, 20, 40).ifEmpty { null }, cstr(f, 60, 20).ifEmpty { null },
+            maxChannels = u8(f, 3).takeIf { it in 1..64 })
     }
 
     /** Node types used in adverts and contacts. */

@@ -354,6 +354,47 @@ object MeshProto {
         return ProtoWriter().message(1, pkt).toByteArray()
     }
 
+    /** ToRadio { packet = MeshPacket { to, decoded { TRACEROUTE_APP, empty RouteDiscovery, want_response }, id } } */
+    fun sendTraceroute(to: Long, id: Long): ByteArray {
+        val data = ProtoWriter().varint(1, Port.TRACEROUTE.toLong()).bool(3, true)
+        val pkt = ProtoWriter().fixed32(2, to).message(4, data).fixed32(6, id)
+        return ProtoWriter().message(1, pkt).toByteArray()
+    }
+
+    /** RouteDiscovery: node numbers towards the target and back, and SNR (dB) at each hop (stored ×4; -128 = unknown). */
+    class RouteDiscovery(val route: List<Long>, val snrTowards: List<Double>, val routeBack: List<Long>, val snrBack: List<Double>)
+
+    /** RouteDiscovery { route 1 (repeated fixed32), snr_towards 2 (repeated int32), route_back 3, snr_back 4 }; packed or not. */
+    fun decodeRouteDiscovery(b: ByteArray): RouteDiscovery {
+        val route = ArrayList<Long>(); val towards = ArrayList<Double>(); val back = ArrayList<Long>(); val snrBack = ArrayList<Double>()
+        fun fixed32s(f: PField, into: MutableList<Long>) {
+            val bytes = f.bytes
+            if (bytes == null) { into += f.raw and 0xffffffffL; return }
+            for (o in 0 until bytes.size / 4 * 4 step 4) into += (0 until 4).fold(0L) { acc, i -> acc or ((bytes[o + i].toLong() and 0xff) shl (8 * i)) }
+        }
+        fun snrs(f: PField, into: MutableList<Double>) {
+            val bytes = f.bytes
+            if (bytes == null) { into += f.raw.toInt() / 4.0; return }
+            var p = 0
+            while (p < bytes.size) {
+                var r = 0L; var sh = 0
+                while (p < bytes.size) { val x = bytes[p++].toInt() and 0xff; r = r or ((x and 0x7f).toLong() shl sh); if (x and 0x80 == 0) break; sh += 7 }
+                into += r.toInt() / 4.0
+            }
+        }
+        for (f in Wire.parse(b)) when (f.num) {
+            1 -> fixed32s(f, route); 2 -> snrs(f, towards); 3 -> fixed32s(f, back); 4 -> snrs(f, snrBack)
+        }
+        return RouteDiscovery(route, towards, back, snrBack)
+    }
+
+    /** AdminMessage { set_channel (33) = Channel { index, settings { psk, name }, role SECONDARY (2) } } */
+    fun adminSetChannel(index: Int, name: String, psk: ByteArray): ByteArray {
+        val settings = ProtoWriter().bytes(2, psk).string(3, name)
+        val channel = ProtoWriter().varintAlways(1, index.toLong()).message(2, settings).varint(3, 2)
+        return ProtoWriter().message(33, channel).toByteArray()
+    }
+
     /** ToRadio { packet = 1 : MeshPacket { to, channel, decoded{portnum,payload}, id, want_ack, hop_limit } } */
     fun sendPacket(to: Long, port: Int, payload: ByteArray, id: Long, wantAck: Boolean, channel: Int = 0, hopLimit: Int? = null): ByteArray {
         val data = ProtoWriter().varint(1, port.toLong()).bytes(2, payload)
