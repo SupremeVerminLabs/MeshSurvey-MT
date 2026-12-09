@@ -832,6 +832,10 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Import a prediction from the Meshtastic Site Planner (site.meshtastic.org): run your site, then Export → GeoJSON. " +
                     "PNG and KML exports hold colours only and cannot be compared.", fontSize = 12.sp)
+                val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                androidx.compose.material3.OutlinedButton(onClick = { try { uri.openUri("https://site.meshtastic.org/") } catch (e: Exception) { msg = "Could not open the browser: ${e.message}" } }) {
+                    Text("Open Site Planner (site.meshtastic.org)")
+                }
                 Button(onClick = {
                     model.platform.openText { text ->
                         if (text == null) return@openText

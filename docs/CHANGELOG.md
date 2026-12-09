@@ -3,6 +3,12 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Open Site Planner button, terrain prediction plan, 2026-12-09
+
+* Map → Predictions: **Open Site Planner** opens site.meshtastic.org in the browser; import its GeoJSON export as before.
+  **Compiled** only after CI; not hardware relevant.
+* New `docs/TERRAIN_PREDICTION_PLAN.md`: plan for an on-device prediction (terrain tiles for the Bay Area first, then California). Not started.
+
 ## Unreleased: map Follow, Hold, Fit and scale bar, 2026-12-09
 
 * Map buttons (top right), taken from what MeshMapper's map offers:
