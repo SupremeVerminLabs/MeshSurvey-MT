@@ -11,6 +11,8 @@ data class MapFilter(
     val showTests: Boolean = true,
     /** Receiver side: squares where test pings heard by this device were sent from (v3 pings carry the sender's square). */
     val showPingSenders: Boolean = true,
+    /** Layer: active probes (MeshCore TX pings / discoveries / traces, Meshtastic channel pings / traceroutes) by outcome. */
+    val showProbes: Boolean = true,
     val showAccuracy: Boolean = false,
     val cellM: Int = 250,
     val range: TimeRange = TimeRange.ALL,

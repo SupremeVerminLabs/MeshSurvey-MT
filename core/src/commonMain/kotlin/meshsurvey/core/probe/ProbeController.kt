@@ -47,6 +47,8 @@ class ProbeController(
     private val experimentalAllowed: () -> Boolean,
     private val blocked: () -> String? = { null },
     private val random: Random = Random.Default,
+    /** Called when a stored probe changed (the map reloads its layers). */
+    private val onStored: () -> Unit = {},
 ) {
     companion object {
         /** Minimum gap between any two probes this app starts on one radio. */
@@ -250,7 +252,7 @@ class ProbeController(
             outcome = ProbeOutcome.PENDING, detail = null, heard = emptyList(), matchKey = key,
         )
         pending[key] = Pending(r, now + kind.timeoutMs)
-        store.insertProbe(r)
+        store.insertProbe(r); onStored()
         if (_state.value.hybrid) hybridProbes++
         showRecent(r)
     }
@@ -258,7 +260,7 @@ class ProbeController(
     private fun update(key: String, f: (ProbeResult) -> ProbeResult, finish: Boolean = false) {
         val p = pending[key] ?: return
         p.result = f(p.result)
-        if (finish) { pending.remove(key); store.insertProbe(p.result) }
+        if (finish) { pending.remove(key); store.insertProbe(p.result); onStored() }
         showRecent(p.result)
     }
 

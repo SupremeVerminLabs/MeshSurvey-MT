@@ -107,7 +107,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             } finally { try { scanner?.stopScan(cb) } catch (_: Exception) {} }
             found.forEach { (addr, label) ->
                 val note = when (seenAs[addr]) {
-                    meshsurvey.core.radio.MeshProtocol.MESHCORE -> "MeshCore companion radio: listen-only. Close the MeshCore app first. " +
+                    meshsurvey.core.radio.MeshProtocol.MESHCORE -> "MeshCore companion radio (pings from the Pings screen). Close the MeshCore app first. " +
                         "Android asks to pair: enter the PIN shown on the radio (123456 on radios without a screen)."
                     meshsurvey.core.radio.MeshProtocol.MESHTASTIC -> "Close the official Meshtastic app first: a node accepts one Bluetooth client at a time."
                     null -> "Meshtastic or MeshCore, detected when connecting. Close the radio's own app first."

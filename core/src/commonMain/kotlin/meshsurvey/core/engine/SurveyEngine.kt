@@ -150,7 +150,8 @@ class SurveyEngine(
     /** Active probes: MeshCore TX ping / discovery / trace (MeshMapper-style), Meshtastic traceroute / private-channel ping. */
     val probes = meshsurvey.core.probe.ProbeController(store, radio, clock, fix = { logger.freshFix() }, sessionId = { logger.session?.id },
         experimentalAllowed = { shared.experimentalTx.value },
-        blocked = { presets.sendBlocker() ?: if (ab.state.autoRunning) "An automated A/B test is running on this radio" else null })
+        blocked = { presets.sendBlocker() ?: if (ab.state.autoRunning) "An automated A/B test is running on this radio" else null },
+        onStored = { _dataVersion.value++ })
     private val _remote = MutableStateFlow(meshsurvey.core.admin.RemoteAdminState())
     val remoteAdminState: StateFlow<meshsurvey.core.admin.RemoteAdminState> = _remote
     val reference = ReferenceController(store, clock, { logger.freshFix() }, ::source, { radio.info }, sendAck = { to, t, still -> if (shared.experimentalTx.value) radio.sendAckText(to, t) { shared.experimentalTx.value && still() } else null },
