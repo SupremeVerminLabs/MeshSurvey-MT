@@ -647,6 +647,17 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                         "${cell.testsNotReceived} not received (B logging), ${cell.testsNoAck} no ACK, ${cell.testsUnknown} unknown")
                     Text("GPS accuracy ${cell.bestAccuracyM?.let { fmt(it, 0) } ?: "?"}–${cell.worstAccuracyM?.let { fmt(it, 0) } ?: "?"} m", fontSize = 12.sp)
                 }
+                val cellProbes = remember(key, data) { data?.probes?.filter { p -> p.lat != null && p.lon != null && grid.key(p.lat!!, p.lon!!) == key } ?: emptyList() }
+                if (cellProbes.isNotEmpty()) {
+                    val top = remember(cellProbes) { meshsurvey.core.probe.ProbeMatch.strongest(cellProbes) }
+                    Text("Probes here: ${cellProbes.size} sent, ${cellProbes.count { it.outcome == meshsurvey.core.probe.ProbeOutcome.HEARD }} heard", fontWeight = FontWeight.Bold)
+                    if (top.isNotEmpty()) Text("Strongest repeaters:", fontSize = 13.sp)
+                    top.forEachIndexed { i, h ->
+                        Text("${i + 1}. ${Heard.label(Heard.group(h.id), known)}" + (h.snr?.let { " · SNR ${fmt(it, 1)} dB" } ?: "") +
+                            (h.remoteSnr?.let { " · they heard us ${fmt(it, 1)} dB" } ?: ""), fontSize = 13.sp)
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                }
                 Text("Relay byte = last byte of the relaying node's number (Meshtastic) or of the last repeater's key (MeshCore); " +
                     "it alone does not identify a node.",
                     fontSize = 11.sp, color = Pal.muted)
@@ -961,16 +972,18 @@ private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult) 
         meshsurvey.core.probe.ProbeOutcome.FAILED -> ChipColors.bad to "✗ FAILED"
     }
     val fresh = pending || ago <= p.kind.timeoutMs / 1000 + 20
+    var open by remember { mutableStateOf(false) }
+    if (open) ProbeDetailDialog(model, p) { open = false }
     if (fresh) Column(Modifier.padding(top = 4.dp).widthIn(min = 220.dp, max = 420.dp).background(bg, RoundedCornerShape(10.dp))
-        .padding(horizontal = 12.dp, vertical = 8.dp)) {
+        .clickable { open = true }.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(head, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Text(if (pending) "${p.kind.label} sent ${ago} s ago" else "${p.kind.label} · ${p.summary}", color = Color.White, fontSize = 14.sp)
         if (!pending && p.heard.isNotEmpty() && p.kind != meshsurvey.core.probe.ProbeKind.MT_CHANNEL)
             Text(p.heard.take(6).joinToString("  ") { h -> h.id.removePrefix("mc:").removePrefix("mt:") + (h.snr?.let { " ${kotlin.math.round(it * 10) / 10} dB" } ?: "") },
                 color = Color.White, fontSize = 12.sp)
-        Text("${ago} s ago", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        Text("${ago} s ago · tap for names", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
     } else Text("Last ${p.kind.label}: ${p.summary} (${if (ago < 120) "$ago s" else "${ago / 60} min"} ago)", fontSize = 11.sp, color = Pal.onOverlay,
-        modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+        modifier = Modifier.padding(top = 2.dp).clickable { open = true }.background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
 /** Stops everything this app transmits on every radio (automated tests, adaptive pings, beacon, DM answers). Logging continues. */
