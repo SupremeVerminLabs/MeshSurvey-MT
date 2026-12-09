@@ -110,6 +110,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var dualChecklistOpen by mutableStateOf(true)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
     var pinRequest by mutableStateOf<PinRequest?>(null)
+    /** The Settings dialog is open. Opened from the top bar (every tab but the map), the map's own button, or Radios. */
+    var settingsOpen by mutableStateOf(false)
     /** Settings group to show open when the Settings dialog opens (screen renders). */
     var settingsFold: String? = null
     /** Lab experiment runs (A / B segments) of this app session. */
@@ -239,7 +241,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
         tab = t
     }
     LaunchedEffect(model.tabRequest) { model.tabRequest?.let { openTab(it); model.tabRequest = null } }
-    var showSettings by remember { mutableStateOf(initialSettings) }
+    remember { if (initialSettings) model.settingsOpen = true; 0 }   // before the first frame (screenshots open it directly)
     // Bluetooth pairing asks for the PIN only when the radio wants one (Windows; Android shows its own dialog)
     androidx.compose.runtime.DisposableEffect(platform) {
         platform.setPinPrompt { radio, answer ->
@@ -314,15 +316,15 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             }
             Column(Modifier.fillMaxSize()) {
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
-                // Phone: Settings lives in the Radios header, so the status bar carries status only.
-                if (tab != Tab.MAP) TopBar(model, onSettings = if (phone) null else ({ showSettings = true }))
+                // Settings is on the top bar of every tab (phones too) and on the map's own button row.
+                if (tab != Tab.MAP) TopBar(model, onSettings = { model.settingsOpen = true })
                 else if (stoppableRunning(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
                 BackgroundNotice(platform)
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
-                        Tab.SETUP -> SetupScreen(model, onSettings = { showSettings = true }) { t, role ->
+                        Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
                         }
@@ -339,7 +341,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 if (phone) PhoneNavBar(tab) { openTab(it) }
                 else DesktopNavBar(model, tab) { openTab(it) }
             }
-            if (showSettings) SettingsDialog(model) { showSettings = false }
+            if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
            }
@@ -463,8 +465,12 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             if (tx.count > 0) Chip("App sent ${tx.count}", ChipColors.busy)
         }
         // compact, so the bar is only as tall as its chips
-        if (onSettings != null) Text(if (compact) "⚙" else "Settings", color = pal.onBar, fontSize = if (compact) 20.sp else 14.sp,
-            modifier = Modifier.clickable(onClick = onSettings).padding(horizontal = 8.dp, vertical = 2.dp))
+        // A real button, not plain text: easy to spot and at least 48 dp to tap
+        if (onSettings != null) androidx.compose.material3.FilledTonalButton(onClick = onSettings,
+            modifier = Modifier.heightIn(min = if (compact) 48.dp else 36.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (compact) 12.dp else 14.dp, vertical = 2.dp)) {
+            Text(if (compact) "⚙" else "⚙ Settings", fontSize = if (compact) 22.sp else 14.sp)
+        }
     }
 }
 
