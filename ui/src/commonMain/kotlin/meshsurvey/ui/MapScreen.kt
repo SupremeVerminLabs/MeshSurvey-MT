@@ -95,9 +95,14 @@ private class MapData(
     val testOutcomes: Map<Long, meshsurvey.core.abtest.Outcome> = emptyMap(),
     /** Active probes with a position, newest first. */
     val probes: List<meshsurvey.core.probe.ProbeResult> = emptyList(),
+    /** Both protocols shown: each protocol's own squares, so a square with both is drawn split (MeshCore / Meshtastic). */
+    val cellsMc: Map<Long, CellStats> = emptyMap(),
+    val cellsMt: Map<Long, CellStats> = emptyMap(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
+/** TX heard back two-way: cyan, a hue the signal scale does not use. */
+private val TX_TWO_WAY = Color(0xFF00BCD4)
 private const val MAP_TEST_LIMIT = 50_000
 private const val MAP_PING_LIMIT = 5_000
 
@@ -213,8 +218,23 @@ fun MapScreen(model: UiModel) {
                         if (br.x < 0 || tl.x > size.width || br.y < 0 || tl.y > size.height) continue
                         val col = cellColor(c, f.metric)
                         val sz = Size((br.x - tl.x).coerceAtLeast(2f), (br.y - tl.y).coerceAtLeast(2f))
-                        drawRect(col.copy(alpha = 0.45f), tl, sz)
+                        val mc = d.cellsMc[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
+                        val mt = d.cellsMt[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
+                        if (mc != null && mt != null) {
+                            // both protocols here: MeshCore top-left half, Meshtastic bottom-right half, each by its own signal
+                            val upper = Path().apply { moveTo(tl.x, tl.y); lineTo(tl.x + sz.width, tl.y); lineTo(tl.x, tl.y + sz.height); close() }
+                            val lower = Path().apply { moveTo(tl.x + sz.width, tl.y); lineTo(tl.x + sz.width, tl.y + sz.height); lineTo(tl.x, tl.y + sz.height); close() }
+                            drawPath(upper, cellColor(mc, f.metric).copy(alpha = 0.5f)); drawPath(lower, cellColor(mt, f.metric).copy(alpha = 0.5f))
+                            if (sz.width > 10) drawLine(Color.White.copy(alpha = 0.8f), Offset(tl.x + sz.width, tl.y), Offset(tl.x, tl.y + sz.height), 1f)
+                        } else drawRect(col.copy(alpha = 0.45f), tl, sz)
                         if (c.direct > 0 && sz.width > 10) drawRect(Color(0xFF0B3D0B), tl, sz, style = Stroke(2f))
+                        // TX marks, one corner each: cyan two-way (top-left), orange ACK failed (top-right), purple failed (bottom-right)
+                        if (sz.width > 8) {
+                            val m = (sz.width / 3f).coerceIn(4f, 12f)
+                            if (c.txTwoWay > 0) drawRect(TX_TWO_WAY, tl, Size(m, m))
+                            if (c.txAckFailed > 0) drawRect(argb(Scales.TEST_NO_ACK), Offset(tl.x + sz.width - m, tl.y), Size(m, m))
+                            if (c.txFailed > 0) drawRect(argb(Scales.TEST_NOT_RECEIVED), Offset(tl.x + sz.width - m, tl.y + sz.height - m), Size(m, m))
+                        }
                     }
                     if (f.showCommunity) for (c in community) {
                         if (f.protocol != null && c.protocol != f.protocol) continue
@@ -440,16 +460,22 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     // When filtering by signal quality or device, "nothing heard" cells would be misleading; omit track then.
     val trackForCells = if (f.minSnr != null || f.onlyMyDevices || f.preset != null || f.heardGroups != null) emptyList() else track
     val outcomes = meshsurvey.core.abtest.SessionCompare.forTests(store, tests, model.engine.ab.config.ackTimeoutS * 1000L).byTxId()
-    val cells = Coverage.aggregate(grid, obs, trackForCells, if (f.heardGroups != null || f.protocol == "meshcore") emptyList() else tests) { outcomes[it.id] }
+    // TX outcomes in the squares come from every probe in range (the Probes layer only adds the dots and lines)
+    val allProbes = store.probes(from ?: 0L, to ?: Long.MAX_VALUE, MAP_PING_LIMIT)
+        .filter { it.lat != null && (f.protocol == null || it.kind.protocol.tag == f.protocol) && (f.maxAccuracyM == null || (it.accuracyM ?: Double.MAX_VALUE) <= f.maxAccuracyM!!) }
+    val testsForCells = if (f.heardGroups != null || f.protocol == "meshcore") emptyList() else tests
+    val cells = Coverage.addProbes(Coverage.aggregate(grid, obs, trackForCells, testsForCells) { outcomes[it.id] }, grid,
+        if (f.heardGroups != null) emptyList() else allProbes)
+    val split = f.protocol == null && f.heardGroups == null
+    val cellsMc = if (!split) emptyMap() else Coverage.addProbes(Coverage.aggregate(grid, obs.filter { it.protocol == "meshcore" }, emptyList(), emptyList()), grid, allProbes, "meshcore")
+    val cellsMt = if (!split) emptyMap() else Coverage.addProbes(Coverage.aggregate(grid, obs.filter { it.protocol != "meshcore" }, emptyList(), testsForCells) { outcomes[it.id] }, grid, allProbes, "meshtastic")
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
     val ps = if (f.showPingSenders) store.mapPingSenders(from, to, MAP_PING_LIMIT) else emptyList()
-    val probes = if (f.showProbes) store.probes(from ?: 0L, to ?: Long.MAX_VALUE, MAP_PING_LIMIT)
-        .filter { it.lat != null && (f.protocol == null || it.kind.protocol.tag == f.protocol) && (f.maxAccuracyM == null || (it.accuracyM ?: Double.MAX_VALUE) <= f.maxAccuracyM!!) }
-        else emptyList()
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes)
+    val probes = if (f.showProbes) allProbes else emptyList()
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
@@ -603,6 +629,11 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
         LegendRow(argb(Scales.TEST_OK), "Test reached B (ACK / NAK / B's log)")
         LegendRow(argb(Scales.TEST_NOT_RECEIVED), "Test not received (B was logging)")
         LegendRow(argb(Scales.TEST_NO_ACK), "No ACK after retries (delivery unknown)")
+        Text("Corner marks: what your sends got there", fontSize = 11.sp)
+        LegendRow(TX_TWO_WAY, "top-left: TX heard back (two-way)")
+        LegendRow(argb(Scales.TEST_NO_ACK), "top-right: TX sent, ACK failed")
+        LegendRow(argb(Scales.TEST_NOT_RECEIVED), "bottom-right: TX failed (nothing back)")
+        if (f.protocol == null) Text("Split squares: MeshCore top-left half, Meshtastic bottom-right half", fontSize = 10.sp, color = Pal.muted)
         Text("No colour = no data collected", fontSize = 10.sp, color = Pal.muted)
     }
 }
@@ -647,6 +678,8 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                         "${cell.testsNotReceived} not received (B logging), ${cell.testsNoAck} no ACK, ${cell.testsUnknown} unknown")
                     Text("GPS accuracy ${cell.bestAccuracyM?.let { fmt(it, 0) } ?: "?"}–${cell.worstAccuracyM?.let { fmt(it, 0) } ?: "?"} m", fontSize = 12.sp)
                 }
+                cell?.let { c -> if (c.txTwoWay + c.txAckFailed + c.txFailed > 0)
+                    Text("Sends here: ${c.txTwoWay} heard back · ${c.txAckFailed} ACK failed · ${c.txFailed} failed", fontWeight = FontWeight.Bold) }
                 val cellProbes = remember(key, data) { data?.probes?.filter { p -> p.lat != null && p.lon != null && grid.key(p.lat!!, p.lon!!) == key } ?: emptyList() }
                 if (cellProbes.isNotEmpty()) {
                     val top = remember(cellProbes) { meshsurvey.core.probe.ProbeMatch.strongest(cellProbes) }
@@ -932,6 +965,13 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
         else -> null
     }
     Column(modifier) {
+        Row(Modifier.padding(bottom = 4.dp).background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val pf = model.mapFilter.protocol
+            listOf(null to "Both", "meshcore" to "MeshCore", "meshtastic" to "Meshtastic").forEach { (p, label) ->
+                FilterChip(pf == p, { model.mapFilter = model.mapFilter.copy(protocol = p, heardGroups = null, preset = null) }, { Text(label) })
+            }
+        }
         Row(Modifier.background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(!sending, { stopAll(model); msg = if (sending) "Stopped: listening only" else null }, { Text("Passive") })

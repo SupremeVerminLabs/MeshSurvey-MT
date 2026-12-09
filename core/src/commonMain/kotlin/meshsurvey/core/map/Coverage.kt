@@ -52,6 +52,10 @@ class CellStats(val key: Long) {
     var testsNotReceived = 0
     var testsNoAck = 0
     var testsUnknown = 0
+    /** What this square's sends got (tests and active probes): heard back two-way, sent but ACK failed, failed. */
+    var txTwoWay = 0
+    var txAckFailed = 0
+    var txFailed = 0
     var bestAccuracyM: Double? = null
     var worstAccuracyM: Double? = null
 
@@ -62,7 +66,7 @@ class CellStats(val key: Long) {
 
     val cls: CellClass get() = when {
         observations > 0 -> CellClass.MEASURED
-        testsReachedB > 0 -> CellClass.TEST_REACHED_B
+        testsReachedB > 0 || txTwoWay > 0 -> CellClass.TEST_REACHED_B
         testsNotReceived > 0 -> CellClass.TEST_NOT_RECEIVED
         testsNoAck > 0 -> CellClass.TEST_NO_ACK
         else -> CellClass.SURVEYED_NOTHING_HEARD
@@ -124,14 +128,37 @@ object Coverage {
             val c = cell(lat, lon)
             c.testsSent++
             when (cls) {
-                TestClass.REACHED_B -> c.testsReachedB++
-                TestClass.CONFIRMED_NOT_RECEIVED -> c.testsNotReceived++
-                TestClass.NO_ACK -> c.testsNoAck++
+                TestClass.REACHED_B -> { c.testsReachedB++; c.txTwoWay++ }
+                TestClass.CONFIRMED_NOT_RECEIVED -> { c.testsNotReceived++; c.txFailed++ }
+                TestClass.NO_ACK -> { c.testsNoAck++; c.txAckFailed++ }
                 else -> c.testsUnknown++
             }
             c.acc(t.accuracyM)
         }
         return cells
+    }
+
+    /**
+     * Adds active probes (TX pings, discovery, traces, traceroutes) to the squares' TX counts. HEARD = two-way; a Meshtastic
+     * channel ping nobody repeated = sent but no (implicit) ACK; anything else unanswered or refused = failed. Pending and
+     * position-less probes are left out. [protocol] ("meshcore"/"meshtastic") keeps only that protocol's probes.
+     */
+    fun addProbes(cells: Map<Long, CellStats>, grid: Grid, probes: List<meshsurvey.core.probe.ProbeResult>, protocol: String? = null): Map<Long, CellStats> {
+        val out = HashMap(cells)
+        for (p in probes) {
+            if (protocol != null && p.kind.protocol.tag != protocol) continue
+            val lat = p.lat ?: continue; val lon = p.lon ?: continue
+            val c = grid.key(lat, lon).let { k -> out.getOrPut(k) { CellStats(k) } }
+            when (p.outcome) {
+                meshsurvey.core.probe.ProbeOutcome.HEARD -> c.txTwoWay++
+                meshsurvey.core.probe.ProbeOutcome.NONE ->
+                    if (p.kind == meshsurvey.core.probe.ProbeKind.MT_CHANNEL) c.txAckFailed++ else c.txFailed++
+                meshsurvey.core.probe.ProbeOutcome.FAILED -> c.txFailed++
+                meshsurvey.core.probe.ProbeOutcome.PENDING -> continue
+            }
+            c.acc(p.accuracyM)
+        }
+        return out
     }
 
     /**
