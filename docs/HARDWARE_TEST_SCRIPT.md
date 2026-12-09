@@ -51,9 +51,10 @@ Results go into `docs/HARDWARE_VALIDATION.md` (checks HV-83 to HV-97) with the b
 | HV-95 | Before driving: Active on, then **top-bar Stop**; Active on again, then the big **Stop sending** on Pings; Active on again, then RX-only on | **TX: up to 3 pings** | Each one ends Active at once (switch off, note "Active stopped: …"); no send after it (event log) |
 | HV-96 | **Short drive** (10–15 min) from the **Map tab**, MeshCore radio on the phone: Active on Liberal for half, Conservative for the rest, through new squares and back over two heard ones | **TX: Liberal one probe every 15 s (ping and discovery alternating); Conservative every 30 s after 25 m** | Map status shows "Next ping / Listening / Deferred / Skipped" as expected; heard squares show "Deferred"; map Probes layer matches the route |
 | HV-97 | Same with a Meshtastic radio (channel ping each interval; traceroute every other interval if a target is set) | **TX: one broadcast every ≥ 30 s** | Never closer than 30 s, even on Liberal; traceroutes ≥ 30 s apart |
+| HV-98 | Map tab, GPS on: **Follow** while walking or driving, then drag the map; **Hold** then try to pan and pinch; **Fit** | none (RX only) | Follow keeps the dot in the middle and switches off on a drag; Hold blocks pan and zoom but a tap on a square still opens it; Fit shows all data; scale bar reads sensibly |
 
 ## Afterwards
 
 * Turn RX-only back on if that is how the radios normally run. Remove the added channels if not wanted (official app).
 * Export Probes (CSV) from each device (HV-85) and keep the files with the session notes.
-* Fill in the HV-83 to HV-97 rows in `docs/HARDWARE_VALIDATION.md`, and move each covered item off `docs/UNVERIFIED.md`.
+* Fill in the HV-83 to HV-98 rows in `docs/HARDWARE_VALIDATION.md`, and move each covered item off `docs/UNVERIFIED.md`.
