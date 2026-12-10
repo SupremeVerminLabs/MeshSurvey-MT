@@ -10,6 +10,7 @@ import meshsurvey.core.proto.NodeRecord
 import meshsurvey.core.proto.Port
 import meshsurvey.core.proto.PositionInfo
 import meshsurvey.core.util.Clock
+import meshsurvey.core.util.toHex
 import kotlin.random.Random
 
 enum class RadioState { DISCONNECTED, CONNECTING, DOWNLOADING_CONFIG, READY, FAILED }
@@ -635,7 +636,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                     si.spreadingFactor?.let { append("/SF").append(it) }
                 }
                 updateInfo(info.copy(
-                    myNodeNum = MeshCoreIds.fromPrefix(si.publicKey.copyOfRange(0, 4)), nodeName = si.name, publicKeyHex = si.publicKey.toHexString(),
+                    myNodeNum = MeshCoreIds.fromPrefix(si.publicKey.copyOfRange(0, 4)), nodeName = si.name, publicKeyHex = si.publicKey.toHex(),
                     preset = label, overrideFrequencyMhz = si.frequencyMhz, spreadFactor = si.spreadingFactor, codingRate = si.codingRate,
                     txPowerDbm = si.txPowerDbm, txEnabled = true,
                 ))
@@ -672,7 +673,6 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         }
     }
 
-    private fun ByteArray.toHexString() = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     private fun trimNum(v: Double, d: Int): String {
         var m = 1.0; repeat(d) { m *= 10 }
         val r = kotlin.math.round(v * m) / m

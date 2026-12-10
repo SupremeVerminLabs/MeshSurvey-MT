@@ -1,6 +1,6 @@
-package meshsurvey.core.radio
+package meshsurvey.core.util
 
-/** SHA-256 and HMAC-SHA256 (FIPS 180-4, RFC 2104) in common code, for MeshCore channel hashes and message MACs. */
+/** SHA-256 and HMAC-SHA256 (FIPS 180-4, RFC 2104) in common code: MeshCore channel hashes and MACs, import de-duplication, upload batch ids. */
 object Sha256 {
     private val K = intArrayOf(
         0x428a2f98, 0x71374491, -0x4a3f0431, -0x164a245b, 0x3956c25b, 0x59f111f1, -0x6dc07d5c, -0x54e3a12b,
@@ -12,6 +12,8 @@ object Sha256 {
         0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
         0x748f82ee, 0x78a5636f, -0x7b3787ec, -0x7338fdf8, -0x6f410006, -0x5baf9315, -0x41065c09, -0x398e870e,
     )
+
+    fun hex(data: ByteArray): String = digest(data).toHex()
 
     fun digest(msg: ByteArray): ByteArray {
         val h = intArrayOf(0x6a09e667, -0x4498517b, 0x3c6ef372, -0x5ab00ac6, 0x510e527f, -0x64fa9774, 0x1f83d9ab, 0x5be0cd19)

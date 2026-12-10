@@ -1,5 +1,6 @@
 package meshsurvey.core.probe
 
+import meshsurvey.core.util.toHex
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -127,8 +128,6 @@ object ProbeMatch {
 
     /** Short MeshCore repeater id as MeshMapper shows it: the first [bytes] of the key, hex. */
     fun mcId(keyHex: String, bytes: Int = 1) = "mc:" + keyHex.take(2 * bytes)
-
-    private fun ByteArray.toHex() = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
 
 /** Storage form of [ProbeHeard] lists (one JSON column). */

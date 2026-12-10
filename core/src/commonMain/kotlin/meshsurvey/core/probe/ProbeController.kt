@@ -14,6 +14,7 @@ import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.ReceivedPacket
 import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.Clock
+import meshsurvey.core.util.toHex
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.random.Random
@@ -576,7 +577,6 @@ class ProbeController(
     // ------------------------------------------------------------------ helpers
 
     private fun hexTag() = random.nextLong(0, 0xffffffffL).toString(16).padStart(8, '0')
-    private fun ByteArray.toHex() = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     private fun parseHex(s: String): ByteArray? {
         val c = s.lowercase()
         if (c.isEmpty() || c.length % 2 != 0 || c.length > 16 || !c.all { it in '0'..'9' || it in 'a'..'f' }) return null
