@@ -34,7 +34,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import meshsurvey.core.model.KnownNode
 import meshsurvey.core.predict.CoverageBands
 import meshsurvey.core.predict.CoveragePredictor
 import meshsurvey.core.predict.PredictParams
@@ -47,13 +46,6 @@ private class TxChoice(val label: String, val lat: Double, val lon: Double, val 
 
 private val CLIMATES = listOf(1 to "Equatorial", 2 to "Continental subtropical", 3 to "Maritime subtropical", 4 to "Desert",
     5 to "Continental temperate", 6 to "Maritime temperate, over land", 7 to "Maritime temperate, over sea")
-
-/** The comparison's transmitter key for a known node: Meshtastic by node, MeshCore by the first key byte. */
-private fun targetKey(n: KnownNode): String? = when (n.protocol) {
-    "meshtastic" -> "mt:" + n.nodeId.lowercase()
-    "meshcore" -> if (n.nodeId.length >= 2) "mc:" + n.nodeId.take(2).lowercase() else null
-    else -> null
-}
 
 /**
  * Coverage prediction computed on this device from terrain tiles kept on it (NTIA ITM, the model the Site Planner uses).
@@ -98,9 +90,8 @@ fun DevicePredictionDialog(model: UiModel, onDone: (String) -> Unit, onClose: ()
     suspend fun refresh() { stored = store.list(); noData = store.noData() }
     LaunchedEffect(Unit) { refresh() }
 
-    fun num(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
     val params = run {
-        val v = listOf(hTx, hRx, power, gTx, gRx, cable, freq, radius, clutter, floor).map { num(it) }
+        val v = listOf(hTx, hRx, power, gTx, gRx, cable, freq, radius, clutter, floor).map { parseNumber(it) }
         if (v.any { it == null }) null else PredictParams(lat = tx.lat, lon = tx.lon, txHeightM = v[0]!!, rxHeightM = v[1]!!, txPowerDbm = v[2]!!,
             txGainDbi = v[3]!!, rxGainDbi = v[4]!!, cableLossDb = v[5]!!, freqMhz = v[6]!!, radiusM = v[7]!! * 1000, clutterM = v[8]!!,
             floorDbm = v[9]!!, climate = climate)
@@ -306,7 +297,7 @@ fun DevicePredictionDialog(model: UiModel, onDone: (String) -> Unit, onClose: ()
 
 @Composable
 private fun NumField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
-    val bad = value.trim().replace(',', '.').toDoubleOrNull() == null
+    val bad = parseNumber(value) == null
     OutlinedTextField(value, onChange, label = { Text(label, fontSize = 11.sp) }, singleLine = true, isError = bad, modifier = modifier,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
 }

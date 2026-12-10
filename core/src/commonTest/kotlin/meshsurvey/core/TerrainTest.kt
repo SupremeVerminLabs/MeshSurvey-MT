@@ -150,4 +150,66 @@ class TerrainTest {
         val e = assertFailsWith<IllegalArgumentException> { Terrain.fromGeoTiff(byteArrayOf('I'.code.toByte(), 'I'.code.toByte(), 42, 0, 8, 0, 0, 0, 0x7f, 0x7f) + ByteArray(20)) }
         assertTrue(e.message!!.contains("TIFF"), e.message)
     }
+
+    // ---- edge cases (southern and western tiles, odd files, other resampling sizes) ----
+
+    private fun tile(latS: Int, lonW: Int, size: Int = 9, fill: (Int) -> Short = { 0 }) = TerrainTile(latS, lonW, size, ShortArray(size * size) { fill(it) })
+
+    @Test fun twoTilesForTheSameDegreeAreRefusedNotSilentlyReplaced() {
+        val e = assertFailsWith<IllegalArgumentException> { TerrainSet(listOf(tile(37, -122), tile(37, -122, fill = { 5 }))) }
+        assertTrue(e.message!!.contains("N37W122"), e.message)
+        // neighbours are fine
+        assertEquals(2, TerrainSet(listOf(tile(37, -122), tile(37, -121))).tiles.size)
+    }
+
+    @Test fun southAndWestTilesRoundTowardTheSouthWestEdge() {
+        // −0.5° is inside the tile whose south-west corner is −1, not 0
+        val set = TerrainSet(listOf(tile(-1, -1) { 10 }, tile(0, 0) { 20 }))
+        assertEquals(10.0, set.nearest(-0.5, -0.5)!!, 1e-9)
+        assertEquals(20.0, set.nearest(0.5, 0.5)!!, 1e-9)
+        assertNull(set.nearest(0.5, -0.5))
+        // a point exactly on the shared edge (equator / prime meridian) reads whichever tile exists
+        assertEquals(10.0, TerrainSet(listOf(tile(-1, -1) { 10 })).nearest(0.0, 0.0)!!, 1e-9)
+        assertEquals(10.0, TerrainSet(listOf(tile(-1, -1) { 10 })).elevation(-0.5, -0.5)!!, 1e-9)
+        // Cape Town: 33.9° S, 18.4° E sits in tile S34E018, and its corner samples sit on the tile edges
+        val capeTown = tile(-34, 18) { (it / 9 * 10 + it % 9).toShort() }
+        val s = TerrainSet(listOf(capeTown))
+        assertEquals(0.0, s.elevation(-33.0, 18.0)!!, 1e-9)           // north-west corner: row 0, column 0
+        assertEquals(8 * 10 + 8.0, s.elevation(-34.0, 19.0)!!, 1e-9)  // south-east corner: last row, last column
+        assertEquals(setOf(-34 to 18), Terrain.tilesFor(-33.9, 18.4, 1_000.0).toSet())
+        assertEquals("S34E018", capeTown.name)
+    }
+
+    @Test fun hgtFilesOfTheWrongLengthAreRefused() {
+        val whole = Terrain.toHgt(TerrainTile(37, -122, 1201, ShortArray(1201 * 1201)))
+        for (bad in listOf(whole.copyOf(whole.size - 2), whole + byteArrayOf(0, 0), ByteArray(0), ByteArray(8), ByteArray(1000 * 1000 * 2))) {
+            val e = assertFailsWith<IllegalArgumentException> { Terrain.fromHgt(bad, 37, -122) }
+            assertTrue(e.message!!.contains("hgt"), e.message)
+        }
+        assertEquals(1201, Terrain.fromHgt(whole, 37, -122).size)
+    }
+
+    @Test fun downsamplingKeepsFlatGroundFlatAtAnySize() {
+        for (dst in listOf(2, 3, 5, 9, 13)) {
+            val flat = Terrain.downsample(tile(37, -122, 25) { 7 }, dst)
+            assertEquals(dst, flat.size)
+            assertTrue(flat.data.all { it.toInt() == 7 }, "size $dst")
+        }
+        // all void stays void, and a tile of the wanted size comes back as it is
+        assertTrue(Terrain.downsample(tile(37, -122, 9) { Terrain.VOID }, 5).data.all { it == Terrain.VOID })
+        val same = tile(37, -122, 9)
+        assertTrue(Terrain.downsample(same, 9) === same)
+    }
+
+    @Test fun downsamplingARampStaysInOrderAndInsideItsRange() {
+        // west-to-east ramp 0..24: the output never leaves 0..24 and never decreases along a row
+        val ramp = tile(37, -122, 25) { (it % 25).toShort() }
+        val ds = Terrain.downsample(ramp, 9)
+        for (r in 0 until 9) for (c in 0 until 9) {
+            val v = ds.sample(r, c).toInt()
+            assertTrue(v in 0..24, "$v")
+            if (c > 0) assertTrue(v >= ds.sample(r, c - 1).toInt(), "row $r column $c")
+        }
+        assertTrue(ds.sample(0, 0) < ds.sample(0, 8))   // low in the west, high in the east
+    }
 }
