@@ -117,6 +117,19 @@ Tools: the *testing-setup* skill fits items 10 and 13. The MapLibre and CameraX 
 and MBTiles cache and no MapLibre or CameraX dependency). The *mobile-android-design* skill is only relevant if the prediction
 dialog is redesigned.
 
+## Audit of 2026-12-10 (whole repo, ponytail-audit): status
+
+Fixed on branch `audit-fixes`: MeshCore own-radio masking in uploads; permit-checked MeshCore sends on USB/TCP/Windows helper;
+interrupted uploads withdrawable after session delete; Delete all refused while recording; node-name cache after Delete all;
+bundle `sender_lat/lon`; out-of-memory message on export/import; orphan-upload query. **Still open:**
+
+| Item | Where | Why not done |
+|---|---|---|
+| Full-bundle export/import builds the whole log in memory (≈1 GB at 300k receptions; phones run out) | `Bundle.export/import`, `Platform.saveText/openText` | Needs streaming writes and reads through the platform file API: large change |
+| A "Remembered" test device cannot be forgotten (`removeTestDevice` has no caller); a mistaken one is masked as own radio and shown as "my device" | `TestScreen`, `SqlStore.removeTestDevice` | New UI control |
+| Fake BLE helper speaks Meshtastic only, so the helper's MeshCore permit path has no automated test | `tools/fake-ble-helper.py`, `HelperBleTest` | Needs a MeshCore mode in the fake helper |
+| Lean: three redirect loops with slightly different rules (`Http.request`, `FileTerrainStore.getBytes`, `UpdateDownload.fetch`); `clock_events` exported in bundles but never imported | various | Not urgent; one commit each |
+
 ## Ready-to-paste prompt for ONE Opus run
 ```
 You are Opus 5.5 high, continuing MeshSurvey-MT (github.com/SupremeVerminLabs/MeshSurvey-MT, main). Read docs/CHECKPOINT.md,
