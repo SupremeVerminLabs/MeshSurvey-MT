@@ -534,6 +534,7 @@ class SurveyEngine(
      * hundreds of unchanged entries, is not written again row by row (each write is a durable commit on the radio loop).
      */
     private val writtenNodes = HashMap<Long, List<Any?>>()
+    private var writtenNodesClear = -1
 
     override fun onNode(node: NodeRecord) {
         if (node.num == radio.info.myNodeNum) node.metrics?.let { updateMetrics(it) }
@@ -542,6 +543,8 @@ class SurveyEngine(
         val hasPos = node.lat != null && node.lon != null && node.num != radio.info.myNodeNum && meshsurvey.core.util.Geo.validLatLon(node.lat, node.lon)
         val hasName = node.longName != null || node.shortName != null
         val key = listOf(node.longName, node.shortName, role, if (hasPos) node.lat else null, if (hasPos) node.lon else null)
+        // after Delete all the rows are gone: the replayed node database must be written again
+        if (writtenNodesClear != store.clearCount) { writtenNodes.clear(); writtenNodesClear = store.clearCount }
         if ((!hasPos && !hasName) || writtenNodes[node.num] == key) return
         writtenNodes[node.num] = key
         val now = clock.wallMs()
@@ -557,8 +560,9 @@ class SurveyEngine(
 
     private fun flushNodeWrites() {
         if (pendingNodeWrites.isEmpty()) return
-        val batch = pendingNodeWrites.values.toList(); pendingNodeWrites.clear()
-        store.transaction { batch.forEach { it() } }
+        val nums = pendingNodeWrites.keys.toList(); val batch = pendingNodeWrites.values.toList(); pendingNodeWrites.clear()
+        // a failed batch is not remembered as written, so the next replay tries again
+        try { store.transaction { batch.forEach { it() } } } catch (e: Exception) { nums.forEach { writtenNodes.remove(it) }; throw e }
     }
 
     override fun onPacket(rx: ReceivedPacket) {

@@ -86,4 +86,31 @@ class SessionDeleteTest {
         val kept = assertNotNull(st.contribution("old", "server"))
         assertEquals("secret", kept.deleteToken); assertNull(kept.partsJson)
     }
+
+    @Test fun anUploadInterruptedMidWayStaysWithdrawableAfterItsSessionIsDeleted() {
+        val st = SqlStore(testDriver())
+        st.insertSession(session("a", SessionStatus.ENDED)); st.insertSession(session("b", SessionStatus.ENDED))
+        fun rec(sid: String, acked: Set<Int>) = contrib(sid, "t-$sid").copy(destination = "default", sessionKey = "a".repeat(24),
+            status = ContributionStatus.UPLOADING, acked = acked)
+        st.saveContribution(rec("a", setOf(0)))       // part 1 accepted, then the app died
+        st.saveContribution(rec("b", emptySet()))     // died before any reply came back
+        assertTrue(st.deleteSession("a")); assertTrue(st.deleteSession("b"))
+        assertEquals(ContributionStatus.PARTIAL, st.contribution("a", "default")!!.status)   // no upload can run for a deleted session
+        assertEquals(ContributionStatus.FAILED, st.contribution("b", "default")!!.status)    // the server may still hold a part
+        val c = meshsurvey.core.community.Contributions(st, "t")
+        assertEquals(2, st.orphanContributions("default").count { c.canWithdraw(it) })
+    }
+
+    @Test fun deleteAllIsRefusedWhileASessionOrATestIsRecording() {
+        val st = SqlStore(testDriver())
+        st.insertSession(session("live", SessionStatus.ACTIVE))
+        assertFalse(st.clearAll())
+        assertEquals(listOf("live"), st.sessions().map { it.id })                          // nothing removed
+        st.endSession("live", 3_000, SessionStatus.ENDED)
+        st.insertTestSession(tts("running", 5_000).copy(endedMs = null))
+        assertFalse(st.clearAll())
+        st.endTestSession("running", 6_000, "done")
+        assertTrue(st.clearAll())
+        assertTrue(st.sessions().isEmpty())
+    }
 }

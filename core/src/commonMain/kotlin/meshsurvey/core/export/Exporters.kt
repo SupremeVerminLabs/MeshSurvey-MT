@@ -217,7 +217,7 @@ object Bundle {
                 put("snr", r.snr); put("hop_start", r.hopStart); put("hop_limit", r.hopLimit); put("relay_byte", r.relayByte)
                 put("lat", r.lat); put("lon", r.lon); put("accuracy_m", r.accuracyM); put("source", r.source.name)
                 put("preset", r.preset); put("frequency_mhz", r.frequencyMhz); put("frequency_source", r.frequencySource)
-                put("ref_session_id", r.refSessionId)
+                put("ref_session_id", r.refSessionId); put("sender_lat", r.senderLat); put("sender_lon", r.senderLon)
             } }))
         }
         return root.toString()
@@ -307,7 +307,7 @@ object Bundle {
                         rssi = r.i("rssi"), snr = r.d("snr"), hopStart = r.i("hop_start"), hopLimit = r.i("hop_limit"), relayByte = r.i("relay_byte"),
                         lat = r.d("lat"), lon = r.d("lon"), accuracyM = r.d("accuracy_m"), source = src(r), originDevice = origin,
                         preset = r.s("preset"), frequencyMhz = r.d("frequency_mhz"), frequencySource = r.s("frequency_source"),
-                        refSessionId = r.s("ref_session_id")))
+                        refSessionId = r.s("ref_session_id"), senderLat = r.d("sender_lat"), senderLon = r.d("sender_lon")))
                     if (ok) nRx++ else skipped++
                 } catch (_: Exception) { skipped++ }
             }
