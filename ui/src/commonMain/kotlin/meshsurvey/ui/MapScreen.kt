@@ -826,10 +826,18 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
     val f = model.mapFilter
     val transmitters = remember { store.directTransmitters() }
     val known = remember { store.knownNodes() }
+    var onDevice by remember { mutableStateOf(false) }
+    if (onDevice) DevicePredictionDialog(model, onDone = { m -> msg = m; list = store.predictions(); onDevice = false }) { onDevice = false }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Coverage predictions") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (model.platform.terrain != null) {
+                    Button(onClick = { onDevice = true }) { Text("Predict on this device…") }
+                    Text("Computes a prediction here from terrain tiles (download them once, or import USGS files). No Site Planner needed.",
+                        fontSize = 11.sp, color = Pal.muted)
+                    HorizontalDivider()
+                }
                 Text("Import a prediction from the Meshtastic Site Planner (site.meshtastic.org): run your site, then Export → GeoJSON. " +
                     "PNG and KML exports hold colours only and cannot be compared.", fontSize = 12.sp)
                 val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -849,7 +857,7 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
                 }) { Text("Import GeoJSON…") }
                 msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
                 HorizontalDivider()
-                if (list.isEmpty()) Text("No predictions imported yet.", fontSize = 12.sp)
+                if (list.isEmpty()) Text("No predictions yet.", fontSize = 12.sp)
                 list.forEach { sp ->
                     val active = model.mapFilter.predictionId == sp.id
                     Column(Modifier.fillMaxWidth().background(if (active) Pal.highlight else Color.Transparent, RoundedCornerShape(4.dp)).padding(4.dp)) {

@@ -80,6 +80,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         fun open(done: (String?) -> Unit)
         /** Picks a document and copies it to [dest]; returns the destination path. */
         fun copyIn(dest: File, done: (String?) -> Unit)
+        /** Picks one or more documents (terrain imports). */
+        fun openMany(done: (List<meshsurvey.ui.PickedFile>) -> Unit) = done(emptyList())
     }
 
     override suspend fun discoverConnections(): List<ConnectionOption> {
@@ -209,6 +211,10 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         fileUi?.saveBytes(suggestedName, mime, bytes, done) ?: done(null)
 
     override fun openText(done: (String?) -> Unit) = fileUi?.open(done) ?: done(null)
+    override fun openFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) = fileUi?.openMany(done) ?: done(emptyList())
+    override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
+        "MeshSurvey (Android; terrain for coverage prediction)")
+    override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 6)
 
     override fun pickMbtiles(done: (String?) -> Unit) {
         // SQLite cannot open a content:// URI, so the chosen file is copied into app storage.

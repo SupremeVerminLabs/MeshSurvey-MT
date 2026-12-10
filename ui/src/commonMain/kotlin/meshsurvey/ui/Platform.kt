@@ -48,6 +48,12 @@ interface PlatformServices {
     /** Binary save (PNG charts). Platforms without a file dialog report "not saved". */
     fun saveBytes(suggestedName: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) = done(null)
     fun openText(done: (String?) -> Unit)
+    /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
+    fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
+    /** Terrain tiles on this device for on-device predictions; null where not supported. */
+    val terrain: TerrainStore? get() = null
+    /** Threads a prediction may use. */
+    val predictionWorkers: Int get() = 2
     /**
      * Lets the UI answer Bluetooth PIN requests during pairing (Windows; Android shows its own system dialog). [prompt]
      * gets the radio's name and an answer callback (null = cancel) and returns a function that closes the prompt.
