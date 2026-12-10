@@ -3,6 +3,15 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: receiver clock offset in pair comparisons (branch pair-clock-skew)
+
+* **Pair comparisons with clocks that disagree** (remediation item 3): a packet only one receiver heard is now checked against
+  the other receiver's logging time, settings and track after correcting for the clock offset measured from the packets both
+  heard. Before, a phone clock a minute off put reference-only packets on the wrong part of the drive (about 800 m at 50 km/h)
+  and could count a packet as missed while the other receiver had already stopped logging. When no packet was heard by both, the
+  offset is unknown and the clocks are taken as agreeing, as before.
+  **Implemented; core tests pass locally (397, commonTest); two new regression tests failed on the old code.**
+
 ## Unreleased: GUI sizing fixes (branch gui-top-three-fixes)
 
 * **Map STOP:** while this app is sending, STOP now gets its own full-width red row above the map panel (56 dp tall). It used to
