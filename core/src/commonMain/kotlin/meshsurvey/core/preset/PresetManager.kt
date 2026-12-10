@@ -14,7 +14,7 @@ import meshsurvey.core.radio.RadioInfo
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.radio.Regions
 import meshsurvey.core.radio.TestBudget
-import meshsurvey.core.store.Store
+import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.Clock
 
 /** What a temporary preset change would do. Shown to the user in full before anything is sent. */
@@ -43,7 +43,7 @@ data class PresetPlan(
  *  - An open change survives app restarts and is surfaced on the next connection.
  */
 class PresetManager(
-    private val store: Store,
+    private val store: SqlStore,
     private val radio: RadioClient,
     private val clock: Clock,
     private val backups: ConfigBackupStore = MemoryBackupStore(),

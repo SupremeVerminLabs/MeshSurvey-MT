@@ -22,7 +22,7 @@ import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.radio.ReceivedPacket
 import meshsurvey.core.radio.TestBudget
-import meshsurvey.core.store.Store
+import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.Clock
 import meshsurvey.core.util.hexToBytes
 import meshsurvey.core.util.newId
@@ -192,7 +192,7 @@ object RoutingOutcome {
  * No enrollment: the target is chosen and confirmed per session; nothing is registered remotely.
  */
 class AbTestController(
-    private val store: Store,
+    private val store: SqlStore,
     private val radio: RadioClient,
     private val clock: Clock,
     private val fix: () -> Fix?,
@@ -701,7 +701,7 @@ data class ReferenceState(
  * B never transmits test traffic; in ACK mode its firmware sends the routing ACK itself.
  */
 class ReferenceController(
-    private val store: Store,
+    private val store: SqlStore,
     private val clock: Clock,
     private val fix: () -> Fix?,
     private val source: () -> Source,
@@ -856,7 +856,7 @@ object SessionCompare {
      * app), never from B's receptions, so a run B fully missed can still be judged. A test counts as observed by B only when
      * a window *and* a reference session cover it, or when B logged it (positive evidence). Others stay UNKNOWN.
      */
-    fun forTests(store: meshsurvey.core.store.Store, tx: List<TestTx>, ackTimeoutMs: Long = 90_000): CompareResult {
+    fun forTests(store: meshsurvey.core.store.SqlStore, tx: List<TestTx>, ackTimeoutMs: Long = 90_000): CompareResult {
         if (tx.isEmpty()) return CompareResult(emptyList())
         val windows = store.allWindows()
         val refs = store.testSessions().filter { it.role == TestRole.B_REFERENCE }

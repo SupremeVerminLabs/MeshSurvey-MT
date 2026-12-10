@@ -19,7 +19,7 @@ import meshsurvey.core.radio.MeshCore
 import meshsurvey.core.radio.MeshCoreIds
 import meshsurvey.core.radio.RadioInfo
 import meshsurvey.core.radio.ReceivedPacket
-import meshsurvey.core.store.Store
+import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.Clock
 import meshsurvey.core.util.Geo
 import meshsurvey.core.util.newId
@@ -53,7 +53,7 @@ data class LoggerStats(
  * Each packet delivered by the radio becomes its own [Observation] (no merging by packet id).
  */
 class ReceptionLogger(
-    private val store: Store,
+    private val store: SqlStore,
     private val clock: Clock,
     var config: LoggerConfig = LoggerConfig(),
 ) {

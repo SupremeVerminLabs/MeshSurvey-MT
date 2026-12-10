@@ -34,7 +34,7 @@ import meshsurvey.core.model.TxStatus
 import meshsurvey.core.proto.BROADCAST
 import meshsurvey.core.probe.ProbeResult
 import meshsurvey.core.proto.MeshEnums
-import meshsurvey.core.store.Store
+import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.Sha256
 
 object Csv {
@@ -155,7 +155,7 @@ object Bundle {
     /** 2: equipment profiles, radio-reported session snapshot, position_age_ms. v1 bundles still import. */
     const val VERSION = 2
 
-    fun export(store: Store, originDevice: String, appVersion: String, nowMs: Long): String {
+    fun export(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long): String {
         val obs = store.observations()
         val tr = store.track()
         val tx = store.testTx()
@@ -223,7 +223,7 @@ object Bundle {
         return root.toString()
     }
 
-    fun import(text: String, store: Store, ownDevice: String, nowMs: Long): ImportResult {
+    fun import(text: String, store: SqlStore, ownDevice: String, nowMs: Long): ImportResult {
         val sha = Sha256.hex(text.encodeToByteArray())
         store.findImport(sha)?.let { return ImportResult(duplicateFile = true, ownExport = false, originDevice = it.originDevice) }
         val root: JsonObject = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) {
