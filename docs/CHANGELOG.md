@@ -3,6 +3,26 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: fixes from the 2026-12-10 audit (branch audit-fixes)
+
+* **Community privacy:** your own MeshCore radios are now shown as `own_radio` in uploads, as COMMUNITY.md promised (own ids were
+  only built in the Meshtastic form, so a MeshCore radio of yours heard by another could be named); a frozen part naming one
+  blocks Resume too.
+* **Transmit safety (RF-01):** MeshCore pings, discovery and traces sent over USB, TCP or the Windows Bluetooth helper now carry
+  their permit to the writer, so STOP or RX-only drops one that is still queued (protocol 3 helpers cancel it inside the helper).
+  Only Android Bluetooth did this before.
+* **Uploads:** an upload interrupted mid-way (app closed after a part was accepted) stays withdrawable after its session is
+  deleted; it is shown as partly uploaded or failed.
+* **Delete all** is refused while a session or an A/B test is recording (it said deleted while the logger kept writing under
+  session ids that no screen could reach). Heard node names are written again when the radio replays them after Delete all.
+* **Bundles** keep the squares test pings were sent from (the "ping heard from here" layer) on the importing device.
+* **Export/import** of a log too big for the phone's memory now says so instead of closing the app (a streaming export is
+  still to do).
+* Upload status no longer reads every session once per upload record.
+  **Compiled offline; all 395 common tests passed offline against real SQLite (Python bridge); each new test fails when its
+  fix is undone. The Windows helper's MeshCore path has no automated test (the fake helper speaks Meshtastic only). Desktop and
+  Android by CI. Hardware: not tested.**
+
 ## Unreleased: iOS moved out of scope (branch ios-shed)
 
 * **Decision:** iOS is not a target of this repository; a later port would be a new repository built from the common code. The
