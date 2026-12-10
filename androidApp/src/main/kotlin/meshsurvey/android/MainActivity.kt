@@ -35,6 +35,10 @@ import meshsurvey.ui.JvmClock
 import meshsurvey.ui.MeshSurveyApp
 
 /** Owns the engine for the whole process and runs its 1 Hz tick independent of any activity. */
+
+/** Largest file the terrain import reads into memory (a zip of four 1 arc-second tiles is about 100 MB). */
+private const val MAX_PICKED_BYTES = 120_000_000L
+
 class MeshSurveyApplication : Application() {
     lateinit var station: Station; private set
     val engine: SurveyEngine get() = station.primary
@@ -184,8 +188,6 @@ class SurveyService : Service() {
         const val EXTRA_CONNECTED = "connectedDevice"
         const val EXTRA_LOCATION = "location"
         const val EXTRA_TOKEN = "token"
-        /** Largest file the terrain import reads into memory (a zip of four 1 arc-second tiles is about 100 MB). */
-        const val MAX_PICKED_BYTES = 120_000_000L
     }
 
     override fun onDestroy() {
