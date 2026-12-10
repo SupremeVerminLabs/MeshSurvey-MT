@@ -97,23 +97,25 @@ class CoveragePredictorTest {
     }
 
     @Test fun cellsTouchingOnlyAtCornersStayCorrect() {
-        // two 2×2 blocks touching at one corner, a third far away; plus a single-cell speck that is dropped
-        val inside = setOf(2 to 2, 3 to 2, 2 to 3, 3 to 3, 4 to 4, 5 to 4, 4 to 5, 5 to 5, 10 to 10, 11 to 10, 10 to 11, 11 to 11, 15 to 2)
-        val g = grid(18, 14) { c, r -> if ((c to r) in inside) -80f else -150f }
+        // two 3×3 blocks touching at one corner, a third far away; plus a 2-cell speck that is dropped
+        fun block(c0: Int, r0: Int) = (c0..c0 + 2).flatMap { c -> (r0..r0 + 2).map { r -> c to r } }
+        val blocks = block(2, 2) + block(5, 5) + block(12, 10)
+        val inside = (blocks + listOf(17 to 2, 18 to 2)).toSet()
+        val g = grid(22, 16) { c, r -> if ((c to r) in inside) -80f else -150f }
         val shapes = CoverageBands.shapes(g, -100.0)
         assertEquals(3, shapes.size, "blocks touching only at a corner become separate rings; the far block is its own; the speck is dropped")
         val (pm, _) = PredictionMap.parse(CoverageBands.geoJson(g, PredictParams(lat = 37.99, lon = -121.99, floorDbm = -100.0, stepDb = 10.0), "c"), "c")
         pm!!
-        for ((c, r) in inside - (15 to 2)) assertTrue(pm.at(38.0 - (r + 0.5) * 0.001, -122.0 + (c + 0.5) * 0.001) is PredictionMap.At.InBand, "cell $c,$r")
-        for ((c, r) in listOf(4 to 2, 2 to 4, 7 to 7, 15 to 2)) assertTrue(pm.at(38.0 - (r + 0.5) * 0.001, -122.0 + (c + 0.5) * 0.001) !is PredictionMap.At.InBand, "cell $c,$r")
+        for ((c, r) in blocks) assertTrue(pm.at(38.0 - (r + 0.5) * 0.001, -122.0 + (c + 0.5) * 0.001) is PredictionMap.At.InBand, "cell $c,$r")
+        for ((c, r) in listOf(5 to 2, 2 to 5, 9 to 9, 17 to 2)) assertTrue(pm.at(38.0 - (r + 0.5) * 0.001, -122.0 + (c + 0.5) * 0.001) !is PredictionMap.At.InBand, "cell $c,$r")
     }
 
     @Test fun checkerboardTerminatesAndBandsNest() {
-        val g = grid(40, 40) { c, r -> if ((c / 2 + r / 2) % 2 == 0) -70f - (c % 3) else -120f }
+        val g = grid(42, 42) { c, r -> if ((c / 3 + r / 3) % 2 == 0) -70f - (c % 3) else -120f }
         val shapes = CoverageBands.shapes(g, -100.0)
         assertTrue(shapes.isNotEmpty())
         // every ring closes into a real polygon
-        for (s in shapes) assertTrue(abs(CoverageBands.area(s.outer)) >= 1.0)
+        for (s in shapes) assertTrue(abs(CoverageBands.area(s.outer)) >= CoverageBands.MIN_RING_CELLS - 3, "ring area after straightening")
         assertEquals(listOf(-125.0, -120.0, -115.0, -110.0, -105.0, -100.0, -95.0, -90.0, -85.0, -80.0, -75.0, -70.0), CoverageBands.levels(g, -125.0, 5.0))
     }
 }
