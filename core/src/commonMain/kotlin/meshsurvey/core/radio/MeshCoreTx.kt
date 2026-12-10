@@ -1,5 +1,7 @@
 package meshsurvey.core.radio
 
+import meshsurvey.core.util.Sha256
+
 /**
  * MeshCore companion frames for active probing, modelled on MeshMapper (wiki.meshmapper.net/app_how_it_works):
  *  - TX ping: a #wardriving channel message that floods the mesh; repeaters re-flood it and their copies ("echoes") are heard
