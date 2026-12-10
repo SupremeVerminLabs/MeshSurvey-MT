@@ -1,0 +1,109 @@
+package meshsurvey.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+
+/** Line icons for the map's controls, drawn like the bottom tabs' icons (no icon library). */
+enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR }
+
+@Composable
+fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height; val sw = w * 0.09f
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round)
+        fun line(x0: Float, y0: Float, x1: Float, y1: Float) =
+            drawLine(color, Offset(x0 * w, y0 * h), Offset(x1 * w, y1 * h), strokeWidth = sw, cap = StrokeCap.Round)
+        fun poly(vararg p: Float, closed: Boolean = true) = drawPath(Path().apply {
+            moveTo(p[0] * w, p[1] * h); var i = 2; while (i < p.size) { lineTo(p[i] * w, p[i + 1] * h); i += 2 }; if (closed) close()
+        }, color, style = stroke)
+        when (icon) {
+            MapIcon.LAYERS -> { // two stacked sheets
+                poly(0.5f, 0.14f, 0.92f, 0.36f, 0.5f, 0.58f, 0.08f, 0.36f)
+                poly(0.08f, 0.6f, 0.5f, 0.82f, 0.92f, 0.6f, closed = false)
+            }
+            MapIcon.FILTER -> poly(0.08f, 0.16f, 0.92f, 0.16f, 0.6f, 0.52f, 0.6f, 0.86f, 0.4f, 0.76f, 0.4f, 0.52f) // funnel
+            MapIcon.CENTER -> { // crosshair with a dot
+                drawCircle(color, w * 0.3f, center, style = stroke); drawCircle(color, w * 0.09f, center)
+                line(0.5f, 0.04f, 0.5f, 0.2f); line(0.5f, 0.8f, 0.5f, 0.96f); line(0.04f, 0.5f, 0.2f, 0.5f); line(0.8f, 0.5f, 0.96f, 0.5f)
+            }
+            MapIcon.LOCK -> {
+                drawRoundRect(color, Offset(0.18f * w, 0.46f * h), Size(0.64f * w, 0.44f * h),
+                    androidx.compose.ui.geometry.CornerRadius(w * 0.06f), style = stroke)
+                drawArc(color, 180f, 180f, false, Offset(0.3f * w, 0.14f * h), Size(0.4f * w, 0.5f * h), style = stroke)
+                drawCircle(color, w * 0.06f, Offset(0.5f * w, 0.68f * h))
+            }
+            MapIcon.FIT -> { // four corners
+                line(0.1f, 0.34f, 0.1f, 0.1f); line(0.1f, 0.1f, 0.34f, 0.1f); line(0.66f, 0.1f, 0.9f, 0.1f); line(0.9f, 0.1f, 0.9f, 0.34f)
+                line(0.9f, 0.66f, 0.9f, 0.9f); line(0.9f, 0.9f, 0.66f, 0.9f); line(0.34f, 0.9f, 0.1f, 0.9f); line(0.1f, 0.9f, 0.1f, 0.66f)
+            }
+            MapIcon.INFO -> {
+                drawCircle(color, w * 0.42f, center, style = stroke)
+                drawCircle(color, w * 0.055f, Offset(0.5f * w, 0.3f * h)); line(0.5f, 0.46f, 0.5f, 0.74f)
+            }
+            MapIcon.GEAR -> {
+                drawCircle(color, w * 0.15f, center, style = stroke)
+                drawCircle(color, w * 0.3f, center, style = stroke)
+                for (i in 0 until 8) {
+                    val a = i * kotlin.math.PI / 4; val c = kotlin.math.cos(a).toFloat(); val s = kotlin.math.sin(a).toFloat()
+                    line(0.5f + 0.3f * c, 0.5f + 0.3f * s, 0.5f + 0.44f * c, 0.5f + 0.44f * s)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A round 48 dp map button showing a line icon. [on] fills it with the accent colour. A long press shows its name (or runs
+ * [onLongClick] when given), so an icon is never a mystery. [badge] adds a small count.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int = 0, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val bg = if (on) cs.primary else cs.secondaryContainer.copy(alpha = 0.92f)
+    val fg = if (on) cs.onPrimary else cs.onSecondaryContainer
+    var tip by remember { mutableStateOf(false) }
+    val up = with(androidx.compose.ui.platform.LocalDensity.current) { (Dimens.touch + 6.dp).roundToPx() }
+    LaunchedEffect(tip) { if (tip) { kotlinx.coroutines.delay(1500); tip = false } }
+    Box(Modifier.size(Dimens.touch).background(bg, CircleShape)
+        .combinedClickable(onClick = onClick, onLongClick = { onLongClick?.invoke() ?: run { tip = true } })
+        .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
+        MapIconGlyph(icon, fg)
+        if (badge > 0) Text("$badge", fontSize = 10.sp, color = cs.onPrimary,
+            modifier = Modifier.align(Alignment.TopEnd).background(cs.primary, CircleShape).border(1.dp, bg, CircleShape).padding(horizontal = 4.dp))
+        if (tip) Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, -up)) {
+            Text(name, fontSize = 12.sp, color = Pal.onOverlay,
+                modifier = Modifier.background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+    }
+}

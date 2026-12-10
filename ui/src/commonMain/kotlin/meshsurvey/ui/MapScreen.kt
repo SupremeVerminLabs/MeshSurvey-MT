@@ -61,6 +61,8 @@ import meshsurvey.core.map.PredictionCompare
 import meshsurvey.core.map.PredictionMap
 import meshsurvey.core.model.KnownNode
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -369,11 +371,44 @@ fun MapScreen(model: UiModel) {
                         drawCircle(Color.White, 9f, p); drawCircle(Color(0xFF1976D2), 7f, p)
                     }
                 })
-            if (phone) Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PhoneMapEntries(model, sheet, onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
-                MapStatusPill(model, Modifier.padding(end = 60.dp))
+            if (phone) PhoneTopBar(model, data, sheet, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
+                onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
+            val compact = LocalCompact.current
+            // Legend starts closed; when open it is limited in size and scrolls, so the map stays visible.
+            var legend by remember { mutableStateOf(false) }
+            fun fitAll() {
+                val pts = ArrayList<Pair<Double, Double>>()
+                data?.let { dd ->
+                    dd.obs.forEach { o -> if (o.lat != null && o.lon != null) pts += o.lat!! to o.lon!! }
+                    dd.track.forEach { pts += it.lat to it.lon }
+                    dd.probes.forEach { pr -> if (pr.lat != null && pr.lon != null) pts += pr.lat!! to pr.lon!! }
+                    dd.tests.forEach { t -> if (t.lat != null && t.lon != null) pts += t.lat!! to t.lon!! }
+                }
+                fix?.let { pts += it.lat to it.lon }
+                meshsurvey.core.map.MapViewMath.fit(pts, mapWpx, mapHpx)?.let {
+                    model.mapFollow = false; model.map.centerOn(it.lat, it.lon, it.zoom)
+                }
             }
-            Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = if (phone) 12.dp else 8.dp, bottom = 8.dp, top = if (phone) 76.dp else 8.dp),
+            // Phone: pinch zooms, so the rail is centre/follow, hold, fit and legend as icons (long press shows the name).
+            if (phone) Column(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 76.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // centre: tap centres; a second tap within 3 s, or a long press, turns Follow on (lit while following)
+                var lastCentre by remember { mutableStateOf(0L) }
+                fun follow() { model.mapFollow = !model.mapFollow; if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
+                MapIconButton(MapIcon.CENTER, if (model.mapFollow) "Following (tap to stop)" else "Centre · tap again to follow",
+                    on = model.mapFollow, onLongClick = { follow() }) {
+                    val now = model.engine.clock.monotonicMs()
+                    when {
+                        model.mapFollow -> model.mapFollow = false
+                        now - lastCentre < 3_000 -> follow()
+                        else -> fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) }
+                    }
+                    lastCentre = now
+                }
+                MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
+                MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
+                MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
+            }
+            if (!phone) Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 4.dp)) {
                 val zp = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 val zm = Modifier.size(if (phone) Dimens.touch else 44.dp)
@@ -398,32 +433,17 @@ fun MapScreen(model: UiModel) {
                     containerColor = if (model.mapHold) on else off, contentColor = if (model.mapHold) onTxt else offTxt)) {
                     Text(if (model.mapHold) "Held" else "Hold", fontSize = 12.sp)
                 }
-                Button(onClick = {
-                    val pts = ArrayList<Pair<Double, Double>>()
-                    data?.let { dd ->
-                        dd.obs.forEach { o -> if (o.lat != null && o.lon != null) pts += o.lat!! to o.lon!! }
-                        dd.track.forEach { pts += it.lat to it.lon }
-                        dd.probes.forEach { pr -> if (pr.lat != null && pr.lon != null) pts += pr.lat!! to pr.lon!! }
-                        dd.tests.forEach { t -> if (t.lat != null && t.lon != null) pts += t.lat!! to t.lon!! }
-                    }
-                    fix?.let { pts += it.lat to it.lon }
-                    meshsurvey.core.map.MapViewMath.fit(pts, mapWpx, mapHpx)?.let {
-                        model.mapFollow = false; model.map.centerOn(it.lat, it.lon, it.zoom)
-                    }
-                }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = off, contentColor = offTxt)) {
+                Button(onClick = { fitAll() }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = off, contentColor = offTxt)) {
                     Text("Fit", fontSize = 12.sp)
                 }
             }
-            val compact = LocalCompact.current
-            // Legend starts closed; when open it is limited in size and scrolls, so the map stays visible.
-            var legend by remember { mutableStateOf(false) }
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
                 if (data?.testsTruncated == true) Text("Showing the newest 50,000 map tests. Narrow the time filter for older tests.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 11.sp)
                 MapModeBar(model, Modifier.padding(bottom = 4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!phone) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         Text(if (legend) "Hide legend" else "Legend", fontSize = if (phone) 14.sp else 12.sp)
@@ -434,14 +454,12 @@ fun MapScreen(model: UiModel) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         Text("⚙ Settings", fontSize = if (phone) 14.sp else 12.sp)
                     }
-                    // phone: the status sits at the top of the map, under Layers/Filters/Prediction
-                    if (!phone) MapStatusPill(model)
+                    MapStatusPill(model)
                 }
                 if (data?.truncated == true) Text("Showing the latest ${MAP_OBS_LIMIT / 1000}k receptions — choose a shorter time range to see older data",
                     fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 4.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
-            data?.let { d -> if (d.pred != null) PredictionCard(model, d, Modifier.align(Alignment.TopStart)
-                .padding(start = if (phone) 12.dp else 8.dp, top = if (phone) 120.dp else 8.dp, end = if (phone) 72.dp else 60.dp)) }
+            data?.let { d -> if (d.pred != null && !phone) PredictionCard(model, d, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = 60.dp)) }
             // Scale bar (metric and imperial) above the attribution, like MeshMapper's map.
             run {
                 val mpp = 40_075_016.686 * kotlin.math.cos(Mercator.lat(model.map.cy) * kotlin.math.PI / 180) / model.map.worldPx
@@ -464,6 +482,11 @@ fun MapScreen(model: UiModel) {
                 "filters" -> MapSheet("Filters", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
                     action = "Reset" to { model.mapFilter = model.mapFilter.withFiltersCleared() }) {
                     FilterControls(model, data?.presets ?: emptyList())
+                }
+                "prediction" -> MapSheet("Prediction", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
+                    action = "Change…" to { sheet = null; predDialog = true }) {
+                    data?.let { d -> d.pred?.let { pr ->
+                        Text(pr.name, fontWeight = FontWeight.Bold); predSummary(d)?.let { Text(it, fontSize = 13.sp) }; PredictionDetails(model, d) } }
                 }
             }
         }
@@ -801,6 +824,16 @@ private fun PredictionCard(model: UiModel, d: MapData, modifier: Modifier) {
                 (if (c.heardNoRssiCells > 0) " · ${c.heardNoRssiCells} more heard without RSSI" else ""), fontSize = 11.sp) }
             return@Column
         }
+        PredictionDetails(model, d)
+    }
+}
+
+/** The prediction's bands, transmitter, comparison switches and result lines (desktop card and phone sheet). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PredictionDetails(model: UiModel, d: MapData) {
+    val f = model.mapFilter
+    Column {
         val p = d.pred ?: return@Column
         Text("Bands ${p.levels.firstOrNull()?.toInt()} to ${p.levels.lastOrNull()?.toInt()} dBm, ${fmt(p.stepDb, 1)} dB apart · predicted received signal for one transmitter",
             fontSize = 11.sp, color = Pal.muted)
@@ -945,23 +978,57 @@ private fun MapStatusPill(model: UiModel, modifier: Modifier = Modifier) {
             .clickable { model.tabRequest = Tab.SETUP }.padding(horizontal = if (phone) 12.dp else 8.dp, vertical = if (phone) 8.dp else 4.dp))
 }
 
-/** Phone: the map's entry points, always visible and full size. */
+/** One line about the comparison with measurements ("1 cell · +7.0 dB"), or null before a transmitter is chosen. */
+private fun predSummary(d: MapData): String? = d.cmp?.let { c ->
+    "${c.heardCells} cell${if (c.heardCells == 1) "" else "s"}" + (c.medianResidualDb?.let { r -> " · ${if (r > 0) "+" else ""}${fmt(r, 1)} dB" } ?: "")
+}
+
+/**
+ * Phone: the map's top row, kept to one line. Layers and Filters as icons, the prediction as a chip carrying its own summary
+ * (tap: details), the status dot (tap: the full status line), Settings.
+ */
 @Composable
-private fun PhoneMapEntries(model: UiModel, open: String?, onSheet: (String) -> Unit, onPrediction: () -> Unit) {
+private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Modifier, onSheet: (String) -> Unit, onPrediction: () -> Unit) {
     val f = model.mapFilter
-    val active = activeFilters(f)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        @Composable fun Entry(label: String, on: Boolean, click: () -> Unit) {
-            androidx.compose.material3.FilledTonalButton(onClick = click, modifier = Modifier.weight(1f).heightIn(min = Dimens.touch),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
-                colors = if (on) androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary) else androidx.compose.material3.ButtonDefaults.filledTonalButtonColors()) {
-                Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontSize = 14.sp)
+    var status by remember { mutableStateOf(false) }
+    LaunchedEffect(status) { if (status) { delay(6_000); status = false } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MapIconButton(MapIcon.LAYERS, "Layers", on = open == "layers") { onSheet("layers") }
+            MapIconButton(MapIcon.FILTER, "Filters", on = open == "filters", badge = activeFilters(f)) { onSheet("filters") }
+            val pred = d?.pred
+            val cs = androidx.compose.material3.MaterialTheme.colorScheme
+            Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
+                .background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+                .clickable { if (pred != null) onSheet("prediction") else onPrediction() }.padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.Center) {
+                val fg = if (open == "prediction") cs.onPrimary else cs.onSecondaryContainer
+                Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (pred != null) Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 1)
             }
+            StatusDot(model) { status = !status }
+            MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
-        Entry("Layers", open == "layers") { onSheet("layers") }
-        Entry("Filters" + if (active > 0) " ($active)" else "", open == "filters") { onSheet("filters") }
-        Entry(if (f.predictionId != null) "Prediction ✓" else "Prediction", false, onPrediction)
+        if (status) MapStatusPill(model)
+    }
+}
+
+/**
+ * The radio activity as a dot (green listening, amber connecting or sending, red lost, grey no radio) with the GPS accuracy
+ * next to it; a red ring while this app may transmit (experimental transmit on, RX-only off).
+ */
+@Composable
+private fun StatusDot(model: UiModel, onClick: () -> Unit) {
+    val sv = stationView(model)
+    val expTx by model.station.shared.experimentalTx.collectAsState()
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    val fix by model.engine.fix.collectAsState()
+    val txAllowed = expTx && !rxOnly
+    Column(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(24.dp)).clickable(onClick = onClick)
+        .padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(16.dp).then(if (txAllowed) Modifier.border(2.dp, ChipColors.bad, CircleShape) else Modifier).padding(3.dp)
+            .background(activityColor(sv.activity), CircleShape))
+        Text(fix?.accuracyM?.let { "±${it.toInt()} m" } ?: "no GPS", fontSize = 10.sp, color = Pal.onOverlay, maxLines = 1)
     }
 }
 
@@ -1036,32 +1103,55 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
             else { model.tabRequest = Tab.PINGS; "Add the private \"meshsurvey\" channel first (Pings)" }
         else -> null
     }
+    // a message from the panel fades after 10 s (a newer one restarts the wait)
+    LaunchedEffect(msg) { if (msg != null) { delay(10_000); msg = null } }
+    val held = model.mapHold
     Column(modifier) {
-        Row(Modifier.padding(bottom = 4.dp).background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        st.recent.firstOrNull()?.let { LastProbeCard(model, it, quiet = msg != null) }
+        val status = if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}" else null
+        (msg ?: status)?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+            .background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+        // One panel: the protocol shown (one button that cycles) and what this app sends. Hold locks it, except STOP.
+        Row(Modifier.background(Pal.overlay, RoundedCornerShape(16.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val pf = model.mapFilter.protocol
-            listOf(null to "Both", "meshcore" to "MeshCore", "meshtastic" to "Meshtastic").forEach { (p, label) ->
-                FilterChip(pf == p, { model.mapFilter = model.mapFilter.copy(protocol = p, heardGroups = null, preset = null) }, { Text(label) })
+            val (short, next) = when (pf) {
+                null -> "MC+MT" to "meshcore"
+                "meshcore" -> "MC" to "meshtastic"
+                else -> "MT" to null
             }
-        }
-        Row(Modifier.background(Pal.overlay, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(!sending, { stopAll(model); msg = if (sending) "Stopped: listening only" else null }, { Text("Passive") })
-            FilterChip(false, { msg = ready() ?: model.engine.probes.ping() }, { Text("Send ping") }, enabled = !rxOnly)
-            FilterChip(st.active, {
-                msg = if (st.active) { model.engine.probes.stopActive("Active stopped: listening only"); "Active stopped: listening only" }
-                    else ready() ?: model.engine.probes.startActive()
-            }, { Text(if (st.active) "Active ●" else "Active") }, enabled = !rxOnly)
+            val cs = androidx.compose.material3.MaterialTheme.colorScheme
+            androidx.compose.material3.FilledTonalButton(onClick = {
+                model.mapFilter = model.mapFilter.copy(protocol = next, heardGroups = null, preset = null)
+                msg = "Map shows " + when (next) { null -> "both protocols"; "meshcore" -> "MeshCore only"; else -> "Meshtastic only" }
+            }, enabled = !held, modifier = Modifier.heightIn(min = Dimens.touch),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
+                Text(short, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            Row(Modifier.background(cs.surface.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                @Composable fun Seg(label: String, on: Boolean, enabled: Boolean, click: () -> Unit) =
+                    androidx.compose.material3.TextButton(onClick = click, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.touch)
+                        .background(if (on) cs.primary else Color.Transparent, RoundedCornerShape(10.dp)),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = if (on) cs.onPrimary else Pal.onOverlay)) {
+                        Text(label, fontSize = 13.sp)
+                    }
+                Seg("Passive", !sending, !held) { stopAll(model); msg = if (sending) "Stopped: listening only" else null }
+                Seg("Ping", false, !held && !rxOnly) { msg = ready() ?: model.engine.probes.ping() }
+                Seg(if (st.active) "Active ●" else "Active", st.active, !held && !rxOnly) {
+                    msg = if (st.active) { model.engine.probes.stopActive("Active stopped: listening only"); "Active stopped: listening only" }
+                        else ready() ?: model.engine.probes.startActive()
+                }
+            }
             if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
+                modifier = Modifier.heightIn(min = Dimens.touch),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
                 Text("STOP", fontWeight = FontWeight.Bold)
             }
         }
-        st.recent.firstOrNull()?.let { LastProbeCard(model, it) }
-        val status = if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}" else null
-        status?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
-        msg?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+        if (held) Text("Held: map and panel locked (tap the lock to release)", fontSize = 11.sp, color = Pal.onOverlay,
+            modifier = Modifier.padding(top = 2.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
 
@@ -1071,7 +1161,7 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
  * then a one-line reminder. The "N s ago" and the probe time change with every new probe, so two results in a row are told apart.
  */
 @Composable
-private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult) {
+private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult, quiet: Boolean = false) {
     val clock = model.engine.clock
     var now by remember { mutableStateOf(clock.wallMs()) }
     LaunchedEffect(p.id, p.outcome) { while (true) { now = clock.wallMs(); kotlinx.coroutines.delay(500) } }
@@ -1086,7 +1176,7 @@ private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult) 
     val fresh = pending || ago <= p.kind.timeoutMs / 1000 + 20
     var open by remember { mutableStateOf(false) }
     if (open) ProbeDetailDialog(model, p) { open = false }
-    if (fresh) Column(Modifier.padding(top = 4.dp).widthIn(min = 220.dp, max = 420.dp).background(bg, RoundedCornerShape(10.dp))
+    if (fresh) Column(Modifier.padding(bottom = 4.dp).widthIn(min = 220.dp, max = 420.dp).background(bg, RoundedCornerShape(10.dp))
         .clickable { open = true }.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(head, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Text(if (pending) "${p.kind.label} sent ${ago} s ago" else "${p.kind.label} · ${p.summary}", color = Color.White, fontSize = 14.sp)
@@ -1094,7 +1184,7 @@ private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult) 
             Text(p.heard.take(6).joinToString("  ") { h -> h.id.removePrefix("mc:").removePrefix("mt:") + (h.snr?.let { " ${kotlin.math.round(it * 10) / 10} dB" } ?: "") },
                 color = Color.White, fontSize = 12.sp)
         Text("${ago} s ago · tap for names", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
-    } else Text("Last ${p.kind.label}: ${p.summary} (${if (ago < 120) "$ago s" else "${ago / 60} min"} ago)", fontSize = 11.sp, color = Pal.onOverlay,
+    } else if (!quiet && ago < 120) Text("Last ${p.kind.label}: ${p.summary} (${if (ago < 120) "$ago s" else "${ago / 60} min"} ago)", fontSize = 11.sp, color = Pal.onOverlay,
         modifier = Modifier.padding(top = 2.dp).clickable { open = true }.background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
