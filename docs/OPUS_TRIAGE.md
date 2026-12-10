@@ -79,8 +79,12 @@ Migration cases **not** verified this run (need Opus review, no known failure): 
 MeshCore ping position **stay as they are** (documented in README); #11 release job → gh CLI (done); #5 deletion keeps only
 withdrawal records (done). Done on the branch: #3, #4, #5, #6, #8, most of #9 (tile-size check, damaged-TIFF message, ITM
 refusals and missing-terrain warning in the toast, Cancel every 4 radials, worker memory cap, Android picker size cap), #10
-(redirect handling; still no `ui` tests), #11, #12. Still open: #7, #9 remainder (duplicate tiles, HGT name cross-check),
-#10 tests, #13, #14. Next: check CI on `opus-batch`, merge, then #13 with the testing-setup skill.
+(redirect handling), #11, #12. Merged to main 2026-12-10 (CI #216).
+**2026-12-10:** #10 tests and the main #13 gaps done (first `ui` desktopTest source set; merge-order, worker-count, ITM refused
+cases). #7 measured (300k receptions: map reads ≈280 ms every 3 s) and fixed on desktop with a read-only second connection;
+connect-time node writes batched. Checked and not a problem: Lab Compare already runs off the UI thread; Pings' MeshCore node
+list is a small-table query. Still open: #9 remainder (duplicate tiles, HGT name cross-check), #13 remainder (terrain edge
+cases, DevicePrediction logic), #14 lean refactors (wide, mechanical: do one per commit).
 Sources: a five-agent review of `295641b..556ff17` and a whole-repo audit. The findings below were **read in the code** before
 listing, unless marked *(audit, not re-read)*. Fixed in this run (Sonnet, `review-fixes`): dialog cancel/finally, terrain store
 errors and 403, atomic tile save, NaN and range checks, band-level cap, imperial scale label, imported-session upload block,
