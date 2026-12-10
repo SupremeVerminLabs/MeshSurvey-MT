@@ -20,6 +20,16 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
 * **Release job:** published with the GitHub CLI instead of a third-party action (runs only on a tag; not exercised yet).
 * **README:** network etiquette rewritten from the code, including the active probes (no airtime budget, exact MeshCore position
   when sharing coordinates; kept by user decision).
+* **Responsiveness on big logs (desktop):** reads from a thread outside a transaction (map reload, History) use a second,
+  read-only SQLite connection, so they no longer hold up the radio loop's writes. Measured on a 300,000-reception copy of the
+  table: the map's reads take ≈200 ms (newest 50,001 rows) + ≈80 ms (heard groups) every 3 s while data changes; before, the
+  writer waited for all of it. Android's driver already reads in parallel (WAL connection pool).
+* **Connect on a big mesh:** the node database the radio replays on every connect is no longer written row by row; unchanged
+  nodes are skipped and changed ones are written together once a second (one commit instead of one per node).
+* **Tests:** the `ui` module has its first tests (desktopTest, run in CI): the terrain store (damaged zip, in-place replace,
+  the S3-only 403 rule, relative redirect) and community HTTP redirects. Predictor: merging worker buffers keeps the sample
+  nearest each cell centre in any order (mutation-checked); the ITM fixture must contain refused cases. Desktop driver: a
+  background read does not wait for an open transaction and sees only committed rows.
 * Verification: core compiled offline; CoveragePredictorTest 10, TerrainTest 9, ItmTest 3 pass offline; new CommunityTest
   ordering test passes offline and failed with the sort removed. SQLite tests (deletion, masking, link watch) run in CI only.
 

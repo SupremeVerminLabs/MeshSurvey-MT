@@ -32,4 +32,27 @@ class ConcurrentReadTest {
         assertNull(err.get())
         assertEquals(1000, store.observations(ObsFilter()).size)
     }
+
+    @Test fun aBackgroundReadDoesNotWaitForAnOpenTransaction() {
+        val f = File.createTempFile("meshsurvey-conc2", ".db").also { it.delete(); it.deleteOnExit() }
+        val store = SqlStore(JdbcSqlDriver("jdbc:sqlite:${f.absolutePath}"))
+        store.insertObservation(PredictionTest.obs(45.0, -75.0, -100).copy(packetId = 1))
+        val inTx = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+        val writer = thread {
+            store.transaction {
+                store.insertObservation(PredictionTest.obs(45.0, -75.0, -100).copy(packetId = 2))
+                assertEquals(2, store.observations(ObsFilter()).size)      // the writer sees its own uncommitted row
+                inTx.countDown(); release.await()
+            }
+        }
+        inTx.await()
+        val seen = AtomicReference<Int?>(null)
+        val reader = thread { seen.set(store.observations(ObsFilter()).size) }
+        reader.join(5_000)
+        val finished = !reader.isAlive
+        release.countDown(); writer.join()
+        kotlin.test.assertTrue(finished, "the read waited for the writer's transaction")
+        assertEquals(1, seen.get())                                         // only committed rows
+        assertEquals(2, store.observations(ObsFilter()).size)               // and the commit is visible right after
+    }
 }

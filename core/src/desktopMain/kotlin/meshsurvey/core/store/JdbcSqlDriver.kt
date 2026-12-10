@@ -14,9 +14,21 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
     private val conn: Connection = DriverManager.getConnection(url,
         java.util.Properties().apply { if (readOnly) setProperty("open_mode", "1") }).apply { autoCommit = true }
     private var depth = 0
-    /** One connection shared by the UI, the radio loop and background readers (map, history): one caller at a time, and a
-     *  transaction keeps the connection until it ends, so a background read never sees or joins half a transaction. */
+    /** The writing connection: one caller at a time, and a transaction keeps it until it ends. */
     private val lock = java.util.concurrent.locks.ReentrantLock()
+
+    /**
+     * A second, read-only connection for reads from a thread that is not inside a transaction (the map, History). Under WAL
+     * it reads the last committed state without waiting for the writer, so a 50,000-row map reload (a few hundred ms on a big
+     * log) no longer holds up the radio loop's inserts; it never sees half a transaction. A thread inside a transaction reads
+     * on the writing connection, so it sees its own uncommitted rows. Not used for in-memory or read-only databases.
+     */
+    private val readerLazy = lazy<Connection?> {   // opened on first use, after the writer has created the file and set WAL
+        if (readOnly || url.contains(":memory:")) null else
+            DriverManager.getConnection(url, java.util.Properties().apply { setProperty("open_mode", "1") }).apply { autoCommit = true }
+    }
+    private val reader: Connection? get() = readerLazy.value
+    private val readLock = java.util.concurrent.locks.ReentrantLock()
 
     init {
         if (!readOnly) conn.createStatement().use { st ->
@@ -55,7 +67,12 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
         }
     }
 
-    override fun <T> query(sql: String, args: List<Any?>, map: (SqlRow) -> T): List<T> = lock.withLock {
+    override fun <T> query(sql: String, args: List<Any?>, map: (SqlRow) -> T): List<T> {
+        val r = if (lock.isHeldByCurrentThread) null else reader
+        return if (r != null) readLock.withLock { runQuery(r, sql, args, map) } else lock.withLock { runQuery(conn, sql, args, map) }
+    }
+
+    private fun <T> runQuery(conn: Connection, sql: String, args: List<Any?>, map: (SqlRow) -> T): List<T> =
         conn.prepareStatement(sql).use { ps ->
             bind(ps, args)
             ps.executeQuery().use { rs ->
@@ -65,7 +82,6 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
                 out
             }
         }
-    }
 
     override fun <T> transaction(block: () -> T): T = lock.withLock {
         if (depth++ == 0) conn.autoCommit = false
@@ -79,7 +95,7 @@ class JdbcSqlDriver(url: String, readOnly: Boolean = false) : SqlDriver {
         }
     }
 
-    override fun close() = conn.close()
+    override fun close() { if (readerLazy.isInitialized()) readerLazy.value?.close(); conn.close() }
 
     private class RsRow(val rs: ResultSet) : SqlRow {
         override fun long(i: Int): Long? = rs.getLong(i + 1).let { if (rs.wasNull()) null else it }

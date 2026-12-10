@@ -382,6 +382,7 @@ class SurveyEngine(
         meshsurvey.core.abtest.AdaptivePings.MOBILE_DEFAULT_SESSION_S, stationaryBackoff = stationaryBackoff)
 
     fun tick() {
+        flushNodeWrites()
         checkTiming()
         disconnectAtMono?.let { if (clock.monotonicMs() >= it) { disconnectAtMono = null; switchTo(null) } }
         val due = reconnectAtMono
@@ -528,14 +529,36 @@ class SurveyEngine(
             clock.wallMs(), m.batteryLevel ?: prev?.batteryLevel, m.voltage?.toDouble() ?: prev?.voltage)
     }
 
+    /**
+     * What was last written per node (names and position), so the node database the radio replays on every connect, often
+     * hundreds of unchanged entries, is not written again row by row (each write is a durable commit on the radio loop).
+     */
+    private val writtenNodes = HashMap<Long, List<Any?>>()
+
     override fun onNode(node: NodeRecord) {
         if (node.num == radio.info.myNodeNum) node.metrics?.let { updateMetrics(it) }
         _nodes.value = radio.nodes.toMap()
-        if (node.lat != null && node.lon != null && node.num != radio.info.myNodeNum && meshsurvey.core.util.Geo.validLatLon(node.lat, node.lon))
-            store.upsertKnownNode(meshsurvey.core.model.KnownNode("meshtastic", meshsurvey.core.proto.MeshEnums.nodeId(node.num),
-                node.longName ?: node.shortName, node.role?.let { meshsurvey.core.proto.MeshEnums.role(it) }, node.lat, node.lon, clock.wallMs(), "nodedb"))
-        if (node.longName != null || node.shortName != null)
-            store.upsertNodeName(node.num, node.longName, node.shortName, node.role?.let { meshsurvey.core.proto.MeshEnums.role(it) }, clock.wallMs())
+        val role = node.role?.let { meshsurvey.core.proto.MeshEnums.role(it) }
+        val hasPos = node.lat != null && node.lon != null && node.num != radio.info.myNodeNum && meshsurvey.core.util.Geo.validLatLon(node.lat, node.lon)
+        val hasName = node.longName != null || node.shortName != null
+        val key = listOf(node.longName, node.shortName, role, if (hasPos) node.lat else null, if (hasPos) node.lon else null)
+        if ((!hasPos && !hasName) || writtenNodes[node.num] == key) return
+        writtenNodes[node.num] = key
+        val now = clock.wallMs()
+        pendingNodeWrites[node.num] = {
+            if (hasPos) store.upsertKnownNode(meshsurvey.core.model.KnownNode("meshtastic", meshsurvey.core.proto.MeshEnums.nodeId(node.num),
+                node.longName ?: node.shortName, role, node.lat!!, node.lon!!, now, "nodedb"))
+            if (hasName) store.upsertNodeName(node.num, node.longName, node.shortName, role, now)
+        }
+    }
+
+    /** Node writes collected since the last tick, written together in one transaction (one commit per second at most). */
+    private val pendingNodeWrites = LinkedHashMap<Long, () -> Unit>()
+
+    private fun flushNodeWrites() {
+        if (pendingNodeWrites.isEmpty()) return
+        val batch = pendingNodeWrites.values.toList(); pendingNodeWrites.clear()
+        store.transaction { batch.forEach { it() } }
     }
 
     override fun onPacket(rx: ReceivedPacket) {
