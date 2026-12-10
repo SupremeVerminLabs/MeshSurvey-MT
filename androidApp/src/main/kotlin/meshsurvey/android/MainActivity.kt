@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var pendingSave: Pair<ByteArray, (String?) -> Unit>? = null
     private var pendingOpen: ((String?) -> Unit)? = null
     private var pendingCopy: Pair<java.io.File, (String?) -> Unit>? = null
+    private var pendingMany: ((List<meshsurvey.ui.PickedFile>) -> Unit)? = null
 
     /** A failed file operation is shown to the user (the callback still gets null, so no screen reports success). */
     private fun failed(what: String, reason: String) =
@@ -87,6 +88,16 @@ class MainActivity : ComponentActivity() {
                 is FileIoResult.Failed -> { failed("Could not open the file", result.reason); done(null) }
             }
         }
+    }
+
+    private val manyLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val done = pendingMany ?: return@registerForActivityResult
+        pendingMany = null
+        done(uris.map { uri ->
+            val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null } ?: (uri.lastPathSegment ?: "file")
+            meshsurvey.ui.PickedFile(name) { contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0) }
+        })
     }
 
     private val copyLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -120,6 +131,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun open(done: (String?) -> Unit) { pendingOpen = done; openLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
             override fun copyIn(dest: java.io.File, done: (String?) -> Unit) { pendingCopy = dest to done; copyLauncher.launch(arrayOf("*/*")) }
+            override fun openMany(done: (List<meshsurvey.ui.PickedFile>) -> Unit) { pendingMany = done; manyLauncher.launch(arrayOf("*/*")) }
         }
         // Android 15 draws apps edge to edge; the UI pads itself by the system bars and keyboard (WindowInsets.safeDrawing)
         enableEdgeToEdge()
