@@ -85,6 +85,12 @@ cases). #7 measured (300k receptions: map reads ≈280 ms every 3 s) and fixed o
 connect-time node writes batched. Checked and not a problem: Lab Compare already runs off the UI thread; Pings' MeshCore node
 list is a small-table query. Still open: #9 remainder (duplicate tiles, HGT name cross-check), #13 remainder (terrain edge
 cases, DevicePrediction logic), #14 lean refactors (wide, mechanical: do one per commit).
+**2026-12-10 (Sonnet, branch `sonnet-batch`):** #9 remainder done (duplicate tiles refused; the HGT name cannot be checked, a
+GeoTIFF's own geodata decides its tile), #13 remainder done (terrain edge tests found a corner-lookup gap, fixed; input-rule
+tests for the dialog), #14 partly done: one SHA-256 and one hex helper; the Android unit tests use the production JDBC driver.
+**Left in #14, needs a decision:** removing the `Store` interface (changes a seam the unmerged `experimental/ios-port` branch
+also uses, so merge conflicts there) and deleting the `tools/` offline verify route (`verify-core.sh`, README and
+PROJECT_STATUS still name it; the audit says it fails and CI does not use it).
 Sources: a five-agent review of `295641b..556ff17` and a whole-repo audit. The findings below were **read in the code** before
 listing, unless marked *(audit, not re-read)*. Fixed in this run (Sonnet, `review-fixes`): dialog cancel/finally, terrain store
 errors and 403, atomic tile save, NaN and range checks, band-level cap, imperial scale label, imported-session upload block,
