@@ -91,7 +91,8 @@ user-approved temporary test preset, which is restored byte-for-byte.
 
 ## Credits
 Map tiles © OpenStreetMap contributors. Offline place names: GeoNames (CC BY 4.0). Prediction import: Meshtastic Site Planner
-GeoJSON. Inspired by MeshMapper for MeshCore.
+GeoJSON. On-device prediction: NTIA Irregular Terrain Model (github.com/NTIA/itm, translated to Kotlin; public domain in the
+US) over NASA SRTM terrain (AWS Open Data terrain tiles or USGS EarthExplorer). Inspired by MeshMapper for MeshCore.
 
 ## License
 MIT. See [LICENSE](LICENSE).
