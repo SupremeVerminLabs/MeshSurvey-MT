@@ -261,7 +261,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
 
     // 1 Hz engine tick (heartbeats, test scheduling, ACK timeouts, simulator) on the UI thread.
     if (runTickLoop) LaunchedEffect(Unit) {
-        while (true) { delay(1000); station.tick() }
+        while (true) { delay(1000); try { station.tick() } catch (e: Exception) { /* Station.tick isolates each radio; this is the last backstop so the loop never ends */ } }
     }
 
     // Background logging stays on while any radio is connected; radio GPS is picked up from whichever radio reports a position.

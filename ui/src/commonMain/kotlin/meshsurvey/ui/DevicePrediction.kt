@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import meshsurvey.core.model.KnownNode
@@ -114,18 +115,28 @@ fun DevicePredictionDialog(model: UiModel, onDone: (String) -> Unit, onClose: ()
         if (model.offlineMode) { msg = "Offline mode is on (Settings): terrain cannot be downloaded."; return }
         job = scope.launch {
             var saved = 0; var none = 0; val failed = ArrayList<String>()
-            for ((i, t) in tiles.withIndex()) {
-                busy = "Downloading terrain ${i + 1} of ${tiles.size} (${Terrain.tileName(t.first, t.second)})…"
-                progress = i.toFloat() / tiles.size
-                when (val r = store.download(t.first, t.second)) {
-                    is TerrainStore.Result.Saved -> saved++
-                    is TerrainStore.Result.NoData -> none++
-                    is TerrainStore.Result.Failed -> failed += "${r.name}: ${r.reason}"
+            var cancelled = false
+            try {
+                for ((i, t) in tiles.withIndex()) {
+                    busy = "Downloading terrain ${i + 1} of ${tiles.size} (${Terrain.tileName(t.first, t.second)})…"
+                    progress = i.toFloat() / tiles.size
+                    when (val r = store.download(t.first, t.second)) {
+                        is TerrainStore.Result.Saved -> saved++
+                        is TerrainStore.Result.NoData -> none++
+                        is TerrainStore.Result.Failed -> failed += "${r.name}: ${r.reason}"
+                    }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                cancelled = true
+            } catch (e: Exception) {
+                failed += e.message ?: e.toString()
+            } finally {
+                // always release the dialog, also when cancelled (the cancel button and Close wait for job == null)
+                withContext(NonCancellable) { try { refresh() } catch (_: Exception) {} }
+                busy = null; job = null
             }
-            refresh()
-            busy = null; job = null
-            msg = "Terrain: $saved downloaded" + (if (none > 0) ", $none with no land data (ocean)" else "") +
+            msg = (if (cancelled) "Cancelled. " else "") + "Terrain: $saved downloaded" +
+                (if (none > 0) ", $none with no land data (ocean)" else "") +
                 (if (failed.isNotEmpty()) ". Failed: " + failed.take(3).joinToString("; ") + (if (failed.size > 3) " …" else "") else ".")
         }
     }
@@ -135,26 +146,36 @@ fun DevicePredictionDialog(model: UiModel, onDone: (String) -> Unit, onClose: ()
             if (files.isEmpty()) return@openFiles
             job = scope.launch {
                 val lines = ArrayList<String>()
-                for ((i, f) in files.withIndex()) {
-                    busy = "Importing ${f.name} (${i + 1} of ${files.size})…"
-                    progress = i.toFloat() / files.size
-                    val bytes = try { withContext(Dispatchers.Default) { f.read() } } catch (e: Exception) { lines += "${f.name}: ${e.message}"; continue }
-                    store.import(f.name, bytes).forEach { r ->
-                        lines += when (r) {
-                            is TerrainStore.Result.Saved -> "${r.name} stored"
-                            is TerrainStore.Result.NoData -> "${r.name}: no data"
-                            is TerrainStore.Result.Failed -> "${r.name}: ${r.reason}"
+                try {
+                    for ((i, f) in files.withIndex()) {
+                        busy = "Importing ${f.name} (${i + 1} of ${files.size})…"
+                        progress = i.toFloat() / files.size
+                        val bytes = try { withContext(Dispatchers.Default) { f.read() } }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) { lines += "${f.name}: ${e.message}"; continue }
+                        store.import(f.name, bytes).forEach { r ->
+                            lines += when (r) {
+                                is TerrainStore.Result.Saved -> "${r.name} stored"
+                                is TerrainStore.Result.NoData -> "${r.name}: no data"
+                                is TerrainStore.Result.Failed -> "${r.name}: ${r.reason}"
+                            }
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    lines += "Cancelled."
+                } catch (e: Exception) {
+                    lines += "Import stopped: ${e.message ?: e}"
+                } finally {
+                    withContext(NonCancellable) { try { refresh() } catch (_: Exception) {} }
+                    busy = null; job = null
                 }
-                refresh()
-                busy = null; job = null
                 msg = lines.joinToString("\n")
             }
         }
     }
 
     fun predict(p: PredictParams) {
+        val choice = tx // the transmitter this run was started for, even if the menu changes while it runs
         job = scope.launch {
             try {
                 busy = "Loading terrain…"; progress = 0f
@@ -165,18 +186,18 @@ fun DevicePredictionDialog(model: UiModel, onDone: (String) -> Unit, onClose: ()
                 val started = model.engine.clock.wallMs()
                 val grid = pred.run(model.platform.predictionWorkers) { progress = it }
                 busy = "Drawing bands…"
-                val name = "${tx.label.substringBefore(" · ")} · ${fmt(p.radiusM / 1000, 0)} km · ${fmt(p.txHeightM, 1)} m · on device"
+                val name = "${choice.label.substringBefore(" · ")} · ${fmt(p.radiusM / 1000, 0)} km · ${fmt(p.txHeightM, 1)} m · on device"
                 val json = withContext(Dispatchers.Default) { CoverageBands.geoJson(grid, p, name) }
                 val db = model.engine.store
                 val id = db.insertPrediction(name, null, json, model.engine.clock.wallMs())
-                tx.target?.let { db.setPredictionTarget(id, it) }
+                choice.target?.let { db.setPredictionTarget(id, it) }
                 model.mapFilter = model.mapFilter.copy(predictionId = id)
                 val secs = (model.engine.clock.wallMs() - started) / 1000.0
                 val st = pred.stats
                 onDone("Predicted in ${fmt(secs, 0)} s: strongest ${fmt(grid.maxDbm.toDouble(), 0)} dBm, bands from ${fmt(p.floorDbm, 0)} dBm in " +
                     "${fmt(p.stepDb, 0)} dB steps." +
                     (if (st.missing > 0) " ${fmt(st.missingShare * 100, 1)} % of the area had no terrain and was counted as sea level." else "") +
-                    (if (tx.target == null) " Choose its transmitter in the list to compare it with measurements." else ""))
+                    (if (choice.target == null) " Choose its transmitter in the list to compare it with measurements." else ""))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 msg = "Prediction cancelled."; throw e
             } catch (e: Throwable) {

@@ -52,15 +52,22 @@ data class PredictParams(
     /** Problems that make the run impossible or meaningless, in words; empty when the inputs are usable. */
     fun problems(): List<String> {
         val p = ArrayList<String>()
-        if (lat !in -60.0..60.0) p += "Terrain data (SRTM) covers latitudes 60° S to 60° N only."
-        if (txHeightM < 0.5 || txHeightM > 3000) p += "Transmitter height must be 0.5 to 3000 m above ground."
-        if (rxHeightM < 0.5 || rxHeightM > 3000) p += "Receiver height must be 0.5 to 3000 m above ground."
-        if (freqMhz < 20 || freqMhz > 20_000) p += "Frequency must be 20 to 20,000 MHz."
-        if (radiusM < 1_000 || radiusM > MAX_RADIUS_M) p += "Radius must be 1 to ${(MAX_RADIUS_M / 1000).toInt()} km."
+        // written as "not inside the range" so that NaN (which fails every comparison) is refused too
+        if (!(lat in -60.0..60.0)) p += "Terrain data (SRTM) covers latitudes 60° S to 60° N only."
+        if (!(lon in -180.0..180.0)) p += "Longitude must be between -180 and 180."
+        if (!(txHeightM in 0.5..3000.0)) p += "Transmitter height must be 0.5 to 3000 m above ground."
+        if (!(rxHeightM in 0.5..3000.0)) p += "Receiver height must be 0.5 to 3000 m above ground."
+        if (!(freqMhz in 20.0..20_000.0)) p += "Frequency must be 20 to 20,000 MHz."
+        if (!(radiusM in 1_000.0..MAX_RADIUS_M)) p += "Radius must be 1 to ${(MAX_RADIUS_M / 1000).toInt()} km."
         if (climate !in 1..7) p += "Unknown radio climate."
-        if (situationPct <= 0 || situationPct >= 100 || timePct <= 0 || timePct >= 100) p += "Percentages must be between 0 and 100."
-        if (clutterM < 0) p += "Clutter height cannot be negative."
-        if (stepDb < 1) p += "Band step must be at least 1 dB."
+        if (!(situationPct > 0 && situationPct < 100 && timePct > 0 && timePct < 100)) p += "Percentages must be between 0 and 100."
+        if (!(clutterM in 0.0..200.0)) p += "Clutter height must be 0 to 200 m."
+        if (!(stepDb in 1.0..50.0)) p += "Band step must be 1 to 50 dB."
+        if (!(txPowerDbm in -10.0..60.0)) p += "Transmit power must be -10 to 60 dBm."
+        if (!(txGainDbi in -20.0..50.0 && rxGainDbi in -20.0..50.0)) p += "Antenna gain must be -20 to 50 dBi."
+        if (!(cableLossDb in 0.0..50.0)) p += "Cable loss must be 0 to 50 dB."
+        if (!(floorDbm in -200.0..0.0)) p += "Lowest band must be -200 to 0 dBm."
+        if (!(epsilon > 0 && sigma >= 0 && n0 > 0 && (polarization == 0 || polarization == 1))) p += "Ground constants are out of range."
         return p
     }
 
@@ -116,7 +123,7 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
         txGround = tx.nearest(params.lat, params.lon)
         val mPerDegLat = 111_320.0
         val mPerDegLon = 111_320.0 * cos(latRad)
-        // cell = the terrain's own spacing, coarsened so the grid stays at most MAX_CELLS across
+        // cell = the terrain's own spacing, coarsened so the grid stays at most MAX_CELLS cells north-south (east-west is wider away from the equator)
         var cellDeg = terrain.arcSec / 3600.0
         val spanLat = 2 * params.radiusM / mPerDegLat
         while (spanLat / cellDeg > MAX_CELLS) cellDeg *= 2

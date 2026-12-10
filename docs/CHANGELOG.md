@@ -3,6 +3,35 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: fixes from the 0.1.211 review and a repo audit, 2026-12-09
+
+Source: a multi-agent review of the on-device prediction work and a whole-repo audit; each finding below was re-read in the code
+first. Held back for an Opus run (they touch transmit, privacy or the engine): `docs/OPUS_TRIAGE.md`, section "Review and audit of 2026-12-09".
+
+* **Predict on this device:** Cancel during a terrain download or import no longer leaves the dialog stuck (it always releases,
+  keeps finished tiles, says "Cancelled"); an unexpected error during download/import is shown instead of ending the job.
+  The transmitter shown in the list when Predict is pressed is the one the result is stored and linked under, even if the list is
+  changed while it runs.
+* **Terrain store:** a damaged or truncated zip, or an oversized entry, is reported per file instead of throwing (tiles stored from
+  earlier entries are kept). A 403 now counts as "no land data" only when it comes from S3 itself (x-amz header); a proxy, captive
+  portal or firewall 403 is reported as an error and no longer marks the tile as ocean for good. Relative redirects work;
+  https→http redirects are refused. Saving replaces a tile in one step, removes its `.part` file when writing fails, and failing
+  to update `no-data.txt` no longer turns a stored tile into a failure. Offline: unreachable network and timeout messages are
+  plain words.
+* **Inputs:** NaN, infinity and out-of-range values (longitude, power, gains, cable loss, lowest band, clutter, ground constants)
+  are refused; the band list is capped at 256 levels (typing -Infinity as the lowest band used to loop without end).
+* **Map scale bar:** the imperial label shows the bar's real length (1 km reads 3300 ft; it read "2000 ft").
+* **Community upload:** a session imported from another device is no longer offered for upload (it would have gone out under
+  this device's submitter id and privacy zones). The existing test that expected such an upload to be "recognised by the sheet"
+  now expects "Not uploaded".
+* **Engine tick:** one failing radio no longer ends the 1 Hz tick for every radio (`Station.tick` isolates each receiver and
+  counts failures in `tickErrors` / `lastTickError`; the UI loop has a last backstop).
+* Docs: grid cap is north-south only; Bay Area kept size ≈6 MB; both areas confirm; thread counts.
+* Verification: **Compiled and tested offline** (core harness): MapViewMathTest 7, CoveragePredictorTest 9 incl. the new
+  input and level-cap tests, each mutation-checked; a throwaway offline check of the terrain store (damaged zips, the 403 rule,
+  relative redirect, in-place replace). **Not run here:** the dialog and tick changes (compiled by CI only), CommunityTest and
+  any desktopTest (CI), anything on a phone or PC.
+
 ## Unreleased: Predict on this device (terrain + ITM), 2026-12-09
 
 * Map → Predictions → **Predict on this device**: coverage for a transmitter (your GPS position, the map centre or a known node)

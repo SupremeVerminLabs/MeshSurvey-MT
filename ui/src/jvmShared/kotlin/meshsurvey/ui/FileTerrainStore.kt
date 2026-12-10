@@ -50,11 +50,13 @@ class FileTerrainStore(private val dir: File, private val userAgent: String) : T
                 if (gz == null) { notFound++; continue }
                 save(Terrain.fromHgt(gunzip(gz), latS, lonW))
                 return@withContext TerrainStore.Result.Saved(name)
+            } catch (e: java.net.UnknownHostException) { lastError = "no network connection"
+            } catch (e: java.net.SocketTimeoutException) { lastError = "the connection timed out"
             } catch (e: Exception) { lastError = e.message ?: e.toString() }
         }
         if (notFound == 2) {
-            dir.mkdirs()
-            noDataFile.appendText(name + "\n")
+            // remembered so the dialog stops offering it; a failure to write the note must not hide the answer
+            try { dir.mkdirs(); noDataFile.appendText(name + "\n") } catch (_: Exception) {}
             TerrainStore.Result.NoData(name)
         } else TerrainStore.Result.Failed(name, lastError ?: "download failed")
     }
@@ -63,13 +65,18 @@ class FileTerrainStore(private val dir: File, private val userAgent: String) : T
         val lower = fileName.lowercase()
         if (lower.endsWith(".zip")) {
             val out = ArrayList<TerrainStore.Result>()
-            ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    val n = e.name.lowercase()
-                    if (!e.isDirectory && (n.endsWith(".tif") || n.endsWith(".tiff") || n.endsWith(".hgt") || n.endsWith(".hgt.gz")))
-                        out += importOne(e.name, readLimited(z, MAX_DOWNLOAD))
+            try {
+                ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
+                    while (true) {
+                        val e = z.nextEntry ?: break
+                        val n = e.name.lowercase()
+                        if (!e.isDirectory && (n.endsWith(".tif") || n.endsWith(".tiff") || n.endsWith(".hgt") || n.endsWith(".hgt.gz")))
+                            out += try { importOne(e.name, readLimited(z, MAX_DOWNLOAD)) }
+                                catch (x: IOException) { TerrainStore.Result.Failed(e.name, x.message ?: "unreadable entry") }
+                    }
                 }
+            } catch (e: IOException) { // truncated or damaged zip: keep what was already stored from earlier entries
+                out += TerrainStore.Result.Failed(fileName, "the zip is damaged or incomplete (${e.message ?: e::class.simpleName})")
             }
             if (out.isEmpty()) out += TerrainStore.Result.Failed(fileName, "no .tif or .hgt terrain file inside the zip")
             out
@@ -99,13 +106,30 @@ class FileTerrainStore(private val dir: File, private val userAgent: String) : T
         val tmp = File(dir, small.name + ".hgt.gz.part")
         val bos = ByteArrayOutputStream()
         GZIPOutputStream(bos).use { it.write(Terrain.toHgt(small)) }
-        tmp.writeBytes(bos.toByteArray())
-        if (!tmp.renameTo(target)) { target.delete(); if (!tmp.renameTo(target)) throw IOException("could not store ${small.name}") }
-        // a tile that now exists is no longer "no data"
-        if (noDataFile.isFile) noDataFile.writeText(noDataFile.readLines().filter { it.trim() != small.name }.joinToString("") { it + "\n" })
+        try {
+            tmp.writeBytes(bos.toByteArray())
+            // replace in one step, so a good stored tile is never deleted before its replacement is in place
+            try {
+                java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        } catch (e: Exception) {
+            tmp.delete()
+            throw IOException("could not store ${small.name}: ${e.message ?: e::class.simpleName}")
+        }
+        // a tile that now exists is no longer "no data" (best effort: the tile is already stored)
+        try {
+            if (noDataFile.isFile) noDataFile.writeText(noDataFile.readLines().filter { it.trim() != small.name }.joinToString("") { it + "\n" })
+        } catch (_: Exception) {}
     }
 
-    /** GET into memory; null on 403/404 (the bucket answers 403 for a missing key). */
+    /**
+     * GET into memory; null when the tile does not exist: 404, or the 403 the bucket gives for a missing key. A 403 counts
+     * only when it comes from S3 itself (it carries an x-amz header); a proxy, captive portal or firewall 403 is an error,
+     * so such a tile is not remembered as "ocean".
+     */
     private fun getBytes(start: String, max: Int): ByteArray? {
         var url = start
         repeat(5) {
@@ -115,8 +139,17 @@ class FileTerrainStore(private val dir: File, private val userAgent: String) : T
             }
             try {
                 val code = c.responseCode
-                if (code in 300..399) { url = c.getHeaderField("Location") ?: throw IOException("redirect without location"); return@repeat }
-                if (code == 404 || code == 403) return null
+                if (code in 300..399) {
+                    val loc = c.getHeaderField("Location") ?: throw IOException("redirect without location")
+                    val next = java.net.URL(java.net.URL(url), loc).toString() // also handles a relative Location
+                    if (url.startsWith("https:") && !next.startsWith("https:")) throw IOException("redirected from https to http")
+                    url = next; return@repeat
+                }
+                if (code == 404) return null
+                if (code == 403) {
+                    if (c.getHeaderField("x-amz-request-id") != null) return null
+                    throw IOException("HTTP 403 (blocked by a network, proxy or firewall?)")
+                }
                 if (code >= 400) throw IOException("HTTP $code")
                 return c.inputStream.use { readLimited(it, max) }
             } finally { c.disconnect() }

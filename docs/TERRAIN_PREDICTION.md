@@ -10,8 +10,8 @@ checked against a live Site Planner export of the same node (HV-99, HV-100).
 1. **Terrain** — 1°×1° SRTM tiles, kept gzipped at 3 arc-seconds (≈90 m, 1–1.5 MB each) in the app's own folder.
    * Download on request from the public AWS terrain tiles (`elevation-tiles-prod`, skadi layout: the source the Site Planner
      uses), about 11 MB per land tile; all-ocean tiles answer "no data" and are remembered. Offline mode blocks downloads.
-   * One-tap areas: Bay Area (4 tiles, ≈45 MB download, ≈5 MB kept), California (60 tiles from an approximate outline, ≈660 MB
-     download, ≈90 MB kept). California asks for confirmation first.
+   * One-tap areas: Bay Area (4 tiles, ≈45 MB download, ≈6 MB kept), California (60 tiles from an approximate outline, ≈660 MB
+     download, ≈90 MB kept). Both areas ask for confirmation first.
    * Import (works offline): USGS EarthExplorer GeoTIFF ("SRTM 1 Arc-Second Global"), `.hgt`, `.hgt.gz`, or a `.zip` of them.
      1 arc-second tiles are averaged to 3 (area-weighted, voids skipped). Your four Bay Area GeoTIFFs import as N37W122,
      N37W123, N38W122, N38W123.
@@ -55,8 +55,8 @@ and the nearest-to-centre cell rule brought every site within 1 dB on average. L
 Band fidelity (Diablo 30 km): 94.5 % of cells read back in exactly their 5 dB band, 2.3 % one band off; file 2.0 MB.
 
 ## Speed and size (sandbox, 2 cores)
-30 km at 90 m: ≈5–6 s (2,575 radials, 823×650 cells). 100 km: ≈18 s (grid coarsened to stay ≤1,600 cells across).
-Phones use up to 6 threads; expect similar or a few times slower. Band files: 0.6–2 MB at 30 km (valley to summit), 3.4 MB for a summit at 100 km.
+30 km at 90 m: ≈5–6 s (2,575 radials, 823×650 cells). 100 km: ≈18 s (grid coarsened to stay ≤1,600 cells north-south; east-west has more cells away from the equator, ≈2,000 at 38° N).
+Android uses up to 6 threads (cores − 1), the PC up to 8; expect similar or a few times slower. Band files: 0.6–2 MB at 30 km (valley to summit), 3.4 MB for a summit at 100 km.
 
 ## Not done / limits
 * 30 m (1 arc-second) runs: tiles are kept at 90 m. The Site Planner's HD mode is the reference for 30 m.

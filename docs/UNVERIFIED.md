@@ -97,5 +97,5 @@ Everything below is not yet verified. Each item names the check that closes it.
 | U-82 | Windows raises PairingRequested with ProvidePin for a random-PIN Meshtastic radio, accepts the deferred answer typed in the dialog, and pairs | HV-79 |
 | U-80 | Link watch: real Meshtastic firmware answers the nonce-only want_config poll every 20 s on USB and Bluetooth (so a healthy link is never marked silent), and a stalled Bluetooth link is caught within about 45 s | HV-77 |
 | U-79 | Test preset restore before Disconnect reaches the radio over USB and Bluetooth before the link closes (2 s grace) | HV-76 |
-| U-85 | On-device prediction on a phone: AWS terrain download, storage, run time with 6 threads, map drawing of a 2 MB band file stays smooth | HV-99 |
+| U-85 | On-device prediction on a phone: AWS terrain download, storage, run time (up to 6 threads), map drawing of a 2 MB band file stays smooth | HV-99 |
 | U-86 | On-device prediction agrees with a live Site Planner export of the same node about as well as with the natively built SPLAT! engine | HV-100 |

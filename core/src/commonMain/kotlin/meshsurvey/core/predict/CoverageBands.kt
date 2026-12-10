@@ -20,6 +20,9 @@ object CoverageBands {
     /** Straightening tolerance, in cells. */
     const val SIMPLIFY_CELLS = 0.9
 
+    /** Upper bound on band levels (a 200 dB range in 1 dB steps). */
+    private const val MAX_LEVELS = 256
+
     /** Band levels from the floor (rounded to the step) up to the strongest predicted value. */
     fun levels(grid: CoverageGrid, floorDbm: Double, stepDb: Double): List<Double> {
         val top = grid.maxDbm
@@ -27,7 +30,8 @@ object CoverageBands {
         val start = ceil(floorDbm / stepDb) * stepDb
         val out = ArrayList<Double>()
         var v = start
-        while (v <= top) { out += v; v += stepDb }
+        // bounded, whatever the inputs: PredictParams allows -200..0 dBm in steps of 1 dB or more
+        while (v <= top && out.size < MAX_LEVELS) { out += v; v += stepDb }
         return out
     }
 

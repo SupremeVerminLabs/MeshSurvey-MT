@@ -74,6 +74,27 @@ class CoveragePredictorTest {
         // link budget: power + both antenna gains − cable loss − path loss
         assertEquals(22.0 + 5.0 + 3.0 - 1.5 - 120.0, PredictParams(lat = 37.0, lon = 0.0, txPowerDbm = 22.0, txGainDbi = 5.0, rxGainDbi = 3.0, cableLossDb = 1.5).dbm(120.0), 1e-9)
         assertTrue(PredictParams(lat = 37.0, lon = 0.0, radiusM = 500_000.0).problems().isNotEmpty())
+        assertTrue(PredictParams(lat = 37.0, lon = 0.0).problems().isEmpty())
+    }
+
+    @Test fun nonNumbersAndAbsurdValuesAreRefusedNotRun() {
+        val ok = PredictParams(lat = 37.0, lon = -122.0)
+        assertTrue(ok.problems().isEmpty())
+        // NaN and infinity fail every comparison, so each field must be refused explicitly
+        for (bad in listOf(ok.copy(txHeightM = Double.NaN), ok.copy(rxHeightM = Double.NaN), ok.copy(freqMhz = Double.NaN),
+            ok.copy(radiusM = Double.NaN), ok.copy(clutterM = Double.NaN), ok.copy(stepDb = Double.NaN), ok.copy(lon = Double.NaN),
+            ok.copy(lat = Double.NaN), ok.copy(floorDbm = Double.NEGATIVE_INFINITY), ok.copy(floorDbm = Double.NaN),
+            ok.copy(txPowerDbm = Double.NaN), ok.copy(txPowerDbm = 1e6), ok.copy(txGainDbi = 100.0), ok.copy(rxGainDbi = Double.NaN),
+            ok.copy(cableLossDb = -5.0), ok.copy(floorDbm = -1e9), ok.copy(lon = 400.0), ok.copy(clutterM = Double.POSITIVE_INFINITY)))
+            assertTrue(bad.problems().isNotEmpty(), "should be refused: $bad")
+        assertFailsWith<IllegalArgumentException> { CoveragePredictor(ok.copy(floorDbm = Double.NEGATIVE_INFINITY), TerrainSet(listOf(flat(37, -122)))) }
+    }
+
+    @Test fun bandLevelsAreBoundedWhateverTheInputs() {
+        val g = CoverageGrid(38.0, -122.0, 0.001, 0.001, 2, 2, floatArrayOf(-90f, -90f, -90f, -90f))
+        assertTrue(CoverageBands.levels(g, -1e9, 1.0).size <= 256)
+        assertTrue(CoverageBands.levels(g, Double.NEGATIVE_INFINITY, 5.0).size <= 256)   // used to loop forever
+        assertTrue(CoverageBands.levels(g, Double.NaN, 5.0).isEmpty())
     }
 
     /** A synthetic grid: values by a function of (column, row). */
