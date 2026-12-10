@@ -826,7 +826,8 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
     val f = model.mapFilter
     val transmitters = remember { store.directTransmitters() }
     val known = remember { store.knownNodes() }
-    var onDevice by remember { mutableStateOf(false) }
+    var onDevice by remember { mutableStateOf(model.openDevicePrediction) }
+    LaunchedEffect(Unit) { model.openDevicePrediction = false }
     if (onDevice) DevicePredictionDialog(model, onDone = { m -> msg = m; list = store.predictions(); onDevice = false }) { onDevice = false }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Coverage predictions") },

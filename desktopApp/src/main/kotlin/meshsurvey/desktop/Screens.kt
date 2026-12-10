@@ -43,7 +43,7 @@ import kotlin.math.sin
 object Screens {
     private data class Shot(val name: String, val wDp: Int, val hDp: Int, val density: Float, val tab: Tab, val theme: ThemeMode,
                             val startOpen: Boolean = false, val prediction: Boolean = false, val heard: Boolean = false, val settings: Boolean = false,
-                            val fold: String? = null, val fontScale: Float = 1f,
+                            val fold: String? = null, val fontScale: Float = 1f, val devicePrediction: Boolean = false,
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             val android: Boolean = name.startsWith("phone") || name.startsWith("p360") || name.startsWith("p412") || name.startsWith("land"))
 
@@ -110,6 +110,8 @@ object Screens {
             Shot("land-monitor-dark", 780, 360, 2f, Tab.MONITOR, ThemeMode.DARK),
             Shot("p360-history-dark", 360, 780, 2f, Tab.HISTORY, ThemeMode.DARK),
             Shot("p360-lab-dark", 360, 780, 2f, Tab.LAB, ThemeMode.DARK),
+            Shot("phone-device-prediction-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, devicePrediction = true),
+            Shot("desktop-device-prediction-light", 1280, 800, 1f, Tab.MAP, ThemeMode.LIGHT, devicePrediction = true),
         )
         val dual = dualStation(tmp)
         // the video chart the Dual tab exports, drawn from the same scripted run
@@ -135,6 +137,7 @@ object Screens {
                         m.theme = s.theme
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)
+                        if (s.devicePrediction) { m.openPrediction = true; m.openDevicePrediction = true }
                         m.map.centerOn(world.centerLat, world.centerLon, 13.0)
                         m.centeredOnce = true
                     }

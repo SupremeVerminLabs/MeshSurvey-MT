@@ -105,6 +105,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var connectRequest by mutableStateOf(false)
     /** Set by the test wizard: open the map's prediction import. */
     var openPrediction by mutableStateOf(false)
+    /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */
+    var openDevicePrediction by mutableStateOf(false)
     /** Set by the test wizard: which automated session type the Device A controls show first. */
     var wizardKind by mutableStateOf<meshsurvey.core.abtest.AdaptiveKind?>(null)
     /** Set by the test wizard: show the side-by-side comparison even before a second radio is connected. */
