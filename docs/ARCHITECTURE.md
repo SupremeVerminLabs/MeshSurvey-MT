@@ -6,7 +6,7 @@ Options considered:
 
 | Option | Desktop | Android | Serial / TCP / BLE | Notes |
 |---|---|---|---|---|
-| **Kotlin Multiplatform + Compose MP** (chosen) | ✅ JVM (Win/macOS/Linux) | ✅ native | Serial ✅ (jSerialComm, usb-serial-for-android) · TCP ✅ · BLE ✅ Android, ❌ desktop JVM | One language and one UI for both. The Android BLE stack is first-class. Core logic is pure Kotlin and testable anywhere. iOS is a possible later target. |
+| **Kotlin Multiplatform + Compose MP** (chosen) | ✅ JVM (Win/macOS/Linux) | ✅ native | Serial ✅ (jSerialComm, usb-serial-for-android) · TCP ✅ · BLE ✅ Android, ❌ desktop JVM | One language and one UI for both. The Android BLE stack is first-class. Core logic is pure Kotlin and testable anywhere. iOS is not a target of this repository: a later port would start a new repository from the common code (core, prediction, protocols), because Core Bluetooth, background limits and the lack of USB serial reshape the radio layer. The unmerged `experimental/ios-port` branch is kept as reference only. |
 | Python core + browser UI | ✅ | ❌ (needs a separate app) | Official library covers all three | Fastest to build, but Android would need a rewrite. |
 | Tauri (Rust + web UI) | ✅ | ✅ (Tauri 2) | btleplug, serialport | Smaller binaries; two languages; mobile BLE less mature. |
 | Flutter | ✅ | ✅ | Plugins of mixed quality on desktop | No official Meshtastic library. |

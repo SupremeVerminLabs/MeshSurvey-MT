@@ -2,7 +2,7 @@ package meshsurvey.core.radio
 
 /**
  * AES-128 decryption (FIPS-197), used only to check that a MeshCore #wardriving echo is our own ping. MeshCore encrypts group
- * messages with AES-128 in ECB mode (mandated by its protocol). Common code, so it also runs on iOS without platform crypto.
+ * messages with AES-128 in ECB mode (mandated by its protocol). Common code, so it needs no platform crypto on any target.
  */
 class Aes128(key: ByteArray) {
     init { require(key.size == 16) { "AES-128 key must be 16 bytes" } }
