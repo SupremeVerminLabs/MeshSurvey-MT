@@ -185,6 +185,9 @@ fun MapScreen(model: UiModel) {
                     if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) selected = k to d.grid
                 },
                 overlay = { proj ->
+                    // Marker sizes and line widths are in dp (u = pixels per dp), so they look the same on every phone and on
+                    // Windows; they were raw pixels, which came out 2.6–3.5× smaller on phones than on a 100 % Windows screen.
+                    val u = density
                     if (d == null) return@SlippyMap
                     val pr = d.pred
                     if (pr != null && f.showBands) for (b in pr.bands.sortedBy { it.dbm }) {
@@ -206,7 +209,7 @@ fun MapScreen(model: UiModel) {
                             }
                             path.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
                             drawPath(path, col.copy(alpha = 0.10f))
-                            drawPath(path, col.copy(alpha = 0.7f), style = Stroke(1.2f))
+                            drawPath(path, col.copy(alpha = 0.7f), style = Stroke(1.2f * u))
                         }
                     }
                     val cmp = d.cmp
@@ -214,19 +217,19 @@ fun MapScreen(model: UiModel) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         if (br.x < 0 || tl.x > size.width || br.y < 0 || tl.y > size.height) continue
-                        val sz = Size((br.x - tl.x).coerceAtLeast(2f), (br.y - tl.y).coerceAtLeast(2f))
+                        val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                         val cc = argb(PredictionCompare.color(c.cls))
                         // no reception there: drawn as an outline only, because "not heard while passing" is weak evidence
                         if (c.receptions > 0) drawRect(cc.copy(alpha = 0.6f), tl, sz)
-                        else { drawRect(cc.copy(alpha = 0.12f), tl, sz); drawRect(cc.copy(alpha = 0.8f), tl, sz, style = Stroke(1.5f)) }
-                        if (c.nearNoise && sz.width > 10) drawRect(Color.Black, tl, sz, style = Stroke(1f))
+                        else { drawRect(cc.copy(alpha = 0.12f), tl, sz); drawRect(cc.copy(alpha = 0.8f), tl, sz, style = Stroke(1.5f * u)) }
+                        if (c.nearNoise && sz.width > 10 * u) drawRect(Color.Black, tl, sz, style = Stroke(1f * u))
                     }
                     else if (f.showGrid) for (c in d.cells.values) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         if (br.x < 0 || tl.x > size.width || br.y < 0 || tl.y > size.height) continue
                         val col = cellColor(c, f.metric)
-                        val sz = Size((br.x - tl.x).coerceAtLeast(2f), (br.y - tl.y).coerceAtLeast(2f))
+                        val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                         val mc = d.cellsMc[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
                         val mt = d.cellsMt[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
                         if (mc != null && mt != null) {
@@ -234,12 +237,12 @@ fun MapScreen(model: UiModel) {
                             val upper = Path().apply { moveTo(tl.x, tl.y); lineTo(tl.x + sz.width, tl.y); lineTo(tl.x, tl.y + sz.height); close() }
                             val lower = Path().apply { moveTo(tl.x + sz.width, tl.y); lineTo(tl.x + sz.width, tl.y + sz.height); lineTo(tl.x, tl.y + sz.height); close() }
                             drawPath(upper, cellColor(mc, f.metric).copy(alpha = 0.5f)); drawPath(lower, cellColor(mt, f.metric).copy(alpha = 0.5f))
-                            if (sz.width > 10) drawLine(Color.White.copy(alpha = 0.8f), Offset(tl.x + sz.width, tl.y), Offset(tl.x, tl.y + sz.height), 1f)
+                            if (sz.width > 10 * u) drawLine(Color.White.copy(alpha = 0.8f), Offset(tl.x + sz.width, tl.y), Offset(tl.x, tl.y + sz.height), 1f * u)
                         } else drawRect(col.copy(alpha = 0.45f), tl, sz)
-                        if (c.direct > 0 && sz.width > 10) drawRect(Color(0xFF0B3D0B), tl, sz, style = Stroke(2f))
+                        if (c.direct > 0 && sz.width > 10 * u) drawRect(Color(0xFF0B3D0B), tl, sz, style = Stroke(2f * u))
                         // TX marks, one corner each: cyan two-way (top-left), orange ACK failed (top-right), purple failed (bottom-right)
-                        if (sz.width > 8) {
-                            val m = (sz.width / 3f).coerceIn(4f, 12f)
+                        if (sz.width > 8 * u) {
+                            val m = (sz.width / 3f).coerceIn(4f * u, 12f * u)
                             if (c.txTwoWay > 0) drawRect(TX_TWO_WAY, tl, Size(m, m))
                             if (c.txAckFailed > 0) drawRect(argb(Scales.TEST_NO_ACK), Offset(tl.x + sz.width - m, tl.y), Size(m, m))
                             if (c.txFailed > 0) drawRect(argb(Scales.TEST_NOT_RECEIVED), Offset(tl.x + sz.width - m, tl.y + sz.height - m), Size(m, m))
@@ -250,11 +253,11 @@ fun MapScreen(model: UiModel) {
                         if (f.preset != null && c.preset != f.preset) continue
                         if (c.n == 0) continue
                         val p = proj.toOffset(c.lat, c.lon)
-                        if (p.x < -20 || p.y < -20 || p.x > size.width + 20 || p.y > size.height + 20) continue
-                        val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(c.lat)).toFloat().coerceAtLeast(2.5f)
+                        if (p.x < -20 * u || p.y < -20 * u || p.x > size.width + 20 * u || p.y > size.height + 20 * u) continue
+                        val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(c.lat)).toFloat().coerceAtLeast(2.5f * u)
                         val col = c.snrMedian?.let { argb(Scales.snr(it)) } ?: Color.Gray
                         drawRect(col.copy(alpha = 0.55f), Offset(p.x - half, p.y - half), Size(2 * half, 2 * half))
-                        if (c.pendingReview > 0) drawRect(Color(0xFFFF6F00), Offset(p.x - half, p.y - half), Size(2 * half, 2 * half), style = Stroke(1.5f))
+                        if (c.pendingReview > 0) drawRect(Color(0xFFFF6F00), Offset(p.x - half, p.y - half), Size(2 * half, 2 * half), style = Stroke(1.5f * u))
                     }
                     if (f.showTrack && d.track.size > 1) {
                         val path = Path()
@@ -265,19 +268,19 @@ fun MapScreen(model: UiModel) {
                             if (!started || (prev != null && t.ms - prev.ms > 300_000)) { path.moveTo(o.x, o.y); started = true } else path.lineTo(o.x, o.y)
                             prev = t
                         }
-                        drawPath(path, Color(0xCC37474F), style = Stroke(3f))
+                        drawPath(path, Color(0xCC37474F), style = Stroke(3f * u))
                     }
                     if (f.showAccuracy) for (o in d.obs) {
                         val lat = o.lat ?: continue; val acc = o.accuracyM ?: continue
                         val p = proj.toOffset(lat, o.lon!!)
-                        drawCircle(Color(0x553949AB), (acc / proj.metersPerPx(lat)).toFloat().coerceAtLeast(2f), p, style = Stroke(1.5f))
+                        drawCircle(Color(0x553949AB), (acc / proj.metersPerPx(lat)).toFloat().coerceAtLeast(2f * u), p, style = Stroke(1.5f * u))
                     }
                     if (f.showPoints) for (o in d.obs) {
                         val lat = o.lat ?: continue
                         val p = proj.toOffset(lat, o.lon!!)
-                        if (p.x < -10 || p.y < -10 || p.x > size.width + 10 || p.y > size.height + 10) continue
+                        if (p.x < -10 * u || p.y < -10 * u || p.x > size.width + 10 * u || p.y > size.height + 10 * u) continue
                         val col = when (f.metric) { Metric.SNR -> o.snr?.let { argb(Scales.snr(it)) }; Metric.RSSI -> o.rssi?.let { argb(Scales.rssi(it)) } } ?: Color.Gray
-                        drawCircle(col, 5f, p); drawCircle(Color.Black, 5f, p, style = Stroke(1f))
+                        drawCircle(col, 5f * u, p); drawCircle(Color.Black, 5f * u, p, style = Stroke(1f * u))
                     }
                     if (f.showTests) for (t in d.tests) {
                         val lat = t.lat ?: continue
@@ -289,8 +292,8 @@ fun MapScreen(model: UiModel) {
                             Coverage.TestClass.UNKNOWN -> argb(Scales.TEST_UNKNOWN)
                             Coverage.TestClass.NOT_TRANSMITTED -> continue
                         }
-                        val path = Path().apply { moveTo(p.x, p.y - 8); lineTo(p.x + 8, p.y); lineTo(p.x, p.y + 8); lineTo(p.x - 8, p.y); close() }
-                        drawPath(path, col); drawPath(path, Color.Black, style = Stroke(1.5f))
+                        val path = Path().apply { moveTo(p.x, p.y - 8 * u); lineTo(p.x + 8 * u, p.y); lineTo(p.x, p.y + 8 * u); lineTo(p.x - 8 * u, p.y); close() }
+                        drawPath(path, col); drawPath(path, Color.Black, style = Stroke(1.5f * u))
                     }
                     if (f.showProbes) {
                         // Active probes: lines to the repeaters/nodes that answered (when their position is known), then a dot
@@ -303,31 +306,31 @@ fun MapScreen(model: UiModel) {
                                     else d.known.firstOrNull { it.protocol == "meshtastic" && it.nodeId == h.id.removePrefix("mt:") && it.lat != null }
                                 k ?: continue
                                 val col = h.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
-                                drawLine(col.copy(alpha = 0.55f), p, proj.toOffset(k.lat!!, k.lon!!), 2f,
-                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+                                drawLine(col.copy(alpha = 0.55f), p, proj.toOffset(k.lat!!, k.lon!!), 2f * u,
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f * u, 6f * u)))
                             }
                         }
                         for (pr in d.probes) {
                             val p = proj.toOffset(pr.lat ?: continue, pr.lon ?: continue)
-                            if (p.x < -10 || p.y < -10 || p.x > size.width + 10 || p.y > size.height + 10) continue
+                            if (p.x < -10 * u || p.y < -10 * u || p.x > size.width + 10 * u || p.y > size.height + 10 * u) continue
                             val col = when (pr.outcome) {
                                 meshsurvey.core.probe.ProbeOutcome.HEARD -> pr.heard.mapNotNull { it.snr }.maxOrNull()?.let { argb(Scales.snr(it)) } ?: argb(Scales.TEST_OK)
                                 meshsurvey.core.probe.ProbeOutcome.NONE -> argb(Scales.TEST_NOT_RECEIVED)
                                 meshsurvey.core.probe.ProbeOutcome.FAILED -> argb(Scales.TEST_NO_ACK)
                                 meshsurvey.core.probe.ProbeOutcome.PENDING -> argb(Scales.TEST_UNKNOWN)
                             }
-                            drawCircle(Color.White, 7.5f, p); drawCircle(col, 6f, p)
+                            drawCircle(Color.White, 7.5f * u, p); drawCircle(col, 6f * u, p)
                         }
                     }
                     if (f.showPingSenders) for (t in d.pingSenders) {
                         // "a ping sent from this square was heard here": the sender's ≈37 m square, coloured by how this device heard it
                         val la = t.senderLat ?: continue; val lo = t.senderLon ?: continue
                         val p = proj.toOffset(la, lo)
-                        if (p.x < -40 || p.y < -40 || p.x > size.width + 40 || p.y > size.height + 40) continue
-                        val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(la)).toFloat().coerceAtLeast(5f)
+                        if (p.x < -40 * u || p.y < -40 * u || p.x > size.width + 40 * u || p.y > size.height + 40 * u) continue
+                        val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(la)).toFloat().coerceAtLeast(5f * u)
                         val col = when (f.metric) { Metric.SNR -> t.snr?.let { argb(Scales.snr(it)) }; Metric.RSSI -> t.rssi?.let { argb(Scales.rssi(it)) } } ?: Color.Gray
                         drawRect(col.copy(alpha = 0.8f), Offset(p.x - half, p.y - half), androidx.compose.ui.geometry.Size(half * 2, half * 2))
-                        drawRect(Color.White, Offset(p.x - half, p.y - half), androidx.compose.ui.geometry.Size(half * 2, half * 2), style = Stroke(2f))
+                        drawRect(Color.White, Offset(p.x - half, p.y - half), androidx.compose.ui.geometry.Size(half * 2, half * 2), style = Stroke(2f * u))
                     }
                     if (f.showHeard) {
                         // where each node was heard directly; with one node selected, lines to its advertised position
@@ -336,10 +339,10 @@ fun MapScreen(model: UiModel) {
                         for (o in d.obs.takeLast(5000)) {
                             val lat = o.lat ?: continue; val h = o.heardId ?: continue
                             val p = proj.toOffset(lat, o.lon!!)
-                            if (p.x < -10 || p.y < -10 || p.x > size.width + 10 || p.y > size.height + 10) continue
+                            if (p.x < -10 * u || p.y < -10 * u || p.x > size.width + 10 * u || p.y > size.height + 10 * u) continue
                             val col = argb(Heard.color(Heard.group(h)))
-                            if (target != null) drawLine(col.copy(alpha = 0.25f), p, target, 1.5f)
-                            drawCircle(col, 4.5f, p); drawCircle(Color.White, 4.5f, p, style = Stroke(1f))
+                            if (target != null) drawLine(col.copy(alpha = 0.25f), p, target, 1.5f * u)
+                            drawCircle(col, 4.5f * u, p); drawCircle(Color.White, 4.5f * u, p, style = Stroke(1f * u))
                         }
                     }
                     if (f.showKnown) for (n in d.known) {
@@ -347,28 +350,29 @@ fun MapScreen(model: UiModel) {
                         val g = Heard.groupOf(n)
                         if (f.heardGroups?.contains(g) == false) continue
                         val p = proj.toOffset(lat, lon)
-                        if (p.x < -20 || p.y < -20 || p.x > size.width + 20 || p.y > size.height + 20) continue
+                        if (p.x < -20 * u || p.y < -20 * u || p.x > size.width + 20 * u || p.y > size.height + 20 * u) continue
                         val heard = g != null && (d.heardCounts[g] ?: 0) > 0
                         val col = if (heard && g != null) argb(Heard.color(g)) else Color(0xFF9E9E9E)
                         val repeater = n.kind == "repeater" || n.kind == "room server" || (n.kind?.startsWith("ROUTER") == true) || n.kind == "REPEATER"
                         if (repeater) {
-                            val tri = Path().apply { moveTo(p.x, p.y - 10); lineTo(p.x + 9, p.y + 7); lineTo(p.x - 9, p.y + 7); close() }
-                            drawPath(tri, col); drawPath(tri, Color.Black, style = Stroke(1.5f))
+                            val tri = Path().apply { moveTo(p.x, p.y - 10 * u); lineTo(p.x + 9 * u, p.y + 7 * u); lineTo(p.x - 9 * u, p.y + 7 * u); close() }
+                            drawPath(tri, col); drawPath(tri, Color.Black, style = Stroke(1.5f * u))
                         } else {
-                            drawRect(col, Offset(p.x - 5, p.y - 5), Size(10f, 10f)); drawRect(Color.Black, Offset(p.x - 5, p.y - 5), Size(10f, 10f), style = Stroke(1f))
+                            drawRect(col, Offset(p.x - 5 * u, p.y - 5 * u), Size(10f * u, 10f * u)); drawRect(Color.Black, Offset(p.x - 5 * u, p.y - 5 * u), Size(10f * u, 10f * u), style = Stroke(1f * u))
                         }
                         val nm = n.name
                         // Measure first, then draw the laid-out text: drawText(String) derives its width limit from the space
                         // left to the canvas edge, which is negative for a node near the right edge and crashed the app.
-                        if (model.map.zoom >= 12 && nm != null && p.x + 10 < size.width && p.y > 0 && p.y < size.height) {
+                        if (model.map.zoom >= 12 && nm != null && p.x + 10 * u < size.width && p.y > 0 && p.y < size.height) {
                             val lay = textMeasurer.measure(nm.take(20), TextStyle(fontSize = 10.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
-                            drawText(lay, topLeft = Offset(p.x + 10, p.y - 8))
+                            drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u))
                         }
                     }
                     fix?.let { fx ->
                         val p = proj.toOffset(fx.lat, fx.lon)
                         fx.accuracyM?.let { drawCircle(Color(0x332196F3), (it / proj.metersPerPx(fx.lat)).toFloat(), p) }
-                        drawCircle(Color.White, 9f, p); drawCircle(Color(0xFF1976D2), 7f, p)
+                        // your own position: a bigger dot with a white ring, easy to find at a glance while driving
+                        drawCircle(Color.White, 10f * u, p); drawCircle(Color(0xFF1976D2), 7.5f * u, p)
                     }
                 })
             if (phone) PhoneTopBar(model, data, sheet, Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
@@ -1111,6 +1115,14 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
         val status = if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}" else null
         (msg ?: status)?.let { Text(it, fontSize = 11.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
             .background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+        // STOP gets its own full-width row while this app is sending: in the panel row it came last and was squeezed to a
+        // sliver on narrow phones (360 dp) or with large system text. Hold never locks it.
+        if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
+            modifier = Modifier.padding(bottom = 4.dp).widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
+            Text("■ STOP sending", fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
+        }
         // One panel: the protocol shown (one button that cycles) and what this app sends. Hold locks it, except STOP.
         Row(Modifier.background(Pal.overlay, RoundedCornerShape(16.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1142,12 +1154,6 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
                     msg = if (st.active) { model.engine.probes.stopActive("Active stopped: listening only"); "Active stopped: listening only" }
                         else ready() ?: model.engine.probes.startActive()
                 }
-            }
-            if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
-                modifier = Modifier.heightIn(min = Dimens.touch),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
-                Text("STOP", fontWeight = FontWeight.Bold)
             }
         }
         if (held) Text("Held: map and panel locked (tap the lock to release)", fontSize = 11.sp, color = Pal.onOverlay,
