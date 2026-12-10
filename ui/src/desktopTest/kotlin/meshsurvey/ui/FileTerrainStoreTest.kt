@@ -33,21 +33,21 @@ class FileTerrainStoreTest {
         return bos.toByteArray()
     }
 
-    @Test fun importReplacesATileInPlaceAndLeavesNoPartFile() = runBlocking {
+    @Test fun importReplacesATileInPlaceAndLeavesNoPartFile(): Unit = runBlocking {
         assertIs<TerrainStore.Result.Saved>(store.import("N37W122.hgt", hgt).single())
         assertIs<TerrainStore.Result.Saved>(store.import("N37W122.hgt", hgt).single())
         assertTrue(dir.listFiles()!!.none { it.name.endsWith(".part") })
         assertEquals(100, assertNotNull(store.load(37, -122)).nearest(37.5, -121.5).toInt())
     }
 
-    @Test fun aDamagedZipIsReportedAndEarlierEntriesAreKept() = runBlocking {
+    @Test fun aDamagedZipIsReportedAndEarlierEntriesAreKept(): Unit = runBlocking {
         val whole = zip("N38W122.hgt" to hgt, "N38W123.hgt" to hgt)
         val r = store.import("pack.zip", whole.copyOf(whole.size * 6 / 10))   // cut inside the second entry
         assertTrue(r.any { it is TerrainStore.Result.Failed }, "$r")
         assertNotNull(store.load(38, -122))
     }
 
-    @Test fun zipsWithoutTerrainAndJunkAreRefused() = runBlocking {
+    @Test fun zipsWithoutTerrainAndJunkAreRefused(): Unit = runBlocking {
         assertIs<TerrainStore.Result.Failed>(store.import("readme.zip", zip("readme.txt" to byteArrayOf(1))).single())
         assertIs<TerrainStore.Result.Failed>(store.import("junk.zip", ByteArray(50) { 7 }).single())
         assertIs<TerrainStore.Result.Failed>(store.import("N37W122.hgt", ByteArray(1000)).single())
