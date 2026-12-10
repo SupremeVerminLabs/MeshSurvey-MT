@@ -73,6 +73,33 @@ Migration cases **not** verified this run (need Opus review, no known failure): 
 | GPS provenance of the track (RAD), Android background reliability, BLE reconnect behaviour | Physical testing first; upstream's flap guard (`reconnect_flap_guard.dart`) and background policy are references |
 | Signing-key migration | User's keys |
 
+## Review and audit of 2026-12-09 (0.1.211 prediction work + whole repo): held for Opus
+Sources: a five-agent review of `295641b..556ff17` and a whole-repo audit. The findings below were **read in the code** before
+listing, unless marked *(audit, not re-read)*. Fixed in this run (Sonnet, `review-fixes`): dialog cancel/finally, terrain store
+errors and 403, atomic tile save, NaN and range checks, band-level cap, imperial scale label, imported-session upload block,
+per-radio tick isolation, doc numbers. See CHANGELOG "fixes from the 0.1.211 review".
+
+| # | Item | Where | Why Opus / ask first |
+|---|---|---|---|
+| 1 | **Active probes have no airtime, duty-cycle or busy-channel limit** (only experimental flag, RX-only, 5 s gap). LIBERAL = one flood ping per 15 s even when still; the A/B code has `TestBudget`, 2 % duty and 25 % busy that probes do not use | `ProbeController.blockReason` / `activeStep` | Transmit safeguard: **ask before changing**; reuse `TestBudget` and `Regions`; test required |
+| 2 | **MeshCore ping text carries the exact fix** (5 decimals) when "share coordinates" is on; privacy zones and the 37 m square are not applied | `ProbeController.mcPing` | Content sent on a public channel; use the same helper as test pings; ask first |
+| 3 | Uploaded rows keep travel order (first-seen), so the server can rebuild route direction | `Community.build`, `Contributions.upload` | Frozen resume parts and batch ids must stay valid; migration question for half-uploaded sessions |
+| 4 | Own-radio masking uses only the radios connected at upload time; an unplugged second radio's node id can be uploaded | `Community.build` `ownNodes`, `App.kt` | Privacy; mask every `receiverNode` in the store and saved devices |
+| 5 | **Delete session / Delete all leave positions behind** (`test_tx`, `test_rx` by session; `clearAll` skips `probe`, `contribution`, `known_node`, `node_name`, `prediction`, `preset_change`, `community_cache`) | `SqlStore.deleteSession`, `clearAll` | Design: tests are not tied to a survey session; `contribution` holds the withdrawal token (deleting it removes the ability to withdraw an upload) |
+| 6 | A single radio's silent stall is never detected (link watch needs 2+ ready radios) | `Station.tick`, `SurveyEngine.linkWatch` | Engine behaviour; false coverage holes |
+| 7 | Map refresh and per-node writes block the radio loop (one JDBC connection, `heardGroupCounts` full scan every 3 s, per-node commits at `synchronous=FULL` on connect, Lab/Pings heavy reads on the UI thread) *(audit, not re-read)* | `JdbcSqlDriver`, `SqlStore`, `SurveyEngine.onNode`, `LabScreen`, `PingsScreen` | Concurrency/perf design; measure on a big DB first |
+| 8 | Prediction grid cap limits only north-south cells; east-west is ≈1.27× at 38° N and 2× at 60°; every worker holds a full buffer (≈20 MB at 1,600², more with the east-west excess) | `CoveragePredictor` init | Changes cell size for large radii, so the SPLAT comparison must be re-run; also memory on phones |
+| 9 | Prediction robustness backlog: show ITM refusals (`stats.itmErrors`) and a high missing share instead of a plain success toast; `TerrainTile`/`CoverageGrid`/`Buffer` invariants (size 3602+ gives `arcSec` 0 and an endless loop in the cell-size doubling); duplicate tiles overwrite silently; HGT file name not cross-checked; GeoTIFF bounds checks give "Index out of bounds"; Android picker reads the whole file with no size cap and catches only `Exception` (OOM); Cancel is checked every 16 radials (slow at 100 km) | `CoveragePredictor`, `Terrain`, `MainActivity`, `DevicePrediction` | Mostly Sonnet-sized, but several change validated behaviour; do as one reviewed batch with tests |
+| 10 | `Http.request` follows redirects on any scheme and re-sends the upload body; relative `Location` throws; no tests; the `ui` module has no test source set at all *(audit, not re-read)* | `JvmSupport.kt` | Security and test infrastructure; use the testing-setup skill |
+| 11 | CI: `softprops/action-gh-release@v3` runs by moving tag with `contents: write` and publishes what the updater downloads *(audit, not re-read)* | `.github/workflows/build.yml` | Release pipeline: **ask first** |
+| 12 | README "Network etiquette (enforced in code)" no longer matches the code (traceroute, private-channel probes, #wardriving flood pings and discovery exist behind the experimental switch; A/B cap is 2 %, not 3 %) | `README.md` | Safety statement; rewrite from the code with Opus |
+| 13 | Test gaps (CI cannot see them): `FileTerrainStore` and `DevicePrediction`; `PredictParams` bounds; `run(1)` vs `run(4)` identical; terrain edges (S/W rounding, wrong HGT length, other downsample sizes); ITM error rows must exist in the fixture; loose assertions (`clutter > 3`, checkerboard nesting) | `core/src/commonTest`, new `ui` tests | An offline throwaway check of the store (damaged zip, 403 rule, redirect) was written and passed on 2026-12-09; turn it into a real desktopTest when the `ui` test source set exists |
+| 14 | Lean (about −395 lines): `Store` interface with one implementation, two SHA-256 copies and four `toHex` copies, `JdbcSqlDriverCopy` (tests run on a driver that differs from production), the unused `tools/` verify route *(audit, not re-read)* | various | Wide mechanical refactors; one commit each |
+
+Tools: the *testing-setup* skill fits items 10 and 13. The MapLibre and CameraX skills do not apply (the repo has its own slippy map
+and MBTiles cache and no MapLibre or CameraX dependency). The *mobile-android-design* skill is only relevant if the prediction
+dialog is redesigned.
+
 ## Ready-to-paste prompt for ONE Opus run
 ```
 You are Opus 5.5 high, continuing MeshSurvey-MT (github.com/SupremeVerminLabs/MeshSurvey-MT, main). Read docs/CHECKPOINT.md,

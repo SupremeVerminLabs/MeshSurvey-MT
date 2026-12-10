@@ -51,13 +51,15 @@ object MapViewMath {
     fun label(meters: Double, imperial: Boolean): String =
         if (imperial) imperial(meters) else if (meters >= 1000) "${(meters / 1000).roundToInt()} km" else "${meters.roundToInt()} m"
 
-    /** Feet below about a mile, miles above, rounded to a round number. */
+    /**
+     * The true length of the bar in feet (below about a mile) or miles, to two significant digits. The bar itself is a round
+     * metric length, so the label must not snap to another round number (1 km is 3300 ft, not "2000 ft").
+     */
     fun imperial(meters: Double): String {
         val ft = meters * 3.28084
         if (ft < 5280 * 0.75) {
-            val pow = 10.0.pow(kotlin.math.floor(log10(max(ft, 1.0))))
-            val r = listOf(1.0, 2.0, 5.0, 10.0).map { it * pow }.minBy { abs(it - ft) }
-            return "${r.roundToInt()} ft"
+            val pow = 10.0.pow(max(kotlin.math.floor(log10(max(ft, 1.0))) - 1, 0.0))
+            return "${(kotlin.math.round(ft / pow) * pow).roundToInt()} ft"
         }
         val mi = meters / 1609.344
         return "${if (mi >= 10) mi.roundToInt().toString() else (kotlin.math.round(mi * 10) / 10).toString().removeSuffix(".0")} mi"

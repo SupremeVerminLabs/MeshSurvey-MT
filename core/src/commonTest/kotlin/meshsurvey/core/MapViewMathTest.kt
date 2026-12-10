@@ -44,6 +44,15 @@ class MapViewMathTest {
 
     @Test fun scaleLabelsAreMetricAndImperial() {
         assertEquals("200 m", MapViewMath.label(200.0, false)); assertEquals("2 km", MapViewMath.label(2000.0, false))
-        assertEquals("500 ft", MapViewMath.imperial(150.0)); assertEquals("1 mi", MapViewMath.imperial(1609.0))
+        assertEquals("1 mi", MapViewMath.imperial(1609.0))
+    }
+
+    @Test fun imperialLabelIsTheRealLengthOfTheBarNotAnotherRoundNumber() {
+        assertEquals("490 ft", MapViewMath.imperial(150.0))     // 492 ft
+        assertEquals("660 ft", MapViewMath.imperial(200.0))     // 656 ft, was "500 ft"
+        assertEquals("3300 ft", MapViewMath.imperial(1000.0))   // 3281 ft, was "2000 ft"
+        assertEquals("33 ft", MapViewMath.imperial(10.0))       // 32.8 ft
+        assertEquals("3 ft", MapViewMath.imperial(1.0))
+        assertEquals("3.1 mi", MapViewMath.imperial(5000.0))
     }
 }

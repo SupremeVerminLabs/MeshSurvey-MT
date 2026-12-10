@@ -98,8 +98,17 @@ class Station(
         // Two or more radios ready = a comparison is possible: watch each link for silent stalls (see SurveyEngine.linkWatch)
         val watch = _receivers.value.count { it.radio.isReady } >= 2
         _receivers.value.forEach { it.linkWatch = watch }
-        _receivers.value.forEach { it.tick() }
-        closing.toList().forEach { e -> e.tick(); if (!e.isClosing) closing.remove(e) }
+        // one failing receiver (a full disk, a bad state) must not stop the others, or the loop that calls this, for good
+        _receivers.value.forEach { guarded { it.tick() } }
+        closing.toList().forEach { e -> guarded { e.tick() }; if (!e.isClosing) closing.remove(e) }
+    }
+
+    /** Ticks that threw since the app started, and the last message (for diagnostics); a throw is counted, not fatal. */
+    var tickErrors = 0; private set
+    var lastTickError: String? = null; private set
+
+    private fun guarded(block: () -> Unit) {
+        try { block() } catch (e: Exception) { tickErrors++; lastTickError = e.message ?: e::class.simpleName }
     }
 
     /** A position for the whole station: every receiver logs with it, except that a simulated position only reaches simulated radios (MET-11). */

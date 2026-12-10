@@ -23,6 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -131,12 +132,13 @@ class CommunityTest {
         assertEquals(3, sheet.batches.size); assertEquals(700, sheet.batches.values.sum())             // 3 parts, each sent once
         assertEquals(ContributionStatus.UPLOADED, c.status(ses.id)!!.status)
         assertEquals("Already uploaded", c.upload(ses.id, day, emptySet(), 7, sheet::post))
-        // the same session imported on another device: the sheet recognises it, nothing is added
+        // the same session imported on another device is someone else's data: it is never offered for upload from there
         val other = SqlStore(testDriver())
         Bundle.import(Bundle.export(st, "devA", "t", 10), other, "devB", 11)
         assertEquals(ses.id, other.sessions().single().id)                                             // UUID preserved through export/import
         val c2 = ready(other)
-        assertTrue(c2.upload(ses.id, day, emptySet(), 12, sheet::post).startsWith("Uploaded: 0 of"))
+        assertNotNull(c2.summary(ses.id, day, emptySet(), 12)!!.ineligible)
+        assertTrue(c2.upload(ses.id, day, emptySet(), 12, sheet::post).startsWith("Not uploaded"))
         assertEquals(700, sheet.batches.values.sum())
         // withdrawal uses the private token; local data unchanged
         assertTrue(c.withdraw(ses.id, 13, sheet::post).startsWith("Withdrawn"))

@@ -162,6 +162,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         val rows = if (settings.includeFlagged) all else all - flagged.toSet()
         val inelig = when {
             session.source != Source.LOCAL_RF -> "simulated or unknown-provenance data is never shared"
+            session.originDevice != null -> "an imported session belongs to another device and is never shared from here"
             session.status == SessionStatus.ACTIVE && session.originDevice == null -> "still recording"
             settings.destination == Destination.OFF -> "community sharing is turned off"
             rows.isEmpty() -> "nothing eligible (no positions, or everything inside a privacy zone)"
