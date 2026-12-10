@@ -828,7 +828,8 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
     val known = remember { store.knownNodes() }
     var onDevice by remember { mutableStateOf(model.openDevicePrediction) }
     LaunchedEffect(Unit) { model.openDevicePrediction = false }
-    if (onDevice) DevicePredictionDialog(model, onDone = { m -> msg = m; list = store.predictions(); onDevice = false }) { onDevice = false }
+    // one dialog at a time: Predictions steps aside while the on-device dialog is open, and comes back when it closes
+    if (onDevice) { DevicePredictionDialog(model, onDone = { m -> msg = m; list = store.predictions(); onDevice = false }) { onDevice = false }; return }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("Coverage predictions") },
         text = {
