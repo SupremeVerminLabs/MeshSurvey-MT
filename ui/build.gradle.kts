@@ -18,6 +18,8 @@ kotlin {
             dependencies { implementation(libs.activity.compose) }
         }
         val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin") }
+        // tests of the JVM code (terrain store, HTTP), run on the desktop JVM in CI
+        val desktopTest by getting { dependencies { implementation(kotlin("test")) } }
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)

@@ -26,8 +26,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Community sheet script tests (Node, in-memory stand-in for Google Sheets)
         run: node tools/community/test.js
-      - name: Core tests (real SQLite via sqlite-jdbc; includes the process-kill durability test)
-        run: bash ./gradlew :core:desktopTest --stacktrace
+      - name: Core tests (real SQLite via sqlite-jdbc; includes the process-kill durability test) and UI JVM tests
+        run: bash ./gradlew :core:desktopTest :ui:desktopTest --stacktrace
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: core-test-report, path: core/build/reports/tests/ }

@@ -52,6 +52,28 @@ class CoveragePredictorTest {
         assertTrue(west - east > 15, "behind the ridge ($east dBm) should be far weaker than open ground ($west dBm)")
     }
 
+    @Test fun theResultDoesNotDependOnTheNumberOfWorkers() = runBlocking {
+        // the same ridge map with one worker and with three: every cell must agree exactly (the merge keeps the strongest
+        // sample per cell, whichever worker computed it)
+        val t = flat(37, -122, 0)
+        for (r in 0 until 1201) for (c in 700..703) t.data[r * 1201 + c] = 250
+        val p = PredictParams(lat = 37.5, lon = -121.5, radiusM = 5_000.0)
+        val one = CoveragePredictor(p, TerrainSet(listOf(t))).run(1)
+        val three = CoveragePredictor(p, TerrainSet(listOf(t))).run(3)
+        assertEquals(one.nx, three.nx); assertEquals(one.ny, three.ny)
+        for (i in one.dbm.indices) assertTrue(one.dbm[i] == three.dbm[i] || (one.dbm[i].isNaN() && three.dbm[i].isNaN()), "cell $i")
+    }
+
+    @Test fun mergingWorkersKeepsTheSampleNearestEachCellCentreInAnyOrder() {
+        val pred = CoveragePredictor(PredictParams(lat = 37.5, lon = -121.5, radiusM = 2_000.0), TerrainSet(listOf(flat(37, -122))))
+        val near = pred.newBuffer().also { it.dbm[5] = -80f; it.dist[5] = 0.1f }
+        val far = pred.newBuffer().also { it.dbm[5] = -95f; it.dist[5] = 0.4f; it.dbm[6] = -99f; it.dist[6] = 0.3f }
+        for (order in listOf(listOf(near, far), listOf(far, near))) {
+            val g = pred.merge(order)
+            assertEquals(-80f, g.dbm[5]); assertEquals(-99f, g.dbm[6]); assertTrue(g.dbm[7].isNaN())
+        }
+    }
+
     @Test fun clutterLowersTheSignalOverLandOnly() = runBlocking {
         val land = TerrainSet(listOf(flat(37, -122, 50)))
         val water = TerrainSet(listOf(flat(37, -122, 0)))
