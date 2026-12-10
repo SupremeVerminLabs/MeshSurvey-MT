@@ -125,6 +125,9 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     fun status(sessionId: String): Contribution? = store.contribution(sessionId, settings.destinationKey)
     fun statuses(): Map<String, Contribution> = store.contributions(settings.destinationKey)
 
+    /** Uploads of sessions that were deleted here and can still be withdrawn (a deleted session keeps only its withdrawal record). */
+    fun deletedButWithdrawable(): List<Contribution> = store.orphanContributions(settings.destinationKey).filter { canWithdraw(it) }
+
     /** Uploads to the current destination that started and did not finish; only the user's Upload resumes them. */
     fun unfinished(): List<Contribution> = statuses().values.filter {
         it.status == ContributionStatus.PENDING || it.status == ContributionStatus.UPLOADING || it.status == ContributionStatus.FAILED ||
@@ -157,7 +160,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     fun summary(sessionId: String, dayOf: (Long) -> String, ownNodes: Set<Long>, nowMs: Long): SessionSummary? {
         val session = store.sessions().firstOrNull { it.id == sessionId } ?: return null
         val obs = store.observations(ObsFilter(sessionId = sessionId))
-        val (all, ex) = Community.build(obs, settings, dayOf, ownNodes)
+        val (all, ex) = Community.build(obs, settings, dayOf, ownNodes + store.ownRadioNodes())
         val flagged = all.filter { Community.isQualityFlagged(it.flags) }
         val rows = if (settings.includeFlagged) all else all - flagged.toSet()
         val inelig = when {
@@ -251,7 +254,9 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         if (session.source != Source.LOCAL_RF) return "simulated or unknown-provenance data is never shared"
         val obs = store.observations(ObsFilter(sessionId = sessionId))
         // Squares with at least one reception the current zones and filters allow. Square ids do not depend on day or radios.
-        val stillBuilt = Community.build(obs, s, dayOf, ownNodes).first.map { it.cellId }.toSet()
+        val own = ownNodes + store.ownRadioNodes()
+        val ownIds = own.map { "mt:!" + it.toString(16).padStart(8, '0') }.toSet()
+        val stillBuilt = Community.build(obs, s, dayOf, own).first.map { it.cellId }.toSet()
         // Squares holding any reception now inside a zone: a frozen summary of such a square was computed with that reception.
         val touchedByZone = obs.mapNotNull { o ->
             val la = o.lat; val lo = o.lon
@@ -272,6 +277,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
                 val cell = t("cell_id") ?: return unreadable
                 if (cell in touchedByZone || cell !in stillBuilt)
                     return "part of it is now inside a privacy zone or no longer eligible"
+                if (t("heard_from") in ownIds) return "it names one of your own radios"
                 if (!s.includeFlagged && Community.isQualityFlagged(t("flags").orEmpty().split(';')))
                     return "it includes quality-flagged squares you have since chosen not to share"
             }

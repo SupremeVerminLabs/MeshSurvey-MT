@@ -427,11 +427,40 @@ class SqlStore(private val db: SqlDriver) : Store {
     fun deleteSession(id: String): Boolean = db.transaction {
         val active = db.query("SELECT COUNT(*) FROM survey_session WHERE id=? AND status='ACTIVE' AND origin_device=''", listOf(id)) { it.int(0) ?: 0 }.first()
         if (active > 0) return@transaction false
+        // the session's time span and owner, for the rows that are not tied to it by id (A/B tests, logging windows)
+        val span = db.query("SELECT started_ms, COALESCE(ended_ms, started_ms), origin_device, receiver_node FROM survey_session WHERE id=?", listOf(id)) {
+            SessionSpan(it.long(0)!!, it.long(1)!!, it.string(2).orEmpty(), it.long(3))
+        }.firstOrNull()
         db.execute("DELETE FROM observation WHERE session_id=?", listOf(id))
         db.execute("DELETE FROM track_point WHERE session_id=?", listOf(id))
         db.execute("DELETE FROM clock_event WHERE session_id=?", listOf(id))
         db.execute("DELETE FROM probe WHERE session_id=?", listOf(id))
+        db.execute("DELETE FROM test_rx WHERE ref_session_id=?", listOf(id))
+        if (span != null) {
+            val (from, to, origin, rx) = span
+            // test pings sent and heard on this device during the session carry exact positions too
+            db.execute("DELETE FROM test_tx WHERE origin_device=? AND sent_ms BETWEEN ? AND ?", listOf(origin, from, to))
+            db.execute("DELETE FROM test_rx WHERE origin_device=? AND rx_ms BETWEEN ? AND ?", listOf(origin, from, to))
+            db.execute("""DELETE FROM test_session WHERE origin_device=? AND started_ms BETWEEN ? AND ?
+                AND NOT EXISTS (SELECT 1 FROM test_tx t WHERE t.test_session_id=test_session.id AND t.origin_device=test_session.origin_device)
+                AND NOT EXISTS (SELECT 1 FROM test_rx r WHERE r.test_session_id=test_session.id AND r.origin_device=test_session.origin_device)""",
+                listOf(origin, from, to))
+            if (rx != null) db.execute("DELETE FROM logging_window WHERE origin_device=? AND receiver_node=? AND start_ms>=? AND end_ms<=?",
+                listOf(origin, rx, from, to))
+        }
+        forgetUploadContents("session_id=?", listOf(id))
         db.execute("DELETE FROM survey_session WHERE id=?", listOf(id)) > 0
+    }
+
+    private data class SessionSpan(val from: Long, val to: Long, val origin: String, val rx: Long?)
+
+    /**
+     * Upload records of deleted data keep only what a withdrawal needs (destination, session key, token, receipt, status); the
+     * frozen upload parts (the squares that were sent) are dropped, and records that cannot be withdrawn are removed.
+     */
+    private fun forgetUploadContents(where: String, args: List<Any?>) {
+        db.execute("DELETE FROM contribution WHERE ($where) AND (delete_token IS NULL OR status='WITHDRAWN')", args)
+        db.execute("UPDATE contribution SET parts_json=NULL, acked='' WHERE $where", args)
     }
 
     // ---------------- coverage predictions ----------------
@@ -696,11 +725,28 @@ class SqlStore(private val db: SqlDriver) : Store {
 
     override fun <T> transaction(block: () -> T): T = db.transaction(block)
 
+    /**
+     * Deletes everything logged or heard: receptions, tracks, tests, probes, heard node names and positions, predictions, the
+     * community map cache, finished preset changes. Kept: settings, equipment profiles, test-device labels, a preset change whose
+     * restore is not confirmed (the original radio config is needed to restore it), and upload records reduced to what a
+     * withdrawal needs (see [forgetUploadContents]).
+     */
     override fun clearAll() {
         db.transaction {
-            listOf("observation", "track_point", "logging_window", "survey_session", "test_session", "test_tx", "test_rx", "import_record", "clock_event")
+            listOf("observation", "track_point", "logging_window", "survey_session", "test_session", "test_tx", "test_rx", "import_record",
+                "clock_event", "probe", "known_node", "node_name", "prediction", "community_cache")
                 .forEach { db.execute("DELETE FROM $it") }
+            db.execute("DELETE FROM preset_change WHERE status='RESTORED'")
+            forgetUploadContents("1=1", emptyList())
         }
     }
+
+    /** Node numbers of this device's own radios: every radio that recorded a session here, and the registered test devices. */
+    fun ownRadioNodes(): Set<Long> = db.query("""SELECT receiver_node FROM survey_session WHERE origin_device='' AND receiver_node IS NOT NULL
+        UNION SELECT node_num FROM test_device""") { it.long(0) }.filterNotNull().toSet()
+
+    /** Upload records whose session no longer exists here and that can still be withdrawn from the server. */
+    fun orphanContributions(destination: String): List<meshsurvey.core.community.Contribution> =
+        contributions(destination).values.filter { c -> sessions().none { it.id == c.sessionId } }
 }
 

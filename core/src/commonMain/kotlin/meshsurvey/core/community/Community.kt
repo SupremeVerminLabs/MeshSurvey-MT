@@ -188,7 +188,8 @@ object Community {
             ShareRow(cellId(key), r5(b.centerLat), r5(b.centerLon), k[1], k[2], k[3], k[4], a.n, a.direct,
                 med?.let(::r1), a.snr.maxOrNull()?.let(::r1), CellStats.median(a.rssi)?.let(::r1), flags.sorted())
         }
-        return rows to ex
+        // by square, not in the order they were first heard: the order of travel is not part of what is shared
+        return rows.sortedWith(compareBy({ it.cellId }, { it.day }, { it.protocol }, { it.preset }, { it.heardFrom })) to ex
     }
 
     fun inHomeZone(lat: Double, lon: Double, s: ShareSettings): Boolean =

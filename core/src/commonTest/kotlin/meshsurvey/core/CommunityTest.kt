@@ -82,6 +82,24 @@ class CommunityTest {
         SurveySession(id, start, start + 600_000, status, 0x111, "SERIAL", "2.7", "LONG_FAST", "US", src, hwModel = 4, txPowerDbm = 0)
     private fun ready(st: SqlStore) = Contributions(st, "t").also { it.update(ShareSettings(zones = listOf(zone), zonesConfirmed = true)) }
 
+    @Test fun rowsDoNotKeepTheOrderOfTravel() {
+        val s = ShareSettings(zones = listOf(zone))
+        val north = listOf(38.10, 38.20, 38.30).map { obs(it, -122.03, "x") }
+        val (a, _) = Community.build(north, s, day)
+        val (b, _) = Community.build(north.reversed(), s, day)
+        assertEquals(a, b)                                            // driving north or south gives the same upload
+        assertEquals(a.map { it.cellId }.sorted(), a.map { it.cellId })
+    }
+
+    @Test fun aRadioThatRecordedHereBeforeIsMaskedEvenWhenUnplugged() {
+        val st = SqlStore(testDriver())
+        val old = session(); st.insertSession(old.copy(receiverNode = 0x222))        // radio B recorded a session earlier
+        val ses = session(); st.insertSession(ses)
+        for (i in 0 until 3) st.insertObservation(obs(37.97 + i * 0.001, -122.03, ses.id, heard = "mt:!00000222", ms = 1_000L + i))
+        val sum = ready(st).summary(ses.id, day, ownNodes = emptySet(), nowMs = 5)!!     // B not connected now
+        assertTrue(sum.rows.all { it.heardFrom == "own_radio" })
+    }
+
     @Test fun privacyFiltersRunBeforeThePayloadIsBuilt() {
         val s = ShareSettings(zones = listOf(zone, PrivacyZone(38.5, -121.5, 500.0, "Work")))
         val list = listOf(obs(37.97, -122.03, "x"), obs(37.97001, -122.03001, "x", snr = -9.0), obs(37.9501, -122.0001, "x"), obs(38.5, -121.5, "x"),
