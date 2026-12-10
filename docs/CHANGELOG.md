@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Sonnet batch, queued items from the 2026-12-09 audit (branch sonnet-batch)
+
+* **Terrain:** two tiles for the same degree square are refused with a message instead of the later one silently replacing the
+  first; a point exactly on a tile corner (whole-degree latitude and longitude) now finds the diagonal neighbour tile when only
+  that one is stored (found by a new south/west edge test). A GeoTIFF's name is not compared with its content: its own geodata
+  decides the tile, and the "Saved N38W122" line shows it; an HGT file carries no location, so its name is all there is.
+* **Prediction dialog:** a typed number that is NaN or infinite is now "no number" (the field turns red and the dialog says
+  "Fill in every number"); before, the values were refused later by the parameter check. The input rules moved out of the
+  composable into `PredictInput.kt` and have tests.
+* **Tests:** terrain edge cases (south/west rounding and corners, HGT files of the wrong length, flat and ramp ground at other
+  downsample sizes), `Sha256Test` (every length 0..300 and HMAC key sizes against the JDK), `PredictInputTest`.
+* **Lean:** one SHA-256 (`util.Sha256`, was two copies) and one hex helper (`util.toHex`, was four copies). Android unit tests
+  now compile the production `JdbcSqlDriver` (moved to `core/src/jdbcShared`) instead of a stale copy that lacked the write
+  lock and the read-only connection.
+  **Compiled offline (core and the dialog's input rules, tests passed); the Gradle change for the Android unit tests is checked
+  by CI only. Hardware: not applicable.**
+
 ## Unreleased: Opus batch from the 2026-12-09 audit (branch opus-batch)
 
 * **Deletion:** Delete session also removes that session's test pings, reference receptions, test sessions and logging windows;
