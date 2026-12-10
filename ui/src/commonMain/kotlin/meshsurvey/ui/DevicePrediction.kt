@@ -196,7 +196,9 @@ fun DevicePredictionDialog(model: UiModel, onDone: (String) -> Unit, onClose: ()
                 val st = pred.stats
                 onDone("Predicted in ${fmt(secs, 0)} s: strongest ${fmt(grid.maxDbm.toDouble(), 0)} dBm, bands from ${fmt(p.floorDbm, 0)} dBm in " +
                     "${fmt(p.stepDb, 0)} dB steps." +
-                    (if (st.missing > 0) " ${fmt(st.missingShare * 100, 1)} % of the area had no terrain and was counted as sea level." else "") +
+                    (if (st.missing > 0) " ${fmt(st.missingShare * 100, 1)} % of the area had no terrain and was counted as sea level." +
+                        (if (st.missingShare > 0.2) " Download or import the missing tiles for a usable map." else "") else "") +
+                    (if (st.itmErrors > 0) " The model refused ${st.itmErrors} of ${st.samples} points (left blank)." else "") +
                     (if (choice.target == null) " Choose its transmitter in the list to compare it with measurements." else ""))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 msg = "Prediction cancelled."; throw e

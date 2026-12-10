@@ -143,4 +143,11 @@ class TerrainTest {
         assertFailsWith<IllegalArgumentException> { Terrain.fromGeoTiff("not a tiff at all".encodeToByteArray()) }
         assertFailsWith<IllegalArgumentException> { Terrain.fromGeoTiff(tiff(1201, le = true, latN = 38.4)) }   // not on whole degrees
     }
+
+    @Test fun unsupportedTileSizesAndDamagedTiffsAreRefusedInWords() {
+        assertFailsWith<IllegalArgumentException> { TerrainTile(37, -122, 3602, ShortArray(3602 * 3602)) }   // spacing would be 0 arc-seconds
+        assertFailsWith<IllegalArgumentException> { TerrainTile(37, -122, 2000, ShortArray(2000 * 2000)) }   // not a whole number of arc-seconds
+        val e = assertFailsWith<IllegalArgumentException> { Terrain.fromGeoTiff(byteArrayOf('I'.code.toByte(), 'I'.code.toByte(), 42, 0, 8, 0, 0, 0, 0x7f, 0x7f) + ByteArray(20)) }
+        assertTrue(e.message!!.contains("TIFF"), e.message)
+    }
 }

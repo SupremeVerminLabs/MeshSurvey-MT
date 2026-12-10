@@ -3,6 +3,26 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Opus batch from the 2026-12-09 audit (branch opus-batch)
+
+* **Deletion:** Delete session also removes that session's test pings, reference receptions, test sessions and logging windows;
+  Delete all also clears probes, heard nodes and names, predictions, the community map cache and finished preset changes (a
+  preset change whose restore is unconfirmed is kept). Upload records keep only what a withdrawal needs (the uploaded squares
+  are dropped); deleted sessions that are still on the server get a Withdraw button under Community upload status.
+* **Uploads:** rows are sent ordered by square, not in travel order; every radio that recorded a session here, and the
+  registered test devices, are shown as "own_radio" even when not connected (a frozen part naming one blocks Resume).
+* **Link watch:** a single radio is now watched for silent stalls too (it was two or more), so a stalled link is not logged as
+  "heard nothing here".
+* **Prediction:** the grid cap applies to the wider (east-west) side; worker buffers are kept under 100 MB together; Cancel is
+  checked every 4 radials; unsupported tile sizes and damaged TIFFs are refused in words; the result message reports refused
+  points and warns when over 20 % of the area had no terrain. Android terrain import refuses files over 120 MB.
+* **Community HTTP:** relative redirects resolved; https→http and body re-send to another host refused.
+* **Release job:** published with the GitHub CLI instead of a third-party action (runs only on a tag; not exercised yet).
+* **README:** network etiquette rewritten from the code, including the active probes (no airtime budget, exact MeshCore position
+  when sharing coordinates; kept by user decision).
+* Verification: core compiled offline; CoveragePredictorTest 10, TerrainTest 9, ItmTest 3 pass offline; new CommunityTest
+  ordering test passes offline and failed with the sort removed. SQLite tests (deletion, masking, link watch) run in CI only.
+
 ## Unreleased: fixes from the 0.1.211 review and a repo audit, 2026-12-09
 
 Source: a multi-agent review of the on-device prediction work and a whole-repo audit; each finding below was re-read in the code

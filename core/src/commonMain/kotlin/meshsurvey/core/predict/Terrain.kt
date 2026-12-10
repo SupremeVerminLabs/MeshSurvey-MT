@@ -16,7 +16,9 @@ import kotlin.math.roundToInt
  */
 class TerrainTile(val latS: Int, val lonW: Int, val size: Int, val data: ShortArray) {
     init {
-        require(size >= 2) { "tile too small" }
+        // a whole number of arc-seconds between samples, at most 3601 (1"): any other size gives a wrong spacing (and 0 for
+        // larger tiles, which the coverage grid cannot use)
+        require(size in 2..3601 && 3600 % (size - 1) == 0) { "unsupported tile size $size (expected 1201 or 3601 samples)" }
         require(data.size == size * size) { "tile data ${data.size} does not match ${size}×$size" }
     }
     val name get() = Terrain.tileName(latS, lonW)
@@ -135,7 +137,13 @@ object Terrain {
      * integers, uncompressed, in strips or tiles, either byte order. Anything else (compressed, floating point, several bands,
      * not 1°×1°) is refused with a message.
      */
-    fun fromGeoTiff(b: ByteArray): TerrainTile {
+    fun fromGeoTiff(b: ByteArray): TerrainTile = try { readGeoTiff(b) } catch (e: IndexOutOfBoundsException) {
+        throw IllegalArgumentException("the TIFF file is truncated or damaged")
+    } catch (e: NegativeArraySizeException) {
+        throw IllegalArgumentException("the TIFF file is truncated or damaged")
+    }
+
+    private fun readGeoTiff(b: ByteArray): TerrainTile {
         require(b.size > 16) { "file too small for a TIFF" }
         val le = when { b[0] == 'I'.code.toByte() && b[1] == 'I'.code.toByte() -> true; b[0] == 'M'.code.toByte() && b[1] == 'M'.code.toByte() -> false
             else -> throw IllegalArgumentException("not a TIFF file") }

@@ -100,8 +100,14 @@ object Http {
                 if (sendBody != null) c.outputStream.use { it.write(sendBody.encodeToByteArray()) }
                 val code = c.responseCode
                 if (code in 300..399) {
-                    url = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
-                    if (code != 307 && code != 308) { m = "GET"; b = null }
+                    val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
+                    val next = java.net.URL(java.net.URL(url), loc)                  // a relative Location is resolved
+                    // never fall back to clear text, and never re-send a body to another host
+                    if (url.startsWith("https:") && next.protocol != "https") throw java.io.IOException("redirected from https to http")
+                    if (code == 307 || code == 308) {
+                        if (b != null && next.host != java.net.URL(url).host) throw java.io.IOException("redirect would re-send the upload to ${next.host}")
+                    } else { m = "GET"; b = null }
+                    url = next.toString()
                     continue
                 }
                 val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
