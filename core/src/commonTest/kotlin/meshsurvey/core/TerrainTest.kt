@@ -49,6 +49,9 @@ class TerrainTest {
         assertEquals(0.0, t.elevation(38.0, -122.0 + 1.0 / 1200), 1e-9)
         assertEquals(100.0, t.elevation(37.5, -121.5), 1e-9)
         assertEquals(150.0, t.elevation(38.0 - 0.5 / 1200, -122.0 + 0.0), 1e-9)   // halfway between 200 and 100
+        // nearest sample (what the sweep uses): a point a little south of the corner still reads the corner sample
+        assertEquals(200.0, t.nearest(38.0 - 0.4 / 1200, -122.0 + 0.4 / 1200), 1e-9)
+        assertEquals(100.0, t.nearest(38.0 - 0.6 / 1200, -122.0 + 0.4 / 1200), 1e-9)
         val set = TerrainSet(listOf(t))
         assertEquals(100.0, set.elevation(37.2, -121.2)!!, 1e-9)
         assertNull(set.elevation(36.9, -121.2))

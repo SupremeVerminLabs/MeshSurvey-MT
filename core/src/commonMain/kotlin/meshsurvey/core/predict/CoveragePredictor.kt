@@ -82,8 +82,12 @@ class CoverageGrid(val north: Double, val west: Double, val dLat: Double, val dL
 
 /**
  * Area coverage from one transmitter: terrain profiles along radials from the transmitter to the radius, ITM point-to-point loss
- * from the transmitter to every sample along each radial (the approach SPLAT! and the Meshtastic Site Planner use), then the
- * strongest value per grid cell. Terrain points without a tile count as sea level and are reported in [stats].
+ * from the transmitter to every sample along each radial (the approach SPLAT! and the Meshtastic Site Planner use). Grid cells
+ * are centred on the terrain samples; each cell takes the radial sample nearest its centre, and terrain is read from the nearest
+ * sample (as SPLAT! does). Terrain points without a tile count as sea level and are reported in [stats].
+ *
+ * Measured against the Site Planner's own engine (SPLAT!, compiled natively) on the same Bay Area terrain: see
+ * docs/TERRAIN_PREDICTION.md for the numbers.
  *
  * The work is split into radials so callers can run them in parallel, show progress and cancel ([run]).
  */
@@ -109,7 +113,7 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
         require(params.problems().isEmpty()) { params.problems().joinToString(" ") }
         val tx = terrain.tileAt(params.lat, params.lon) ?: throw IllegalArgumentException(
             "No terrain for the transmitter's position (tile ${Terrain.tileName(floor(params.lat).toInt(), floor(params.lon).toInt())}).")
-        txGround = tx.elevation(params.lat, params.lon)
+        txGround = tx.nearest(params.lat, params.lon)
         val mPerDegLat = 111_320.0
         val mPerDegLon = 111_320.0 * cos(latRad)
         // cell = the terrain's own spacing, coarsened so the grid stays at most MAX_CELLS across
@@ -118,22 +122,32 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
         while (spanLat / cellDeg > MAX_CELLS) cellDeg *= 2
         val halfLat = params.radiusM / mPerDegLat; val halfLon = params.radiusM / mPerDegLon
         val ny = ceil(2 * halfLat / cellDeg).toInt() + 1; val nx = ceil(2 * halfLon / cellDeg).toInt() + 1
-        grid = CoverageGrid(params.lat + halfLat, params.lon - halfLon, cellDeg, cellDeg, nx, ny, FloatArray(0))
+        // cell centres on whole multiples of the cell size, so each cell sits on one terrain sample
+        val northC = ceil((params.lat + halfLat) / cellDeg) * cellDeg
+        val westC = floor((params.lon - halfLon) / cellDeg) * cellDeg
+        grid = CoverageGrid(northC + cellDeg / 2, westC - cellDeg / 2, cellDeg, cellDeg, nx + 2, ny + 2, FloatArray(0))
         stepM = min(cellDeg * mPerDegLat, cellDeg * mPerDegLon)
         points = floor(params.radiusM / stepM).toInt()
         // enough radials that neighbours are at most one step apart at the full radius
         radialCount = max(360, ceil(2 * PI * params.radiusM / stepM).toInt())
     }
 
-    fun newBuffer(): FloatArray = FloatArray(grid.nx * grid.ny) { Float.NaN }
+    /** Per-thread work buffer: value per cell and the (squared, scaled) distance of the sample that set it from the cell centre. */
+    class Buffer(n: Int) {
+        val dbm = FloatArray(n) { Float.NaN }
+        val dist = FloatArray(n) { Float.MAX_VALUE }
+    }
 
-    /** Radials [start] until [start]+[count] into [into] (one buffer per thread); keeps the strongest value per cell. */
-    fun runRadials(start: Int, count: Int, into: FloatArray): Stats {
+    fun newBuffer() = Buffer(grid.nx * grid.ny)
+
+    /** Radials [start] until [start]+[count] into [into] (one buffer per thread); each cell keeps the sample nearest its centre. */
+    fun runRadials(start: Int, count: Int, into: Buffer): Stats {
         val p = params
         val pfl = DoubleArray(points + 3)
         val lat = DoubleArray(points + 1); val lon = DoubleArray(points + 1)
         val angR = stepM / EARTH_R
         val txCell = cellIndex(p.lat, p.lon)
+        val lonScale = cos(latRad) * cos(latRad)
         var missing = 0L; var total = 0L; var errors = 0L
         for (k in start until min(radialCount, start + count)) {
             val brg = 2 * PI * k / radialCount
@@ -147,7 +161,7 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
             pfl[1] = stepM
             pfl[2] = txGround
             for (i in 1..points) {
-                val e = terrain.elevation(lat[i], lon[i])
+                val e = terrain.nearest(lat[i], lon[i])
                 total++
                 if (e == null) missing++
                 pfl[i + 2] = e ?: 0.0                        // the receiving end: bare terrain
@@ -162,10 +176,12 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
                 val dbm = p.dbm(r.lossDb).toFloat()
                 val idx = cellIndex(lat[i], lon[i])
                 if (idx >= 0) {
-                    val old = into[idx]
-                    if (old.isNaN() || dbm > old) into[idx] = dbm
+                    val cLat = grid.north - (idx / grid.nx + 0.5) * grid.dLat; val cLon = grid.west + (idx % grid.nx + 0.5) * grid.dLon
+                    val d = ((lat[i] - cLat) * (lat[i] - cLat) + (lon[i] - cLon) * (lon[i] - cLon) * lonScale).toFloat()
+                    if (d < into.dist[idx]) { into.dist[idx] = d; into.dbm[idx] = dbm }
                 }
-                if (i == 1 && txCell >= 0) { val old = into[txCell]; if (old.isNaN() || dbm > old) into[txCell] = dbm }
+                // the transmitter's own cell has no sample at distance 0: it takes the first one out if nothing nearer came
+                if (i == 1 && txCell >= 0 && into.dbm[txCell].isNaN()) into.dbm[txCell] = dbm
             }
         }
         return Stats(total, missing, errors)
@@ -176,10 +192,17 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
         return if (c in 0 until grid.nx && r in 0 until grid.ny) r * grid.nx + c else -1
     }
 
-    /** The finished grid from per-thread buffers (strongest value per cell). */
-    fun merge(buffers: List<FloatArray>): CoverageGrid {
-        val out = newBuffer()
-        for (b in buffers) for (i in out.indices) { val v = b[i]; if (!v.isNaN() && (out[i].isNaN() || v > out[i])) out[i] = v }
+    /** The finished grid from per-thread buffers: per cell, the value from the sample nearest its centre. */
+    fun merge(buffers: List<Buffer>): CoverageGrid {
+        val n = grid.nx * grid.ny
+        val out = FloatArray(n) { Float.NaN }
+        val best = FloatArray(n) { Float.MAX_VALUE }
+        for (b in buffers) for (i in 0 until n) {
+            val v = b.dbm[i]
+            if (v.isNaN()) continue
+            val d = b.dist[i]
+            if (out[i].isNaN() || d < best[i]) { out[i] = v; best[i] = d }
+        }
         return CoverageGrid(grid.north, grid.west, grid.dLat, grid.dLon, grid.nx, grid.ny, out)
     }
 

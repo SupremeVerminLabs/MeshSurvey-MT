@@ -10,12 +10,15 @@ import kotlin.math.roundToLong
  * so the map, the comparison with measurements and the exports treat an on-device prediction exactly like an imported one.
  *
  * Each band is the outline of the grid cells at or above its level: outer rings and holes traced along cell edges, then
- * thinned (staircase edges straightened within half a cell). Specks smaller than [MIN_RING_CELLS] cells are left out.
+ * thinned (staircase edges straightened within [SIMPLIFY_CELLS]). Islands and holes smaller than [MIN_RING_CELLS] cells are
+ * left out. On a 30 km Mount Diablo map that keeps 94.5 % of cells in exactly their band and 2.3 % one band off; the rest are
+ * the one-cell specks that differ between neighbouring cells in any such map (SPLAT!'s own neighbours differ by 8–12 dB at the
+ * 90th percentile), and the file shrinks from 4.8 MB to 2 MB.
  */
 object CoverageBands {
-    const val MIN_RING_CELLS = 2.0
+    const val MIN_RING_CELLS = 6.0
     /** Straightening tolerance, in cells. */
-    const val SIMPLIFY_CELLS = 0.5
+    const val SIMPLIFY_CELLS = 0.9
 
     /** Band levels from the floor (rounded to the step) up to the strongest predicted value. */
     fun levels(grid: CoverageGrid, floorDbm: Double, stepDb: Double): List<Double> {

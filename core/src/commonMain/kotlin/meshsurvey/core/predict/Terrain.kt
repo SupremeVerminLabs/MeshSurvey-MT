@@ -25,6 +25,19 @@ class TerrainTile(val latS: Int, val lonW: Int, val size: Int, val data: ShortAr
 
     fun sample(row: Int, col: Int): Short = data[row * size + col]
 
+    /**
+     * Elevation of the sample nearest to a point, metres; voids count as sea level. This is what the coverage sweep uses:
+     * each SRTM sample stands for its own cell, as in SPLAT! and the Site Planner (a transmitter on a summit then sits on the
+     * summit's sample instead of on a value blended with the slopes around it).
+     */
+    fun nearest(lat: Double, lon: Double): Double {
+        val n = size - 1
+        val r = kotlin.math.round((latS + 1 - lat) * n).toInt().coerceIn(0, n)
+        val c = kotlin.math.round((lon - lonW) * n).toInt().coerceIn(0, n)
+        val s = data[r * size + c]
+        return if (s <= Terrain.VOID_MAX) 0.0 else s.toDouble()
+    }
+
     /** Bilinear elevation in metres at a point inside this tile; voids count as sea level (0 m). */
     fun elevation(lat: Double, lon: Double): Double {
         val n = size - 1
@@ -51,6 +64,7 @@ class TerrainSet(tiles: Collection<TerrainTile>) {
     }
     fun has(lat: Double, lon: Double) = tileAt(lat, lon) != null
     fun elevation(lat: Double, lon: Double): Double? = tileAt(lat, lon)?.elevation(lat, lon)
+    fun nearest(lat: Double, lon: Double): Double? = tileAt(lat, lon)?.nearest(lat, lon)
     /** Finest sample spacing among the tiles, arc-seconds. */
     val arcSec: Int get() = byKey.values.minOfOrNull { it.arcSec } ?: 3
 }
