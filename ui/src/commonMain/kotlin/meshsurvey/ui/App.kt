@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
@@ -443,8 +444,9 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             else receivers.forEach { e -> androidx.compose.runtime.key(e) {
                 val st by e.radioStatus.collectAsState()
                 val pm by e.radioMetrics.collectAsState()
-                // one chip per radio; ▸ marks the one shown in the screens below; tap to switch
-                Row(Modifier.background(radioColor(st.state), RoundedCornerShape(10.dp)).clickable { model.engine = e }
+                // one chip per radio; ▸ marks the one shown in the screens below; tap to switch. On phones the tap area is
+                // 48 dp tall (the chip itself stays small), so a thumb doesn't hit the chip next to it.
+                Row(Modifier.then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier).background(radioColor(st.state), RoundedCornerShape(10.dp)).clickable { model.engine = e }
                     .padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text((if (e === engine) "▸ " else "") + "${e.radioLabel()} · ${radioLabel(st.state)}", color = Color.White, fontSize = 12.sp, maxLines = 1)
                     BatteryBadge(pm, Color.White)
@@ -459,7 +461,7 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
             Text((if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else ""), color = Color.White,
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                modifier = Modifier.background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
+                modifier = Modifier.then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier).background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
                     .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) }.padding(horizontal = 8.dp, vertical = 2.dp))
             if (confirmTx) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmTx = false },
                 title = { Text("Allow transmissions?") },
@@ -487,7 +489,8 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
 @Composable
 fun TopStop(model: UiModel, modifier: Modifier = Modifier) {
     if (!stoppableRunning(model)) return
-    StopButton("Stop", modifier.height(30.dp), compact = true) { stopDualAndTransmissions(model, model.dualRuns.values.toList()) }
+    // taller on phones, so Stop is easy to hit while driving; the desktop bar keeps its slimmer button
+    StopButton("Stop", modifier.height(if (LocalCompact.current) 40.dp else 30.dp), compact = true) { stopDualAndTransmissions(model, model.dualRuns.values.toList()) }
 }
 
 @Composable
