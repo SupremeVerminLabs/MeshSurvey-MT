@@ -55,14 +55,18 @@ class TerrainTile(val latS: Int, val lonW: Int, val size: Int, val data: ShortAr
 /** Several tiles; looks up the tile for each point. Points without a tile are unknown (null). */
 class TerrainSet(tiles: Collection<TerrainTile>) {
     private val byKey = HashMap<Long, TerrainTile>()
-    init { for (t in tiles) byKey[key(t.latS, t.lonW)] = t }
+    init {
+        for (t in tiles) require(byKey.put(key(t.latS, t.lonW), t) == null) { "two terrain tiles for ${t.name}" }
+    }
     val tiles: Collection<TerrainTile> get() = byKey.values
     private fun key(latS: Int, lonW: Int) = latS.toLong() * 1000 + lonW
     fun tileAt(lat: Double, lon: Double): TerrainTile? {
         // a point exactly on a shared edge belongs to either tile; prefer the one that has data
         val la = floor(lat).toInt(); val lo = floor(lon).toInt()
-        return byKey[key(la, lo)] ?: (if (lat == la.toDouble()) byKey[key(la - 1, lo)] else null)
-            ?: (if (lon == lo.toDouble()) byKey[key(la, lo - 1)] else null)
+        val onLat = lat == la.toDouble(); val onLon = lon == lo.toDouble()
+        return byKey[key(la, lo)] ?: (if (onLat) byKey[key(la - 1, lo)] else null)
+            ?: (if (onLon) byKey[key(la, lo - 1)] else null)
+            ?: (if (onLat && onLon) byKey[key(la - 1, lo - 1)] else null)
     }
     fun has(lat: Double, lon: Double) = tileAt(lat, lon) != null
     fun elevation(lat: Double, lon: Double): Double? = tileAt(lat, lon)?.elevation(lat, lon)
