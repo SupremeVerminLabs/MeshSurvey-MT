@@ -232,6 +232,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     scope.launch {
                         val text = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { build() } }
                             catch (e: Exception) { msg = "Export failed: ${e.message}"; return@launch }
+                            // a full bundle of a big log can exceed a phone's memory: say so instead of closing the app
+                            catch (e: OutOfMemoryError) { msg = "Export failed: the log is too big to export in one file on this device"; return@launch }
                         platform.saveText(name, mime, text) { msg = it?.let { p -> "Saved $p" } ?: "Not saved" }
                     }
                 }
@@ -266,6 +268,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                             if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
                             r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
                         } catch (e: Exception) { "Import failed: ${e.message}" }
+                        catch (e: OutOfMemoryError) { "Import failed: the file is too big to import on this device (nothing was imported)" }
                     }
                   } } }) { Text("Import JSON bundle…") }
                 importMsg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
@@ -277,7 +280,9 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Delete all receptions, tracks, tests, probes, heard nodes and predictions? Settings, devices and the records needed " +
                         "to withdraw an upload are kept.", modifier = Modifier.weight(1f), fontSize = 12.sp)
-                    TextButton(onClick = { engine.store.clearAll(); confirmDelete = false; msg = "All logged data deleted" }) { Text("Delete", color = Pal.bad) }
+                    TextButton(onClick = { confirmDelete = false
+                        msg = if (engine.store.clearAll()) "All logged data deleted"
+                            else "Not deleted: a session or an A/B test is still recording. Disconnect the radios first." }) { Text("Delete", color = Pal.bad) }
                     TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
                 }
                 }

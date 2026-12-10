@@ -173,6 +173,17 @@ class AbTestAndMapTest {
         assertTrue(sentPackets(b).none { it.portnum == Port.PRIVATE })   // B only listens
     }
 
+    @Test fun bundlesKeepTheSquareAPingWasSentFrom() {
+        val b = meshsurvey.core.store.SqlStore(meshsurvey.core.testsupport.testDriver())
+        b.insertTestRx(meshsurvey.core.model.TestRx(testSessionId = "ref", seq = 0, fromNode = 0xA, toNode = 0xB, packetId = 2, rxMs = 1_000,
+            senderTimeS = null, rssi = -80, snr = 5.0, hopStart = null, hopLimit = null, relayByte = null, lat = 45.0, lon = -75.0,
+            accuracyM = 5.0, source = meshsurvey.core.model.Source.LOCAL_RF, senderLat = 45.01, senderLon = -75.02))
+        val a = meshsurvey.core.store.SqlStore(meshsurvey.core.testsupport.testDriver())
+        assertEquals(1, Bundle.import(Bundle.export(b, "devB", "t", 10), a, "devA", 10).testRx)
+        val r = a.testRx().single()
+        assertEquals(45.01, r.senderLat); assertEquals(-75.02, r.senderLon)   // B's "ping heard from here" squares show on A too
+    }
+
     @Test fun endToEndCompareViaBundles() {
         val clock = ManualClock()
         val a = Harness(clock = clock, myNode = me)

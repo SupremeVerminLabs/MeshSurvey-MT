@@ -67,6 +67,23 @@ class Harness(store: SqlStore = SqlStore(testDriver()), val clock: ManualClock =
 
 class LoggingAndStoreTest {
 
+    @Test fun nodeNamesAreWrittenAgainWhenTheRadioReplaysThemAfterDeleteAll() {
+        val h = Harness()
+        val hill = FromRadioEncoder.nodeInfo(0x0b0b0b0bL, "Hill", "HILL", 2, null, null)
+        h.rx(hill); h.engine.tick()
+        assertEquals("Hill", h.store.nodeNames()[0x0b0b0b0bL]?.longName)
+        h.engine.disconnect()
+        assertTrue(h.store.clearAll())
+        assertTrue(h.store.nodeNames().isEmpty())
+        val again = Harness.TestLink()                                  // reconnect: the radio replays the same node database
+        h.engine.connect(again)
+        val nonce = Wire.parse(again.sent.first()).f(3)!!.u32
+        listOf(FromRadioEncoder.myInfo(0x0a0a0a0a), FromRadioEncoder.loraConfig(0, 1, 20, 3, true), hill, FromRadioEncoder.configComplete(nonce))
+            .forEach { again.l!!.onFromRadio(it) }
+        h.engine.tick()
+        assertEquals("Hill", h.store.nodeNames()[0x0b0b0b0bL]?.longName)
+    }
+
     @Test fun passiveLoggingAttachesFreshFixOnly() {
         val h = Harness()
         assertEquals(RadioState.READY, h.engine.radio.state)

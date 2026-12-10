@@ -460,6 +460,9 @@ class SqlStore(private val db: SqlDriver) {
      */
     private fun forgetUploadContents(where: String, args: List<Any?>) {
         db.execute("DELETE FROM contribution WHERE ($where) AND (delete_token IS NULL OR status='WITHDRAWN')", args)
+        // an upload interrupted mid-way (app killed) can never resume once its session is gone: show it as what it is, so it
+        // stays withdrawable (a part may be on the server even with no reply saved)
+        db.execute("UPDATE contribution SET status=CASE WHEN acked<>'' THEN 'PARTIAL' ELSE 'FAILED' END WHERE ($where) AND status IN ('PENDING','UPLOADING')", args)
         db.execute("UPDATE contribution SET parts_json=NULL, acked='' WHERE $where", args)
     }
 
@@ -729,16 +732,24 @@ class SqlStore(private val db: SqlDriver) {
      * Deletes everything logged or heard: receptions, tracks, tests, probes, heard node names and positions, predictions, the
      * community map cache, finished preset changes. Kept: settings, equipment profiles, test-device labels, a preset change whose
      * restore is not confirmed (the original radio config is needed to restore it), and upload records reduced to what a
-     * withdrawal needs (see [forgetUploadContents]).
+     * withdrawal needs (see [forgetUploadContents]). Refused (false, nothing removed) while a survey session or an A/B test
+     * is recording: its rows would be deleted while the logger keeps writing under them.
      */
-    fun clearAll() {
-        db.transaction {
-            listOf("observation", "track_point", "logging_window", "survey_session", "test_session", "test_tx", "test_rx", "import_record",
-                "clock_event", "probe", "known_node", "node_name", "prediction", "community_cache")
-                .forEach { db.execute("DELETE FROM $it") }
-            db.execute("DELETE FROM preset_change WHERE status='RESTORED'")
-            forgetUploadContents("1=1", emptyList())
-        }
+    /** Counts successful [clearAll] calls, so in-memory caches of what was written (node names) know to start over. */
+    var clearCount = 0
+        private set
+
+    fun clearAll(): Boolean = db.transaction {
+        val recording = db.query("""SELECT (SELECT COUNT(*) FROM survey_session WHERE status='ACTIVE' AND origin_device='') +
+            (SELECT COUNT(*) FROM test_session WHERE ended_ms IS NULL AND origin_device='')""") { it.int(0) ?: 0 }.first()
+        if (recording > 0) return@transaction false
+        listOf("observation", "track_point", "logging_window", "survey_session", "test_session", "test_tx", "test_rx", "import_record",
+            "clock_event", "probe", "known_node", "node_name", "prediction", "community_cache")
+            .forEach { db.execute("DELETE FROM $it") }
+        db.execute("DELETE FROM preset_change WHERE status='RESTORED'")
+        forgetUploadContents("1=1", emptyList())
+        clearCount++
+        true
     }
 
     /** Node numbers of this device's own radios: every radio that recorded a session here, and the registered test devices. */
@@ -747,6 +758,6 @@ class SqlStore(private val db: SqlDriver) {
 
     /** Upload records whose session no longer exists here and that can still be withdrawn from the server. */
     fun orphanContributions(destination: String): List<meshsurvey.core.community.Contribution> =
-        contributions(destination).values.filter { c -> sessions().none { it.id == c.sessionId } }
+        contributions(destination).values.let { all -> val ids = sessions().map { it.id }.toSet(); all.filter { it.sessionId !in ids } }
 }
 
