@@ -147,7 +147,7 @@ object Community {
 
     /** @param ownNodes this station's own radios: never named in `heard_from` (shown as "own_radio"). */
     fun build(obs: List<Observation>, settings: ShareSettings, dayOf: (Long) -> String, ownNodes: Set<Long> = emptySet()): Pair<List<ShareRow>, Excluded> {
-        val ownIds = ownNodes.map { "mt:!" + it.toString(16).padStart(8, '0') }.toSet()
+        val ownIds = ownHeardIds(ownNodes)
         val grid = Grid(CELL_M)
         var ex = Excluded()
         class Acc { val snr = ArrayList<Double>(); val rssi = ArrayList<Double>(); var n = 0; var direct = 0; val flags = LinkedHashSet<String>() }
@@ -191,6 +191,11 @@ object Community {
         // by square, not in the order they were first heard: the order of travel is not part of what is shared
         return rows.sortedWith(compareBy({ it.cellId }, { it.day }, { it.protocol }, { it.preset }, { it.heardFrom })) to ex
     }
+
+    /** The "heard from" ids own radios appear under: "mt:!0000abcd" for Meshtastic, "mc:a3f19c07" (first 4 key bytes) for MeshCore. */
+    fun ownHeardIds(nodes: Set<Long>): Set<String> = nodes.map {
+        if (meshsurvey.core.radio.MeshCoreIds.isMeshCore(it)) meshsurvey.core.radio.MeshCoreIds.label(it) else "mt:!" + it.toString(16).padStart(8, '0')
+    }.toSet()
 
     fun inHomeZone(lat: Double, lon: Double, s: ShareSettings): Boolean =
         s.zones.any { z -> Geo.distanceM(lat, lon, z.lat, z.lon) <= z.radiusM }

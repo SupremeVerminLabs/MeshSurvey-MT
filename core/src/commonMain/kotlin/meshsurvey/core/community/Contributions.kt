@@ -255,7 +255,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         val obs = store.observations(ObsFilter(sessionId = sessionId))
         // Squares with at least one reception the current zones and filters allow. Square ids do not depend on day or radios.
         val own = ownNodes + store.ownRadioNodes()
-        val ownIds = own.map { "mt:!" + it.toString(16).padStart(8, '0') }.toSet()
+        val ownIds = Community.ownHeardIds(own)
         val stillBuilt = Community.build(obs, s, dayOf, own).first.map { it.cellId }.toSet()
         // Squares holding any reception now inside a zone: a frozen summary of such a square was computed with that reception.
         val touchedByZone = obs.mapNotNull { o ->

@@ -2,6 +2,8 @@ package meshsurvey.core
 
 import meshsurvey.core.radio.LinkKind
 import meshsurvey.core.radio.LinkState
+import meshsurvey.core.radio.MeshCore
+import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioLink
 import meshsurvey.core.radio.StreamFramer
 import meshsurvey.core.radio.StreamLinkBase
@@ -72,6 +74,36 @@ class StreamWriterPermitTest {
         assertTrue(contains(written, StreamFramer.encode(first)))
         assertTrue(contains(written, StreamFramer.encode(later)))
         assertTrue(!contains(written, StreamFramer.encode(radiating)), "the withdrawn send must not be written")
+        assertEquals(1, cancelled.get())
+        link.close()
+    }
+
+    /** The same for a MeshCore frame that transmits (ping, discovery, trace): STOP before the writer reaches it drops it. */
+    @Test fun aMeshCoreProbeWithdrawnBeforeTheWriterReachesItIsNotWritten() {
+        val release = CountDownLatch(1); val entered = CountDownLatch(1)
+        val out = GatedOut(release, entered)
+        val link = TestStreamLink(out)
+        val connected = CountDownLatch(1)
+        link.start(object : RadioLink.Listener {
+            override fun onLinkState(state: LinkState, detail: String) { if (state == LinkState.CONNECTED) connected.countDown() }
+            override fun onFromRadio(bytes: ByteArray) {}
+        })
+        assertTrue(connected.await(5, TimeUnit.SECONDS))
+        link.setProtocol(MeshProtocol.MESHCORE)
+        val first = byteArrayOf(22, 3); val probe = byteArrayOf(3, 0, 7, 7, 7, 7); val later = byteArrayOf(22, 4)
+        assertTrue(link.sendMeshCore(first))                           // occupies the writer
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        val authorized = AtomicBoolean(true); val cancelled = AtomicInteger()
+        assertTrue(link.sendMeshCore(probe, TxPermit({ authorized.get() }) { cancelled.incrementAndGet() }))
+        authorized.set(false)                                          // STOP / RX-only
+        assertTrue(link.sendMeshCore(later))
+        release.countDown()
+        val deadline = System.currentTimeMillis() + 5000
+        while (!contains(out.snapshot(), MeshCore.frameToRadio(later)) && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        val written = out.snapshot()
+        assertTrue(contains(written, MeshCore.frameToRadio(first)))
+        assertTrue(contains(written, MeshCore.frameToRadio(later)))
+        assertTrue(!contains(written, MeshCore.frameToRadio(probe)), "the withdrawn probe must not be written")
         assertEquals(1, cancelled.get())
         link.close()
     }
