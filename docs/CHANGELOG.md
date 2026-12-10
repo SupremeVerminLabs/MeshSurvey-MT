@@ -3,11 +3,24 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Predict on this device (terrain + ITM), 2026-12-09
+
+* Map → Predictions → **Predict on this device**: coverage for a transmitter (your GPS position, the map centre or a known node)
+  from terrain kept on the device, with the Site Planner's model (NTIA ITM / Longley-Rice) and defaults. Settings: antenna
+  height, power, gains, frequency, radius (to 100 km), receiver height, cable loss, clutter, climate, lowest band. Progress and
+  Cancel. The result is a normal prediction (bands, comparison, export) and is linked to the node when one was chosen.
+* Terrain: download on request (AWS terrain tiles; Bay Area and California one-tap with a size estimate) or import USGS
+  GeoTIFF / .hgt / .hgt.gz / .zip; kept at 90 m, 1–1.5 MB per tile; list and delete.
+* Engine in core (`meshsurvey.core.predict`): ITM port matches NTIA's reference to 5e-11 dB on 6,103 real profiles; whole maps
+  within 1 dB on average of the Site Planner's own engine on the same Bay Area terrain (details: `docs/TERRAIN_PREDICTION.md`).
+  **Simulator tested** (ItmTest, TerrainTest, CoveragePredictorTest; each mutation-checked). App part **Compiled** (CI #209) and
+  rendered by the screens job; not yet run on a phone (HV-99, HV-100).
+
 ## Unreleased: Open Site Planner button, terrain prediction plan, 2026-12-09
 
 * Map → Predictions: **Open Site Planner** opens site.meshtastic.org in the browser; import its GeoJSON export as before.
   **Compiled** only after CI; not hardware relevant.
-* New `docs/TERRAIN_PREDICTION_PLAN.md`: plan for an on-device prediction (terrain tiles for the Bay Area first, then California). Not started.
+* New `docs/TERRAIN_PREDICTION_PLAN.md` (since replaced by `docs/TERRAIN_PREDICTION.md`): plan for an on-device prediction.
 
 ## Unreleased: map Follow, Hold, Fit and scale bar, 2026-12-09
 

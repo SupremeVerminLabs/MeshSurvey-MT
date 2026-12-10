@@ -52,9 +52,11 @@ Results go into `docs/HARDWARE_VALIDATION.md` (checks HV-83 to HV-97) with the b
 | HV-96 | **Short drive** (10–15 min) from the **Map tab**, MeshCore radio on the phone: Active on Liberal for half, Conservative for the rest, through new squares and back over two heard ones | **TX: Liberal one probe every 15 s (ping and discovery alternating); Conservative every 30 s after 25 m** | Map status shows "Next ping / Listening / Deferred / Skipped" as expected; heard squares show "Deferred"; map Probes layer matches the route |
 | HV-97 | Same with a Meshtastic radio (channel ping each interval; traceroute every other interval if a target is set) | **TX: one broadcast every ≥ 30 s** | Never closer than 30 s, even on Liberal; traceroutes ≥ 30 s apart |
 | HV-98 | Map tab, GPS on: **Follow** while walking or driving, then drag the map; **Hold** then try to pan and pinch; **Fit** | none (RX only) | Follow keeps the dot in the middle and switches off on a drag; Hold blocks pan and zoom but a tap on a square still opens it; Fit shows all data; scale bar reads sensibly |
+| HV-99 | Phone and PC: Map → Predictions → Predict on this device. **Import** the 4 USGS GeoTIFFs on the PC; on the phone **Download Bay Area**; then predict 30 km from a known node | none (RX only; downloads ≈45 MB on the phone) | Tiles listed (about 1–1.5 MB each); prediction finishes with progress, Cancel works; bands appear on the map and the node is already chosen as transmitter |
+| HV-100 | Same node in the Site Planner (same height, power, gains, 50 % / 90 %), Export → GeoJSON, import it next to the on-device one | none | Bands look alike; drive comparison (if any) gives a similar median difference for both |
 
 ## Afterwards
 
 * Turn RX-only back on if that is how the radios normally run. Remove the added channels if not wanted (official app).
 * Export Probes (CSV) from each device (HV-85) and keep the files with the session notes.
-* Fill in the HV-83 to HV-98 rows in `docs/HARDWARE_VALIDATION.md`, and move each covered item off `docs/UNVERIFIED.md`.
+* Fill in the HV-83 to HV-100 rows in `docs/HARDWARE_VALIDATION.md`, and move each covered item off `docs/UNVERIFIED.md`.
