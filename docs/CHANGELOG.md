@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: GUI sizing fixes (branch gui-top-three-fixes)
+
+* **Map STOP:** while this app is sending, STOP now gets its own full-width red row above the map panel (56 dp tall). It used to
+  sit last in the panel row, where it was squeezed to a sliver on 360 dp phones or with large system text. Hold never locks it.
+* **Map markers:** points, cells, nodes, repeaters, probe lines, labels and your own position are now sized in dp instead of
+  raw pixels, so they keep the same size on every screen (on a typical phone they were about a third of the intended size).
+  Your own position is a slightly bigger blue dot with a white ring.
+* **Top bar on phones:** the radio chips and the RX-only/TX chip get a 48 dp tap area (the chips look the same), and the top bar
+  Stop is 40 dp tall instead of 30 dp. The desktop bar is unchanged.
+  **Implemented; not compiled locally (no Android SDK here); CI builds and renders the screens.**
+
 ## Unreleased: phone map declutter (branch map-declutter)
 
 * **Phone map** (design: docs/superpowers/specs/2026-12-10-map-declutter-design.md): one top row of round icons (Layers,
