@@ -299,6 +299,12 @@ class HelperBleLink(
         return queueTx("tx " + frame.toHex(), null)
     }
 
+    /** A MeshCore frame that transmits: queued with its permit, so STOP drops it here or cancels it inside the helper (protocol 3). */
+    override fun sendMeshCore(frame: ByteArray, permit: TxPermit): Boolean {
+        if (!connected || closed || proto != MeshProtocol.MESHCORE || !permit.allowed()) return false
+        return queueTx("tx " + frame.toHex(), permit)
+    }
+
     override fun close() {
         if (closed) return
         endPrompt()

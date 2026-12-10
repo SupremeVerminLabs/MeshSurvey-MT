@@ -100,6 +100,18 @@ abstract class StreamLinkBase(private val post: (Runnable) -> Unit) : RadioLink 
         return true
     }
 
+    /** A MeshCore frame that transmits (ping, discovery, trace): like [send] with a permit, asked again on the writer thread. */
+    override fun sendMeshCore(frame: ByteArray, permit: TxPermit): Boolean {
+        val o = out ?: return false
+        if (closed || framing == MeshProtocol.MESHTASTIC || !permit.allowed()) return false
+        val bytes = MeshCore.frameToRadio(frame)
+        writer.execute {
+            if (closed || !permit.allowed()) { post.invoke(Runnable { permit.cancelled() }); return@execute }
+            try { o.write(bytes); o.flush() } catch (_: Exception) {}
+        }
+        return true
+    }
+
     override fun close() {
         closed = true
         writer.execute { try { closeTransport() } catch (_: Exception) {} }

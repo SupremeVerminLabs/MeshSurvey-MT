@@ -100,6 +100,14 @@ class CommunityTest {
         assertTrue(sum.rows.all { it.heardFrom == "own_radio" })
     }
 
+    @Test fun ownMeshCoreRadiosAreMaskedToo() {
+        // one of my MeshCore radios (node id from its 4 key bytes) heard directly by another of mine
+        val mine = meshsurvey.core.radio.MeshCoreIds.fromPrefix(byteArrayOf(0xa3.toByte(), 0xf1.toByte(), 0x9c.toByte(), 0x07))
+        val list = listOf(obs(37.99, -122.06, "x", heard = "mc:a3f19c07d2e4b5a6"), obs(37.99, -122.07, "x", heard = "mc:b4000000aa"))
+        val (rows, _) = Community.build(list, ShareSettings(), day, ownNodes = setOf(mine))
+        assertEquals(setOf("own_radio", "mc:b4000000"), rows.map { it.heardFrom }.toSet())
+    }
+
     @Test fun privacyFiltersRunBeforeThePayloadIsBuilt() {
         val s = ShareSettings(zones = listOf(zone, PrivacyZone(38.5, -121.5, 500.0, "Work")))
         val list = listOf(obs(37.97, -122.03, "x"), obs(37.97001, -122.03001, "x", snr = -9.0), obs(37.9501, -122.0001, "x"), obs(38.5, -121.5, "x"),
