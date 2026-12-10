@@ -130,7 +130,7 @@ class FileTerrainStore(private val dir: File, private val userAgent: String) : T
      * only when it comes from S3 itself (it carries an x-amz header); a proxy, captive portal or firewall 403 is an error,
      * so such a tile is not remembered as "ocean".
      */
-    private fun getBytes(start: String, max: Int): ByteArray? {
+    internal fun getBytes(start: String, max: Int): ByteArray? {
         var url = start
         repeat(5) {
             val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {

@@ -45,6 +45,8 @@ class ItmTest {
             }
         }
         assertEquals(setOf(Itm.MODE_LOS, Itm.MODE_DIFFRACTION, Itm.MODE_TROPOSCATTER), modes, "fixture covers all three modes")
+        // the error codes are only checked if the fixture has refused cases: a port that never refuses must not pass
+        assertTrue(CASES.any { it.err != 0 }, "fixture includes refused inputs")
     }
 
     @Test fun inverseQMatchesKnownPoints() {
