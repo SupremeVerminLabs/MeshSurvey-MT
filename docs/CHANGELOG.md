@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: phone map declutter (branch map-declutter)
+
+* **Phone map** (design: docs/superpowers/specs/2026-12-10-map-declutter-design.md): one top row of round icons (Layers,
+  Filters with a count, Settings) with the prediction as a chip carrying its own summary (tap: details and "Change…") and a
+  status dot (activity colour, GPS accuracy, red ring while this app may transmit; tap: the full status line). Right rail:
+  centre (tap again within 3 s or long press: Follow), Hold, Fit, Legend; zoom by pinch (desktop keeps +/−). Bottom: one panel
+  with a protocol button that cycles MC+MT → MC → MT and Passive | Ping | Active (+ STOP). Long press on an icon shows its name.
+* **Hold** now locks the bottom panel too (STOP stays usable), so a bump cannot send a ping. Panel messages fade after 10 s;
+  the "last ping" line goes after 2 min.
+  **Built by CI (#228) and checked in the CI phone and desktop screenshots; not tried on a phone yet.**
+
 ## Unreleased: fixes from the 2026-12-10 audit (branch audit-fixes)
 
 * **Community privacy:** your own MeshCore radios are now shown as `own_radio` in uploads, as COMMUNITY.md promised (own ids were
