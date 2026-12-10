@@ -161,11 +161,29 @@ class DualScoreTest {
         assertTrue(b.linkHealth.value.stalledMs >= 45_000)
     }
 
-    @Test fun singleRadioIsNotWatched() {
+    @Test fun aSingleRadioIsWatchedToo() {
+        // one radio whose link goes silent: the silent stretch must not be logged as "heard nothing here"
         val clock = ManualClock()
         val st = Station(SqlStore(testDriver()), clock)
         val la = Harness.TestLink(); st.primary.connect(la); ready(la, 0x111)
+        val sentBefore = la.sent.size
         for (s in 1..120) { clock.advance(1_000); st.tick() }
+        assertTrue(la.sent.size > sentBefore, "a single radio is polled over the local link")
+        assertEquals(1, st.primary.linkHealth.value.stalls)
+        assertNull(st.primary.openWindow(clock.wallMs()))
+        la.l!!.onFromRadio(FromRadioEncoder.packet(8, BROADCAST, 99, Port.TELEMETRY, byteArrayOf(), snr = 3f, rssi = -90, rxTime = clock.wallMs() / 1000))
+        clock.advance(1_000); st.tick()
+        assertNotNull(st.primary.openWindow(clock.wallMs()))
+    }
+
+    @Test fun aSingleRadioThatKeepsTalkingIsNeverMarkedSilent() {
+        val clock = ManualClock()
+        val st = Station(SqlStore(testDriver()), clock)
+        val la = Harness.TestLink(); st.primary.connect(la); ready(la, 0x111)
+        for (s in 1..300) {
+            clock.advance(1_000); st.tick()
+            if (s % 10 == 0) la.l!!.onFromRadio(FromRadioEncoder.packet(7, BROADCAST, s.toLong(), Port.TELEMETRY, byteArrayOf(), snr = 3f, rssi = -100, rxTime = clock.wallMs() / 1000))
+        }
         assertEquals(0, st.primary.linkHealth.value.stalls)
         assertNotNull(st.primary.openWindow(clock.wallMs()))
     }

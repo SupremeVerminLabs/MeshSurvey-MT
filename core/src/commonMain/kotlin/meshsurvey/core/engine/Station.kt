@@ -95,9 +95,9 @@ class Station(
 
     /** Call about once per second. */
     fun tick() {
-        // Two or more radios ready = a comparison is possible: watch each link for silent stalls (see SurveyEngine.linkWatch)
-        val watch = _receivers.value.count { it.radio.isReady } >= 2
-        _receivers.value.forEach { it.linkWatch = watch }
+        // Every ready radio's link is watched for silent stalls (see SurveyEngine.linkWatch): with two radios a stall would be
+        // scored as the other radio out-hearing this one, and with one radio as "passed through without hearing anything".
+        _receivers.value.forEach { it.linkWatch = it.radio.isReady }
         // one failing receiver (a full disk, a bad state) must not stop the others, or the loop that calls this, for good
         _receivers.value.forEach { guarded { it.tick() } }
         closing.toList().forEach { e -> guarded { e.tick() }; if (!e.isClosing) closing.remove(e) }

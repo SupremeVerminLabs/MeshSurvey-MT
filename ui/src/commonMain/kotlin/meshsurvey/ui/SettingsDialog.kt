@@ -272,10 +272,11 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 SessionList(model)
                 var contrib by remember { mutableStateOf(false) }
                 TextButton(onClick = { contrib = !contrib }) { Text(if (contrib) "Hide community status" else "Community upload status…") }
-                if (contrib) SessionContributions(model, model.station.store.sessions().take(30))
+                if (contrib) { SessionContributions(model, model.station.store.sessions().take(30)); DeletedSessionUploads(model) }
                 if (!confirmDelete) TextButton(onClick = { confirmDelete = true }) { Text("Delete all logged data…", color = Pal.bad) }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Delete everything except registered devices?", modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    Text("Delete all receptions, tracks, tests, probes, heard nodes and predictions? Settings, devices and the records needed " +
+                        "to withdraw an upload are kept.", modifier = Modifier.weight(1f), fontSize = 12.sp)
                     TextButton(onClick = { engine.store.clearAll(); confirmDelete = false; msg = "All logged data deleted" }) { Text("Delete", color = Pal.bad) }
                     TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
                 }

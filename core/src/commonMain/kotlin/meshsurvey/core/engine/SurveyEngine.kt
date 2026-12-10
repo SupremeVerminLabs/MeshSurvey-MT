@@ -195,11 +195,11 @@ class SurveyEngine(
     private var windowStart: Long? = null
     private var lastWindowWrite = 0L
 
-    // ---------------- link watch (two or more radios being compared) ----------------
+    // ---------------- link watch ----------------
     /**
-     * Set by [Station] while two or more radios are ready. A phone-to-radio link (Bluetooth especially) can stall without
+     * Set by [Station] while this radio is ready. A phone-to-radio link (Bluetooth especially) can stall without
      * disconnecting: the radio keeps hearing packets but none reach the app. In a comparison that would count as the other
-     * radio "out-hearing" this one. While watching, the engine asks the radio for its own info over the local link every
+     * radio "out-hearing" this one; with a single radio, as a stretch where nothing was heard. While watching, the engine asks the radio for its own info over the local link every
      * [LINK_POLL_MS] (no RF) and, if nothing at all arrives for the stall limit, ends this radio's logging window at the last
      * frame received, so the silent stretch is excluded from comparisons instead of being scored as misses.
      */

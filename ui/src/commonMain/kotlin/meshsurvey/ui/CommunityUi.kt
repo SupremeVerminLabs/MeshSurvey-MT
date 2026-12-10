@@ -147,6 +147,29 @@ fun ZoneEditor(model: UiModel) {
     }
 }
 
+/** Uploads whose session was deleted on this device: only the withdrawal record is left, so Withdraw stays possible. */
+@Composable
+fun DeletedSessionUploads(model: UiModel) {
+    val c = model.contributions
+    var version by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val list = remember(version) { c.deletedButWithdrawable() }
+    if (list.isEmpty()) return
+    Text("Deleted sessions that are still on the community server", fontSize = 12.sp)
+    list.forEach { st ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Uploaded ${st.uploadedMs?.let { model.platform.formatDateTime(it) } ?: ""} · ${st.acceptedCells} squares · ${c.settings.destinationLabel}",
+                fontSize = 11.sp, color = Pal.muted, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                scope.launch {
+                    val r = withContext(Dispatchers.Default) { c.withdraw(st.sessionId, model.station.clock.wallMs()) { u, b -> model.platform.httpPost(u, b) } }
+                    model.communityStatus = r; version++
+                }
+            }) { Text("Withdraw", color = Pal.bad) }
+        }
+    }
+}
+
 /** Sessions with their contribution status for the current destination, with Upload / Withdraw. */
 @Composable
 fun SessionContributions(model: UiModel, sessions: List<SurveySession>) {
