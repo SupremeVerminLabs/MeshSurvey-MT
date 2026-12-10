@@ -226,7 +226,7 @@ object Results {
 /** Two radios connected to this app at once, compared over a recent period (the side-by-side view). */
 object LiveCompare {
     /** [open] is the radio's logging window still open now (written to the database only every 30 s), so live views don't lag. */
-    fun receiverData(store: meshsurvey.core.store.Store, label: String, node: Long, fromMs: Long, toMs: Long,
+    fun receiverData(store: meshsurvey.core.store.SqlStore, label: String, node: Long, fromMs: Long, toMs: Long,
                      open: meshsurvey.core.model.LoggingWindow? = null) = ReceiverData(
         label, node,
         store.sessions().filter { it.receiverNode == node && (it.endedMs ?: Long.MAX_VALUE) >= fromMs && it.startedMs <= toMs },
@@ -235,7 +235,7 @@ object LiveCompare {
         store.windows().filter { it.receiverNode == node && it.endMs >= fromMs && it.startMs <= toMs } + listOfNotNull(open),
     )
 
-    fun compare(store: meshsurvey.core.store.Store, a: Pair<String, Long>, b: Pair<String, Long>, fromMs: Long, toMs: Long,
+    fun compare(store: meshsurvey.core.store.SqlStore, a: Pair<String, Long>, b: Pair<String, Long>, fromMs: Long, toMs: Long,
                 openA: meshsurvey.core.model.LoggingWindow? = null, openB: meshsurvey.core.model.LoggingWindow? = null): PairResult =
         PairCompare.compare(receiverData(store, a.first, a.second, fromMs, toMs, openA), receiverData(store, b.first, b.second, fromMs, toMs, openB))
 
