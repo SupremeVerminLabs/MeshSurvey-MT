@@ -96,7 +96,19 @@ class MainActivity : ComponentActivity() {
         done(uris.map { uri ->
             val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null } ?: (uri.lastPathSegment ?: "file")
-            meshsurvey.ui.PickedFile(name) { contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0) }
+            meshsurvey.ui.PickedFile(name) {
+                val size = runCatching { contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                    if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null } }.getOrNull()
+                // terrain files are at most a few tens of MB each; a larger pick (a big zip) would exhaust the app's memory
+                if (size != null && size > MAX_PICKED_BYTES) throw java.io.IOException("file too large (${size / 1_000_000} MB; at most ${MAX_PICKED_BYTES / 1_000_000} MB, import fewer tiles at a time)")
+                val input = contentResolver.openInputStream(uri) ?: throw java.io.IOException("could not open the file")
+                input.use { s ->
+                    val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(64 * 1024)
+                    while (true) { val k = s.read(buf); if (k < 0) break; out.write(buf, 0, k)
+                        if (out.size() > MAX_PICKED_BYTES) throw java.io.IOException("file too large (at most ${MAX_PICKED_BYTES / 1_000_000} MB)") }
+                    out.toByteArray()
+                }
+            }
         })
     }
 
@@ -172,6 +184,8 @@ class SurveyService : Service() {
         const val EXTRA_CONNECTED = "connectedDevice"
         const val EXTRA_LOCATION = "location"
         const val EXTRA_TOKEN = "token"
+        /** Largest file the terrain import reads into memory (a zip of four 1 arc-second tiles is about 100 MB). */
+        const val MAX_PICKED_BYTES = 120_000_000L
     }
 
     override fun onDestroy() {

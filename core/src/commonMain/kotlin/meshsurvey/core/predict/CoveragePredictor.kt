@@ -126,8 +126,9 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
         // cell = the terrain's own spacing, coarsened so the grid stays at most MAX_CELLS cells north-south (east-west is wider away from the equator)
         var cellDeg = terrain.arcSec / 3600.0
         val spanLat = 2 * params.radiusM / mPerDegLat
-        while (spanLat / cellDeg > MAX_CELLS) cellDeg *= 2
         val halfLat = params.radiusM / mPerDegLat; val halfLon = params.radiusM / mPerDegLon
+        // east-west spans more degrees than north-south away from the equator; the cap applies to the wider side
+        while (max(spanLat, 2 * halfLon) / cellDeg > MAX_CELLS) cellDeg *= 2
         val ny = ceil(2 * halfLat / cellDeg).toInt() + 1; val nx = ceil(2 * halfLon / cellDeg).toInt() + 1
         // cell centres on whole multiples of the cell size, so each cell sits on one terrain sample
         val northC = ceil((params.lat + halfLat) / cellDeg) * cellDeg
@@ -215,7 +216,8 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
 
     /** The whole map on [workers] threads, in chunks so [onProgress] (0..1) moves and cancelling the coroutine stops it. */
     suspend fun run(workers: Int, onProgress: (Float) -> Unit = {}): CoverageGrid = coroutineScope {
-        val n = max(1, workers)
+        // every worker holds a full-grid buffer (8 bytes a cell): keep them within MAX_BUFFER_BYTES together, for phones
+        val n = workers.coerceIn(1, max(1, (MAX_BUFFER_BYTES / (grid.nx.toLong() * grid.ny * 8)).toInt()))
         val perWorker = (radialCount + n - 1) / n
         val done = IntArray(n)          // each worker writes only its own slot
         val parts = (0 until n).map { w ->
@@ -244,7 +246,9 @@ class CoveragePredictor(val params: PredictParams, private val terrain: TerrainS
         const val MDVAR = 12
         const val LOCATION_PCT = 50.0
         const val MAX_CELLS = 1600
-        const val CHUNK = 16
+        /** Radials per step between cancellation checks and progress updates (small, so Cancel answers quickly at 100 km). */
+        const val CHUNK = 4
+        const val MAX_BUFFER_BYTES = 100_000_000L
         private const val EARTH_R = 6_371_000.0
     }
 }

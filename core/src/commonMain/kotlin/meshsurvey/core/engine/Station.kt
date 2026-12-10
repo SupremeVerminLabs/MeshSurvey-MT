@@ -27,7 +27,7 @@ class SharedState(private val store: SqlStore) {
     private val _experimentalTx = MutableStateFlow(store.getMeta("experimental_tx") != "0")
     /**
      * Experimental transmit features (adaptive pings, beacon and its DM restart, observer DM answers, remote admin) are not yet
-     * validated on hardware: unavailable until the user turns this on (Lab tab). Off by default; RX-only still blocks everything.
+     * validated on hardware. On unless switched off (see the user decision above); RX-only still blocks everything.
      */
     val experimentalTx: StateFlow<Boolean> = _experimentalTx
     fun setExperimentalTx(on: Boolean) { _experimentalTx.value = on; store.setMeta("experimental_tx", if (on) "1" else "0") }

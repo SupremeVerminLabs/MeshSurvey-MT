@@ -72,12 +72,20 @@ First use: **Setup** tab → connect a radio → choose a position source → *J
 hardware. Guide: [USER_GUIDE.md](docs/USER_GUIDE.md).
 
 ## Network etiquette (enforced in code)
-Passive by default. No public-channel messages, discovery pings, traceroutes, node-info requests, role changes, MQTT or
-routing changes. The radio layer refuses broadcasts and anything but test payloads to a target you confirmed (plus, only if you turn
-it on, ≤ 5-character answers to direct messages during a reference session, and remote-admin status reads and reboots of your
-own nodes); RX-only mode blocks all of it. Automated tests
-are finite, capped at 3 % airtime in any 10 minutes, and pause when the channel is over 25 % busy. MeshCore radios only ever receive local requests that do not transmit. The only configuration change is a
-user-approved temporary test preset, which is restored byte-for-byte.
+Listening sends nothing. The app transmits only what you start, and **RX-only** (the chip in the top bar) blocks every
+transmission from the app. RX-only is off by default; experimental transmit features are on unless switched off.
+* **A/B tests:** test payloads only to a target you confirmed; finite runs, at most 2 % airtime in any 10 minutes (the interval
+  is raised to fit), paused while the channel is over 25 % busy. Optional coarse position: the ≈37 m square, never inside a
+  privacy zone.
+* **Adaptive pings:** never faster than 15 s, at most 3 % airtime in any 10 minutes, paused over 25 % busy.
+* **Reference answers (optional):** ≤ 5-character answers to direct messages during a reference session, paused over 25 % busy.
+* **Active probes (Map → Active, experimental):** MeshCore pings on the public #wardriving channel, discovery and trace;
+  Meshtastic traceroute and private-channel pings. They are spaced by the chosen profile (fastest: every 15 s, also when
+  standing still), at least 5 s apart, and have **no airtime budget or busy-channel pause**. With "share coordinates" on, a
+  MeshCore ping carries your exact position (privacy zones are not applied). Both are deliberate choices (2026-12-09).
+* **Remote admin:** status reads and reboots of your own nodes only.
+* Never: MQTT, role or routing changes, node-info requests. The only configuration change is a user-approved temporary test
+  preset, restored byte-for-byte.
 
 ## Documentation
 | | |

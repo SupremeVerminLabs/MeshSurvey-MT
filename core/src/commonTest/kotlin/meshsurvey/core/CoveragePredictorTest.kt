@@ -90,6 +90,12 @@ class CoveragePredictorTest {
         assertFailsWith<IllegalArgumentException> { CoveragePredictor(ok.copy(floorDbm = Double.NEGATIVE_INFINITY), TerrainSet(listOf(flat(37, -122)))) }
     }
 
+    @Test fun theGridCapAppliesEastWestToo() {
+        // at 59.5° N a degree of longitude is half a degree of latitude, so east-west needs twice the cells
+        val g = CoveragePredictor(PredictParams(lat = 59.5, lon = 10.5, radiusM = 70_000.0), TerrainSet(listOf(flat(59, 10)))).grid
+        assertTrue(g.nx <= CoveragePredictor.MAX_CELLS + 3 && g.ny <= CoveragePredictor.MAX_CELLS + 3, "${g.nx}×${g.ny}")
+    }
+
     @Test fun bandLevelsAreBoundedWhateverTheInputs() {
         val g = CoverageGrid(38.0, -122.0, 0.001, 0.001, 2, 2, floatArrayOf(-90f, -90f, -90f, -90f))
         assertTrue(CoverageBands.levels(g, -1e9, 1.0).size <= 256)
