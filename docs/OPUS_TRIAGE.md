@@ -88,9 +88,9 @@ cases, DevicePrediction logic), #14 lean refactors (wide, mechanical: do one per
 **2026-12-10 (Sonnet, branch `sonnet-batch`):** #9 remainder done (duplicate tiles refused; the HGT name cannot be checked, a
 GeoTIFF's own geodata decides its tile), #13 remainder done (terrain edge tests found a corner-lookup gap, fixed; input-rule
 tests for the dialog), #14 partly done: one SHA-256 and one hex helper; the Android unit tests use the production JDBC driver.
-**Left in #14, needs a decision:** removing the `Store` interface (changes a seam the unmerged `experimental/ios-port` branch
-also uses, so merge conflicts there) and deleting the `tools/` offline verify route (`verify-core.sh`, README and
-PROJECT_STATUS still name it; the audit says it fails and CI does not use it).
+**#14 rest:** the `Store` interface is removed (2026-12-10, after the iOS decision: iOS is a separate future repository, so
+the `experimental/ios-port` branch no longer constrains this repo). **Still needs a decision:** deleting the `tools/` offline
+verify route (`verify-core.sh`, README and PROJECT_STATUS still name it; the audit says it fails and CI does not use it).
 Sources: a five-agent review of `295641b..556ff17` and a whole-repo audit. The findings below were **read in the code** before
 listing, unless marked *(audit, not re-read)*. Fixed in this run (Sonnet, `review-fixes`): dialog cancel/finally, terrain store
 errors and 403, atomic tile save, NaN and range checks, band-level cap, imperial scale label, imported-session upload block,

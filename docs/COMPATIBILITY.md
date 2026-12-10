@@ -42,4 +42,4 @@ x.y, date, report link)" only after the matching hardware checks pass.
 | Android | 8.0 (API 26) | BLE, USB-OTG serial, TCP |
 | Windows 10/11 | Bundled Java runtime (MSI) | USB serial, TCP, BLE (BLE: implemented, unverified) |
 | macOS / Linux | JDK 17 (no packaged build) | USB serial, TCP. No BLE |
-| iOS | Not supported (possible future KMP target) | |
+| iOS | Not supported. A possible later port would be a separate repository built from this one's common code (see docs/ARCHITECTURE.md) | |

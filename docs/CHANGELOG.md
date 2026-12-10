@@ -3,6 +3,13 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: iOS moved out of scope (branch ios-shed)
+
+* **Decision:** iOS is not a target of this repository; a later port would be a new repository built from the common code. The
+  unmerged `experimental/ios-port` branch stays as reference. Docs say so (ARCHITECTURE, COMPATIBILITY, PROJECT_STATUS).
+* **Lean:** the `Store` interface (one implementation) is gone; `SqlStore` is the type everywhere and carries the default
+  arguments. No behaviour change. **Compiled offline (core and all common tests); the rest by CI. Hardware: not applicable.**
+
 ## Unreleased: Sonnet batch, queued items from the 2026-12-09 audit (branch sonnet-batch)
 
 * **Terrain:** two tiles for the same degree square are refused with a message instead of the later one silently replacing the

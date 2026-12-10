@@ -59,7 +59,7 @@ Compact handoff file (kept current; details in `docs/`). Last updated 2026-12-08
   (opt-in; needs a schema change in the sheet script and a public, privacy-safe leaderboard response).
 * Done 2026-11-28: community security hardening (except a 2-submitter threshold: the user decided one contributor may publish
   valid-looking data) and adaptive pings.
-* Sidelined: SHORT_TURBO test default, multi-preset listen scan, TX power control, Site Planner auto-run, iOS review.
+* Sidelined: SHORT_TURBO test default, multi-preset listen scan, TX power control, Site Planner auto-run.
   (Done 2026-12-08: keep-screen-on, session list with delete in History, GitHub Actions bumped to Node 24 versions.)
 
 ## Decisions
@@ -95,5 +95,6 @@ See docs/HANDOFF.md for what was done, what is next and which model to use for e
 * **New and unverified on hardware:** active probes (Tools → Pings): MeshCore TX ping/discovery/trace like MeshMapper, Meshtastic
   private-channel ping and traceroute, Hybrid, map Probes layer, probes in CSV/GeoJSON exports (docs/superpowers/specs/2026-12-08-active-probes-design.md).
   These transmit, so a hardware session needs the owner present.
-* **Open:** iOS port (branch `experimental/ios-port`, Codex; launch crash needs a MeshSurvey crash log), Windows signing, statistics rework,
+* **Open:** Windows signing, statistics rework,
   review items #3/#4/#6, community sheet redeploy, LAN transfer, Ultra Lite ports, leaderboard.
+* **iOS (decided 2026-12-10):** not part of this repository. Branch `experimental/ios-port` (Codex, launch crash never diagnosed) stays unmerged as reference; a port would be a new repository based on this one's common code.
