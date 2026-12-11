@@ -137,6 +137,8 @@ fun SlippyMap(
     // plain holder (not snapshot state): written during draw, read by gesture handlers
     val sizeRef = remember { arrayOf(Size(1f, 1f)) }
     val tapHandler by rememberUpdatedState(onTap)
+    // Dark theme: the street tiles are bright, so they are dimmed under the survey layers (which keep full colour).
+    val dimTiles = Pal.dark
     Box(modifier.clipToBounds()) {  // tiles and overlays must not draw over the filter bar or panels
         Canvas(
             Modifier.matchParentSize()
@@ -179,6 +181,7 @@ fun SlippyMap(
                 drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
                     dstOffset = IntOffset((tx * tilePx - left).roundToInt(), (ty * tilePx - top).roundToInt()), dstSize = IntSize(sz, sz))
             }
+            if (dimTiles) drawRect(Color.Black.copy(alpha = 0.4f))
             try { overlay(Projector(state, size)) } catch (e: Exception) { onDrawError(e) }
         }
     }

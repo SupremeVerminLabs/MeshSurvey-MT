@@ -11,6 +11,21 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   and could count a packet as missed while the other receiver had already stopped logging. When no packet was heard by both, the
   offset is unknown and the clocks are taken as agreeing, as before.
   **Implemented; core tests pass locally (397, commonTest); two new regression tests failed on the old code.**
+## Unreleased: remaining GUI review fixes (branch gui-remaining-fixes)
+
+* **Map text:** the small text on the map, legend and map sheets is 12 sp instead of 10–11 sp (the GPS accuracy in the status
+  pill is 11 sp so it still fits on one line).
+* **Map rail and scale bar (phones):** the right-hand icon rail now starts just under the top bar, measured, so it no longer sits
+  on the status line when that opens, and it stops above the bottom panel (scrolling if the screen is short, as in landscape).
+  The scale bar sits above the bottom panel instead of behind it on 360 dp phones.
+* **Dark theme map:** street tiles are dimmed so they do not glare at night; survey colours on top keep full strength.
+* **Number fields** (seconds, minutes, PINs, codes, antenna height, feedline length, position accuracy) open the number pad.
+  Latitude, longitude and antenna gain keep the full keyboard because some phone number pads have no minus key.
+* **Dual:** A and B names and the verdict use deeper blue and pink in the light theme so they pass 4.5:1 contrast (GUI-12);
+  the dark theme is unchanged.
+* **Windows:** the window cannot be shrunk below 640 × 520, and Settings opens wider (520–680 dp) and taller.
+* **Settings buttons** draw a gear icon instead of the ⚙ character, which some fonts show as an empty box or a colour emoji.
+  **Implemented; not compiled locally (no Android SDK here); CI builds and renders the screens.**
 
 ## Unreleased: GUI sizing fixes (branch gui-top-three-fixes)
 

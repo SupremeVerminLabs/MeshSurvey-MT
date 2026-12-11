@@ -130,7 +130,7 @@ private fun TargetCard(model: UiModel) {
             }
             // A participation code is optional now: B records tests addressed to it with or without one.
             OutlinedTextField(codeText, { codeText = it.filter(Char::isDigit).take(6) }, label = { Text("B's code (optional)") }, placeholder = { Text("6 digits") },
-                singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(220.dp))
+                singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(220.dp))
             Text("Only send tests to radios you own or have permission to test.", fontSize = 11.sp, color = Pal.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(enabled = idText.isNotBlank() && (codeText.isEmpty() || codeText.length == 6), onClick = {
@@ -225,11 +225,11 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                     "while it learns how busy the channel is.", fontSize = 12.sp, color = Pal.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedTextField(aMin, { aMin = it.filter(Char::isDigit) }, label = { Text("Min s (≥ ${AdaptivePings.FLOOR_S})") },
-                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                     OutlinedTextField(aMax, { aMax = it.filter(Char::isDigit) }, label = { Text("Max s") },
-                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
                     OutlinedTextField(hours, { hours = it.filter(Char::isDigit) }, label = { Text("Hours (≤ 8)") },
-                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(110.dp), enabled = !ab.autoRunning)
                 }
             }
             if (kind == AdaptiveKind.BEACON) {
@@ -238,9 +238,9 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                     "within 24 h; other nodes are ignored).", fontSize = 12.sp, color = Pal.muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedTextField(beaconS, { beaconS = it.filter(Char::isDigit) }, label = { Text("Every s (≥ 60)") },
-                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                     OutlinedTextField(beaconMin, { beaconMin = it.filter(Char::isDigit) }, label = { Text("Minutes (≤ 60)") },
-                        singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
+                        singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp), enabled = !ab.autoRunning)
                 }
             }
             if (kind != null && !expTx) Text("Experimental: turn on experimental transmit features in the Lab tab to use this.", fontSize = 12.sp, color = Pal.warn)
@@ -258,9 +258,9 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
             ab.restartPin?.let { Text("Beacon restart PIN: $it" + (ab.restartsLeft?.let { n -> " · $n restarts left" } ?: ""), fontSize = 12.sp) }
             if (kind == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(interval, { interval = it.filter(Char::isDigit) }, label = { Text("Interval s (≥ ${budget?.minIntervalS ?: 30})") },
-                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
+                    singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
                 OutlinedTextField(duration, { duration = it.filter(Char::isDigit) }, label = { Text("Duration min (≤ ${engine.ab.config.maxDurationS / 60})") },
-                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
+                    singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(170.dp), enabled = !ab.autoRunning)
                 if (!ab.autoRunning) Button(enabled = ready && !rxOnly && ab.peer != null && ab.peerConfirmed, onClick = {
                     err = engine.ab.startAuto(interval.toIntOrNull() ?: 0, (duration.toIntOrNull() ?: 0) * 60)
                 }) { Text("Start session") }
