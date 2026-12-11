@@ -14,7 +14,8 @@ import kotlin.test.assertTrue
 
 class LabTest {
     private val t0 = 1_764_000_000_000L
-    private val sess = SurveySession("s", t0, t0 + 7_200_000, SessionStatus.ENDED, 1, "SERIAL", "2.7.15", "LONG_FAST", "US", Source.LOCAL_RF)
+    private val sess = SurveySession("s", t0, t0 + 7_200_000, SessionStatus.ENDED, 1, "SERIAL", "2.7.15", "LONG_FAST", "US", Source.LOCAL_RF,
+        frequencyMhz = 906.875)   // known settings: equipment comparisons leave out receptions whose frequency is unknown
     private fun o(from: Long, snr: Double, ms: Long, lat: Double = 45.0, lon: Double = -75.0, hops: Int = 0) =
         PredictionTest.obs(lat, lon, -100, snr).copy(fromNode = from, rxMs = ms, sessionId = "s", fixSource = "GPS", hopsAway = hops, packetId = ms)
 
