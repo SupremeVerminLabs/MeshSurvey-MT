@@ -109,12 +109,16 @@ object Health {
         // Variability, only meaningful for a stationary receiver
         val stationary = isStationary(usable)
         if (stationary) {
-            val bySender = usable.filter { it.snr != null }.groupBy { it.fromNode }.filterValues { it.size >= MIN_VARIABILITY_SAMPLES }
-            val noisy = bySender.mapNotNull { (n, l) -> Stats.summary(l.map { it.snr!! })?.takeIf { it.iqr > HIGH_VARIABILITY_IQR_DB }?.let { n to it } }
+            // per sender and per radio setting: SNR from a different preset or frequency is not the same measurement (review item 4)
+            val bySender = usable.filter { it.snr != null }.groupBy { it.fromNode to EquipmentCompare.settingsOf(it, sessions) }
+                .filterValues { it.size >= MIN_VARIABILITY_SAMPLES }
+            val mixed = bySender.keys.map { it.second }.toSet().size > 1
+            val noisy = bySender.mapNotNull { (k, l) -> Stats.summary(l.map { it.snr!! })?.takeIf { it.iqr > HIGH_VARIABILITY_IQR_DB }?.let { k to it } }
             if (noisy.isNotEmpty()) out += Finding("SOLO-VARIABILITY", HealthScope.SOLO, Severity.NOTICE,
-                "Unusually variable reception from ${noisy.size} of ${bySender.size} regularly heard senders",
+                "Unusually variable reception from ${noisy.size} of ${bySender.size} regularly heard " + (if (mixed) "sender and setting combinations" else "senders"),
                 "For a receiver that did not move, SNR from these senders varied by more than ${HIGH_VARIABILITY_IQR_DB.toInt()} dB between the middle half of readings.",
-                noisy.map { (n, s) -> "node ${n.toString(16)}: ${s.n} readings, SNR median ${f1(s.median)} dB, IQR ${f1(s.iqr)} dB" },
+                noisy.map { (k, s) -> "node ${k.first.toString(16)}" + (if (mixed) " on ${k.second?.text ?: "unknown settings"}" else "") +
+                    ": ${s.n} readings, SNR median ${f1(s.median)} dB, IQR ${f1(s.iqr)} dB" },
                 "each sender's own readings at this receiver", noisy.sumOf { it.second.n },
                 if (noisy.size >= 3) FindingConfidence.MEDIUM else FindingConfidence.LOW,
                 alternatives = listOf("The sender moved or changed its own antenna/power.", "Changing environment (traffic, weather, foliage, people nearby).",
@@ -146,7 +150,7 @@ object Health {
         val c = EquipmentCompare.compare(current, baseline)
         val base = "earlier measurements \"${baseline.label}\" at the same places from the same senders"
         if (!c.sufficient) return listOf(Finding("HIST-NODATA", HealthScope.HISTORICAL, Severity.INFO, "No comparable earlier measurements",
-            "Current and earlier surveys share only ${c.strata.size} place-and-sender combinations (need ${EquipmentCompare.MIN_STRATA}). No trend is reported.",
+            "Current and earlier surveys share only ${c.strata.size} place-and-sender combinations on the same radio settings (need ${EquipmentCompare.MIN_STRATA}). No trend is reported.",
             listOf("current: ${c.a.usable} usable receptions", "earlier: ${c.b.usable} usable receptions"), base, c.a.usable + c.b.usable,
             FindingConfidence.HIGH, caveats = c.limitations, insufficient = true))
         val out = ArrayList<Finding>()
