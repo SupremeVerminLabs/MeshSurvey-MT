@@ -3,6 +3,13 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: community server source in the repo (branch community-worker-source)
+
+* **Community server:** the Cloudflare Worker behind the default community destination (`meshsurvey-community`) is now in
+  the repository as `tools/community/worker.js`, copied unchanged from the deployed Worker on 2026-12-11. Nothing was changed
+  or deployed on Cloudflare. docs/COMMUNITY.md and docs/OPUS_TRIAGE.md point to it. The D1 table definitions are not included.
+  **No behaviour change; not deployed from this file. Syntax checked with Node.**
+
 ## Unreleased: mesh doctor relayed share counts only known hop counts (audit, branch audit-doctor-relayed)
 
 * **Lab, mesh doctor:** the "Relayed share" line counted packets with no hop count (MeshCore direct routes, older Meshtastic

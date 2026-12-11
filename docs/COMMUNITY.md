@@ -119,7 +119,8 @@ asks with `since`, so an unchanged aggregate is not downloaded again.
 4. Deploy → **New deployment** (first time) or **Manage deployments → edit → Version: New version** (updates keep the URL):
    *Execute as* **Me**, *Who has access* **Anyone**.
 This sheet is the **legacy** destination (see *Upgrading* above). The community server (Worker + D1) speaks the same schema-2
-requests (`POST` parts, `GET ?action=aggregate`); its source is not in this repository yet.
+requests (`POST` parts, `GET ?action=aggregate`). Its source, as deployed on Cloudflare (Worker `meshsurvey-community`, D1
+database bound as `DB`), is `tools/community/worker.js`. The D1 table definitions are not in the repository yet.
 
 ## Privacy: pseudonymous, not anonymous
 Public answers carry only combined squares. But the sharing is **pseudonymous**, not anonymous: the provider (Cloudflare, or
