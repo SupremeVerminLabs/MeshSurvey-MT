@@ -209,8 +209,12 @@ object Lab {
             val hs = l.mapNotNull { it.hopStart }.maxOrNull()
             if (hs != null && hs >= 5) facts += names(n) to "sends with hop limit $hs — floods further than the default 3"
         }
-        val relayed = obs.count { (it.hopsAway ?: 0) > 0 }
-        facts += "Relayed share" to "${(relayed * 100.0 / obs.size).roundToInt()} % of ${obs.size} packets arrived through relays"
+        // Only packets with a known hop count can say whether they were relayed (MeshCore direct routes and old firmware report none).
+        val known = obs.filter { it.hopsAway != null }
+        val relayed = known.count { it.hopsAway!! > 0 }
+        facts += "Relayed share" to if (known.isEmpty()) "unknown: none of the ${obs.size} packets reported a hop count"
+            else "${(relayed * 100.0 / known.size).roundToInt()} % of ${known.size} packets with a known hop count arrived through relays" +
+                (if (known.size < obs.size) " (${obs.size - known.size} more had none)" else "")
         val problems = facts.size - 1
         return ResultCard("Mesh doctor · last ${hours.roundToInt()} h", if (problems == 0) "Nothing unusual heard" else "$problems possible issue${if (problems == 1) "" else "s"} found",
             if (problems == 0) Verdict.GOOD else Verdict.MIXED, facts,
