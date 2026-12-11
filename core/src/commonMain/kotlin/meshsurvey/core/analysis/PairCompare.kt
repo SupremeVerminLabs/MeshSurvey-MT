@@ -121,6 +121,19 @@ object PairCompare {
         val m = mobile.observations.filter(::usable).groupBy { it.fromNode to it.packetId }
         val r = reference.observations.filter(::usable).groupBy { it.fromNode to it.packetId }
 
+        // Clock offset (mobile − reference), from the packets both logged with verified settings (the same set counted as
+        // "both" below). One-sided packets are checked against the other receiver's logging windows, settings and track in
+        // that receiver's own clock; without this, a phone clock a minute off placed reference-only packets on the wrong part
+        // of the drive and counted packets as missed while the other receiver was not logging (remediation item 3).
+        // No matched packet: the offset cannot be measured and the clocks are taken as agreeing (reported as unknown).
+        val skew = Stats.median(m.mapNotNull { (key, ml) ->
+            val mo = ml.singleOrNull(); val ro = r[key]?.singleOrNull()
+            if (mo != null && ro != null && abs(mo.rxMs - ro.rxMs) <= MATCH_WINDOW_MS &&
+                settings(Cfg(mo.preset, mo.region, mo.frequencyMhz), Cfg(ro.preset, ro.region, ro.frequencyMhz)) == Settings.VERIFIED)
+                (mo.rxMs - ro.rxMs).toDouble() else null
+        })?.toLong()
+        val offset = skew ?: 0L
+
         val packets = ArrayList<PairedPacket>()
         for (key in (m.keys + r.keys)) {
             val ml = m[key].orEmpty(); val rl = r[key].orEmpty()
@@ -140,14 +153,13 @@ object PairCompare {
                         Settings.VERIFIED -> PairedPacket(key.first, key.second, PairClass.BOTH, mo, ro, ownPos(mo) ?: trackPos(mobile, mo.rxMs), "")
                     }
                 }
-                ro != null -> classifyOneSided(ro, other = mobile, oneSided = PairClass.REFERENCE_ONLY, mobileSide = false, mobile = mobile)
-                else -> classifyOneSided(mo!!, other = reference, oneSided = PairClass.MOBILE_ONLY, mobileSide = true, mobile = mobile)
+                ro != null -> classifyOneSided(ro, ro.rxMs + offset, other = mobile, oneSided = PairClass.REFERENCE_ONLY, mobileSide = false, mobile = mobile)
+                else -> classifyOneSided(mo!!, mo.rxMs - offset, other = reference, oneSided = PairClass.MOBILE_ONLY, mobileSide = true, mobile = mobile)
             }
         }
-        packets.sortBy { it.reference?.rxMs ?: it.mobile?.rxMs ?: 0 }
+        packets.sortBy { it.reference?.rxMs ?: it.mobile?.rxMs?.minus(offset) ?: 0 }   // reference clock
 
         val matched = packets.filter { it.cls == PairClass.BOTH }
-        val skew = Stats.median(matched.map { (it.mobile!!.rxMs - it.reference!!.rxMs).toDouble() })?.toLong()
         // Separation: only where each receiver's position was recorded by its own device. Two radios on one app are logged
         // with the same station position, which shows nothing about the distance between them (MET-09).
         val positioned = matched.filter { it.mobilePosition != null && it.reference!!.lat != null && it.reference.lon != null }
@@ -173,12 +185,13 @@ object PairCompare {
         return PairResult(mobile, reference, packets, stats)
     }
 
-    private fun classifyOneSided(o: Observation, other: ReceiverData, oneSided: PairClass, mobileSide: Boolean, mobile: ReceiverData): PairedPacket {
-        val pos = if (mobileSide) ownPos(o) else trackPos(mobile, o.rxMs)
-        if (!logging(other, o.rxMs))
+    /** [otherT]: the reception time of [o] converted to [other]'s clock. */
+    private fun classifyOneSided(o: Observation, otherT: Long, other: ReceiverData, oneSided: PairClass, mobileSide: Boolean, mobile: ReceiverData): PairedPacket {
+        val pos = if (mobileSide) ownPos(o) else trackPos(mobile, otherT)
+        if (!logging(other, otherT))
             return PairedPacket(o.fromNode, o.packetId, PairClass.OTHER_UNAVAILABLE, if (mobileSide) o else null, if (mobileSide) null else o, pos,
                 "${other.label} was not logging at that time")
-        val otherCfg = configAt(other, o.rxMs)
+        val otherCfg = configAt(other, otherT)
         when (settings(Cfg(o.preset, o.region, o.frequencyMhz), otherCfg)) {
             Settings.MISMATCH -> return PairedPacket(o.fromNode, o.packetId, PairClass.INCOMPATIBLE_CONFIG, if (mobileSide) o else null, if (mobileSide) null else o, pos,
                 "${other.label} was on ${cfgText(otherCfg.preset, otherCfg.region, otherCfg.mhz)}")

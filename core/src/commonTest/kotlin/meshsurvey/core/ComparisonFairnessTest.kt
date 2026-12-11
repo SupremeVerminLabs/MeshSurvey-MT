@@ -172,4 +172,37 @@ class ComparisonFairnessTest {
         assertFalse(PairCompare.knownDirect(o(1, 1, 1, hopStart = 3, hopLimit = 1).copy(hopsAway = 0)))
         assertTrue(PairCompare.knownDirect(o(1, 1, 1, hopStart = 0, hopLimit = 0)))   // direct-only test packets: hop_limit 0
     }
+
+    // ---------------- remediation item 3: clock offset between receivers ----------------
+
+    /** Mobile clock 60 s ahead of the reference. Mobile logged (its clock) from t0+60 s to t0+360 s, i.e. reference t0 to t0+300 s. */
+    private val skewMs = 60_000L
+    private fun skewed(): Pair<ReceiverData, ReceiverData> {
+        val shared = (0 until 25).map { o(2, it.toLong(), it) }                        // reference clock: t0 .. t0+240 s
+        val mob = shared.map { it.copy(receiverNode = 1, sessionId = "s1", rxMs = it.rxMs + skewMs, lat = null, lon = null) }
+        val refOnly = listOf(o(2, 900, 26), o(2, 901, 35))                             // reference t0+260 s and t0+350 s
+        // the mobile moved 0.01° north every 10 s of its own clock
+        val track = (0..40).map { i -> meshsurvey.core.model.TrackPoint(sessionId = "s1", ms = t0 + i * 10_000L, lat = 45.0 + i * 0.01,
+            lon = -75.0, accuracyM = 5.0, radioReady = true, source = meshsurvey.core.model.Source.LOCAL_RF) }
+        val mobile = data(1, mob).copy(track = track, windows = listOf(LoggingWindow(t0 + skewMs, t0 + 300_000 + skewMs, null, 1)))
+        return mobile to data(2, shared + refOnly)
+    }
+
+    @Test fun referenceOnlyPacketsArePlacedOnTheMobileTrackInTheMobilesOwnClock() {
+        val (mobile, ref) = skewed()
+        val r = PairCompare.compare(mobile, ref)
+        assertEquals(skewMs, r.stats.clockSkewMs)
+        val p = r.packets.first { it.packetId == 900L }
+        assertEquals(PairClass.REFERENCE_ONLY, p.cls)
+        // reference t0+260 s is mobile t0+320 s: track point 32, not point 26 (about 6 km further south at 0.01°/point)
+        assertEquals(45.0 + 32 * 0.01, p.mobilePosition!!.lat, 1e-9)
+    }
+
+    @Test fun aPacketAfterTheMobileStoppedLoggingIsNotCountedAsMissed() {
+        val (mobile, ref) = skewed()
+        val r = PairCompare.compare(mobile, ref)
+        // reference t0+350 s is mobile t0+410 s, after its window closed at t0+360 s
+        assertEquals(PairClass.OTHER_UNAVAILABLE, r.packets.first { it.packetId == 901L }.cls)
+        assertEquals(1, r.stats.referenceOnly)
+    }
 }
