@@ -19,6 +19,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import meshsurvey.core.map.MapTurn
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
@@ -51,23 +53,32 @@ class MapState(lat: Double = 20.0, lon: Double = 0.0, zoom: Double = 2.0) {
     var cx by mutableStateOf(Mercator.x(lon))
     var cy by mutableStateOf(Mercator.y(lat))
     var zoom by mutableStateOf(zoom)
+    /** Heading-up: the compass direction shown at the top of the screen (0 = north up). The map turns by -bearing. */
+    var bearing by mutableStateOf(0.0)
     val worldPx get() = 256.0 * 2.0.pow(zoom)
 
     fun centerOn(lat: Double, lon: Double, z: Double? = null) { cx = Mercator.x(lon); cy = Mercator.y(lat); z?.let { zoom = it } }
+    /** Drags by a screen vector (turned back into map directions when the map is heading-up). */
     fun pan(dx: Float, dy: Float) {
-        cx = (cx - dx / worldPx).let { it - floor(it) }
-        cy = (cy - dy / worldPx).coerceIn(0.0, 1.0)
+        val (mx, my) = MapTurn.toFrame(dx.toDouble(), dy.toDouble(), bearing)
+        cx = (cx - mx / worldPx).let { it - floor(it) }
+        cy = (cy - my / worldPx).coerceIn(0.0, 1.0)
     }
+    /** Zooms by [f] keeping the map point under the screen point [focus] where it is. */
     fun zoomBy(f: Float, focus: Offset, size: Size) {
-        val fx = cx + (focus.x - size.width / 2) / worldPx
-        val fy = cy + (focus.y - size.height / 2) / worldPx
+        val (rx, ry) = MapTurn.toFrame((focus.x - size.width / 2).toDouble(), (focus.y - size.height / 2).toDouble(), bearing)
+        val fx = cx + rx / worldPx
+        val fy = cy + ry / worldPx
         zoom = (zoom + ln(f.toDouble()) / ln(2.0)).coerceIn(2.0, 19.0)
-        cx = fx - (focus.x - size.width / 2) / worldPx
-        cy = (fy - (focus.y - size.height / 2) / worldPx).coerceIn(0.0, 1.0)
+        cx = fx - rx / worldPx
+        cy = (fy - ry / worldPx).coerceIn(0.0, 1.0)
     }
 }
 
-/** Converts between lat/lon and screen pixels for one frame. */
+/**
+ * Converts between lat/lon and pixels of the north-up drawing frame of [size]. North up, the frame is the screen; heading-up,
+ * it is a larger square drawn turned about the screen centre (see [MapTurn]), so overlays still draw plain north-up shapes.
+ */
 class Projector(private val s: MapState, val size: Size) {
     private val w = s.worldPx
     fun toOffset(lat: Double, lon: Double): Offset {
@@ -84,6 +95,21 @@ class Projector(private val s: MapState, val size: Size) {
     fun metersPerPx(lat: Double) = 40_075_016.686 * cos(lat * PI / 180) / w
 }
 
+private const val USGS = "https://basemap.nationalmap.gov/arcgis/rest/services"
+
+/**
+ * Built-in background maps. The USGS National Map services are US Government work (public domain, free, no key); USGS asks
+ * for the credit shown. Their imagery is NAIP aerial photography (about 1 m) over the lower 48 states, coarser satellite
+ * imagery elsewhere; the services draw to zoom 16, and closer than that the zoom-16 picture is enlarged.
+ */
+enum class BaseMap(val label: String, val url: String, val attribution: String, val maxZoom: Int, val dimInDark: Boolean) {
+    STREETS("Streets", "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap contributors", 19, true),
+    SATELLITE("Satellite", "$USGS/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
+        "Imagery: USDA, USGS The National Map", 16, false),
+    SATELLITE_ROADS("Satellite + roads", "$USGS/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}",
+        "Imagery and roads: USGS The National Map", 16, false),
+}
+
 /**
  * Tile loader with the OpenStreetMap tile usage policy in mind: at most 2 concurrent
  * downloads, disk caching (platform side), no bulk/prefetch downloading.
@@ -92,6 +118,16 @@ class TileLoader(private val platform: PlatformServices, private val scope: Coro
     var urlTemplate by mutableStateOf("https://tile.openstreetmap.org/{z}/{x}/{y}.png")
     var offlineOnly by mutableStateOf(false)
     var attribution by mutableStateOf("© OpenStreetMap contributors")
+    /** The built-in map in use, or null for a custom URL or a local MBTiles file. */
+    val baseMap: BaseMap? get() = BaseMap.entries.firstOrNull { it.url == urlTemplate }
+    /** Deepest zoom the source has tiles for; closer in, its deepest tiles are drawn enlarged. */
+    val maxZoom: Int get() = baseMap?.maxZoom ?: 19
+    /** Bright street maps are dimmed in the dark theme; photos are not (they are dark already). */
+    val dimInDark: Boolean get() = baseMap?.dimInDark ?: true
+    fun use(b: BaseMap) {
+        if (urlTemplate == b.url) return
+        urlTemplate = b.url; attribution = b.attribution; clearMemory()
+    }
     private val images = mutableStateMapOf<String, ImageBitmap>()
     private val order = ArrayDeque<String>()
     private val inflight = HashSet<String>()
@@ -138,7 +174,7 @@ fun SlippyMap(
     val sizeRef = remember { arrayOf(Size(1f, 1f)) }
     val tapHandler by rememberUpdatedState(onTap)
     // Dark theme: the street tiles are bright, so they are dimmed under the survey layers (which keep full colour).
-    val dimTiles = Pal.dark
+    val dimTiles = Pal.dark && tiles.dimInDark
     Box(modifier.clipToBounds()) {  // tiles and overlays must not draw over the filter bar or panels
         Canvas(
             Modifier.matchParentSize()
@@ -150,7 +186,15 @@ fun SlippyMap(
                         if (zoom != 1f) state.zoomBy(zoom, centroid, sizeRef[0])
                     }
                 }
-                .pointerInput(Unit) { detectTapGestures { off -> tapHandler(Projector(state, sizeRef[0]), off) } }
+                .pointerInput(Unit) {
+                    detectTapGestures { off ->
+                        // the tap in the north-up frame's pixels (the same as the screen when the map is north up)
+                        val scr = sizeRef[0]
+                        val (fw, fh) = MapTurn.frameSize(scr.width, scr.height, state.bearing)
+                        val (rx, ry) = MapTurn.toFrame((off.x - scr.width / 2).toDouble(), (off.y - scr.height / 2).toDouble(), state.bearing)
+                        tapHandler(Projector(state, Size(fw, fh)), Offset(fw / 2 + rx.toFloat(), fh / 2 + ry.toFloat()))
+                    }
+                }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -166,23 +210,31 @@ fun SlippyMap(
                 }
         ) {
             sizeRef[0] = size
-            drawRect(Color(0xFFE8E4DC))   // land colour behind tiles (tiles stay light in both themes)
-            val z = floor(state.zoom).toInt().coerceIn(0, 19)
-            val n = 1 shl z
-            val tilePx = 256.0 * 2.0.pow(state.zoom - z)
-            val left = state.cx * state.worldPx - size.width / 2
-            val top = state.cy * state.worldPx - size.height / 2
-            val x0 = floor(left / tilePx).toInt(); val x1 = floor((left + size.width) / tilePx).toInt()
-            val y0 = floor(top / tilePx).toInt().coerceAtLeast(0); val y1 = floor((top + size.height) / tilePx).toInt().coerceAtMost(n - 1)
-            val sz = tilePx.roundToInt() + 1
-            for (ty in y0..y1) for (tx in x0..x1) {
-                val wx = ((tx % n) + n) % n
-                val img = tiles.get(z, wx, ty) ?: continue
-                drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
-                    dstOffset = IntOffset((tx * tilePx - left).roundToInt(), (ty * tilePx - top).roundToInt()), dstSize = IntSize(sz, sz))
+            drawRect(Color(if (tiles.dimInDark) 0xFFE8E4DC else 0xFF2B2F33))   // behind tiles: land colour for street maps, dark for photos
+            val bearing = state.bearing
+            val (fw, fh) = MapTurn.frameSize(size.width, size.height, bearing)
+            // Heading-up: draw the north-up picture in a frame big enough to cover the screen, turned about the screen centre.
+            withTransform({
+                if (bearing != 0.0) { rotate(-bearing.toFloat(), center); translate((size.width - fw) / 2, (size.height - fh) / 2) }
+            }) {
+                // past the source's deepest zoom its deepest tiles are drawn enlarged (no blank map when zoomed right in)
+                val z = floor(state.zoom).toInt().coerceIn(0, tiles.maxZoom)
+                val n = 1 shl z
+                val tilePx = 256.0 * 2.0.pow(state.zoom - z)
+                val left = state.cx * state.worldPx - fw / 2
+                val top = state.cy * state.worldPx - fh / 2
+                val x0 = floor(left / tilePx).toInt(); val x1 = floor((left + fw) / tilePx).toInt()
+                val y0 = floor(top / tilePx).toInt().coerceAtLeast(0); val y1 = floor((top + fh) / tilePx).toInt().coerceAtMost(n - 1)
+                val sz = tilePx.roundToInt() + 1
+                for (ty in y0..y1) for (tx in x0..x1) {
+                    val wx = ((tx % n) + n) % n
+                    val img = tiles.get(z, wx, ty) ?: continue
+                    drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
+                        dstOffset = IntOffset((tx * tilePx - left).roundToInt(), (ty * tilePx - top).roundToInt()), dstSize = IntSize(sz, sz))
+                }
+                if (dimTiles) drawRect(Color.Black.copy(alpha = 0.4f), Offset.Zero, Size(fw, fh))
+                try { overlay(Projector(state, Size(fw, fh))) } catch (e: Exception) { onDrawError(e) }
             }
-            if (dimTiles) drawRect(Color.Black.copy(alpha = 0.4f))
-            try { overlay(Projector(state, size)) } catch (e: Exception) { onDrawError(e) }
         }
     }
 }

@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,6 +148,38 @@ fun MapScreen(model: UiModel) {
     // Follow: keep the current position in the middle at the current zoom (turned off when the map is dragged by hand).
     LaunchedEffect(model.mapFollow, fix) { if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon) } }
 
+    // Heading up: direction of travel from the fixes while moving, the phone's compass while standing still (HeadingUp has
+    // the rules). Without Follow there is no heading-up; ending it puts north back at the top.
+    val headingUp = remember { meshsurvey.core.map.HeadingUp() }
+    var headingDeg by remember { mutableStateOf<Double?>(null) }
+    var headingSource by remember { mutableStateOf(meshsurvey.core.map.HeadingUp.Source.NONE) }
+    fun applyHeading() {
+        val h = headingUp.current(model.engine.clock.monotonicMs())
+        headingSource = headingUp.source
+        if (h == null) return
+        // small changes are skipped so the map does not redraw for every wobble of the compass
+        if (headingDeg == null || meshsurvey.core.map.HeadingUp.diff(headingDeg!!, h) >= 1.0) headingDeg = h
+        if (model.mapHeadingUp) model.map.bearing = headingDeg!!
+    }
+    LaunchedEffect(fix) { fix?.let { headingUp.onFix(it); applyHeading() } }
+    LaunchedEffect(model.mapFollow) { if (!model.mapFollow) model.mapHeadingUp = false }
+    LaunchedEffect(model.mapHeadingUp) {
+        if (!model.mapHeadingUp) { model.map.bearing = 0.0; return@LaunchedEffect }
+        applyHeading()
+        model.platform.compassHeadings()?.collect { deg -> headingUp.onCompass(deg.toDouble(), model.engine.clock.monotonicMs()); applyHeading() }
+    }
+    fun headingName() = when {
+        !model.mapHeadingUp -> "Heading up (map turns to the way you are going)"
+        headingSource == meshsurvey.core.map.HeadingUp.Source.COURSE -> "Heading up: direction of travel (tap for north up)"
+        headingSource == meshsurvey.core.map.HeadingUp.Source.COMPASS -> "Heading up: compass (tap for north up)"
+        headingSource == meshsurvey.core.map.HeadingUp.Source.LAST -> "Heading up: last known direction (tap for north up)"
+        else -> "Heading up: waiting for movement (tap for north up)"
+    }
+    fun toggleHeading() {
+        model.mapHeadingUp = !model.mapHeadingUp
+        if (model.mapHeadingUp && !model.mapFollow) { model.mapFollow = true; fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
+    }
+
     val textMeasurer = rememberTextMeasurer()
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     // Phone: one sheet at a time over the map (Layers or Filters); the map stays where it is.
@@ -195,7 +229,7 @@ fun MapScreen(model: UiModel) {
                         val col = argb(Scales.rssi(b.dbm.toInt()))
                         for (poly in b.polys) {
                             val tl = proj.toOffset(poly.maxLat, poly.minLon); val br = proj.toOffset(poly.minLat, poly.maxLon)
-                            if (br.x < 0 || tl.x > size.width || br.y < 0 || tl.y > size.height) continue
+                            if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
                             val path = Path()
                             for (ring in poly.rings) {
                                 var lx = Float.NaN; var ly = Float.NaN
@@ -217,7 +251,7 @@ fun MapScreen(model: UiModel) {
                     if (f.showGrid && cmp != null && f.compare) for (c in cmp.cells.values) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
-                        if (br.x < 0 || tl.x > size.width || br.y < 0 || tl.y > size.height) continue
+                        if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
                         val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                         val cc = argb(PredictionCompare.color(c.cls))
                         // no reception there: drawn as an outline only, because "not heard while passing" is weak evidence
@@ -228,7 +262,7 @@ fun MapScreen(model: UiModel) {
                     else if (f.showGrid) for (c in d.cells.values) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
-                        if (br.x < 0 || tl.x > size.width || br.y < 0 || tl.y > size.height) continue
+                        if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
                         val col = cellColor(c, f.metric)
                         val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                         val mc = d.cellsMc[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
@@ -254,7 +288,7 @@ fun MapScreen(model: UiModel) {
                         if (f.preset != null && c.preset != f.preset) continue
                         if (c.n == 0) continue
                         val p = proj.toOffset(c.lat, c.lon)
-                        if (p.x < -20 * u || p.y < -20 * u || p.x > size.width + 20 * u || p.y > size.height + 20 * u) continue
+                        if (p.x < -20 * u || p.y < -20 * u || p.x > proj.size.width + 20 * u || p.y > proj.size.height + 20 * u) continue
                         val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(c.lat)).toFloat().coerceAtLeast(2.5f * u)
                         val col = c.snrMedian?.let { argb(Scales.snr(it)) } ?: Color.Gray
                         drawRect(col.copy(alpha = 0.55f), Offset(p.x - half, p.y - half), Size(2 * half, 2 * half))
@@ -279,7 +313,7 @@ fun MapScreen(model: UiModel) {
                     if (f.showPoints) for (o in d.obs) {
                         val lat = o.lat ?: continue
                         val p = proj.toOffset(lat, o.lon!!)
-                        if (p.x < -10 * u || p.y < -10 * u || p.x > size.width + 10 * u || p.y > size.height + 10 * u) continue
+                        if (p.x < -10 * u || p.y < -10 * u || p.x > proj.size.width + 10 * u || p.y > proj.size.height + 10 * u) continue
                         val col = when (f.metric) { Metric.SNR -> o.snr?.let { argb(Scales.snr(it)) }; Metric.RSSI -> o.rssi?.let { argb(Scales.rssi(it)) } } ?: Color.Gray
                         drawCircle(col, 5f * u, p); drawCircle(Color.Black, 5f * u, p, style = Stroke(1f * u))
                     }
@@ -313,7 +347,7 @@ fun MapScreen(model: UiModel) {
                         }
                         for (pr in d.probes) {
                             val p = proj.toOffset(pr.lat ?: continue, pr.lon ?: continue)
-                            if (p.x < -10 * u || p.y < -10 * u || p.x > size.width + 10 * u || p.y > size.height + 10 * u) continue
+                            if (p.x < -10 * u || p.y < -10 * u || p.x > proj.size.width + 10 * u || p.y > proj.size.height + 10 * u) continue
                             val col = when (pr.outcome) {
                                 meshsurvey.core.probe.ProbeOutcome.HEARD -> pr.heard.mapNotNull { it.snr }.maxOrNull()?.let { argb(Scales.snr(it)) } ?: argb(Scales.TEST_OK)
                                 meshsurvey.core.probe.ProbeOutcome.NONE -> argb(Scales.TEST_NOT_RECEIVED)
@@ -327,7 +361,7 @@ fun MapScreen(model: UiModel) {
                         // "a ping sent from this square was heard here": the sender's ≈37 m square, coloured by how this device heard it
                         val la = t.senderLat ?: continue; val lo = t.senderLon ?: continue
                         val p = proj.toOffset(la, lo)
-                        if (p.x < -40 * u || p.y < -40 * u || p.x > size.width + 40 * u || p.y > size.height + 40 * u) continue
+                        if (p.x < -40 * u || p.y < -40 * u || p.x > proj.size.width + 40 * u || p.y > proj.size.height + 40 * u) continue
                         val half = ((meshsurvey.core.community.Community.CELL_M / 2) / proj.metersPerPx(la)).toFloat().coerceAtLeast(5f * u)
                         val col = when (f.metric) { Metric.SNR -> t.snr?.let { argb(Scales.snr(it)) }; Metric.RSSI -> t.rssi?.let { argb(Scales.rssi(it)) } } ?: Color.Gray
                         drawRect(col.copy(alpha = 0.8f), Offset(p.x - half, p.y - half), androidx.compose.ui.geometry.Size(half * 2, half * 2))
@@ -340,7 +374,7 @@ fun MapScreen(model: UiModel) {
                         for (o in d.obs.takeLast(5000)) {
                             val lat = o.lat ?: continue; val h = o.heardId ?: continue
                             val p = proj.toOffset(lat, o.lon!!)
-                            if (p.x < -10 * u || p.y < -10 * u || p.x > size.width + 10 * u || p.y > size.height + 10 * u) continue
+                            if (p.x < -10 * u || p.y < -10 * u || p.x > proj.size.width + 10 * u || p.y > proj.size.height + 10 * u) continue
                             val col = argb(Heard.color(Heard.group(h)))
                             if (target != null) drawLine(col.copy(alpha = 0.25f), p, target, 1.5f * u)
                             drawCircle(col, 4.5f * u, p); drawCircle(Color.White, 4.5f * u, p, style = Stroke(1f * u))
@@ -351,7 +385,7 @@ fun MapScreen(model: UiModel) {
                         val g = Heard.groupOf(n)
                         if (f.heardGroups?.contains(g) == false) continue
                         val p = proj.toOffset(lat, lon)
-                        if (p.x < -20 * u || p.y < -20 * u || p.x > size.width + 20 * u || p.y > size.height + 20 * u) continue
+                        if (p.x < -20 * u || p.y < -20 * u || p.x > proj.size.width + 20 * u || p.y > proj.size.height + 20 * u) continue
                         val heard = g != null && (d.heardCounts[g] ?: 0) > 0
                         val col = if (heard && g != null) argb(Heard.color(g)) else Color(0xFF9E9E9E)
                         val repeater = n.kind == "repeater" || n.kind == "room server" || (n.kind?.startsWith("ROUTER") == true) || n.kind == "REPEATER"
@@ -364,14 +398,25 @@ fun MapScreen(model: UiModel) {
                         val nm = n.name
                         // Measure first, then draw the laid-out text: drawText(String) derives its width limit from the space
                         // left to the canvas edge, which is negative for a node near the right edge and crashed the app.
-                        if (model.map.zoom >= 12 && nm != null && p.x + 10 * u < size.width && p.y > 0 && p.y < size.height) {
+                        if (model.map.zoom >= 12 && nm != null && p.x + 10 * u < proj.size.width && p.y > 0 && p.y < proj.size.height) {
                             val lay = textMeasurer.measure(nm.take(20), TextStyle(fontSize = 12.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
-                            drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u))
+                            // heading-up: names are turned back so they stay upright on the screen
+                            rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
                     }
                     fix?.let { fx ->
                         val p = proj.toOffset(fx.lat, fx.lon)
                         fx.accuracyM?.let { drawCircle(Color(0x332196F3), (it / proj.metersPerPx(fx.lat)).toFloat(), p) }
+                        // heading-up: a pointer ahead of your dot shows the way the map is facing
+                        if (model.mapHeadingUp) headingDeg?.let { h ->
+                            val (vx, vy) = meshsurvey.core.map.MapTurn.headingVector(h)
+                            val fx = vx.toFloat(); val fy = vy.toFloat()
+                            val tip = Offset(p.x + fx * 22 * u, p.y + fy * 22 * u)
+                            val l = Offset(p.x - fy * 8 * u + fx * 6 * u, p.y + fx * 8 * u + fy * 6 * u)
+                            val r = Offset(p.x + fy * 8 * u + fx * 6 * u, p.y - fx * 8 * u + fy * 6 * u)
+                            val arrow = Path().apply { moveTo(tip.x, tip.y); lineTo(l.x, l.y); lineTo(r.x, r.y); close() }
+                            drawPath(arrow, Color(0xFF1976D2)); drawPath(arrow, Color.White, style = Stroke(1.5f * u))
+                        }
                         // your own position: a bigger dot with a white ring, easy to find at a glance while driving
                         drawCircle(Color.White, 10f * u, p); drawCircle(Color(0xFF1976D2), 7.5f * u, p)
                     }
@@ -418,6 +463,8 @@ fun MapScreen(model: UiModel) {
                     }
                     lastCentre = now
                 }
+                // heading up: the needle always points north, so it doubles as the map's north arrow
+                MapIconButton(MapIcon.NORTH, headingName(), on = model.mapHeadingUp, iconRotation = -model.map.bearing.toFloat()) { toggleHeading() }
                 MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
                 MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
                 MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
@@ -442,6 +489,12 @@ fun MapScreen(model: UiModel) {
                 }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = if (model.mapFollow) on else off, contentColor = if (model.mapFollow) onTxt else offTxt)) {
                     Text(if (model.mapFollow) "Following" else "Follow", fontSize = 12.sp)
+                }
+                Button(onClick = { toggleHeading() }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = if (model.mapHeadingUp) on else off, contentColor = if (model.mapHeadingUp) onTxt else offTxt)) {
+                    MapIconGlyph(MapIcon.NORTH, androidx.compose.material3.LocalContentColor.current,
+                        Modifier.size(16.dp).rotate(-model.map.bearing.toFloat()).padding(end = 2.dp))
+                    Text(if (model.mapHeadingUp) "Heading up" else "North up", fontSize = 12.sp)
                 }
                 Button(onClick = { model.mapHold = !model.mapHold }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = if (model.mapHold) on else off, contentColor = if (model.mapHold) onTxt else offTxt)) {
@@ -593,6 +646,7 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
         FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
         FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
         CheckMenu("Layers", layerItems(model))
+        Menu("Map: " + (model.tiles.baseMap?.label ?: "custom"), BaseMap.entries.map { b -> b.label to { model.useBaseMap(b) } })
         val active = activeFilters(f)
         OutlinedButton(onClick = { filters = true }) { Text("Filters" + if (active > 0) " ($active)" else "", fontSize = 13.sp) }
         OutlinedButton(onClick = onPickNodes) { Text(f.heardGroups?.let { "Nodes: ${it.size}" } ?: "Nodes: all", fontSize = 13.sp) }
@@ -606,6 +660,10 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
         text = { FilterControls(model, presets) })
 }
 
+
+/** Shown under a satellite choice: where the photos cover and what they need. */
+internal const val BASE_MAP_NOTE = "Satellite: USGS aerial photos, about 1 m detail across the lower 48 US states (California included), " +
+    "coarser elsewhere. Needs a data signal; viewed areas are kept for offline use. Closest zoom is enlarged."
 
 /** The map's layer switches (desktop Layers menu, phone Layers sheet). */
 private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>> {
@@ -1073,6 +1131,13 @@ private fun MapSheet(title: String, onClose: () -> Unit, modifier: Modifier, act
 private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
     val f = model.mapFilter
     fun set(n: MapFilter) { model.mapFilter = n }
+    Text("Background map", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BaseMap.entries.forEach { b ->
+            FilterChip(model.tiles.baseMap == b, { model.useBaseMap(b) }, { Text(b.label) }, Modifier.heightIn(min = Dimens.touch))
+        }
+    }
+    if (model.tiles.baseMap != BaseMap.STREETS) Text(BASE_MAP_NOTE, fontSize = 12.sp, color = Pal.muted)
     Text("Colour squares by", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })

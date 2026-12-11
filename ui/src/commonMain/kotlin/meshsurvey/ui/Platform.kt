@@ -50,6 +50,12 @@ interface PlatformServices {
     fun openText(done: (String?) -> Unit)
     /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
     fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
+    /**
+     * Compass readings for the heading-up map: degrees from true north that the top of the screen (or, with the phone held
+     * upright, its back) faces, smoothed. Collect only while needed (the sensor runs while collected). Null where the device
+     * has no compass (Windows).
+     */
+    fun compassHeadings(): kotlinx.coroutines.flow.Flow<Float>? = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */

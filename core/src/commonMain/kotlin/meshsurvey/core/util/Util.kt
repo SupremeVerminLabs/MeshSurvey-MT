@@ -27,6 +27,13 @@ object Geo {
         val a = sin(dLa / 2) * sin(dLa / 2) + cos(la1 * r) * cos(la2 * r) * sin(dLo / 2) * sin(dLo / 2)
         return 2 * EARTH_M * asin(sqrt(a.coerceIn(0.0, 1.0)))
     }
+    /** Initial great-circle bearing from point 1 to point 2, degrees clockwise from true north (0..360). */
+    fun bearingDeg(la1: Double, lo1: Double, la2: Double, lo2: Double): Double {
+        val r = kotlin.math.PI / 180.0
+        val y = sin((lo2 - lo1) * r) * cos(la2 * r)
+        val x = cos(la1 * r) * sin(la2 * r) - sin(la1 * r) * cos(la2 * r) * cos((lo2 - lo1) * r)
+        return (kotlin.math.atan2(y, x) / r + 360.0) % 360.0
+    }
     fun validLatLon(lat: Double?, lon: Double?) =
         lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0) &&
             !lat.isNaN() && !lon.isNaN()
