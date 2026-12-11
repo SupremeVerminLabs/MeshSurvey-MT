@@ -12,6 +12,18 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   community server still work together. Nothing on screen changes.
   **Implemented; no behaviour change; the sheet script test (node) and the common core tests pass locally.**
 
+## Unreleased: comparisons only on matching radio settings (review item 4, branch review-4-settings)
+
+* **Equipment comparisons, before/after and A/B experiments (Lab) and the "earlier measurements" health check** now match only
+  receptions made on the same radio settings: same preset, same region and the same frequency (to 10 kHz). Before, a preset
+  change only added a warning while the numbers were still compared, so a switch from MEDIUM_FAST to LONG_FAST could read as
+  "reception is weaker than before" or as one antenna beating another. Receptions whose preset or frequency is not known (also
+  from their own session) are left out, as in the two-receiver comparison since MET-02; the counts left out are shown as limits.
+  Older sessions recorded before the radio reported its settings may therefore give "not enough data" where they gave a number.
+* **Health, variable reception:** a fixed receiver's per-sender spread is now measured within one radio setting, so switching
+  presets is no longer reported as unusually variable reception.
+  **Implemented; 5 new core tests (4 failed on the old code) and all 416 common core tests pass locally; CI runs the rest.**
+
 ## Unreleased: heading-up map and satellite background (branch map-heading-satellite)
 
 * **Heading up (map):** a new compass button on the phone map rail and a "Heading up" button on Windows turn the map so the way
