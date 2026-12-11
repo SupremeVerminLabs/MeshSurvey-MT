@@ -261,9 +261,13 @@ object Community {
         }.toString()
     }
 
-    /** A community square as returned by the script's aggregate (for the map layer). */
-    /** [n] and [snrMedian] are trusted values (unflagged, or reviewed as ok); [pendingReview] counts flagged contributions not yet reviewed. */
-    data class CommunityCell(val lat: Double, val lon: Double, val preset: String, val protocol: String, val snrMedian: Double?, val n: Int, val contributors: Int,
+    /**
+     * A community square as returned by the server's aggregate (for the map layer), from trusted rows (unflagged, or reviewed
+     * as ok). [n] is the effective reception count after the per-contributor cap, not a raw count; [snrMedian] is an
+     * approximate weighted median of the shared rows' medians; [sessions] counts contributed sessions, not people (the wire
+     * field is still called `contributors`); [pendingReview] counts flagged contributions not yet reviewed.
+     */
+    data class CommunityCell(val lat: Double, val lon: Double, val preset: String, val protocol: String, val snrMedian: Double?, val n: Int, val sessions: Int,
                              val pendingReview: Int)
 
     fun parseAggregate(json: String): List<CommunityCell> {
