@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -116,7 +117,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     if (g.needsManual) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         OutlinedTextField(manualLat, { manualLat = it }, label = { Text("Lat") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(120.dp))
                         OutlinedTextField(manualLon, { manualLon = it }, label = { Text("Lon") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(120.dp))
-                        OutlinedTextField(manualAcc, { manualAcc = it }, label = { Text("± m (optional)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp))
+                        OutlinedTextField(manualAcc, { manualAcc = it }, label = { Text("± m (optional)") }, singleLine = true, keyboardOptions = DecimalKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(130.dp))
                     }
                 }
                 if (model.gpsOption?.id == RADIO_GPS_ID) (model.radioGpsEngine ?: engine).radioGps.heldPosition()?.let { h ->
@@ -305,9 +306,12 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
             }
         }
     }
+    // Desktop: wider than the default alert width (rows such as the tile URL and manual position wrapped badly) and taller.
     else AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Done") } },
+        modifier = Modifier.widthIn(min = 520.dp, max = 680.dp),
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         title = { Text("Settings") },
-        text = { Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) { body() } })
+        text = { Column(Modifier.heightIn(max = 640.dp).verticalScroll(rememberScrollState())) { body() } })
 }
 
 /** A short heading above a group of settings rows. */

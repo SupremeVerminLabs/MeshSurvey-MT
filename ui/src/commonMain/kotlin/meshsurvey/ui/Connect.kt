@@ -70,7 +70,7 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
             if (options.any { it.needsHost }) OutlinedTextField(host, { host = it }, label = { Text("Network node host (TCP)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(),
                 modifier = Modifier.width(220.dp))
             if (options.any { it.needsPin }) OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) },
-                label = { Text("Bluetooth PIN (optional)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(150.dp))
+                label = { Text("Bluetooth PIN (optional)") }, singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions(), modifier = Modifier.width(150.dp))
         }
         if (options.any { it.needsPin }) Text("Leave the PIN empty: if the radio asks for one while pairing, you will be asked for the PIN " +
             "on its screen. Only needed the first time Windows pairs with a radio; screenless radios such as the RAK4631 use 123456 unless changed.",

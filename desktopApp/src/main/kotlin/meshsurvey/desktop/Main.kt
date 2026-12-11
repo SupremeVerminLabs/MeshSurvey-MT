@@ -100,6 +100,8 @@ private fun runApp(home: File) {
         LaunchedEffect(Unit) { platform.closeForUpdate = closeApp }
         Window(onCloseRequest = closeApp,
             title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
+            // Below about 640 × 520 the top bar and the map panel overlap; Windows otherwise lets the window shrink to a sliver.
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(640, 520) }
             // No unattended transmission: a minimised window stops any automated test session.
             LaunchedEffect(windowState.isMinimized) { if (windowState.isMinimized) station.onAppBackground() else station.onAppForeground() }
             MeshSurveyApp(station, platform, runTickLoop = true)

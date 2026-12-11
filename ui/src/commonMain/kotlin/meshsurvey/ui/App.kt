@@ -477,7 +477,12 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
         if (onSettings != null) androidx.compose.material3.FilledTonalButton(onClick = onSettings,
             modifier = Modifier.heightIn(min = if (compact) 48.dp else 36.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (compact) 12.dp else 14.dp, vertical = 2.dp)) {
-            Text(if (compact) "⚙" else "⚙ Settings", fontSize = if (compact) 22.sp else 14.sp)
+            // drawn gear, not the ⚙ character: some Windows and Android fonts show that as an empty box or a colour emoji
+            val fg = androidx.compose.material3.LocalContentColor.current
+            if (compact) MapIconGlyph(MapIcon.GEAR, fg, Modifier.size(24.dp))
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MapIconGlyph(MapIcon.GEAR, fg, Modifier.size(18.dp)); Text("Settings", fontSize = 14.sp)
+            }
         }
     }
 }
@@ -735,7 +740,7 @@ private fun PinDialog(req: PinRequest, close: () -> Unit) {
                 Text("Enter the PIN the radio shows on its screen now. Radios set to a random PIN show a new one for each pairing " +
                     "attempt; radios without a screen usually use 123456 unless changed.", fontSize = 12.sp)
                 androidx.compose.material3.OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, label = { Text("PIN") },
-                    singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions())
+                    singleLine = true, keyboardOptions = DigitsKeyboard, keyboardActions = doneActions())
                 Text("Pairing waits about a minute for this.", fontSize = 11.sp, color = Pal.muted)
             }
         },
