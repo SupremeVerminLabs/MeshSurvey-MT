@@ -78,6 +78,16 @@ class LabTest {
         assertTrue(card.facts.none { it.first == "n78" })
     }
 
+    @Test fun doctorRelayedShareCountsOnlyKnownHops() {
+        val obs = (0 until 20).map { o(1, -5.0, t0 + it, hops = 1) } + (0 until 20).map { o(2, -5.0, t0 + 100 + it, hops = 0) } +
+            (0 until 60).map { o(3, -5.0, t0 + 200 + it).copy(hopsAway = null) }
+        val share = Lab.doctor(obs, 1.0) { "n$it" }.facts.single { it.first == "Relayed share" }.second
+        assertTrue(share.startsWith("50 % of 40 packets"), share)
+        assertTrue(share.contains("60 more had none"), share)
+        val none = Lab.doctor((0 until 40).map { o(3, -5.0, t0 + it).copy(hopsAway = null) }, 1.0) { "n$it" }
+        assertTrue(none.facts.single { it.first == "Relayed share" }.second.startsWith("unknown"))
+    }
+
     @Test fun reportEscapesEverything() {
         val html = Lab.reportHtml("<x>", "now", "1", listOf(meshsurvey.core.analysis.ResultCard("t", "a<b>", Verdict.GOOD, listOf("k" to "<script>"))))
         assertTrue(!html.contains("<script>") && html.contains("&lt;script&gt;") && html.startsWith("<!DOCTYPE html>"))
