@@ -3,6 +3,21 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: heading-up map and satellite background (branch map-heading-satellite)
+
+* **Heading up (map):** a new compass button on the phone map rail and a "Heading up" button on Windows turn the map so the way
+  you are going points up. Turning it on also turns Follow on. While moving (at least 1.5 m/s, fixes at least 8 m apart and
+  30 m accurate or better) the direction comes from the GPS track. When you stop, that direction is kept for 10 seconds, then
+  the phone compass takes over (Android rotation sensor with magnetic declination, works flat or in a dash mount). Windows has no
+  compass, so the map keeps the last travel direction. The button's needle shows where north is; tap it again for north up.
+  Turning Follow off also turns heading up off. Your own dot gets a pointer showing the heading; node names stay upright.
+* **Satellite background:** the map's background can be Streets (OpenStreetMap, as before), Satellite (USGS The National Map
+  aerial photos, about 1 m detail across the lower 48 US states including California) or Satellite + roads (the same photos with
+  USGS roads and names). Chosen in the phone Layers sheet or the Windows "Map:" menu, and remembered. Public-domain USGS service,
+  no key. Photos go to zoom 16 and are enlarged past that. Dark theme does not dim the photos.
+  **Implemented; heading logic has 14 new core tests that pass locally; UI and Android not compiled locally (no Android SDK
+  here); CI builds and renders the screens, including two new heading-up shots.**
+
 ## Unreleased: receiver clock offset in pair comparisons (branch pair-clock-skew)
 
 * **Pair comparisons with clocks that disagree** (remediation item 3): a packet only one receiver heard is now checked against

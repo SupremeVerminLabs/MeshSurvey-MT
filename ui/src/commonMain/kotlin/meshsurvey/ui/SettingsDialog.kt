@@ -200,10 +200,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                             }
                         }
                     }) { Text("Use MBTiles file…") }
-                    OutlinedButton(onClick = {
-                        model.tiles.urlTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        model.tiles.attribution = "© OpenStreetMap contributors"; model.tiles.clearMemory()
-                    }) { Text("Online OSM tiles") }
+                    OutlinedButton(onClick = { model.useBaseMap(BaseMap.STREETS) }) { Text("Online OSM tiles") }
+                    OutlinedButton(onClick = { model.useBaseMap(BaseMap.SATELLITE) }) { Text("USGS satellite") }
                     if (platform.managesMbtilesCopies) TextButton(enabled = !pickingMap, onClick = { confirmRemoveMaps = true }) {
                         Text("Remove unused map copies…")
                     }

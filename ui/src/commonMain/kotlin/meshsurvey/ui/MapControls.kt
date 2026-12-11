@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 
 /** Line icons for the map's controls, drawn like the bottom tabs' icons (no icon library). */
-enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR }
+enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR, NORTH }
 
 @Composable
 fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
@@ -70,6 +71,12 @@ fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size
                 drawCircle(color, w * 0.42f, center, style = stroke)
                 drawCircle(color, w * 0.055f, Offset(0.5f * w, 0.3f * h)); line(0.5f, 0.46f, 0.5f, 0.74f)
             }
+            MapIcon.NORTH -> { // compass needle: filled north half, outlined south half, N above
+                val north = Path().apply { moveTo(0.5f * w, 0.16f * h); lineTo(0.66f * w, 0.56f * h); lineTo(0.34f * w, 0.56f * h); close() }
+                drawPath(north, color)
+                poly(0.34f, 0.56f, 0.66f, 0.56f, 0.5f, 0.94f)
+                drawCircle(color, w * 0.045f, Offset(0.5f * w, 0.06f * h))
+            }
             MapIcon.GEAR -> {
                 drawCircle(color, w * 0.15f, center, style = stroke)
                 drawCircle(color, w * 0.3f, center, style = stroke)
@@ -88,7 +95,9 @@ fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int = 0, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int = 0, onLongClick: (() -> Unit)? = null,
+                  /** Turns the icon (degrees clockwise), e.g. the north needle on a heading-up map. */
+                  iconRotation: Float = 0f, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val bg = if (on) cs.primary else cs.secondaryContainer.copy(alpha = 0.92f)
     val fg = if (on) cs.onPrimary else cs.onSecondaryContainer
@@ -98,7 +107,7 @@ fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int =
     Box(Modifier.size(Dimens.touch).background(bg, CircleShape)
         .combinedClickable(onClick = onClick, onLongClick = { onLongClick?.invoke() ?: run { tip = true } })
         .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
-        MapIconGlyph(icon, fg)
+        MapIconGlyph(icon, fg, Modifier.size(22.dp).rotate(iconRotation))
         if (badge > 0) Text("$badge", fontSize = 10.sp, color = cs.onPrimary,
             modifier = Modifier.align(Alignment.TopEnd).background(cs.primary, CircleShape).border(1.dp, bg, CircleShape).padding(horizontal = 4.dp))
         if (tip) Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, -up)) {

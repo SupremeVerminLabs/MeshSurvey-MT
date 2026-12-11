@@ -73,6 +73,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         set(v) { field = v; v?.invoke(screenOn) }
     override val canKeepScreenOn: Boolean get() = true
     override fun setKeepScreenOn(on: Boolean) { screenOn = on; screenOnUi?.invoke(on) }
+    override fun compassHeadings() = AndroidCompass.headings(app) { engine.fix.value }
 
     interface FileUi {
         fun save(name: String, mime: String, text: String, done: (String?) -> Unit) = saveBytes(name, mime, text.encodeToByteArray(), done)
