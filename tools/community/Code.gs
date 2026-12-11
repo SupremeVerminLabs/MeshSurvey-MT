@@ -37,6 +37,13 @@ var HEADERS = {
           'heard_from', 'n', 'n_direct', 'snr_median', 'snr_best', 'rssi_median', 'flags', 'equipment'],
   reviews: ['row_id', 'review', 'reason', 'corrected_snr_median', 'corrected_rssi_median', 'reviewer', 'reviewed_utc'],
   oddities: ['received_utc', 'submitter_hash', 'source', 'day', 'lat', 'lon', 'text', 'original', 'review', 'review_note'],
+  // aggregate columns (names kept for compatibility with the app and the community server, which use the same schema):
+  //   n            effective reception count: receptions from trusted rows after the WEIGHT_CAP scaling, rounded. Not a raw count.
+  //   contributors number of contributed SESSIONS with trusted rows in the square. One person (one install) can add several
+  //                sessions, so this is not a count of people.
+  //   snr_median / rssi_median  weighted median of the rows' own medians, each row weighted by its effective receptions: the
+  //                row value where half the weight is reached (no interpolation). An approximation of the median over all
+  //                receptions, which the sheet never sees.
   aggregate: ['cell_id', 'lat', 'lon', 'protocol', 'preset', 'n', 'contributors', 'snr_median', 'snr_best', 'rssi_median', 'days',
               'heard_from_top', 'pending_review', 'updated_utc'],
   meta: ['key', 'value']
@@ -253,7 +260,7 @@ function handleWithdraw_(ss, p) {
   return fail_('unknown session');
 }
 
-function median_(pairs) {          // [[value, weight]] → weighted median
+function median_(pairs) {          // [[value, weight]] → weighted median: the value where half the total weight is reached, no interpolation
   var a = pairs.filter(function (x) { return x[0] !== '' && x[0] !== null && isFinite(x[0]); }).sort(function (x, y) { return x[0] - y[0]; });
   if (!a.length) return null;
   var total = a.reduce(function (s, x) { return s + x[1]; }, 0), acc = 0;
@@ -324,7 +331,8 @@ function rebuildAggregate() {
 
 /**
  * GET ?action=aggregate&lat0=..&lat1=..&lon0=..&lon1=..[&since=<version>]  → combined squares inside the box (max 5000).
- * `contributors` counts contributed sessions. With since = the current version the answer is {unchanged: true}.
+ * `n` is the effective (capped) reception count, `contributors` counts contributed sessions, not people, and the medians are
+ * approximate weighted medians (see HEADERS.aggregate). With since = the current version the answer is {unchanged: true}.
  */
 function doGet(e) {
   var q = (e && e.parameter) || {};

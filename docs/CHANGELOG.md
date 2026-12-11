@@ -3,6 +3,15 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: community numbers described as what they are (review item 9, branch review-9-terms)
+
+* **Community squares, wording only:** `n` is now described as the effective reception count (after the per-contributor cap,
+  not a raw packet count), `contributors` as contributed sessions (one person can upload several), and the SNR/RSSI medians as
+  approximate weighted medians of the shared rows' own medians. Changed in docs/COMMUNITY.md, the sheet script's comments and
+  the app's community model (`CommunityCell.sessions`). Field names on the wire are unchanged, so the app, the sheet and the
+  community server still work together. Nothing on screen changes.
+  **Implemented; no behaviour change; the sheet script test (node) and the common core tests pass locally.**
+
 ## Unreleased: comparisons only on matching radio settings (review item 4, branch review-4-settings)
 
 * **Equipment comparisons, before/after and A/B experiments (Lab) and the "earlier measurements" health check** now match only
