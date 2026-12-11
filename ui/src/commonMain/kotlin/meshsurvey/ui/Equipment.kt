@@ -102,9 +102,9 @@ private fun ProfileDialog(start: EquipmentProfile, onSave: (EquipmentProfile) ->
                 Text("Installation", fontSize = 12.sp)
                 Choice(p.placement, Placement.entries) { p = p.copy(placement = it) }
                 Choice(p.mounting, Mounting.entries) { p = p.copy(mounting = it) }
-                OutlinedTextField(height, { height = it }, label = { Text("Antenna height above ground, m (approx.)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(height, { height = it }, label = { Text("Antenna height above ground, m (approx.)") }, singleLine = true, keyboardOptions = DecimalKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                 field("Feedline type (e.g. LMR-400)", p.feedlineType) { p = p.copy(feedlineType = it) }
-                OutlinedTextField(feedLen, { feedLen = it }, label = { Text("Feedline length, m (approx.)") }, singleLine = true, keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(feedLen, { feedLen = it }, label = { Text("Feedline length, m (approx.)") }, singleLine = true, keyboardOptions = DecimalKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                 field("Enclosure", p.enclosure) { p = p.copy(enclosure = it) }
                 field("Notes (surroundings, obstructions…)", p.notes) { p = p.copy(notes = it) }
                 error?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }
