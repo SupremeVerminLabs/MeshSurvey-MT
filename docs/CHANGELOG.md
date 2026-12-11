@@ -3,6 +3,13 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: mesh doctor relayed share counts only known hop counts (audit, branch audit-doctor-relayed)
+
+* **Lab, mesh doctor:** the "Relayed share" line counted packets with no hop count (MeshCore direct routes, older Meshtastic
+  firmware) as heard directly, so the share of relayed packets read too low. It now counts only packets that report a hop
+  count, says how many had none, and says "unknown" when none did. New test in LabTest.
+  **Implemented; the common core tests pass locally.**
+
 ## Unreleased: community numbers described as what they are (review item 9, branch review-9-terms)
 
 * **Community squares, wording only:** `n` is now described as the effective reception count (after the per-contributor cap,
