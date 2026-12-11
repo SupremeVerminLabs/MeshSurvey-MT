@@ -119,7 +119,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         set(v) { field = v; store.setMeta(KEY_OFFLINE, if (v) "1" else "0") }
     fun update(s: ShareSettings) { settings = s; store.setMeta(KEY_SETTINGS, encode(s)) }
 
-    /** Random token per install (not the device id): lets the sheet rate-limit and count distinct contributors. */
+    /** Random token per install (not the device id): lets the server rate-limit uploads and tell one install's uploads apart (the public aggregate does not count people). */
     val submitter: String get() = store.getMeta(KEY_SUBMITTER) ?: newId(bytes = 8).also { store.setMeta(KEY_SUBMITTER, it) }
 
     fun status(sessionId: String): Contribution? = store.contribution(sessionId, settings.destinationKey)

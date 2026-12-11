@@ -94,8 +94,19 @@ are stored with flags; they stay out of the trusted map statistics until reviewe
 decides how `rebuildAggregate` uses it. This suits scheduled or AI-assisted review without overwriting measurements.
 
 ## Public responses
-`GET ?action=aggregate&lat0&lat1&lon0&lon1[&since=version]` returns only combined squares (protocol, preset, trusted count,
-trusted SNR/RSSI medians, best SNR, days, most-heard node, contributing sessions count, awaiting-review count). The most-heard
+`GET ?action=aggregate&lat0&lat1&lon0&lon1[&since=version]` returns only combined squares (protocol, preset, effective
+reception count, approximate SNR/RSSI medians, best SNR, days, most-heard node, contributed sessions, awaiting-review count).
+What the numbers mean (the field names stay as they are, because the app and the community server use the same schema):
+* `n`, **effective receptions:** receptions from trusted rows after the per-contributor cap (300 per square per day, more
+  are scaled down), rounded. It is not a raw count of packets.
+* `contributors`, **contributed sessions:** the number of uploaded survey sessions with trusted rows in the square. One person
+  can upload several sessions, so this does not count people.
+* `snr_median`, `rssi_median`, **approximate weighted medians:** each shared row already carries a median for its square,
+  node and day; the square's value is the row value where half the effective receptions are reached, with no interpolation.
+  It approximates the median over all receptions, which the server never receives.
+* `pending_review`: rows held for review, not counted in the numbers above.
+
+The most-heard
 node of another person is published only as its last byte (`mt:~cd`, like a relay byte), never as a full node id. No session keys,
 contributor hashes, batch ids or tokens. The app caches the result per area, refreshes at most hourly (or on *Refresh*), and
 asks with `since`, so an unchanged aggregate is not downloaded again.
