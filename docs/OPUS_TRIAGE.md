@@ -58,7 +58,7 @@ against the Windows fix), configuration restoration (B6, hardware), Windows BLE 
 | COM-04 historical upload can expose another owned radio's full ID | P2 | `ownNodes()` uses connected radios only | Privacy | Same | Ownership persisted or IDs masked; test |
 | COM-07 withdrawal UI lost for partial or deleted sessions | P2 | *summary only* | Consent/withdrawal | Same | Receipts listed independent of local sessions |
 | COM-08 terminal rejection retried every minute | P2 | `Contributions.fail`/`autoCandidates` | Retry semantics | Auto-upload | Terminal vs scheduled failures; test |
-| COM-05, 06, 09 (server half), 11, 12 | P1 for first community uploads at scale | The legacy sheet (`tools/community/Code.gs`); **the D1 Worker source is not in this repo** | Server atomicity and quotas | Community uploads from many devices | **User to add the Worker source (or say it is audited elsewhere).** Then interruption tests per write |
+| COM-05, 06, 09 (server half), 11, 12 | P1 for first community uploads at scale | The legacy sheet (`tools/community/Code.gs`); the D1 Worker source is `tools/community/worker.js` (added 2026-12-11, copied from the deployed Worker) | Server atomicity and quotas | Community uploads from many devices | Review the Worker against these items. Then interruption tests per write |
 | COM-09 client half | P2 | `Contributions.parseReply` trusts `ok` | Receipt validation | Same | Identity and totals validated |
 Migration cases **not** verified this run (need Opus review, no known failure): see "Open migration cases" in CHECKPOINT.md.
 
