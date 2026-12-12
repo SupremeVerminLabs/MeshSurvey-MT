@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -132,6 +133,14 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
     /** Keep the screen on while the app is in front (Android; for drives). Off by default; stored with the app's settings. */
+    /** Windows sidebar: null = automatic (collapsed in narrow windows), otherwise the user's last choice (remembered). */
+    var sidebarCollapsed by mutableStateOf(station.store.getMeta("sidebar")?.let { it == "collapsed" })
+    fun updateSidebar(collapsed: Boolean) { sidebarCollapsed = collapsed; station.store.setMeta("sidebar", if (collapsed) "collapsed" else "expanded") }
+    /** Windows: Map and live receptions side by side (remembered; used only when the window is wide enough). */
+    var splitView by mutableStateOf(station.store.getMeta("split_view") == "1")
+    fun updateSplitView(on: Boolean) { splitView = on; station.store.setMeta("split_view", if (on) "1" else "0") }
+    /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
+    var monitorSelectRow: Int? = null
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
@@ -329,17 +338,28 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             PlatformBackHandler(enabled = phone && tab != Tab.MAP) {
                 if (tab.isChild) { tab = childFrom ?: Tab.MAP; childFrom = null } else tab = Tab.MAP
             }
+            // Windows: a collapsible sidebar on the left (it replaced the bottom tab row) and, when wide enough, the optional
+            // Map + live split view. Android keeps its bottom bar and layouts unchanged.
+            val sidebar = !phone
+            val collapsed = sidebarCollapsed(model, maxWidth)
+            val splitAllowed = sidebar && maxWidth - (if (collapsed) 76.dp else 212.dp) >= SPLIT_MIN_WIDTH
+            val split = splitAllowed && model.splitView && (tab == Tab.MAP || tab == Tab.MONITOR)
+            Row(Modifier.fillMaxSize()) {
+            if (sidebar) DesktopSidebar(model, tab, collapsed, splitAllowed) { openTab(it) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            // the content area decides phone-width layouts on Windows (the sidebar takes part of the window)
+            CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
-                // Settings is on the top bar of every tab (phones too) and on the map's own button row.
-                if (tab != Tab.MAP) TopBar(model, onSettings = { model.settingsOpen = true })
+                // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
+                if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
                 // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
                 else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
                 BackgroundNotice(platform)
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (tab) {
+                    if (split) SplitMapLive(model) else when (tab) {
                         Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
@@ -353,9 +373,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.DUAL -> DualScreen(model)
                     }
                 }
-                // The Dual tab appears while two or more radios are ready (and stays while it is open)
                 if (phone) PhoneNavBar(tab) { openTab(it) }
-                else DesktopNavBar(model, tab) { openTab(it) }
+            }
+            }
+            }
             }
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
@@ -364,23 +385,6 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           }
         }
     }
-}
-
-/** Desktop (any window width): the tab row as before, with Dual shown while two radios are ready. */
-@Composable
-private fun DesktopNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
-                val allRx by model.station.receivers.collectAsState()
-                var readyCount = 0
-                allRx.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) readyCount++ } }
-                NavigationBar {
-                    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
-                    // seven tabs on a phone: labels stay on one line (they used to wrap mid-word)
-                    val labelSize = if (shown.size >= 7 && LocalCompact.current) 10.sp else androidx.compose.ui.unit.TextUnit.Unspecified
-                    shown.forEach { t ->
-                        NavigationBarItem(selected = tab == t, onClick = { onOpen(t) },
-                            icon = { TabIcon(t) }, label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = labelSize) })
-                    }
-                }
 }
 
 /**
@@ -683,7 +687,7 @@ val LocalCompact = staticCompositionLocalOf { false }
 
 /** Simple line icons for the bottom tabs (drawn, so no icon library is needed). Uses the current content colour. */
 @Composable
-private fun TabIcon(t: Tab) {
+internal fun TabIcon(t: Tab) {
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
         val w = size.width; val h = size.height; val sw = w * 0.09f
