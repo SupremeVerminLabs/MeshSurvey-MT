@@ -57,6 +57,7 @@ import kotlinx.coroutines.withContext
 import meshsurvey.core.analysis.CheckState
 import meshsurvey.core.analysis.DualLeader
 import meshsurvey.core.analysis.DualPairing
+import meshsurvey.core.analysis.DualRunGuard
 import meshsurvey.core.analysis.DualQuality
 import meshsurvey.core.analysis.DualScore
 import meshsurvey.core.analysis.DualScoring
@@ -95,6 +96,8 @@ class DualRun(val a: SurveyEngine, val b: SurveyEngine, val startMs: Long, val b
     var stopHealthA: LinkHealth? = null; private set
     var stopHealthB: LinkHealth? = null; private set
     val stopped: Boolean get() = stoppedMs.value != null
+    /** Packets this run has counted so far (heard by both, only A, only B): above zero, replacing it asks first. */
+    val heard = mutableStateOf(0)
     /** End of the run: its stop time, or now while it runs. */
     fun endMs(): Long = stoppedMs.value ?: a.clock.wallMs()
     fun stop() {
@@ -205,10 +208,43 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
         fun newRun(x: SurveyEngine, y: SurveyEngine) {
             model.dualRuns[protocol] = DualRun(x, y, x.clock.wallMs(), x.linkHealth.value, y.linkHealth.value)
         }
+        // A run that has counted packets is never thrown away by accident (DualRunGuard): a replacement waits for a yes here.
+        var confirm by remember { mutableStateOf<Pair<SurveyEngine, SurveyEngine>?>(null) }
         val run0 = model.dualRuns[protocol]
-        if (run0 == null || run0.a !== a || run0.b !== b) LaunchedEffect(a, b) { newRun(a, b) }
+        val auto = DualRunGuard.onPairingChanged(run0?.let { it.a to it.b }, a, b, run0?.heard?.value ?: 0)
+        if (auto == DualRunGuard.Action.START) LaunchedEffect(a, b) { newRun(a, b) }
+        if (auto == DualRunGuard.Action.PAUSE && run0 != null) {
+            // One of the run's radios dropped out and another radio is there: keep the run (it carries on if the radio comes
+            // back) instead of silently starting over with the other radio.
+            val missing = listOf(run0.a, run0.b).filter { it !in members }.joinToString { it.radioLabel() }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${run0.a.radioLabel()} vs ${run0.b.radioLabel()} is paused", fontWeight = FontWeight.Bold)
+                    Text("$missing is not connected. The comparison (${run0.heard.value} packets so far) carries on if it comes back.",
+                        fontSize = 13.sp)
+                    OutlinedButton(onClick = { newRun(a, b) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                        Text("Start a new run: ${a.radioLabel()} vs ${b.radioLabel()}")
+                    }
+                }
+            }
+            return@Column
+        }
         val run = model.dualRuns[protocol]?.takeIf { it.a === a && it.b === b } ?: return@Column
         val stopped = run.stoppedMs.value
+        fun pick(x: SurveyEngine, y: SurveyEngine) = when (DualRunGuard.onPick(run.a to run.b, x, y, run.heard.value)) {
+            DualRunGuard.Action.START -> newRun(x, y)
+            DualRunGuard.Action.CONFIRM -> confirm = x to y
+            else -> {}                                       // the radio already chosen: nothing changes
+        }
+        confirm?.let { (x, y) ->
+            androidx.compose.material3.AlertDialog(onDismissRequest = { confirm = null },
+                title = { Text("Replace this comparison?") },
+                text = { Text("${run.a.radioLabel()} vs ${run.b.radioLabel()} has counted ${run.heard.value} packets. A new run" +
+                    (if (x === run.a && y === run.b) "" else " (${x.radioLabel()} vs ${y.radioLabel()})") +
+                    " starts from zero; export this one first if you want to keep it.") },
+                confirmButton = { TextButton(onClick = { confirm = null; newRun(x, y) }) { Text("Start new run") } },
+                dismissButton = { TextButton(onClick = { confirm = null }) { Text("Keep current run") } })
+        }
 
         if (stopped == null) StopButton("Stop this comparison", Modifier.fillMaxWidth()) { stopDualAndTransmissions(model, listOf(run), pair = run) }
         else Text("Stopped at ${model.platform.formatDateTime(stopped)}: the result below is frozen. Press New run to start counting again.",
@@ -217,9 +253,12 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
         Checklist(model, a, b)
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Menu("A: ${a.radioLabel()}", members.filter { it !== b }.map { e -> e.radioLabel() to { newRun(e, b) } })
-            Menu("B: ${b.radioLabel()}", members.filter { it !== a }.map { e -> e.radioLabel() to { newRun(a, e) } })
-            OutlinedButton(onClick = { newRun(a, b) }) { Text("New run") }
+            // the radio already chosen is ticked, and picking it again changes nothing
+            Menu("A: ${a.radioLabel()}", members.filter { it !== b }.map { e -> (if (e === a) "✓ " else "") + e.radioLabel() to { pick(e, b) } })
+            Menu("B: ${b.radioLabel()}", members.filter { it !== a }.map { e -> (if (e === b) "✓ " else "") + e.radioLabel() to { pick(a, e) } })
+            OutlinedButton(onClick = {
+                if (DualRunGuard.onNewRun(run.heard.value) == DualRunGuard.Action.CONFIRM) confirm = a to b else newRun(a, b)
+            }) { Text("New run") }
         }
 
         val together = run.together.value
@@ -242,6 +281,7 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                         val s = DualScoring.score(r, "A", "B", confirmedTogether = together)
                         DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B", confirmedTogether = together))
                     }
+                    view?.score?.let { run.heard.value = it.both + it.aOnly + it.bOnly }
                 }
                 if (stopped != null && view != null) break               // frozen: computed once at the stop time
                 delay(3_000)

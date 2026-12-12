@@ -24,3 +24,38 @@ object DualPairing {
             DualSection(protocol, members, a, b)
         }
 }
+
+/**
+ * Keeps a Dual comparison from being thrown away by accident. A run that has counted packets is only replaced after the
+ * user confirms; picking the radio that is already chosen does nothing; a run whose radio dropped out waits (paused) for
+ * that radio instead of silently restarting with another one. An empty run has nothing to lose, so it just restarts.
+ */
+object DualRunGuard {
+    enum class Action {
+        /** Leave the run as it is. */
+        NOTHING,
+        /** Start the new run straight away (the current one is empty or there is none). */
+        START,
+        /** Ask before replacing: the current run has counted packets. */
+        CONFIRM,
+        /** The run's own radio is missing: keep it, show it as paused, and offer the new pair as a separate button. */
+        PAUSE,
+    }
+
+    /** The user picked radios [newA]/[newB] in the A or B menu (or the swap); [heard] = packets the current run counted. */
+    fun <T> onPick(current: Pair<T, T>?, newA: T, newB: T, heard: Int): Action = when {
+        current != null && current.first === newA && current.second === newB -> Action.NOTHING
+        current == null || heard <= 0 -> Action.START
+        else -> Action.CONFIRM
+    }
+
+    /** The user pressed New run on the same pair. */
+    fun onNewRun(heard: Int): Action = if (heard > 0) Action.CONFIRM else Action.START
+
+    /** The live radios now suggest [newA]/[newB] for this protocol (e.g. the run's radio B dropped and a third radio is there). */
+    fun <T> onPairingChanged(current: Pair<T, T>?, newA: T, newB: T, heard: Int): Action = when {
+        current != null && current.first === newA && current.second === newB -> Action.NOTHING
+        current == null || heard <= 0 -> Action.START
+        else -> Action.PAUSE
+    }
+}
