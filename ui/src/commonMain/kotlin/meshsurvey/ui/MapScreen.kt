@@ -1103,7 +1103,10 @@ private fun StatusDot(model: UiModel, onClick: () -> Unit) {
         .padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(16.dp).then(if (txAllowed) Modifier.border(2.dp, ChipColors.bad, CircleShape) else Modifier).padding(3.dp)
             .background(activityColor(sv.activity), CircleShape))
-        Text(fix?.accuracyM?.let { "±${it.toInt()} m" } ?: "no GPS", fontSize = 11.sp, color = Pal.onOverlay, maxLines = 1)
+        // fresh shows accuracy, a typed-in position says fixed, an old fix says how old (it is no longer logged)
+        val g = gpsState(fix, model.engine)
+        Text(gpsTiny(fix, model.engine), fontSize = 11.sp, maxLines = 1,
+            color = if (g == meshsurvey.core.status.StatusText.Gps.STALE) Color(0xFFFFB74D) else Pal.onOverlay)
     }
 }
 
@@ -1171,7 +1174,8 @@ private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
 @Composable
 fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
     // one keyed read of every radio (see stationView): the radio list changes while radios connect
-    val sending = stationView(model).sending
+    val sv = stationView(model)
+    val sending = sv.sending
     val expTx by model.station.shared.experimentalTx.collectAsState()
     val rxOnly by model.station.shared.rxOnly.collectAsState()
     val st by model.engine.probes.state.collectAsState()
@@ -1190,7 +1194,11 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
     val held = model.mapHold
     Column(modifier) {
         st.recent.firstOrNull()?.let { LastProbeCard(model, it, quiet = msg != null) }
-        val status = if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}" else null
+        // Say what is sending when it is not this radio's Active pings (tests, DM answers, or another radio), so the STOP below
+        // never appears without a reason on screen.
+        val status = if (st.active) "Active (${st.profile.label}): ${st.activeNote ?: ""}"
+            else if (sending) "Sending: " + sv.sendingOn.joinToString { it.radioLabel() }.ifBlank { "this app" }
+            else null
         (msg ?: status)?.let { Text(it, fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
             .background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
         // STOP gets its own full-width row while this app is sending: in the panel row it came last and was squeezed to a

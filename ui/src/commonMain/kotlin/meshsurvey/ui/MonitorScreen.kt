@@ -44,7 +44,7 @@ import meshsurvey.core.radio.FrequencyCalc
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MonitorScreen(model: UiModel) {
+fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. */ embedded: Boolean = false) {
     val engine = model.engine
     val radio by engine.radioStatus.collectAsState()
     val stats by engine.stats.collectAsState()
@@ -70,7 +70,8 @@ fun MonitorScreen(model: UiModel) {
     val tight = LocalCompact.current
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // Short phone screens (landscape): the status card folds away behind a Status chip so packet rows keep the space.
-    val short = phone && maxHeight < 420.dp
+    // (the Windows split view folds it away too: the receptions pane beside the map is narrow)
+    val short = (phone && maxHeight < 420.dp) || embedded
     var statusOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(if (phone) 12.dp else if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (tight) 2.dp else 6.dp)) {
         val compactCard = LocalCompact.current
@@ -83,9 +84,12 @@ fun MonitorScreen(model: UiModel) {
                     TextButton(onClick = { details = !details }) { Text(if (details) "Less" else "Details") }
                 }
                 val m0 by engine.radioMetrics.collectAsState()
-                Text(listOfNotNull(info.preset, info.myNodeNum?.let { MeshEnums.nodeId(it) }, "logged ${stats.logged}",
+                if (phone) Text(listOfNotNull(info.preset, info.myNodeNum?.let { MeshEnums.nodeId(it) }, "logged ${stats.logged}",
                     "with position ${stats.withPosition}", m0?.batteryText?.let { "power $it" }).joinToString(" · "), fontSize = if (compactCard) 11.sp else 13.sp,
                     maxLines = if (compactCard && !details) 1 else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                // Windows: the numbers as a compact strip of live statistics (the receptions shown below, newest 300)
+                else LiveStatsStrip(model, merged.map { it.second }, stats, listOfNotNull(info.preset, info.myNodeNum?.let { MeshEnums.nodeId(it) },
+                    m0?.batteryText?.let { "power $it" }).joinToString(" · "))
                 if (details) {
                 val fq = remember(info) { FrequencyCalc.from(info) }
                 val m by engine.radioMetrics.collectAsState()
@@ -128,6 +132,7 @@ fun MonitorScreen(model: UiModel) {
                 Text(if (allRadios) "Only ${engine.radioLabel()}" else "All radios")
             }
             TextButton(onClick = { showEvents = !showEvents }) { Text(if (showEvents) "Packets" else "Event log (${events.size})") }
+            if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
         }
         if (showEvents) {
             LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = FontFamily.Monospace,
@@ -143,43 +148,7 @@ fun MonitorScreen(model: UiModel) {
                 }
             }
         } else {
-          // The table keeps its column widths and scrolls sideways in narrow windows instead of squeezing or overflowing.
-          val multi = activeReceivers(model).size > 1
-          val compact = LocalCompact.current
-          // Phone width: the columns that matter (who, what, how strong) fit without scrolling; preset/relay/position move to Details.
-          val cols = if (compact) listOfNotNull("time" to 68, if (multi) "radio" to 50 else null, "from" to 74, "type" to 80, "RSSI" to 40, "SNR" to 52, "hops" to 34)
-              else listOfNotNull("time" to 72, if (multi) "radio" to 70 else null, "preset" to 100, "from" to 120, "type" to 104, "RSSI" to 48,
-              "SNR" to 52, "hops" to 44, "relay" to 46, "pos" to 34)
-          Box(Modifier.weight(1f).fillMaxWidth().horizontalScroll(rememberScrollState())) {
-           Column(Modifier.width((cols.sumOf { it.second } + 8).dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                cols.forEach { (h, w) -> Text(h, fontSize = 11.sp, color = Pal.muted, modifier = Modifier.width(w.dp)) }
-            }
-            LazyColumn(Modifier.weight(1f)) {
-                items(merged) { (rxEngine, o) ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val name = nodes[o.fromNode]?.shortName ?: rxEngine.nodes.value[o.fromNode]?.shortName ?: MeshEnums.nodeId(o.fromNode)
-                        Cell(model.platform.formatTime(o.rxMs), if (compact) 68 else 72)
-                        if (multi) Cell(rxEngine.radioLabel(), if (compact) 50 else 70)
-                        if (!compact) Cell(o.preset ?: "?", 100)
-                        Cell(name, if (compact) 74 else 120)
-                        Cell(o.type.name.lowercase().let { if (compact) it.take(9) else it } + if (o.status == RxStatus.QUEUED_LATE) if (compact) "*" else " (late)" else "", if (compact) 80 else 104)
-                        Cell(o.rssi?.toString() ?: "?", if (compact) 40 else 48)
-                        val snrBg = o.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
-                        Text(o.snr?.let { fmt(it, 1) } ?: "?", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = readableOn(snrBg),
-                            modifier = Modifier.width(48.dp).background(snrBg, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
-                        Box(Modifier.width(4.dp))
-                        Cell(o.hopsAway?.toString() ?: "?", if (compact) 34 else 44)
-                        if (!compact) {
-                            Cell(o.relayByte?.let { it.toString(16).padStart(2, '0') } ?: "–", 46)
-                            Cell(if (o.lat != null) "✓" else "–", 34)
-                        }
-                    }
-                    HorizontalDivider(color = Pal.divider)
-                }
-            }
-           }
-          }
+            DesktopPacketTable(model, merged, nodes, activeReceivers(model).size > 1, Modifier.weight(1f).fillMaxWidth())
         }
     }
     opened?.let { (rx, o) -> PacketDetails(model, rx, o, nodes[o.fromNode] ?: rx.nodes.value[o.fromNode]) { opened = null } }
@@ -239,19 +208,7 @@ private fun PacketDetails(model: UiModel, rx: meshsurvey.core.engine.SurveyEngin
                     TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Done") }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Info("From", listOfNotNull(n?.shortName, MeshEnums.nodeId(o.fromNode), n?.hwModel?.let { MeshEnums.hwModelName(it).replace('_', ' ') }).joinToString(" · "))
-                    Info("Type", packetTypeLabel(o.type) + (o.portnum?.let { " (port $it)" } ?: "") + if (o.status == RxStatus.QUEUED_LATE) " · queued/late" else "")
-                    Info("Received", model.platform.formatDateTime(o.rxMs))
-                    Info("Radio", listOfNotNull(rx.radioLabel(), o.preset, o.region).joinToString(" · "))
-                    Info("Signal", listOfNotNull(o.rssi?.let { "RSSI ${minus(it.toString())} dBm" }, o.snr?.let { "SNR ${snrSigned(it)} dB" }).joinToString(" · ").ifEmpty { "not reported" })
-                    Info("Hops", listOfNotNull(o.hopsAway?.let { if (it == 0) "heard directly" else "$it away" },
-                        if (o.hopStart != null && o.hopLimit != null) "start ${o.hopStart}, left ${o.hopLimit}" else null).joinToString(" · ").ifEmpty { "unknown" })
-                    Info("Relay byte", o.relayByte?.let { it.toString(16).padStart(2, '0') + " (last byte of the relaying node, not resolved)" } ?: "–")
-                    o.heardId?.let { Info("Heard from", it) }
-                    Info("Position", if (o.lat != null) "${fmt(o.lat!!, 5)}, ${fmt(o.lon!!, 5)}" + (o.accuracyM?.let { " ±${it.toInt()} m" } ?: "") +
-                        (o.fixSource?.let { " · $it" } ?: "") else "none at reception")
-                    Info("Packet", listOfNotNull("id " + o.packetId.toString(16), o.channel?.let { "channel $it" }, o.payloadLen?.let { "$it bytes" }).joinToString(" · "))
-                    o.summary?.let { Info("Summary", it) }
+                    packetFields(model, rx, o, n).forEach { (l, v) -> Info(l, v) }
                 }
             }
         }
@@ -270,3 +227,22 @@ private fun Info(label: String, value: String, muted: Boolean = false, warn: Boo
             modifier = Modifier.weight(1f))
     }
 }
+
+/** Every stored field of a reception, label and value (message text is never stored). Phone sheet, Windows panel and copy. */
+fun packetFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: meshsurvey.core.model.Observation,
+                 n: meshsurvey.core.proto.NodeRecord?): List<Pair<String, String>> = listOfNotNull(
+    "From" to listOfNotNull(n?.shortName, MeshEnums.nodeId(o.fromNode), n?.hwModel?.let { MeshEnums.hwModelName(it).replace('_', ' ') }).joinToString(" · "),
+    n?.longName?.takeIf { it.isNotBlank() }?.let { "Name" to it },
+    "Type" to packetTypeLabel(o.type) + (o.portnum?.let { " (port $it)" } ?: "") + if (o.status == RxStatus.QUEUED_LATE) " · queued/late" else "",
+    "Received" to model.platform.formatDateTime(o.rxMs),
+    "Radio" to listOfNotNull(rx.radioLabel(), o.preset, o.region).joinToString(" · "),
+    "Signal" to listOfNotNull(o.rssi?.let { "RSSI ${minus(it.toString())} dBm" }, o.snr?.let { "SNR ${snrSigned(it)} dB" }).joinToString(" · ").ifEmpty { "not reported" },
+    "Hops" to listOfNotNull(o.hopsAway?.let { if (it == 0) "heard directly" else "$it away" },
+        if (o.hopStart != null && o.hopLimit != null) "start ${o.hopStart}, left ${o.hopLimit}" else null).joinToString(" · ").ifEmpty { "unknown" },
+    "Relay byte" to (o.relayByte?.let { it.toString(16).padStart(2, '0') + " (last byte of the relaying node, not resolved)" } ?: "–"),
+    o.heardId?.let { "Heard from" to it },
+    "Position" to if (o.lat != null) "${fmt(o.lat!!, 5)}, ${fmt(o.lon!!, 5)}" + (o.accuracyM?.let { " ±${it.toInt()} m" } ?: "") +
+        (o.fixSource?.let { " · $it" } ?: "") else "none at reception",
+    "Packet" to listOfNotNull("id " + o.packetId.toString(16), o.channel?.let { "channel $it" }, o.payloadLen?.let { "$it bytes" }).joinToString(" · "),
+    o.summary?.let { "Summary" to it },
+)

@@ -68,7 +68,8 @@ fun PingsScreen(model: UiModel) {
         if (!ready) { Text("Connect a radio (Radios tab) to send pings.", color = Pal.warn); return@Column }
         if (rxOnly) Text("RX-only is on: nothing is sent. Turn it off in Settings to use pings.", color = Pal.warn)
         // Big Stop while Active is sending: reachable with one thumb while driving (same Stop as the top bar)
-        if (st.active) StopButton("Stop sending", Modifier.fillMaxWidth().heightIn(min = 64.dp)) { model.station.stopAllTransmissions() }
+        // (shown whenever this app is sending on any radio, not only this one's Active pings, matching the map's STOP)
+        if (st.active || stationView(model).sending) StopButton("Stop sending", Modifier.fillMaxWidth().heightIn(min = 64.dp)) { model.station.stopAllTransmissions() }
 
         // ---- channel set-up
         Card(Modifier.fillMaxWidth()) {

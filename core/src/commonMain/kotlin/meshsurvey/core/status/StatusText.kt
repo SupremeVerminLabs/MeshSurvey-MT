@@ -1,5 +1,7 @@
 package meshsurvey.core.status
 
+import meshsurvey.core.model.FixSource
+
 /**
  * Short status wording shared by the map's status pill and the status bar, so listening, sending and a lost connection always
  * read the same way, and a missing GPS position says why when the platform can tell.
@@ -35,5 +37,35 @@ object StatusText {
             "turned off" in s || "location is off" in s || "disabled" in s -> "Location off"
             else -> "Waiting for GPS"
         }
+    }
+
+    /**
+     * Whether this app is transmitting on its own on one radio: an automated test session, a beacon restart, answers to
+     * direct messages, or Active pings from the map or the Pings tool. Every status display (map pill, status dot, mode bar)
+     * and every Stop button decides "sending" with this one rule, so they never disagree. A single manual ping is not
+     * counted: it is one packet that is already on its way.
+     */
+    fun appSending(autoTests: Boolean, restartPending: Boolean, answeringDms: Boolean, activePings: Boolean): Boolean =
+        autoTests || restartPending || answeringDms || activePings
+
+    /**
+     * The position indicator's state. [FRESH]: a moving source with a recent fix. [FIXED]: a position typed in for a
+     * stationary receiver (still re-sent every second, so it counts only while recent). [STALE]: the last fix is older than
+     * [maxAgeMs], the age after which receptions are logged without a position. [MISSING]: no fix at all.
+     */
+    enum class Gps { FRESH, FIXED, STALE, MISSING }
+
+    fun gps(source: FixSource?, ageMs: Long?, maxAgeMs: Long): Gps = when {
+        source == null || ageMs == null -> Gps.MISSING
+        ageMs > maxAgeMs -> Gps.STALE
+        source == FixSource.MANUAL -> Gps.FIXED
+        else -> Gps.FRESH
+    }
+
+    /** "23 s", "4 min", "2 h": how old a stale position is, for the short labels. */
+    fun age(ms: Long): String = when {
+        ms < 120_000 -> "${ms / 1000} s"
+        ms < 2 * 3_600_000 -> "${ms / 60_000} min"
+        else -> "${ms / 3_600_000} h"
     }
 }
