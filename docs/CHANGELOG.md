@@ -112,6 +112,16 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   Stop is 40 dp tall instead of 30 dp. The desktop bar is unchanged.
   **Implemented; not compiled locally (no Android SDK here); CI builds and renders the screens.**
 
+## Unreleased: Android updates install through a PackageInstaller session (branch android-installer-session)
+
+* **In-app update on Android:** the verified APK now goes through a PackageInstaller session instead of being handed to the
+  installer screen (ACTION_VIEW). On a Samsung S20 FE the old way sat at "Installing…" with no progress and needed several
+  tries. Android 12+ may install an app's own update without a confirm screen; when it wants one, its screen opens. A refusal
+  (another signing key, no storage, cancelled) is now shown in Settings in words. The bar fills to 90 % while downloading and
+  the last 10 % while handing the file over. The FileProvider for updates is gone.
+  **Built by CI; the wording of each installer result is tested offline. Not yet tried on a phone (needs the next alpha
+  installed the old way once, then the one after to test the new path).**
+
 ## Unreleased: phone map declutter (branch map-declutter)
 
 * **Phone map** (design: docs/superpowers/specs/2026-12-10-map-declutter-design.md): one top row of round icons (Layers,

@@ -267,12 +267,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             return UpdateResult("Allow MeshSurvey to install apps in the screen that opened, come back, then tap " +
                 "Download and install again.", tryAgain = true)
         }
-        val apk = UpdateDownload.fetch(offer, File(app.cacheDir, "updates"), progress)
-        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.updates", apk)
-        app.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-        return UpdateResult("Downloaded and verified. Confirm in Android's installer; MeshSurvey then restarts as the new version " +
-            "(installing stops any logging in progress).")
+        // the bar: downloading fills 0..90 %, handing the file to Android's installer the last 10 %
+        val apk = UpdateDownload.fetch(offer, File(app.cacheDir, "updates")) { progress(it * 0.9f) }
+        return SessionInstall.install(app, apk) { progress(0.9f + it * 0.1f) }
     }
 
     // ---- Background logging (foreground service), audit IND-02 ----
