@@ -88,7 +88,11 @@ fun DesktopPacketTable(model: UiModel, merged: List<Pair<SurveyEngine, Observati
         val showPanel = picked != null && maxWidth >= PANEL_MIN_WIDTH
         Row(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                val placed = remember(maxWidth, multi) { TableLayout.fit(monitorColumns(multi), maxWidth.value.toInt() - 8) }
+                // minimum widths grow with the system text size, so large text drops columns instead of cutting values off
+                val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val placed = remember(maxWidth, multi, fs) {
+                    TableLayout.fit(monitorColumns(multi).map { it.copy(minDp = (it.minDp * fs).toInt()) }, maxWidth.value.toInt() - 8)
+                }
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp)) {
                         placed.forEach { p -> Text(p.key, fontSize = 11.sp, color = Pal.muted, maxLines = 1, modifier = Modifier.width(p.widthDp.dp)) }
@@ -133,7 +137,7 @@ private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, 
         "preset" -> cell(o.preset ?: "?")
         // a wide column shows the long name too
         "from" -> cell((n?.shortName ?: MeshEnums.nodeId(o.fromNode)) +
-            (n?.longName?.takeIf { it.isNotBlank() && p.widthDp >= 170 }?.let { " · $it" } ?: ""))
+            (n?.longName?.takeIf { it.isNotBlank() && p.widthDp >= 150 }?.let { " · $it" } ?: ""))
         "type" -> cell(packetTypeLabel(o.type) + if (o.status == RxStatus.QUEUED_LATE) " (late)" else "")
         "RSSI" -> cell(o.rssi?.toString() ?: "?")
         "SNR" -> Box(w) {

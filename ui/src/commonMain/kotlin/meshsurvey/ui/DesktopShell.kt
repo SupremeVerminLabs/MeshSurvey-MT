@@ -87,7 +87,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
         SideItem("Settings", model.settingsOpen, collapsed, onClick = { model.settingsOpen = true }) {
             MapIconGlyph(MapIcon.GEAR, LocalContentColor.current, Modifier.size(22.dp))
         }
-        SideItem(if (collapsed) "Expand sidebar" else "Collapse sidebar", false, collapsed, onClick = { model.updateSidebar(!collapsed) }) {
+        SideItem(if (collapsed) "Expand" else "Collapse", false, collapsed, onClick = { model.updateSidebar(!collapsed) }) {
             ChevronGlyph(pointsLeft = !collapsed)
         }
     }
