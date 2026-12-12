@@ -32,7 +32,7 @@ Tag a commit on `main` that already passed CI: `git tag v0.2.0 && git push origi
 * update.json must parse, name plain file names (`.apk` for Android, `.msi` for Windows) and give a 64-digit SHA-256.
 * The download must be HTTPS, no larger than update.json says, and match its size and SHA-256; otherwise it is deleted.
 * Android additionally refuses an APK whose signing key differs from the installed app (see `docs/SIGNING.md`). The APK is
-  installed through a PackageInstaller session (since alpha 0.1.23x; before, the file was handed to the installer screen with
+  installed through a PackageInstaller session (since alpha 0.1.266; before, the file was handed to the installer screen with
   ACTION_VIEW, which could hang at "Installing…" on a Samsung S20 FE). On Android 12+ an app updating itself may install
   without a confirm screen; otherwise Android shows one. A refusal or a cancel is reported in Settings. The user allows
   "Install unknown apps" for MeshSurvey once.
