@@ -333,7 +333,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab (phones too) and on the map's own button row.
                 if (tab != Tab.MAP) TopBar(model, onSettings = { model.settingsOpen = true })
-                else if (stoppableRunning(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
+                // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
+                else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
                 BackgroundNotice(platform)
                 SilenceNotice(model)
@@ -460,7 +461,7 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
                     BatteryBadge(pm, Color.White)
                 }
             } }
-            Chip(gpsLabel(fix, engine, model), if (fix != null) ChipColors.good else ChipColors.idle)
+            Chip(gpsLabel(fix, engine, model), gpsColor(gpsState(fix, engine), model))
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
             val rxOnly by model.station.shared.rxOnly.collectAsState()
             // Always visible: whether this app may transmit. Tap to change (with an explanation in Settings).
@@ -531,10 +532,34 @@ fun radioColor(s: RadioState) = when (s) {
     else -> ChipColors.busy
 }
 
+/** Fresh, fixed (typed-in position), stale (older than the logger accepts) or missing: the one rule for every GPS indicator. */
+fun gpsState(fix: Fix?, engine: SurveyEngine): meshsurvey.core.status.StatusText.Gps =
+    meshsurvey.core.status.StatusText.gps(fix?.source, fix?.let { engine.logger.fixAgeMs(it) ?: 0L }, engine.logger.config.maxFixAgeMs)
+
+/** Green fresh, blue fixed, amber stale, grey off or waiting, red when the platform refuses (no permission, location off). */
+fun gpsColor(g: meshsurvey.core.status.StatusText.Gps, model: UiModel? = null): Color = when (g) {
+    meshsurvey.core.status.StatusText.Gps.FRESH -> ChipColors.good
+    meshsurvey.core.status.StatusText.Gps.FIXED -> ChipColors.fixed
+    meshsurvey.core.status.StatusText.Gps.STALE -> ChipColors.busy
+    meshsurvey.core.status.StatusText.Gps.MISSING -> {
+        val st = model?.gpsStatus.orEmpty()
+        if (model?.gpsOption != null && (st.contains("permission", true) || st.contains("turned off", true))) ChipColors.bad else ChipColors.idle
+    }
+}
+
+/** A few characters for the phone map's status dot: "±6 m", "fixed", "stale 40 s", "no GPS". */
+fun gpsTiny(fix: Fix?, engine: SurveyEngine): String = when (gpsState(fix, engine)) {
+    meshsurvey.core.status.StatusText.Gps.MISSING -> "no GPS"
+    meshsurvey.core.status.StatusText.Gps.STALE -> "stale " + meshsurvey.core.status.StatusText.age(engine.logger.fixAgeMs(fix) ?: 0L)
+    meshsurvey.core.status.StatusText.Gps.FIXED -> "fixed"
+    meshsurvey.core.status.StatusText.Gps.FRESH -> fix?.accuracyM?.let { "±${it.toInt()} m" } ?: if (fix?.source == FixSource.RADIO) "radio" else "GPS"
+}
+
 fun gpsLabel(fix: Fix?, engine: SurveyEngine, model: UiModel? = null): String {
     fix ?: return "No GPS"
-    val age = (engine.logger.fixAgeMs(fix) ?: 0) / 1000
-    if (age > 10) return "GPS stale ${age}s"
+    // stale = older than the logger accepts, so receptions are being logged without a position (was a fixed 10 s here)
+    if (gpsState(fix, engine) == meshsurvey.core.status.StatusText.Gps.STALE)
+        return "GPS stale " + meshsurvey.core.status.StatusText.age(engine.logger.fixAgeMs(fix) ?: 0L) + " · not logged"
     return when (fix.source) {
         // A stationary radio's GPS: accuracy comes only with its position broadcasts, so say what is known instead of "unknown".
         FixSource.RADIO -> {
@@ -599,19 +624,31 @@ fun activeReceivers(model: UiModel): List<SurveyEngine> {
  * label (listening, sending, connection lost). Per-radio reads are keyed, because the radio list changes while radios connect.
  */
 data class StationView(val radios: List<meshsurvey.core.status.StatusText.RadioView>, val sending: Boolean,
-                       val activity: meshsurvey.core.status.StatusText.Activity, val label: String)
+                       val activity: meshsurvey.core.status.StatusText.Activity, val label: String,
+                       /** The radios this app is transmitting on (tests, beacon restart, DM answers or Active pings). */
+                       val sendingOn: List<SurveyEngine> = emptyList())
+
+/** Whether this app is transmitting on its own on [e] (read inside a key(e) group). Same rule everywhere: StatusText.appSending. */
+@Composable
+fun engineSending(e: SurveyEngine): Boolean {
+    val ab = e.abState.collectAsState().value
+    val ref = e.referenceState.collectAsState().value
+    val active = e.probes.state.collectAsState().value.active
+    return meshsurvey.core.status.StatusText.appSending(ab.autoRunning, ab.restartPin != null, ref.ackDms, active)
+}
 
 @Composable
 fun stationView(model: UiModel): StationView {
     val all by model.station.receivers.collectAsState()
     val views = ArrayList<meshsurvey.core.status.StatusText.RadioView>()
     var sending = false
+    val sendingOn = ArrayList<SurveyEngine>()
     all.forEach { e -> androidx.compose.runtime.key(e) {
         val wanted = e.connectionWanted.collectAsState().value
         val st = e.radioStatus.collectAsState().value.state
-        val ab = e.abState.collectAsState().value
-        val ref = e.referenceState.collectAsState().value
-        if (ab.autoRunning || ab.restartPin != null || ref.ackDms) sending = true
+        // Active pings count as sending here too (they used to be left out, so the map showed Passive and hid its STOP
+        // while Active pings went out; the top bar's Stop counted them). Ultra Lite already counted them this way.
+        if (engineSending(e)) { sending = true; sendingOn += e }
         val kind = when {
             st == RadioState.READY -> meshsurvey.core.status.StatusText.RadioView.Kind.READY
             st == RadioState.CONNECTING || st == RadioState.DOWNLOADING_CONFIG -> meshsurvey.core.status.StatusText.RadioView.Kind.CONNECTING
@@ -621,7 +658,7 @@ fun stationView(model: UiModel): StationView {
         if (kind != null) views += meshsurvey.core.status.StatusText.RadioView(kind)
     } }
     val (a, label) = meshsurvey.core.status.StatusText.activity(views, sending)
-    return StationView(views, sending, a, label)
+    return StationView(views, sending, a, label, sendingOn)
 }
 
 fun activityColor(a: meshsurvey.core.status.StatusText.Activity) = when (a) {

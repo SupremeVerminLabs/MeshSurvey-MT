@@ -123,17 +123,19 @@ fun stoppableRunning(model: UiModel): Boolean {
     // One keyed group per radio: the radio list changes while radios connect, and unkeyed collectAsState calls in a loop
     // would then read another radio's (or another flow's) remembered state (0.1.136 crash: RadioStatus cast to AbState).
     var sending = false
-    val ready = ArrayList<SurveyEngine>()
     receivers.forEach { e ->
-        androidx.compose.runtime.key(e) {
-            val ab = e.abState.collectAsState().value; val ref = e.referenceState.collectAsState().value
-            val active = e.probes.state.collectAsState().value.active
-            if (ab.autoRunning || ab.restartPin != null || ref.ackDms || active) sending = true
-            if (e.radioStatus.collectAsState().value.state == RadioState.READY) ready += e
-        }
+        androidx.compose.runtime.key(e) { if (engineSending(e)) sending = true }   // the same rule as every status display
     }
-    // a run counts while both of its radios are live (a run whose radio dropped out waits, and needs no Stop)
-    return sending || model.dualRuns.values.any { !it.stopped && it.a in ready && it.b in ready }
+    return dualRunLive(model) || sending
+}
+
+/** A Dual comparison is counting: not stopped, and both of its radios are live (a run whose radio dropped out waits). */
+@Composable
+fun dualRunLive(model: UiModel): Boolean {
+    val receivers by model.station.receivers.collectAsState()
+    val ready = ArrayList<SurveyEngine>()
+    receivers.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) ready += e } }
+    return model.dualRuns.values.any { !it.stopped && it.a in ready && it.b in ready }
 }
 
 /** Large, red Stop for the Dual page and the top bar. */
