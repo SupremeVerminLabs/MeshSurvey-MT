@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -132,6 +133,14 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
     /** Keep the screen on while the app is in front (Android; for drives). Off by default; stored with the app's settings. */
+    /** Windows sidebar: null = automatic (collapsed in narrow windows), otherwise the user's last choice (remembered). */
+    var sidebarCollapsed by mutableStateOf(station.store.getMeta("sidebar")?.let { it == "collapsed" })
+    fun updateSidebar(collapsed: Boolean) { sidebarCollapsed = collapsed; station.store.setMeta("sidebar", if (collapsed) "collapsed" else "expanded") }
+    /** Windows: Map and live receptions side by side (remembered; used only when the window is wide enough). */
+    var splitView by mutableStateOf(station.store.getMeta("split_view") == "1")
+    fun updateSplitView(on: Boolean) { splitView = on; station.store.setMeta("split_view", if (on) "1" else "0") }
+    /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
+    var monitorSelectRow: Int? = null
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
@@ -329,16 +338,28 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             PlatformBackHandler(enabled = phone && tab != Tab.MAP) {
                 if (tab.isChild) { tab = childFrom ?: Tab.MAP; childFrom = null } else tab = Tab.MAP
             }
+            // Windows: a collapsible sidebar on the left (it replaced the bottom tab row) and, when wide enough, the optional
+            // Map + live split view. Android keeps its bottom bar and layouts unchanged.
+            val sidebar = !phone
+            val collapsed = sidebarCollapsed(model, maxWidth)
+            val splitAllowed = sidebar && maxWidth - (if (collapsed) 76.dp else 212.dp) >= SPLIT_MIN_WIDTH
+            val split = splitAllowed && model.splitView && (tab == Tab.MAP || tab == Tab.MONITOR)
+            Row(Modifier.fillMaxSize()) {
+            if (sidebar) DesktopSidebar(model, tab, collapsed, splitAllowed) { openTab(it) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            // the content area decides phone-width layouts on Windows (the sidebar takes part of the window)
+            CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
-                // Settings is on the top bar of every tab (phones too) and on the map's own button row.
-                if (tab != Tab.MAP) TopBar(model, onSettings = { model.settingsOpen = true })
-                else if (stoppableRunning(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
+                // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
+                if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
+                // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
+                else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
                 BackgroundNotice(platform)
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (tab) {
+                    if (split) SplitMapLive(model) else when (tab) {
                         Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
@@ -352,9 +373,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.DUAL -> DualScreen(model)
                     }
                 }
-                // The Dual tab appears while two or more radios are ready (and stays while it is open)
                 if (phone) PhoneNavBar(tab) { openTab(it) }
-                else DesktopNavBar(model, tab) { openTab(it) }
+            }
+            }
+            }
             }
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
@@ -363,23 +385,6 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           }
         }
     }
-}
-
-/** Desktop (any window width): the tab row as before, with Dual shown while two radios are ready. */
-@Composable
-private fun DesktopNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
-                val allRx by model.station.receivers.collectAsState()
-                var readyCount = 0
-                allRx.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) readyCount++ } }
-                NavigationBar {
-                    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
-                    // seven tabs on a phone: labels stay on one line (they used to wrap mid-word)
-                    val labelSize = if (shown.size >= 7 && LocalCompact.current) 10.sp else androidx.compose.ui.unit.TextUnit.Unspecified
-                    shown.forEach { t ->
-                        NavigationBarItem(selected = tab == t, onClick = { onOpen(t) },
-                            icon = { TabIcon(t) }, label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = labelSize) })
-                    }
-                }
 }
 
 /**
@@ -460,7 +465,7 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
                     BatteryBadge(pm, Color.White)
                 }
             } }
-            Chip(gpsLabel(fix, engine, model), if (fix != null) ChipColors.good else ChipColors.idle)
+            Chip(gpsLabel(fix, engine, model), gpsColor(gpsState(fix, engine), model))
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
             val rxOnly by model.station.shared.rxOnly.collectAsState()
             // Always visible: whether this app may transmit. Tap to change (with an explanation in Settings).
@@ -531,10 +536,34 @@ fun radioColor(s: RadioState) = when (s) {
     else -> ChipColors.busy
 }
 
+/** Fresh, fixed (typed-in position), stale (older than the logger accepts) or missing: the one rule for every GPS indicator. */
+fun gpsState(fix: Fix?, engine: SurveyEngine): meshsurvey.core.status.StatusText.Gps =
+    meshsurvey.core.status.StatusText.gps(fix?.source, fix?.let { engine.logger.fixAgeMs(it) ?: 0L }, engine.logger.config.maxFixAgeMs)
+
+/** Green fresh, blue fixed, amber stale, grey off or waiting, red when the platform refuses (no permission, location off). */
+fun gpsColor(g: meshsurvey.core.status.StatusText.Gps, model: UiModel? = null): Color = when (g) {
+    meshsurvey.core.status.StatusText.Gps.FRESH -> ChipColors.good
+    meshsurvey.core.status.StatusText.Gps.FIXED -> ChipColors.fixed
+    meshsurvey.core.status.StatusText.Gps.STALE -> ChipColors.busy
+    meshsurvey.core.status.StatusText.Gps.MISSING -> {
+        val st = model?.gpsStatus.orEmpty()
+        if (model?.gpsOption != null && (st.contains("permission", true) || st.contains("turned off", true))) ChipColors.bad else ChipColors.idle
+    }
+}
+
+/** A few characters for the phone map's status dot: "±6 m", "fixed", "stale 40 s", "no GPS". */
+fun gpsTiny(fix: Fix?, engine: SurveyEngine): String = when (gpsState(fix, engine)) {
+    meshsurvey.core.status.StatusText.Gps.MISSING -> "no GPS"
+    meshsurvey.core.status.StatusText.Gps.STALE -> "stale " + meshsurvey.core.status.StatusText.age(engine.logger.fixAgeMs(fix) ?: 0L)
+    meshsurvey.core.status.StatusText.Gps.FIXED -> "fixed"
+    meshsurvey.core.status.StatusText.Gps.FRESH -> fix?.accuracyM?.let { "±${it.toInt()} m" } ?: if (fix?.source == FixSource.RADIO) "radio" else "GPS"
+}
+
 fun gpsLabel(fix: Fix?, engine: SurveyEngine, model: UiModel? = null): String {
     fix ?: return "No GPS"
-    val age = (engine.logger.fixAgeMs(fix) ?: 0) / 1000
-    if (age > 10) return "GPS stale ${age}s"
+    // stale = older than the logger accepts, so receptions are being logged without a position (was a fixed 10 s here)
+    if (gpsState(fix, engine) == meshsurvey.core.status.StatusText.Gps.STALE)
+        return "GPS stale " + meshsurvey.core.status.StatusText.age(engine.logger.fixAgeMs(fix) ?: 0L) + " · not logged"
     return when (fix.source) {
         // A stationary radio's GPS: accuracy comes only with its position broadcasts, so say what is known instead of "unknown".
         FixSource.RADIO -> {
@@ -599,19 +628,31 @@ fun activeReceivers(model: UiModel): List<SurveyEngine> {
  * label (listening, sending, connection lost). Per-radio reads are keyed, because the radio list changes while radios connect.
  */
 data class StationView(val radios: List<meshsurvey.core.status.StatusText.RadioView>, val sending: Boolean,
-                       val activity: meshsurvey.core.status.StatusText.Activity, val label: String)
+                       val activity: meshsurvey.core.status.StatusText.Activity, val label: String,
+                       /** The radios this app is transmitting on (tests, beacon restart, DM answers or Active pings). */
+                       val sendingOn: List<SurveyEngine> = emptyList())
+
+/** Whether this app is transmitting on its own on [e] (read inside a key(e) group). Same rule everywhere: StatusText.appSending. */
+@Composable
+fun engineSending(e: SurveyEngine): Boolean {
+    val ab = e.abState.collectAsState().value
+    val ref = e.referenceState.collectAsState().value
+    val active = e.probes.state.collectAsState().value.active
+    return meshsurvey.core.status.StatusText.appSending(ab.autoRunning, ab.restartPin != null, ref.ackDms, active)
+}
 
 @Composable
 fun stationView(model: UiModel): StationView {
     val all by model.station.receivers.collectAsState()
     val views = ArrayList<meshsurvey.core.status.StatusText.RadioView>()
     var sending = false
+    val sendingOn = ArrayList<SurveyEngine>()
     all.forEach { e -> androidx.compose.runtime.key(e) {
         val wanted = e.connectionWanted.collectAsState().value
         val st = e.radioStatus.collectAsState().value.state
-        val ab = e.abState.collectAsState().value
-        val ref = e.referenceState.collectAsState().value
-        if (ab.autoRunning || ab.restartPin != null || ref.ackDms) sending = true
+        // Active pings count as sending here too (they used to be left out, so the map showed Passive and hid its STOP
+        // while Active pings went out; the top bar's Stop counted them). Ultra Lite already counted them this way.
+        if (engineSending(e)) { sending = true; sendingOn += e }
         val kind = when {
             st == RadioState.READY -> meshsurvey.core.status.StatusText.RadioView.Kind.READY
             st == RadioState.CONNECTING || st == RadioState.DOWNLOADING_CONFIG -> meshsurvey.core.status.StatusText.RadioView.Kind.CONNECTING
@@ -621,7 +662,7 @@ fun stationView(model: UiModel): StationView {
         if (kind != null) views += meshsurvey.core.status.StatusText.RadioView(kind)
     } }
     val (a, label) = meshsurvey.core.status.StatusText.activity(views, sending)
-    return StationView(views, sending, a, label)
+    return StationView(views, sending, a, label, sendingOn)
 }
 
 fun activityColor(a: meshsurvey.core.status.StatusText.Activity) = when (a) {
@@ -646,7 +687,7 @@ val LocalCompact = staticCompositionLocalOf { false }
 
 /** Simple line icons for the bottom tabs (drawn, so no icon library is needed). Uses the current content colour. */
 @Composable
-private fun TabIcon(t: Tab) {
+internal fun TabIcon(t: Tab) {
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
         val w = size.width; val h = size.height; val sw = w * 0.09f

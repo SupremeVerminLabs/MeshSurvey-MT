@@ -97,6 +97,8 @@ object ChipColors {
     val busy = Color(0xFFA14A00)
     val bad = Color(0xFFC62828)
     val idle = Color(0xFF5F6368)
+    /** A typed-in, fixed position (stationary receiver): blue, so it is not mistaken for a live GPS fix. */
+    val fixed = Color(0xFF1565C0)
     val alarm = Color(0xFFB71C1C)
 }
 

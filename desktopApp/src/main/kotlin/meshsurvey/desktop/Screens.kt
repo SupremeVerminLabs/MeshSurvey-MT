@@ -46,6 +46,8 @@ object Screens {
                             val fold: String? = null, val fontScale: Float = 1f, val devicePrediction: Boolean = false,
                             /** Heading-up map turned to this many degrees (satellite background, Follow on). */
                             val headingUp: Double? = null,
+                            /** Windows layout: sidebar collapsed (null = automatic), Map + live split view, a packet row to open. */
+                            val sidebar: Boolean? = null, val split: Boolean = false, val selectRow: Int? = null,
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             val android: Boolean = name.startsWith("phone") || name.startsWith("p360") || name.startsWith("p412") || name.startsWith("land"))
 
@@ -116,6 +118,14 @@ object Screens {
             Shot("p360-lab-dark", 360, 780, 2f, Tab.LAB, ThemeMode.DARK),
             Shot("phone-device-prediction-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, devicePrediction = true),
             Shot("desktop-device-prediction-light", 1280, 800, 1f, Tab.MAP, ThemeMode.LIGHT, devicePrediction = true),
+            // Windows layout: sidebar (expanded, collapsed), full-width table with the packet panel, split view, narrow and large text
+            Shot("desktop-monitor-selected-dark", 1280, 800, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 2),
+            Shot("desktop-monitor-collapsed-light", 1280, 800, 1f, Tab.MONITOR, ThemeMode.LIGHT, sidebar = true),
+            Shot("desktop-split-dark", 1440, 860, 1f, Tab.MONITOR, ThemeMode.DARK, heard = true, split = true),
+            Shot("desktop-monitor-font130-dark", 1280, 800, 1f, Tab.MONITOR, ThemeMode.DARK, fontScale = 1.3f, selectRow = 0),
+            Shot("desktop-setup-dark", 1280, 800, 1f, Tab.SETUP, ThemeMode.DARK),
+            Shot("narrow-map-dark", 760, 640, 1f, Tab.MAP, ThemeMode.DARK),
+            Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
         val dual = dualStation(tmp)
         // the video chart the Dual tab exports, drawn from the same scripted run
@@ -138,6 +148,9 @@ object Screens {
                         uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP) { m ->
                         if (s.tab == Tab.DUAL) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else m.engine = sim
                         m.settingsFold = s.fold
+                        m.sidebarCollapsed = s.sidebar
+                        m.splitView = s.split
+                        m.monitorSelectRow = s.selectRow
                         m.theme = s.theme
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)

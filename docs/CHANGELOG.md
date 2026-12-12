@@ -3,6 +3,30 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: status, comparison safety and the Windows layout (GUI pass, branch gui-status-dual-windows)
+
+* **Active/Passive status:** the map's Passive/Active panel and its STOP left Active pings out of "this app is sending", so
+  during Active the map said Passive and hid STOP (the top bar's Stop did count them). Every status display now uses one rule,
+  `StatusText.appSending` (tests, beacon restart, DM answers, Active pings), as Ultra Lite does. The map names what is
+  sending when it is not this radio's Active pings; the Pings tab's Stop shows whenever anything is sending. On the map the
+  slim top Stop now appears only for a live Dual run, since the mode bar has its own big STOP.
+* **GPS indicators:** fresh (green, accuracy), fixed (blue, typed-in position), stale (amber, with its age and "not logged",
+  using the logger's own age limit rather than a separate 10 s) and missing (grey; red when location permission is missing or
+  location is off). The top-bar chip and the phone map's status dot both follow `StatusText.gps`.
+* **Dual comparisons:** picking the radio already chosen does nothing (it is ticked in the menu); replacing a run that has
+  counted packets (another radio, or New run) asks first; a counted run whose radio dropped out (with a third radio still
+  connected) is kept as paused instead of silently restarting with the other radio. Empty runs restart as before.
+  New `DualRunGuard` with tests.
+* **Windows layout** (Android unchanged): a collapsible left sidebar replaces the bottom tab row (remembered; starts
+  collapsed below 900 dp; tooltips when collapsed; Settings and the split view toggle live there). The packet table fills
+  the window, dropping the least important columns as it narrows instead of scrolling sideways; rows can be selected, and the
+  selected packet's fields show in a panel beside the table (a dialog in narrow windows), selectable and copyable. A compact
+  strip of live statistics (logged, with position, encrypted, direct share, median SNR, packets per minute). Optional
+  "Map + live" split view (map left, receptions right) when the window is wide enough. New `TableLayout` and `LiveStats`
+  with tests; new render shots for the sidebar, panel, split view, narrow window and 1.3x text.
+  **Implemented; compiled and rendered by CI (Linux, Android, Windows); core tests pass locally. Not tried on hardware:
+  see "Needs hardware" in the pull request.**
+
 ## Unreleased: community server source in the repo (branch community-worker-source)
 
 * **Community server:** the Cloudflare Worker behind the default community destination (`meshsurvey-community`) is now in
