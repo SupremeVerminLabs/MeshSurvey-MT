@@ -73,7 +73,7 @@ fun UpdatesSection(model: UiModel) {
     Text("Checking contacts github.com, which sees your IP address; nothing about you or your data is sent. " +
         "Nothing is downloaded until you tap Download and install. The file's size and SHA-256 are checked before installing. " +
         when (support.platform) {
-            "android" -> "Android then asks you to confirm the install. Your data is kept."
+            "android" -> "Android may ask you to confirm the install; MeshSurvey then restarts as the new version. Your data is kept."
             "windows" -> "MeshSurvey closes while the Windows installer runs; start it again afterwards. Your data is kept."
             else -> ""
         }, fontSize = 11.sp, color = Pal.muted)
