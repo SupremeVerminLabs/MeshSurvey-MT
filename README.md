@@ -1,5 +1,30 @@
 # MeshSurvey Lite — LoRa mesh coverage validation and hardware comparison
 
+<p align="center">
+  <img src="docs/screenshots/app/windows-map-and-live.png" alt="MeshSurvey on Windows: the coverage map with SNR squares and the live receptions list side by side" width="100%">
+  <br>
+  <em>Windows: coverage map and live receptions side by side (Map + live view)</em>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/app/android-map.png" alt="Android coverage map" width="100%"><br><b>Map</b><br><sub>Coverage squares, nodes and your track</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/app/android-live.png" alt="Android live receptions list" width="100%"><br><b>Live</b><br><sub>Every packet heard, with RSSI and SNR</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/app/android-compare-radios.png" alt="Android two-radio comparison" width="100%"><br><b>Compare radios</b><br><sub>Two radios, one honest verdict</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/app/android-radios.png" alt="Android radio and position setup" width="100%"><br><b>Radios</b><br><sub>Connect, pick a position source, listen</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/app/windows-prediction-check.png" alt="Windows prediction overlay compared with measured coverage" width="100%"><br><b>Prediction check</b><br><sub>Measured coverage against a propagation prediction</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/app/windows-compare-radios.png" alt="Windows two-radio comparison" width="100%"><br><b>Compare radios (Windows)</b><br><sub>Per-radio scores and link-gap check</sub></td>
+  </tr>
+</table>
+
+<sub>Rendered from the current code with the built-in simulated radio (made-up nodes, no real location); the map background
+is blank because the renderer runs offline. Photos of the app with real radios: [docs/screenshots](docs/screenshots/README.md).</sub>
+
 **Wardriving software, but aimed at answering questions:** *Does my coverage match the prediction? Is this antenna better
 than that one? Which preset is busy here? Did that repeater move the needle?* MeshSurvey logs what your radios hear,
 maps it, and puts it side by side with propagation predictions, other radios, other antennas and other days.
