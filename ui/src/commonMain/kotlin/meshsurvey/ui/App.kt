@@ -521,7 +521,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
 
 /** Tools: four small squares. */
 @Composable
-private fun ToolsIcon() {
+internal fun ToolsIcon() {
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
         val s = size.width * 0.36f; val g = size.width * 0.14f; val sw = size.width * 0.09f
