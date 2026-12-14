@@ -62,7 +62,7 @@ class Station(
     init { wire(primary) }
     val receivers: StateFlow<List<SurveyEngine>> = _receivers
 
-    /** A new, unconnected engine for one more radio. */
+    /** A new, unconnected engine for one more radio. There is no hard limit; see [SUGGESTED_RADIOS]. */
     fun addReceiver(): SurveyEngine {
         val e = wire(SurveyEngine(store, clock, edition, appVersion, configBackups = configBackups, primary = false, shared = shared))
         _receivers.value = _receivers.value + e
@@ -161,4 +161,14 @@ class Station(
 
     /** Is any radio connected or reconnecting? (keeps Android's foreground service alive) */
     fun anyWanted(): Boolean = _receivers.value.any { it.connectionWanted.value }
+
+    companion object {
+        /**
+         * How many radios the connection screen offers at once. Each radio is its own engine, and nothing in the code stops
+         * a fifth, but four is what holds up in the field: it fills both Compare pairs (Compare pairs radios of one protocol, one MeshCore pair and one Meshtastic pair), Android
+         * phones keep four Bluetooth LE links steady where more start to drop, and on Windows each Bluetooth radio runs its
+         * own helper process. USB radios do not use Bluetooth, so a Windows base station can go past four with them.
+         */
+        const val SUGGESTED_RADIOS = 4
+    }
 }

@@ -13,3 +13,12 @@ Short entries, newest last. Each says what was decided and why.
   repo with the Android targets stripped (core tests and desktop compile). UI tests, renders, the APK and the MSI are proven by CI.
 - **2026-12-14 · Design reference.** `MeshSurvey_Field_Edition.html` named by the spec was not handed over; the Field Edition look
   is built from the spec's written description and palette table.
+- **2026-12-14 · Four radios.** The owner asked for a "connect up to X" line. Nothing in the code limits radios; four was chosen
+  because it fills both Compare pairs (one MeshCore pair and one Meshtastic pair), Android phones hold about four Bluetooth LE
+  links steadily, and Windows runs one Bluetooth helper process per radio. USB radios avoid Bluetooth, so the app warns past four
+  instead of blocking.
+- **2026-12-14 · Heading font.** Barlow Condensed is not bundled yet: its font files and licence could not be fetched from this
+  sandbox. Headings use the platform sans in bold with tabular digits until the file and its OFL licence are added to the repo.
+- **2026-12-14 · Remote admin and more tests (owner's request).** Added as milestones R and T. Remote admin shows read-only state
+  first; every change is started by the user, confirmed on a screen that names the node and the change, and goes through the
+  existing transmit gates. Nothing is sent to a real radio while developing.
