@@ -45,12 +45,12 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
 | 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker, Windows named workspaces and a remembered Map + live divider, sideways-phone side panel done; map-to-table and replay links not started (the cell panel already lists a square's packets) |
 | 2A · Repeater site finder | quick scan and radio refinement done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach; "scout this site first" line; ground profile per site |
-| 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list (now also ranks prediction disagreement), trip review, repeater inspector (simulation only) |
+| 2/3 survey interactions | done in simulation | signal vs distance, observed overlap (two sites and whole network up to 7), go-back list (ranks prediction disagreement; on screen or along a trip), trip review, repeater inspector |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
 | 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names; optional sound when a radio drops or comes back |
-| 4 remainder, backlog | deferred | after the above |
+| 4 remainder, backlog | deferred | waits for phone and radio checks of the above; the spec defers the later experiments until the main workflow is proven. Remote setting changes and MeshCore admin need the command gates widened, which this branch does not do. |
 
 ## Log
 
@@ -455,3 +455,14 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   "Anywhere / Along a trip". Both start on the newest trip and list the latest ten.
 - `toolkit/Corridor.kt` + `CorridorTest` (3). Shot `fe-phone-revisit-trip-tall-night`.
 - Not built: drawing a free-hand area or a planned route that was never driven.
+
+### Checkpoint (Dec 14, end of overnight run)
+```text
+PRE-ALPHA | upstream main 326c41d | experimental/toolkit-prealpha | last green 6d8bd3f | run 49284464749 (all jobs green)
+Completed: 0, 1, 2 (incl. welcome, colour-blind colours, Windows Tools), 2A, 2/3, 4 (noise floor on test data only), 5, R part 1, T
+Deferred: live noise floor (needs a captured reply), remote setting changes and MeshCore admin (gates stay as they are),
+  free-hand areas, later experiments | reason: hardware, gates, spec ordering
+Device checks pending: every screen on a real phone and Windows PC with real radios
+Data: no schema change; toolkit settings live in local metadata (toolkit.*) | rollback: see HANDOFF.md
+Next smallest action: install the two test-only artifacts and run the HANDOFF demo script on real hardware.
+```
