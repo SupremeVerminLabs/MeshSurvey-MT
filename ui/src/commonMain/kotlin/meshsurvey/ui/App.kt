@@ -209,6 +209,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     }
     /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
     var monitorSelectRow: Int? = null
+    /** Toolkit 4: sound and vibration when a radio's link drops or comes back (off unless turned on). */
+    var linkCues by mutableStateOf(station.store.getMeta("toolkit.linkcues") == "1")
+    fun updateLinkCues(on: Boolean) { linkCues = on; station.store.setMeta("toolkit.linkcues", if (on) "1" else "0") }
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
@@ -392,6 +395,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     val appDark = model.theme.isDark(systemDark)
     LaunchedEffect(appDark) { platform.setDarkSystemBars(appDark) }
     LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.linkCues) LinkCueWatcher(model)
     MeshSurveyTheme(model.theme, systemDark) {
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -923,5 +927,25 @@ private fun BackgroundNotice(platform: PlatformServices) {
         Text(st.summary + (msg?.let { " · $it" } ?: ""), fontSize = 12.sp, color = pal.onBanner, modifier = Modifier.weight(1f))
         if (st is meshsurvey.core.background.BackgroundStatus.Failed) TextButton(onClick = { msg = null; platform.retryBackground() }) { Text("Retry") }
         TextButton(onClick = { if (!platform.openAppSettings()) msg = "Open the app's settings from Android Settings → Apps" }) { Text("App settings") }
+    }
+}
+
+/** Toolkit 4: checks the radios once a second while the app is open and plays a cue when one drops or comes back. */
+@Composable
+fun LinkCueWatcher(model: UiModel) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(model) {
+        val w = meshsurvey.core.toolkit.LinkCues.Watcher()
+        while (true) {
+            val rs = model.station.receivers.value.map { e ->
+                meshsurvey.core.toolkit.LinkCues.Radio(e.hashCode().toString(), e.radioLabel(),
+                    e.radioStatus.value.state == RadioState.READY, e.connectionWanted.value)
+            }
+            for (c in w.update(model.station.clock.wallMs(), rs)) {
+                model.platform.playCue(c.kind == meshsurvey.core.toolkit.LinkCues.Kind.BACK)
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            }
+            kotlinx.coroutines.delay(1000)
+        }
     }
 }

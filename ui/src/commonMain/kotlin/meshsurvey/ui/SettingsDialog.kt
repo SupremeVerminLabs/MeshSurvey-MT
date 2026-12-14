@@ -100,6 +100,15 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
                 ConnectionSection(model)
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.Switch(model.linkCues, { model.updateLinkCues(it) })
+                    Column(Modifier.weight(1f)) {
+                        Text("Sound when a radio drops or comes back")
+                        Text("After 5 seconds without the link, and again when it is back. Not when you disconnect it yourself. " +
+                            "Works while the app is open; the phone's volume and Do Not Disturb apply.", fontSize = 11.sp, color = Pal.muted)
+                    }
+                }
                 }
                 Fold("Radio settings", (if (engine.configEditor.savedFor(radio.info.myNodeNum) != null) "saved copy kept" else "no saved copy") +
                     " · edit preset, region, power, role", open, { open = it }) {

@@ -37,6 +37,7 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again; a one-line "scout this site first" answer; check radio link both ways with your power, gain and preset (or fill them from your radio and equipment profile); model where a handheld could reach each site both ways; a ground profile from you to each site; try a taller mast (10 to 30 m) and see which sites only work with it | real terrain tiles in your area; visit a site; a real handheld at a modelled spot |
 | Plan a link (5) | two points from GPS, map centre, saved sites, known nodes or typed; heights and frequency; ground profile, straight path, Fresnel zone, movable crosshair; incomplete terrain never called clear | a real link you know works, and one you know doesn't |
 | Last ping (4) | card on the map: the three strongest answers to your newest ping or discovery, how long ago, your own names for nodes (tap one), a short ID that several nodes share is never named; Move cycles left, right, bottom; Pings screen switch to show or hide | a MeshCore radio and a few pings past repeaters you know |
+| Link cues (4) | Settings > Radios: "Sound when a radio drops or comes back" (off by default); tone plus vibration on Android, beep on desktop | unplug or walk away from a connected radio for over 5 s, then come back |
 | Test the prediction (5) | "How far off is it?" from the prediction panel: histogram of measured minus predicted, what was left out, and one offset learned on earlier days tested on the newest day; "Side by side" divider on the map (predicted left, measured right) | two drives on different days past a repeater you have a prediction for |
 | Ready to survey? (4) | one checklist before you go: radio, firmware, packets heard, matching settings, GPS, saving, sending, map, terrain, each with the step that fixes it; then what changed on each radio since a saved reference; asks the radios nothing | a real radio just connected; a phone with location off |
 | Remote admin (R) | battery from broadcasts; choose what the first pull asks for; ask part by part or all; reboot with confirmation | your own Meshtastic node, remote admin key set up |
@@ -86,7 +87,7 @@ the rest of milestones 3 to 5. See the status table.
 
 Core unit tests run on every push (`:core:desktopTest`), including the toolkit's own: BuildVariant, EvidenceScope, NodeIdentity,
 FieldTopLine, ToolCatalog, FilterChips, MapStyle, CellNav, BeforeAfter, AntennaAim, Clearance/Reach, SiteFinder, SavedSites,
-RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing. The stable app's tests run unchanged in the same job.
+RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues. The stable app's tests run unchanged in the same job.
 
 ## Risks
 
