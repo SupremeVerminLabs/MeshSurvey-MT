@@ -271,3 +271,16 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   the filter, then heard nodes, then newest. Same view gives the same names, so they don't jump around.
 - Core `map/LabelPlacer.kt`, test `LabelPlacerTest` (3). Stable app keeps its old labels.
 - Not yet: clustering dense markers with a count, and picking from a stack.
+
+### 2A radio refinement, part 1: check radio link (Dec 14)
+- After a site scan, "Check radio link" works out whether your radio and a repeater on each site can hear each other, both
+  ways, over the real terrain profile, using the app's Irregular Terrain Model with the same settings as Coverage prediction.
+  Inputs: each end's power and antenna gain, the repeater's cable loss, the preset (sets an estimated receiver limit: thermal
+  noise + 6 dB noise figure + LoRa demodulation limit; Long Fast about -131 dBm) and how much signal to spare (default 10 dB).
+- The weaker direction decides. Passing sites are ranked by the new area a mast there can see, ties by the weaker margin.
+  Sites that don't pass are listed with why; passing sites further down the scan's shortlist fill their places
+  (`SiteFinder.Result.shortlist`). Missing terrain anywhere on the path makes the link "Can't tell", never a pass.
+- Typical values are marked as such until edited. "Use this order on the map" redraws the pins in the checked order.
+- Core `plan/LinkCheck.kt`, test `LinkCheckTest` (5). UI `LinkCheckSection.kt` under the site finder results.
+- Not yet: modelled reach from each site to handhelds (ranking still uses terrain view), two-way handheld reach, the
+  "above ideal" mast preview, filling inputs from the connected radio and saved equipment.

@@ -98,6 +98,8 @@ object SiteFinder {
         val partial: Boolean,
         /** Why [sites] is empty; null when it is not. */
         val emptyReason: String?,
+        /** Every cast site that adds area, best first ([sites] is its head); the radio link check backfills from it. */
+        val shortlist: List<Site> = emptyList(),
     )
 
     /** What one cell of the study area gets from a site, for the map overlay (toolkit M2A). */
@@ -255,10 +257,9 @@ object SiteFinder {
                 reach(base.visible, v.visible, valid, area), v)
         }.filter { it.reach.addedM2 > 0 }
             .sortedWith(compareByDescending<Site> { it.reach.addedM2 }.thenByDescending { it.link.minFresnelMarginM })
-            .take(req.maxResults)
         val partial = excluded > 0.1 * studyM2
         val reason = if (scored.isEmpty()) "None of the ${views.size} sites checked adds terrain you cannot already see from here." else null
-        return Result(req, grid, base, valid, baseM2, studyM2, excluded, views.size, scored, partial, reason)
+        return Result(req, grid, base, valid, baseM2, studyM2, excluded, views.size, scored.take(req.maxResults), partial, reason, scored)
     }
 
     private fun fmtM(m: Double) = if (m == m.toInt().toDouble()) "${m.toInt()} m" else "$m m"
