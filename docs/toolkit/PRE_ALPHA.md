@@ -48,7 +48,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
-| 5 · Plan a link | first part done | two points (GPS, map centre, saved sites, known nodes, typed), heights, frequency, ground profile with a movable crosshair; measured-vs-predicted next |
+| 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; the map swipe is not built |
 | 4 · Ready to survey? | first part done | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain |
 | 4 remainder, backlog | deferred | after the above |
 
@@ -355,3 +355,16 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   list of good versions). Free storage is not checked, and the screen says so. Experimental transmit and missing terrain
   are notes, not problems; terrain counts tiles within 20 km of the map centre.
 - Core: `toolkit/Readiness.kt` (4 tests). Screenshot `fe-phone-ready-tall-ranger`.
+
+### 5 part 2: how far off is the prediction? (Dec 14)
+- With a prediction loaded and "measured vs predicted" colours on, the legend has "How far off is it?". It opens one screen:
+  a bold first line (how many square visits, what share is within the ±6 dB allowance), the typical difference, then a
+  test on a visit it never saw: one offset is learned from the earlier days and tried on the newest day, with the fit
+  before and after. The answer says whether the offset holds up, makes things worse, or barely matters.
+- Histogram of measured minus predicted in 6 dB bars, with "inside the band" in the middle (a band is a range, so inside
+  counts as 0). One number per square per visit, so one parked spot does not outweigh a drive.
+- Left out and counted: relayed receptions, near-noise (SNR below −5 dB), no RSSI, no position, outside the prediction,
+  and where the prediction shows no coverage. Missing receptions never supply a number. The bands are never changed.
+- Needs at least 10 squares to learn from and 5 to check on two different days; otherwise it says what is missing.
+- Core: `map/PredictionCheck.kt` (3 tests). Screenshot `fe-desktop-predcheck-coyote` (the simulated drive is one day,
+  so it shows the "needs a second visit" line). Not built: the measured-vs-predicted swipe on the map.

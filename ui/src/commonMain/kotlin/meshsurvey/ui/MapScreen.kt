@@ -125,6 +125,8 @@ private class MapData(
     val pred: PredictionMap? = null,
     val predTarget: String? = null,
     val cmp: PredictionCompare.Summary? = null,
+    /** Toolkit 5 part 2: residual histogram and the withheld-visit test for the loaded prediction. */
+    val check: meshsurvey.core.map.PredictionCheck.Report? = null,
     /** Only the most recent [MAP_OBS_LIMIT] receptions were loaded (the time range holds more). */
     val truncated: Boolean = false,
     /** Test pings this device received that carried the sender's square. */
@@ -945,10 +947,13 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
-        PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
+        val tobs = store.observations(tf)
+        PredictionCompare.compare(pred, grid, tobs, track.filter { it.radioReady }, f.toleranceDb) to
+            (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+                meshsurvey.core.map.PredictionCheck.run(pred, grid, tobs, { o -> model.localDay(o.rxMs) }, f.toleranceDb) else null)
     }
     // The MeshCore / Meshtastic split stays when a prediction is loaded (toolkit M1).
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, testsTruncated, outcomes, probes,
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp?.first, cmp?.second, truncated, ps, testsTruncated, outcomes, probes,
         cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
 }
 
@@ -1125,6 +1130,12 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             Text("Measured vs predicted (cells)", fontSize = 12.sp)
             PredictionCompare.CellClass.entries.forEach { LegendRow(argb(PredictionCompare.color(it)), it.label) }
             Text("Outlined: SNR below −5 dB, RSSI reads high there", fontSize = 12.sp, color = Pal.muted)
+            d.check?.let { rep ->
+                var open by remember { mutableStateOf(false) }
+                LaunchedEffect(model.openPredCheck) { if (model.openPredCheck) { open = true; model.openPredCheck = false } }
+                TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("How far off is it?", fontSize = 13.sp) }
+                if (open) PredictionCheckDialog(rep, d.pred?.name ?: "prediction") { open = false }
+            }
             return@Column
         }
         if (f.style != MapStyle.SIGNAL) {
