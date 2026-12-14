@@ -66,8 +66,21 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
     val grid = remember(model.mapFilter.cellM) { Grid(model.mapFilter.cellM.toDouble()) }
     // The map's loaded prediction, if any, on the same square size: squares where it and your measurements disagree rank higher.
     val compared = remember(model.mapCompared, model.mapFilter.cellM) { model.mapCompared?.takeIf { it.first == model.mapFilter.cellM }?.second.orEmpty() }
+    // "On screen": the part of the map showing behind this dialog (north up; when the map is turned, the circle around the screen).
+    val screenBox = remember {
+        model.mapViewPx?.let { (w, h) ->
+            val pj = Projector(model.map, androidx.compose.ui.geometry.Size(w, h))
+            if (model.map.bearing == 0.0) {
+                val (n, wLon) = pj.toLatLon(androidx.compose.ui.geometry.Offset(0f, 0f)); val (sLat, eLon) = pj.toLatLon(androidx.compose.ui.geometry.Offset(w, h))
+                Revisit.Box(sLat, n, wLon, eLon)
+            } else null
+        }
+    }
+    val screenRadiusM = remember { model.mapViewPx?.let { (w, h) -> kotlin.math.hypot(w.toDouble(), h.toDouble()) / 2 * Projector(model.map, androidx.compose.ui.geometry.Size(w, h)).metersPerPx(cLat) } }
+    val onScreen = radiusKm == 0
     val ranked = remember(data, radiusKm, freshDays, grid, compared) {
-        data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon, radiusKm * 1000.0, compared = compared) }
+        data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon,
+            if (onScreen) screenRadiusM ?: 5000.0 else radiusKm * 1000.0, compared = compared, box = if (onScreen) screenBox else null) }
     }
     var saved by remember { mutableStateOf(model.revisitList()) }
 
@@ -81,14 +94,15 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Squares near the map centre where another visit would add the most: one visit only, nothing heard, or heard long ago. " +
+                    Text("Squares in the chosen area where another visit would add the most: one visit only, nothing heard, or heard long ago. " +
                         "Parking in one spot counts as one visit. Squares you never visited are not listed, and nothing says whether a road gets you there.",
                         fontSize = 13.sp, color = Pal.muted)
                     Text(if (compared.isNotEmpty()) "Using the prediction loaded on the map: squares where your measurements are stronger or weaker than it, " +
                         "or heard where it predicted nothing, rank higher. Passing through without hearing anything does not count against it."
                         else "Load a prediction on the map to also rank squares where it and your measurements disagree.", fontSize = 12.sp, color = Pal.muted)
-                    Text("Area around the map centre", fontWeight = FontWeight.Bold)
+                    Text("Area", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (model.mapViewPx != null) FilterChip(onScreen, { radiusKm = 0 }, { Text("On screen") }, modifier = Modifier.heightIn(min = Dimens.touch))
                         listOf(2, 5, 20).forEach { k -> FilterChip(radiusKm == k, { radiusKm = k }, { Text("$k km") }, modifier = Modifier.heightIn(min = Dimens.touch)) }
                     }
                     Text("Old means older than", fontWeight = FontWeight.Bold)

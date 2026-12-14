@@ -148,6 +148,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */
     var openPredCheck by mutableStateOf(false)
     /** Toolkit: the map's loaded prediction comparison (square size in metres, square key to class), for "Where should I go back?". */
+    /** Toolkit: the map view's size in pixels, so a tool can use "the area on screen". */
+    var mapViewPx by mutableStateOf<Pair<Float, Float>?>(null)
     var mapCompared by mutableStateOf<Pair<Int, Map<Long, meshsurvey.core.map.PredictionCompare.CellClass>>?>(null)
     /** Toolkit: predicted bands and measured squares side by side on the map, split by a draggable divider. */
     var predSwipe by mutableStateOf(false)

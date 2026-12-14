@@ -313,6 +313,7 @@ fun MapScreen(model: UiModel) {
             val mapHeight = maxHeight
             val tapDensOuter = androidx.compose.ui.platform.LocalDensity.current.density
             val mapWpx = constraints.maxWidth.toFloat(); val mapHpx = constraints.maxHeight.toFloat()
+            LaunchedEffect(mapWpx, mapHpx) { model.mapViewPx = mapWpx to mapHpx }
             // Phone in landscape (toolkit M2): the tapped square opens in a side panel instead of a bottom sheet.
             val sidePanel = sheetMode && maxWidth > maxHeight
             val sideW = minOf(maxWidth * 0.45f, 400.dp)
