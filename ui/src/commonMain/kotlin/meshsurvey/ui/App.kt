@@ -129,8 +129,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var settingsFold: String? = null
     /** Lab experiment runs (A / B segments) of this app session. */
     val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
-    /** Dark by default; stored with the app's settings. */
-    var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
+    /** Dark by default (Ranger in the pre-alpha toolkit build); stored with the app's settings on this device. */
+    var theme by mutableStateOf(ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha))
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
     /** Keep the screen on while the app is in front (Android; for drives). Off by default; stored with the app's settings. */
     /** Windows sidebar: null = automatic (collapsed in narrow windows), otherwise the user's last choice (remembered). */
@@ -321,7 +321,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     // use the radio's own position automatically. Android keeps the phone GPS, which suits driving.
 
     val systemDark = isSystemInDarkTheme()
-    val appDark = when (model.theme) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
+    val appDark = model.theme.isDark(systemDark)
     LaunchedEffect(appDark) { platform.setDarkSystemBars(appDark) }
     LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
     MeshSurveyTheme(model.theme, systemDark) {

@@ -78,9 +78,16 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 msg?.let { Text(it, color = Pal.warn, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
                 GroupHeader("General")
                 Fold("Appearance", model.theme.label, open, { open = it }) {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ThemeMode.entries.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }) }
+                val toolkit = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                if (toolkit) Text("Field Edition", fontSize = 12.sp, color = Pal.muted)
+                if (toolkit) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ThemeMode.field.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
                 }
+                if (toolkit) Text("Classic", fontSize = 12.sp, color = Pal.muted)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ThemeMode.classic.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+                }
+                if (toolkit) Text("Map colours mean the same in every theme. The theme is kept on this device only.", fontSize = 11.sp, color = Pal.muted)
                 if (model.platform.canKeepScreenOn) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     androidx.compose.material3.Switch(model.keepScreenOn, { model.updateKeepScreenOn(it) })

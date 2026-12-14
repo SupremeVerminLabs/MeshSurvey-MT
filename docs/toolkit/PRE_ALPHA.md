@@ -42,10 +42,12 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | Milestone | State | Notes |
 |---|---|---|
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
-| 1 · Evidence and identity | done (code + tests); needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
-| 2 · Field Edition theme + map layout | not started | |
+| 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
+| 2 · Field Edition theme + map layout | in progress | themes + Classic switch, "connect up to 4 radios" line done; top line, style selector, chips, sheet, Tools groups, Windows inspector next |
 | 2A · Repeater site finder quick scan | not started | |
 | 2/3 survey interactions | not started | |
+| R · Remote admin (owner's request, Dec 14) | planned after 2A | read-only state first; every change confirmed by the user, names the node and the change; no existing gate loosened |
+| T · More test options (owner's request, Dec 14) | planned with 2/3 and 4 | one radio alone through to a costly-antenna A/B |
 | 4, 5 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -86,6 +88,14 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   no 12 cut), says when a byte is shared, and greys out Trace for refused input. Picking a chip only stages the target.
 - Tests: `toolkit/NodeIdentityTest.kt` (A3F1/A3F2 share A3), `ProbeControllerTest.meshCoreTraceRefusesAWiderKeyAndSendsNothing`.
 - Wider trace encodings (2-3 byte hashes) not added: needs firmware fixtures first (spec).
+
+### 2026-12-14 · milestone 2, part 1
+- Field Edition themes Ranger (default), Night and Coyote with the spec's colours, squared controls (2-8 dp radii) and tabular
+  digits; Classic Dark/Light/System stay in Settings > Appearance. Stored in the toolkit's own settings. Outside the toolkit build
+  a stored Field Edition name falls back to Dark, so stable never shows one. Map meaning colours are not in the theme.
+- Radios: "Connect up to 4 radios at once · N of 4 connected" with what mixing and Compare do; warns (does not block) past 4.
+  `Station.SUGGESTED_RADIOS = 4` explains the number. Nothing in the code caps radios.
+- Tests: `ui/.../FieldThemeTest.kt` (spec colours, 4.5:1 contrast for every text colour on background and panel, restore rules).
 
 ## Rollback
 
