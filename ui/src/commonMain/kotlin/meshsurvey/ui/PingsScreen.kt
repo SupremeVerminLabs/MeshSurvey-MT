@@ -257,7 +257,7 @@ internal fun ActiveCard(engine: meshsurvey.core.engine.SurveyEngine, st: meshsur
                 }
             }
             Text("Liberal: every 15 s, also while stopped, no square skipped. Conservative: every 30 s, after moving 25 m, squares " +
-                "heard in the last ${pc.SMART_RECENT_MS / 3600_000} h skipped.", fontSize = 12.sp, color = Pal.muted)
+                "heard in the last ${st.smartRecentH} h skipped.", fontSize = 12.sp, color = Pal.muted)
             Text("Interval", fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 pc.INTERVALS_S.forEach { s -> FilterChip(st.intervalS == s, { engine.probes.setInterval(s) }, { Text("$s s") }, modifier = Modifier.heightIn(min = 48.dp)) }
@@ -272,7 +272,7 @@ internal fun ActiveCard(engine: meshsurvey.core.engine.SurveyEngine, st: meshsur
                 Column {
                     Text("Skip squares already heard")
                     Text("Holds a ping in a ${pc.SQUARE_M.toInt()} m square where one of your pings was heard in the last " +
-                        "${pc.SMART_RECENT_MS / 3600_000} h, until you reach a new one (MeshMapper's smart pinging). Manual pings always go.",
+                        "${st.smartRecentH} h, until you reach a new one (MeshMapper's smart pinging). Manual pings always go.",
                         fontSize = 12.sp, color = Pal.muted)
                 }
             }
