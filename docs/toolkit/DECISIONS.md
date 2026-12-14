@@ -22,3 +22,9 @@ Short entries, newest last. Each says what was decided and why.
 - **2026-12-14 · Remote admin and more tests (owner's request).** Added as milestones R and T. Remote admin shows read-only state
   first; every change is started by the user, confirmed on a screen that names the node and the change, and goes through the
   existing transmit gates. Nothing is sent to a real radio while developing.
+- **2026-12-14 · Terrain voids.** The coverage prediction reads a terrain void as 0 m, which can open a false path. The site finder
+  uses a separate known-only lookup, so a void makes a path or a cell unknown. The prediction itself is unchanged in this milestone
+  so its numbers still match the Site Planner comparison; changing it is listed for milestone 4.
+- **2026-12-14 · Site finder candidates.** Candidates are local highs on a lattice twice the cell size, clustered and spread over 8
+  bearings, at most 24 cast. Line-of-sight viewsheds (not ITM) keep a scan to seconds on a phone; the result says it is a quick
+  line-of-sight scan, not a coverage prediction.

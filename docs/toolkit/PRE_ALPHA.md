@@ -44,7 +44,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
 | 2 · Field Edition theme + map layout | in progress | themes + Classic switch, "connect up to 4 radios" line done; top line, style selector, chips, sheet, Tools groups, Windows inspector next |
-| 2A · Repeater site finder quick scan | not started | |
+| 2A · Repeater site finder quick scan | in progress; scan engine and spec fixtures pass locally | screen under Tools > Plan, map overlay next |
 | 2/3 survey interactions | not started | |
 | R · Remote admin (owner's request, Dec 14) | planned after 2A | read-only state first; every change confirmed by the user, names the node and the change; no existing gate loosened |
 | T · More test options (owner's request, Dec 14) | planned with 2/3 and 4 | one radio alone through to a costly-antenna A/B |
@@ -102,6 +102,21 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Tools (phone, toolkit only): full-screen, searchable list grouped Survey / Compare / Plan / Diagnose, pinned and recent first,
   each tool saying Offline, RX only or Sends and the one step that fixes a missing need. Only working tools are listed.
   `core/.../toolkit/ToolCatalog.kt` + test, `ui/.../ToolsSheet.kt`. No render of the sheet yet.
+
+### 2026-12-14 · milestone 2A, scan engine
+- `core/.../plan/Clearance.kt`: first Fresnel zone, earth bulge (k=4/3) and a path verdict Clear / Fresnel intrusion /
+  Obstructed / Unknown. A missing elevation anywhere makes the path Unknown, never clear. Spec fixture (10 km, 915 MHz) passes:
+  r about 28.62 m, bulge about 1.47 m.
+- `core/.../plan/Reach.kt`: the spec's added / overlap / excluded counting, word for word. Spec fixture passes.
+- `core/.../plan/SiteFinder.kt`: quick scan around an origin. Baseline radial viewshed from the origin; candidate local highs on a
+  coarse lattice; a site is kept only if the origin can reach it at mast height (Obstructed and Unknown are dropped); candidates
+  spread over 8 bearings, up to 24 cast; every result is scored over the same valid cells (inside the study circle, terrain known
+  for the origin and every candidate); top 5 by added area, then link margin. Says Partial when more than 10 % of the study area
+  had no terrain, and gives a reason when nothing is found. Cancellable and deterministic.
+- `TerrainTile.nearestKnown` / `TerrainSet.known`: elevation with voids kept as unknown. The existing coverage prediction still
+  counts voids as sea level (see DECISIONS).
+- Tests: `core/.../plan/ClearanceReachTest.kt`, `SiteFinderTest.kt` (ridge found, void band makes Partial, flat and no-terrain
+  give a reason, cancel, refuses bad input).
 
 ## Rollback
 
