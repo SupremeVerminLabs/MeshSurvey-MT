@@ -54,6 +54,8 @@ object Screens {
                             val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val chatDemo: Boolean = false, val adminDemo: Boolean = false,
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
+                            /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
+                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -155,6 +157,9 @@ object Screens {
             Shot("fe-desktop-fleet-demo-ranger", 1280, 900, 1f, Tab.FLEET, ThemeMode.RANGER, fleetDemo = true),
             Shot("fe-phone-observer-demo-coyote", 412, 892, 2f, Tab.OBSERVER, ThemeMode.COYOTE, observerDemo = true),
             Shot("fe-desktop-observer-demo-night", 1280, 900, 1f, Tab.OBSERVER, ThemeMode.NIGHT, observerDemo = true),
+            Shot("fe-phone-routes-demo-ranger", 412, 892, 2f, Tab.ROUTES, ThemeMode.RANGER, routesDemo = true),
+            Shot("fe-desktop-routes-demo-night", 1280, 900, 1f, Tab.ROUTES, ThemeMode.NIGHT, routesDemo = true),
+            Shot("fe-phone-map-route-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, routesDemo = true, routeOnMap = true, zoom = 12.0),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
@@ -217,6 +222,10 @@ object Screens {
                         m.adminDemo = s.adminDemo
                         m.fleetDemo = s.fleetDemo
                         m.observerDemo = s.observerDemo
+                        if (s.routesDemo) {
+                            m.routesDemo = true; m.routesDemoAt = world.centerLat to world.centerLon
+                            if (s.routeOnMap) m.shownRoute = meshsurvey.ui.demoRoutes(world.centerLat, world.centerLon).first.first()
+                        }
                         if (s.tab == Tab.DUAL && !s.compareDemo) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else if (!s.twoRadios) m.engine = sim
                         m.settingsFold = s.fold
                         m.sidebarCollapsed = s.sidebar

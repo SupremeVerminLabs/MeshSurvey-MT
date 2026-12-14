@@ -71,7 +71,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val fix by model.engine.fix.collectAsState()
     val gpsUsable = fix?.let { it.accuracyM == null || it.accuracyM!! <= 50.0 } == true
-    var fromGps by remember { mutableStateOf(gpsUsable) }
+    var fromGps by remember { mutableStateOf(gpsUsable && model.planRoute == null) }
     val oLat = if (fromGps && fix != null) fix!!.lat else Mercator.lat(model.map.cy)
     val oLon = if (fromGps && fix != null) fix!!.lon else Mercator.lon(model.map.cx)
 
@@ -144,6 +144,8 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                             modifier = Modifier.heightIn(min = Dimens.touch))
                     }
                     Text("${fmt(oLat, 5)}, ${fmt(oLon, 5)}", fontSize = 12.sp, color = Pal.muted)
+                    model.planRoute?.let { pr -> Text("Planning along \"${pr.name}\": start from a point near the route (the map is centred on it). " +
+                        "After the scan, the route section below ranks sites by how much of the route they add.", fontSize = 12.sp, color = Pal.muted) }
 
                     @Composable fun field(label: String, value: String, unit: String, set: (String) -> Unit) = OutlinedTextField(
                         value = value, onValueChange = set, label = { Text(label) }, suffix = { Text(unit) }, singleLine = true,
@@ -183,6 +185,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                         if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
                             if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
                             HorizontalDivider(); AboveIdealSection(model, model.siteFinderPlanned ?: r, scanBusy = job != null)
+                            HorizontalDivider(); RoutePlanSection(model, r, scanBusy = job != null)
                         }
                     }
                     SavedSitesList(model, busy = job != null,

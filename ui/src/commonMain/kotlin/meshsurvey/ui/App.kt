@@ -59,7 +59,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
@@ -71,8 +71,8 @@ val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.toolkitP
  * destinations and Live packets moves into Tools.
  */
 val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
-    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER
-else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER
+    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES
+else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES
 
 /** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
 val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Tab.HOME else Tab.MAP
@@ -100,7 +100,7 @@ fun Tab.phoneParent(): PhoneTab {
         Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
         Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
         Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
-        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER -> PhoneTab.TOOLS
+        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES -> PhoneTab.TOOLS
     }
 }
 
@@ -140,6 +140,15 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openPrediction by mutableStateOf(false)
     /** Field Edition: open the repeater site finder over the map; its last result stays here for the map and for reopening. */
     var openSiteFinder by mutableStateOf(false)
+    /** Field Edition route planning: saved routes and map spots (read lazily), the route drawn on the map, and the made-up demo. */
+    var routesCache by mutableStateOf<List<meshsurvey.core.plan.Route>?>(null)
+    var bookmarksCache by mutableStateOf<List<meshsurvey.core.plan.Bookmark>?>(null)
+    var shownRoute by mutableStateOf<meshsurvey.core.plan.Route?>(null)
+    var routesDemo by mutableStateOf(false)
+    /** Where the demo routes were placed (the map centre when the demo opened). */
+    var routesDemoAt by mutableStateOf<Pair<Double, Double>?>(null)
+    /** The route the site finder should focus on next time it opens ("Plan repeater sites along it"). */
+    var planRoute by mutableStateOf<meshsurvey.core.plan.Route?>(null)
     /** Open the Field Edition Tools list (used by the screenshot renders). */
     var openTools by mutableStateOf(false)
     /** Open Link test with its More options shown (Tools > Remote admin). */
@@ -504,6 +513,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.RF -> RfCalcScreen(model)
                         Tab.FLEET -> FleetScreen(model)
                         Tab.OBSERVER -> ObserverScreen(model)
+                        Tab.ROUTES -> RoutesScreen(model)
                     }
                 }
                 if (phone) PhoneNavBar(model, tab) { openTab(it) }
@@ -884,6 +894,14 @@ internal fun TabIcon(t: Tab) {
                 line(0.22f, 0.9f, 0.22f, 0.2f); line(0.1f, 0.9f, 0.34f, 0.9f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.22f * w, 0.16f * h))
                 drawCircle(c, w * 0.12f, androidx.compose.ui.geometry.Offset(0.76f * w, 0.66f * h), style = stroke)
                 for (i in 0..2) { val a = 0.32f + i * 0.13f; line(a, 0.24f + i * 0.13f, a + 0.07f, 0.24f + i * 0.13f + 0.07f) }
+            }
+            Tab.ROUTES -> { // a winding route between two pins
+                val p = androidx.compose.ui.graphics.Path(); p.moveTo(0.2f * w, 0.82f * h)
+                p.cubicTo(0.75f * w, 0.82f * h, 0.25f * w, 0.32f * h, 0.8f * w, 0.3f * h)
+                drawPath(p, c, style = stroke)
+                drawCircle(c, w * 0.08f, androidx.compose.ui.geometry.Offset(0.2f * w, 0.82f * h))
+                drawCircle(c, w * 0.11f, androidx.compose.ui.geometry.Offset(0.8f * w, 0.22f * h), style = stroke)
+                line(0.8f, 0.33f, 0.8f, 0.42f)
             }
             Tab.FLEET -> { // three masts with a heart-beat line
                 for (x in listOf(0.2f, 0.5f, 0.8f)) { line(x, 0.92f, x, 0.5f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(x * w, 0.44f * h)) }
