@@ -129,6 +129,12 @@ jobs:
           echo "Application id: $id"
           if [ "${{ steps.variant.outputs.toolkit }}" = "true" ] && [ "$id" != "meshsurvey.lite.toolkit" ]; then echo "::error::Pre-alpha APK has application id $id"; exit 1; fi
           if [ "${{ steps.variant.outputs.toolkit }}" != "true" ] && [ "$id" != "meshsurvey.lite" ]; then echo "::error::Stable APK has application id $id"; exit 1; fi
+      - name: Check the board pictures are inside the APK (Field Edition)
+        if: steps.variant.outputs.toolkit == 'true'
+        run: |
+          n=$(unzip -l out/*.apk | grep -c 'meshsurvey/devices/.*\.png' || true)
+          echo "Board pictures in the APK: $n"
+          if [ "$n" -lt 15 ]; then echo "::warning::Board pictures are missing from the APK, so Compare shows the drawn radio instead"; fi
       # Stable keeps its artifact names; the pre-alpha gets its own, so it cannot be picked up as a stable build.
       - uses: actions/upload-artifact@v7
         with: { name: "${{ steps.variant.outputs.toolkit == 'true' && 'Toolkit-PREALPHA-Android-APK-test-only' || 'MeshSurvey-Android-APK' }}", path: out/*.apk }
