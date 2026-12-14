@@ -125,6 +125,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var siteFinder by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
     /** Which site finder result's added/shared/unknown overlay the map shows (index into its sites; 0 = the best). */
     var siteFinderPick by mutableStateOf(0)
+    /** Sites saved for a field check, read from the local database on first use (toolkit M2A); null until read. */
+    var savedSitesCache by mutableStateOf<List<meshsurvey.core.plan.SavedSite>?>(null)
     /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */
     var openDevicePrediction by mutableStateOf(false)
     /** Set by the test wizard: which automated session type the Device A controls show first. */

@@ -49,6 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import meshsurvey.core.plan.Clearance
 import meshsurvey.core.plan.SiteFinder
+import androidx.compose.ui.graphics.Color
+import meshsurvey.core.plan.SavedSite
+import meshsurvey.core.plan.SavedSites
 import meshsurvey.core.predict.Terrain
 import meshsurvey.core.predict.TerrainSet
 import meshsurvey.core.predict.TerrainTile
@@ -94,7 +97,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
             try {
                 busy = "Loading terrain…"; progress = 0f
                 val tiles = ArrayList<TerrainTile>()
-                for (t in needed) store?.load(t.first, t.second)?.let { tiles += it }
+                for (t in Terrain.tilesFor(r.originLat, r.originLon, r.studyRadiusM)) store?.load(t.first, t.second)?.let { tiles += it }
                 val set = TerrainSet(tiles)
                 busy = "Scanning the terrain…"
                 val ctx = coroutineContext
@@ -166,18 +169,53 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
 
                     model.siteFinder?.let { r ->
                         HorizontalDivider()
-                        SiteFinderResults(r) { s -> model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
+                        val saved = model.savedSites()
+                        SiteFinderResults(r, isSaved = { s -> saved.any { kotlin.math.abs(it.lat - s.lat) < 1e-6 && kotlin.math.abs(it.lon - s.lon) < 1e-6 } },
+                            onSave = { s -> model.setSavedSites(SavedSites.add(saved, SavedSites.from(r, s, SavedSites.nextId(saved), model.engine.clock.wallMs()))) }) { s ->
+                            model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
                         OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
                     }
+                    SavedSitesList(model, busy = job != null,
+                        onShow = { s -> model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() },
+                        onScanAgain = { s -> fromGps = false; antenna = fmt(s.originAntennaM, 1); mast = fmt(s.siteMastM, 1)
+                            search = fmt(s.searchRadiusM / 1000, 1); study = fmt(s.studyRadiusM / 1000, 1)
+                            model.map.centerOn(s.originLat, s.originLon, model.map.zoom); run(s.request()) })
                 }
             }
         }
     }
 }
 
+/** Sites saved for a field check: they survive closing the app. Scan again rebuilds the full result from the saved assumptions. */
 @Composable
-private fun SiteFinderResults(r: SiteFinder.Result, onShow: (SiteFinder.Site) -> Unit) {
+private fun SavedSitesList(model: UiModel, busy: Boolean, onShow: (SavedSite) -> Unit, onScanAgain: (SavedSite) -> Unit) {
+    val list = model.savedSites()
+    if (list.isEmpty()) return
+    HorizontalDivider()
+    Text("Saved for a field check", fontWeight = FontWeight.Bold)
+    list.forEachIndexed { i, s ->
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text("S${i + 1}. ${fmt(s.distanceM / 1000, 1)} km ${compass(s.bearingDeg)} of where you scanned from · ground ${fmt(s.groundM, 0)} m" +
+                if (s.checked) " · checked ✓" else "", fontWeight = FontWeight.Bold, color = if (s.checked) Pal.ok else Color.Unspecified)
+            Text("Added ${km2(s.addedM2)} new with a ${fmt(s.siteMastM, 1)} m mast · saved ${model.platform.formatDateTime(s.savedMs)}" +
+                if (s.partial) " · the scan was partial" else "", fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onShow(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
+                TextButton(enabled = !busy, onClick = { onScanAgain(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Scan again") }
+                TextButton(onClick = { model.setSavedSites(list.map { if (it.id == s.id) it.copy(checked = !it.checked) else it }) },
+                    modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (s.checked) "Mark not checked" else "Mark checked") }
+                TextButton(onClick = { model.setSavedSites(list.filterNot { it.id == s.id }) },
+                    modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Remove", color = Pal.warn) }
+            }
+        }
+    }
+    Text("Saved on this device only. \"Checked\" is your own note after visiting; it does not change any figure.", fontSize = 12.sp, color = Pal.muted)
+}
+
+@Composable
+private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -> Boolean, onSave: (SiteFinder.Site) -> Unit,
+                              onShow: (SiteFinder.Site) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Results", fontWeight = FontWeight.Bold)
         Text("From where you stand, handhelds can be reached over ${km2(r.baselineM2)} of the ${km2(r.studyM2)} area. " +
@@ -192,7 +230,12 @@ private fun SiteFinderResults(r: SiteFinder.Result, onShow: (SiteFinder.Site) ->
                 Text("Adds ${km2(s.reach.addedM2)} new · ${km2(s.reach.sharedM2)} you already reach", fontSize = 13.sp)
                 Text(linkText(s.link), fontSize = 13.sp,
                     color = if (s.link.status == Clearance.Status.CLEAR) Pal.ok else Pal.warn)
-                TextButton(onClick = { onShow(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onShow(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
+                    val saved = isSaved(s)
+                    TextButton(enabled = !saved, onClick = { onSave(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                        Text(if (saved) "Saved ✓" else "Save for a field check") }
+                }
             }
         }
         Text("Line of sight only (k = 4/3 earth bulge, first Fresnel zone on your link). Trees, buildings and access are not " +

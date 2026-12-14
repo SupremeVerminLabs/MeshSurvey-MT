@@ -179,7 +179,11 @@ object Screens {
                         if (s.filtered) m.mapFilter = m.mapFilter.copy(range = meshsurvey.core.map.TimeRange.DAY, protocol = "meshtastic", minSnr = -5.0)
                         if (s.devicePrediction) { m.openPrediction = true; m.openDevicePrediction = true }
                         if (s.tools) m.openTools = true
-                        if (s.siteFinder) m.siteFinder = sites
+                        if (s.siteFinder) {
+                            m.siteFinder = sites
+                            // one result saved for a field check, so the saved list and the S1 marker show
+                            sites?.sites?.getOrNull(1)?.let { st -> m.savedSitesCache = listOf(meshsurvey.core.plan.SavedSites.from(sites, st, 1, 1_765_000_000_000L)) }
+                        }
                         if (s.siteDialog) m.openSiteFinder = true
                         m.map.centerOn(world.centerLat, world.centerLon, 13.0)
                         m.centeredOnce = true
