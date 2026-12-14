@@ -69,20 +69,23 @@ fun LastPingCard(model: UiModel, modifier: Modifier = Modifier) {
         if (faded) Text("Older than ${LastPing.STALE_MS / 60_000} min, so it may not match where you are now.", fontSize = 11.sp, color = Pal.muted)
         card.rows.forEachIndexed { i, r ->
             Column(Modifier.padding(top = 4.dp).then(if (r.aliasKey != null) Modifier.clickable { editing = r } else Modifier)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Name on its own line so it is not cut short; signal and ID underneath.
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${i + 1}.", fontSize = 13.sp, color = Pal.muted)
-                    Text(r.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    Text(r.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = if (faded) Pal.muted else Pal.onOverlay, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal)
-                    Text(listOfNotNull(r.snr?.let { "${fmtDb(it)} dB" }, r.rssi?.let { "$it dBm" }).joinToString(" · "),
-                        fontSize = 12.sp, color = if (faded) Pal.muted else Pal.onOverlay)
                 }
-                val note = when (r.state) {
-                    NodeIdentity.State.AMBIGUOUS -> "${r.idText}: could be any of them"
-                    NodeIdentity.State.UNKNOWN -> r.idText + if (r.idText.contains("byte")) " · not in your node list, another node may share it" else " · not in your node list"
-                    NodeIdentity.State.CANDIDATE -> r.idText + " · the only match in your node list"
-                    NodeIdentity.State.CONFIRMED -> r.idText
+                val signal = listOfNotNull(r.snr?.let { "${fmtDb(it)} dB" }, r.rssi?.let { "$it dBm" }).joinToString(" · ")
+                val id = if (r.label == r.idText) null else r.idText
+                val why = when (r.state) {
+                    NodeIdentity.State.AMBIGUOUS -> "could be any of them"
+                    NodeIdentity.State.UNKNOWN -> if (r.idText.contains("byte")) "not in your node list; another node may share this ID" else "not in your node list"
+                    NodeIdentity.State.CANDIDATE -> "the only match in your node list"
+                    NodeIdentity.State.CONFIRMED -> null
                 }
-                Text(note, fontSize = 11.sp, color = Pal.muted, maxLines = 2, modifier = Modifier.padding(start = 18.dp))
+                Text(listOfNotNull(signal.ifEmpty { null }, id).joinToString(" · "), fontSize = 12.sp,
+                    color = if (faded) Pal.muted else Pal.onOverlay, modifier = Modifier.padding(start = 18.dp))
+                why?.let { Text(it, fontSize = 11.sp, color = Pal.muted, maxLines = 2, modifier = Modifier.padding(start = 18.dp)) }
             }
         }
         if (card.newerWaiting) Text("A newer ping is waiting for answers.", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(top = 4.dp))
