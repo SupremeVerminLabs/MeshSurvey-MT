@@ -176,6 +176,20 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Windows: Map and live receptions side by side (remembered; used only when the window is wide enough). */
     var splitView by mutableStateOf(station.store.getMeta("split_view") == "1")
     fun updateSplitView(on: Boolean) { splitView = on; station.store.setMeta("split_view", if (on) "1" else "0") }
+    /** Windows named workspaces (toolkit M2): your own, the last one applied, and a counter that re-reads the split share. */
+    fun ownWorkspaces() = meshsurvey.core.toolkit.Workspaces.decode(station.store.getMeta("workspaces"))
+    fun setOwnWorkspaces(l: List<meshsurvey.core.toolkit.Workspaces.Workspace>) = station.store.setMeta("workspaces", meshsurvey.core.toolkit.Workspaces.encode(l))
+    var workspaceName by mutableStateOf(station.store.getMeta("workspace_current"))
+    var workspaceRev by mutableStateOf(0)
+    /** Sets where you look only: never starts or stops a radio, recording or test. */
+    fun applyWorkspace(w: meshsurvey.core.toolkit.Workspaces.Workspace) {
+        updateSplitView(w.split)
+        station.store.setMeta("split_frac", w.splitFrac.toString())
+        mapFilter = mapFilter.copy(style = w.style, showKnown = w.showKnown)
+        Tab.entries.firstOrNull { it.name == w.tab }?.let { tabRequest = it }
+        workspaceName = w.name; station.store.setMeta("workspace_current", w.name)
+        workspaceRev++
+    }
     /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
     var monitorSelectRow: Int? = null
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
