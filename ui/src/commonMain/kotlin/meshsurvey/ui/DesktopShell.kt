@@ -71,7 +71,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     // the Dual tab appears while two or more radios are ready (and stays while it is open), as on the old tab row
     // (the Field Edition always shows it, as Compare, so its demo can be found without two radios)
     val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
-        .filter { (it != Tab.HOME && it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF && it != Tab.FLEET && it != Tab.OBSERVER && it != Tab.ROUTES && it != Tab.TOPOLOGY) || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
+        .filter { (it != Tab.HOME && it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF && it != Tab.FLEET && it != Tab.OBSERVER && it != Tab.ROUTES && it != Tab.TOPOLOGY && it != Tab.ACTIVE_PREVIEW) || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
         // Field Edition: the six main destinations first (Dashboard, Map, Comms, Radios, History), then the rest
         .let { l -> if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) l else
             listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY).filter { it in l } + l.filter { it !in setOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY) } }
