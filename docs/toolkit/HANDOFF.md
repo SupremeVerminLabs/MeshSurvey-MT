@@ -90,7 +90,7 @@ the rest of milestones 3 to 5. See the status table.
 
 Core unit tests run on every push (`:core:desktopTest`), including the toolkit's own: BuildVariant, EvidenceScope, NodeIdentity,
 FieldTopLine, ToolCatalog, FilterChips, MapStyle, CellNav, BeforeAfter, AntennaAim, Clearance/Reach, SiteFinder, SavedSites,
-RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues. The stable app's tests run unchanged in the same job.
+RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues, Revisit, ObservedOverlap (two sites and whole network), Scales (signal colours). The stable app's tests run unchanged in the same job.
 
 ## Risks
 
@@ -101,6 +101,10 @@ RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, L
 - Link check and handheld reach are models built on that same terrain and a simple link budget. They are a reason to go and
   look, not a promise; the screens say "modelled" and leave out anything only one way works for.
 - "Fill from my radio" only copies what the radio reports; a firmware-default power (0) or a custom LoRa setting stays as typed.
+- The noise floor reader is tested on made-up bytes only; asking a radio for it stays off until a real reply is captured.
+- MeshCore remote admin is not offered: the app's MeshCore command list was not widened, by design.
+- The drop and back sounds, the colour-blind colours and the welcome have only been seen in simulated screenshots, not
+  heard on a phone or checked with a colour-vision simulator or outdoors.
 - Aim an antenna and before-and-after depend on how often other nodes transmit; quiet meshes give slow, uncertain answers, and
   the screens say so.
 
