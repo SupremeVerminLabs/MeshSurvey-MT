@@ -143,6 +143,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var mapSelectLevel by mutableStateOf(0)
     /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
     var openRevisit by mutableStateOf(false)
+    /** Open the go-back list already set to "Along a trip" (screenshots). */
+    var revisitAlongTrip = false
     var openLinkPlan by mutableStateOf(false)
     var openReadiness by mutableStateOf(false)
     /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */

@@ -226,7 +226,7 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - New `ui/.../OverlapDialog.kt`: Tools > Compare. Time span, radio, site A and B chips, counts, "Show on the map": blue A,
   purple B, gold both (letters A / B / AB when the square is big enough), grey outline neither; legend with Hide.
   Screen `fe-desktop-overlap-night`.
-- Not yet: limiting to a drawn route. The seven-site view: see below.
+- Limiting to a route: see "Along a trip" below. The seven-site view: see below.
 
 ### 2026-12-14 · survey interactions, part 3: where should I go back?
 - New `core/.../toolkit/Revisit.kt` + `RevisitTest` (3 tests): squares within 2 / 5 / 20 km of the map centre ranked by one
@@ -446,3 +446,12 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Same rules as the two-site view: one known node must fit an ID (shared IDs counted apart), one preset (the one the chosen
   sites were heard on most), and the line says how many chosen sites were not heard on it. Observed only.
 - `ObservedOverlap.computeNetwork`; `ObservedOverlapTest` now 6 tests. Shot `fe-desktop-network-night`.
+
+### "Along a trip": a defined route for the go-back list and the overlap comparison (Dec 14)
+- Spec 2/3 asks for an optional defined route. Drawing a line on a phone map is fiddly and easy to get wrong, so the route is
+  a trip you already recorded: the squares it passed through with the radio ready, plus one square either side. Gaps between
+  far-apart GPS points are filled in a straight line; jumps over about 5 km are treated as a new start.
+- "Where should I go back?" has an "Along a trip" area; the overlap comparison (two sites and whole network) has
+  "Anywhere / Along a trip". Both start on the newest trip and list the latest ten.
+- `toolkit/Corridor.kt` + `CorridorTest` (3). Shot `fe-phone-revisit-trip-tall-night`.
+- Not built: drawing a free-hand area or a planned route that was never driven.
