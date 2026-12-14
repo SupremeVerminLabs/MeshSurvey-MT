@@ -160,17 +160,23 @@ object LinkPlan {
         return Readout(r.distanceM * i / n, ground, c, m)
     }
 
+    /** A distance along the path in words: metres under 1 km, then km. */
+    fun distText(m: Double): String = when {
+        m < 1_000 -> "${(m / 10).roundToInt() * 10} m"
+        m < 10_000 -> "${(m / 100).roundToInt() / 10.0} km"
+        else -> "${(m / 1000).roundToInt()} km"
+    }
+
     /** The answer in plain words: line of sight, then the 60 % Fresnel zone. Never "clear" while incomplete. */
     fun verdict(r: Result): List<String> {
-        fun km(m: Double) = if (m < 10_000) "${(m / 100).roundToInt() / 10.0} km" else "${(m / 1000).roundToInt()} km"
         fun mm(m: Double) = "${kotlin.math.abs(m).roundToInt()} m"
         if (!r.complete) return listOf(
             "Incomplete profile: ${r.unknownPoints} of ${r.profile.size} points along the path have no terrain on this device, so nothing is " +
                 "called clear. Get the missing tiles in Tools > Coverage prediction.")
-        val los = if (r.minClearM > 0) "The straight line between the antennas clears the ground by ${mm(r.minClearM)} at its closest, ${km(r.minClearAtM)} from ${r.request.a.label}."
-            else "The ground blocks the straight line by ${mm(r.minClearM)}, ${km(r.minClearAtM)} from ${r.request.a.label}."
+        val los = if (r.minClearM > 0) "The straight line between the antennas clears the ground by ${mm(r.minClearM)} at its closest, ${distText(r.minClearAtM)} from ${r.request.a.label}."
+            else "The ground blocks the straight line by ${mm(r.minClearM)}, ${distText(r.minClearAtM)} from ${r.request.a.label}."
         val fz = if (r.minMarginM >= 0) "60 % of the first Fresnel zone is clear too, with ${mm(r.minMarginM)} to spare."
-            else if (r.minClearM > 0) "But 60 % of the first Fresnel zone is not clear: the ground comes ${mm(r.minMarginM)} into it, ${km(r.minMarginAtM)} from " +
+            else if (r.minClearM > 0) "But 60 % of the first Fresnel zone is not clear: the ground comes ${mm(r.minMarginM)} into it, ${distText(r.minMarginAtM)} from " +
                 "${r.request.a.label}. Expect a weaker signal than open ground would give; taller antennas help."
             else "With the line blocked, the Fresnel zone is blocked too."
         return listOf(los, fz)
