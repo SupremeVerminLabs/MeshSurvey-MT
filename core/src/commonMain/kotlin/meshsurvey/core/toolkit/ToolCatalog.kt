@@ -1,0 +1,81 @@
+package meshsurvey.core.toolkit
+
+/**
+ * The Field Edition Tools list: every tool once, grouped Survey / Compare / Plan / Diagnose, with what it does on the air
+ * and what it needs. A tool whose needs are not met still shows, with the one step that fixes it, so nothing is hidden
+ * and nothing is offered that cannot run. Only tools that work are listed: planned ones are added when they exist.
+ */
+object ToolCatalog {
+    enum class Group(val label: String) { SURVEY("Survey"), COMPARE("Compare"), PLAN("Plan"), DIAGNOSE("Diagnose") }
+
+    /** What a tool does on the air. */
+    enum class Air(val label: String) { OFFLINE("Offline"), RX_ONLY("RX only"), SENDS("Sends") }
+
+    enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
+
+    /** Where a tool opens. The app maps these to its screens. */
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, HISTORY }
+
+    data class Tool(
+        val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
+        val needs: Set<Need> = emptySet(), val keywords: List<String> = emptyList(),
+    )
+
+    val tools: List<Tool> = listOf(
+        Tool("survey-map", "Drive or walk a survey", Group.SURVEY, Air.RX_ONLY,
+            "Log what your radios hear, square by square, on the map.", Target.MAP, setOf(Need.RADIO, Need.GPS),
+            listOf("wardrive", "coverage", "map", "listen")),
+        Tool("pings", "Pings, discovery and traces", Group.SURVEY, Air.SENDS,
+            "Send one probe and see which repeaters answer or echo it. Works with only your own radio.", Target.PINGS,
+            setOf(Need.RADIO, Need.EXPERIMENTAL_TX), listOf("ping", "trace", "traceroute", "discover", "echo", "solo")),
+        Tool("link-test", "Link test", Group.SURVEY, Air.SENDS,
+            "Short tests to one radio you choose, with delivery and signal for each.", Target.LINK_TEST,
+            setOf(Need.RADIO, Need.EXPERIMENTAL_TX), listOf("test", "delivery", "ack", "range")),
+        Tool("compare", "Compare radios", Group.COMPARE, Air.RX_ONLY,
+            "Two radios of the same kind side by side: which hears more, and by how much.", Target.COMPARE,
+            setOf(Need.TWO_RADIOS_SAME_PROTOCOL), listOf("a/b", "ab", "antenna", "dual", "side by side")),
+        Tool("prediction", "Coverage prediction", Group.PLAN, Air.OFFLINE,
+            "Predicted coverage from terrain for a transmitter you place, checked against what was heard.", Target.PREDICTION,
+            keywords = listOf("longley", "terrain", "predict", "plan", "site")),
+        Tool("history", "Past surveys", Group.PLAN, Air.OFFLINE,
+            "Sessions you recorded, to review, export or compare.", Target.HISTORY, keywords = listOf("sessions", "export", "replay")),
+        Tool("live", "Live packets", Group.DIAGNOSE, Air.RX_ONLY,
+            "Every packet as it arrives, with signal and the radio that heard it.", Target.LIVE, setOf(Need.RADIO),
+            listOf("monitor", "packets", "log", "noise")),
+        Tool("lab", "Lab", Group.DIAGNOSE, Air.OFFLINE,
+            "Experimental analyses and switches, including experimental transmit.", Target.LAB,
+            keywords = listOf("experiment", "analysis", "transmit", "segments")),
+    )
+
+    data class Context(val liveRadios: Int, val sameProtocolPair: Boolean, val gpsUsable: Boolean, val experimentalTx: Boolean, val rxOnly: Boolean)
+
+    /** The first unmet need, as the step that fixes it; null when the tool can run now. */
+    fun missing(t: Tool, c: Context): String? = when {
+        Need.RADIO in t.needs && c.liveRadios == 0 -> "Connect a radio in Radios"
+        Need.TWO_RADIOS_SAME_PROTOCOL in t.needs && !c.sameProtocolPair ->
+            if (c.liveRadios < 2) "Connect a second radio of the same kind in Radios" else "Connect two radios of the same kind (two MeshCore or two Meshtastic)"
+        Need.GPS in t.needs && !c.gpsUsable -> "Wait for a GPS fix, or set a fixed position in Settings"
+        Need.EXPERIMENTAL_TX in t.needs && c.rxOnly -> "RX only is on: turn it off to allow sending"
+        Need.EXPERIMENTAL_TX in t.needs && !c.experimentalTx -> "Turn on experimental transmit in Lab"
+        else -> null
+    }
+
+    /** Name, summary, group and keywords, any word order, case ignored. Blank query: everything. */
+    fun search(q: String): List<Tool> {
+        val words = q.lowercase().split(' ').filter { it.isNotBlank() }
+        if (words.isEmpty()) return tools
+        return tools.filter { t ->
+            val hay = (listOf(t.name, t.summary, t.group.label, t.air.label) + t.keywords).joinToString(" ").lowercase()
+            words.all { it in hay }
+        }
+    }
+
+    /** Pinned first (in pin order), then recent (newest first), each tool once, at most [limit]. */
+    fun quick(pinned: List<String>, recent: List<String>, limit: Int = 4): List<Tool> =
+        (pinned + recent).distinct().mapNotNull { id -> tools.firstOrNull { it.id == id } }.take(limit)
+
+    /** Stored list of ids (comma separated), unknown ids dropped. */
+    fun parseIds(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { id -> tools.any { it.id == id } }
+
+    fun touch(recent: List<String>, id: String, keep: Int = 6): List<String> = (listOf(id) + recent.filter { it != id }).take(keep)
+}
