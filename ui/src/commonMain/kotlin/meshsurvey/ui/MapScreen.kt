@@ -91,6 +91,28 @@ typealias Metric = meshsurvey.core.map.Metric
 typealias TimeRange = meshsurvey.core.map.TimeRange
 typealias MapFilter = meshsurvey.core.map.MapFilter
 
+/** Field Edition M2: known nodes on screen, grouped when their markers would overlap. Shared by drawing and taps. */
+private class NodeSpot(val n: KnownNode, val p: Offset, val g: String?, val heard: Boolean)
+
+private fun nodeSpots(proj: Projector, d: MapData, f: MapFilter, margin: Float): List<NodeSpot> = d.known.mapNotNull { n ->
+    val lat = n.lat ?: return@mapNotNull null; val lon = n.lon ?: return@mapNotNull null
+    val g = Heard.groupOf(n)
+    if (f.heardGroups?.contains(g) == false) return@mapNotNull null
+    val p = proj.toOffset(lat, lon)
+    if (p.x < -margin || p.y < -margin || p.x > proj.size.width + margin || p.y > proj.size.height + margin) return@mapNotNull null
+    NodeSpot(n, p, g, g != null && (d.heardCounts[g] ?: 0) > 0)
+}
+
+private fun nodeGroups(spots: List<NodeSpot>, f: MapFilter, radius: Float): List<List<NodeSpot>> {
+    val single = f.heardGroups?.singleOrNull()
+    val pts = spots.mapIndexed { i, s -> meshsurvey.core.map.MarkerGroups.Pt(i, s.p.x, s.p.y,
+        priority = if (single != null && single == s.g) 3 else if (s.heard) 2 else 1) }
+    return meshsurvey.core.map.MarkerGroups.group(pts, radius).map { gr -> gr.ids.map { spots[it] } }
+}
+
+private const val GROUP_RADIUS_DP = 18f
+private const val STACK_ZOOM = 17.0
+
 private class MapData(
     val grid: Grid,
     val cells: Map<Long, CellStats>,
@@ -210,6 +232,7 @@ fun MapScreen(model: UiModel) {
     var revDialog by remember { mutableStateOf(false) }
     var tripDialog by remember { mutableStateOf(false) }
     var inspectNode by remember { mutableStateOf<KnownNode?>(null) }
+    var stackPick by remember { mutableStateOf<List<KnownNode>?>(null) }
     LaunchedEffect(model.inspectSite) { model.inspectSite?.let { inspectNode = it; model.inspectSite = null } }
     LaunchedEffect(model.openTripReview) { if (model.openTripReview) { tripDialog = true; model.openTripReview = false } }
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
@@ -286,11 +309,19 @@ fun MapScreen(model: UiModel) {
                     if (d == null) return@SlippyMap
                     val (lat, lon) = proj.toLatLon(off)
                     // Field Edition: a tap on a known node's marker opens the repeater inspector.
+                    // A tap on a numbered group zooms in, or lists the nodes when they sit on top of each other.
                     if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && f.showKnown) {
-                        val hit = d.known.filter { it.lat != null && it.lon != null }
-                            .map { it to (proj.toOffset(it.lat!!, it.lon!!) - off).getDistance() }
+                        val groups = nodeGroups(nodeSpots(proj, d, f, 20f * tapDens), f, GROUP_RADIUS_DP * tapDens)
+                        val hit = groups.map { it to (it.first().p - off).getDistance() }
                             .filter { it.second <= 22f * tapDens }.minByOrNull { it.second }?.first
-                        if (hit != null) { inspectNode = hit; return@SlippyMap }
+                        if (hit != null) {
+                            if (hit.size == 1) inspectNode = hit.first().n
+                            else if (model.map.zoom < STACK_ZOOM) {
+                                val a = hit.first().n
+                                model.map.centerOn(a.lat!!, a.lon!!, (model.map.zoom + 2).coerceAtMost(STACK_ZOOM))
+                            } else stackPick = hit.map { it.n }
+                            return@SlippyMap
+                        }
                     }
                     val k = d.grid.key(lat, lon)
                     if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) {
@@ -469,13 +500,19 @@ fun MapScreen(model: UiModel) {
                     val labelCands = ArrayList<meshsurvey.core.map.LabelPlacer.Cand>()
                     val labelLays = ArrayList<Pair<Offset, androidx.compose.ui.text.TextLayoutResult>>()
                     val singleNode = f.heardGroups?.singleOrNull()
-                    if (f.showKnown) for (n in d.known) {
-                        val lat = n.lat ?: continue; val lon = n.lon ?: continue
-                        val g = Heard.groupOf(n)
-                        if (f.heardGroups?.contains(g) == false) continue
-                        val p = proj.toOffset(lat, lon)
-                        if (p.x < -20 * u || p.y < -20 * u || p.x > proj.size.width + 20 * u || p.y > proj.size.height + 20 * u) continue
-                        val heard = g != null && (d.heardCounts[g] ?: 0) > 0
+                    val spots = if (f.showKnown) nodeSpots(proj, d, f, 20 * u) else emptyList()
+                    // Field Edition: overlapping markers become one numbered group (M2 clustering); the stable app draws each.
+                    val drawGroups = if (tkLabels) nodeGroups(spots, f, GROUP_RADIUS_DP * u) else spots.map { listOf(it) }
+                    for (grp in drawGroups) {
+                        if (grp.size > 1) {
+                            val p = grp.first().p
+                            val ring = grp.firstOrNull { it.heard && it.g != null }?.let { argb(Heard.color(it.g!!)) } ?: Color(0xFF9E9E9E)
+                            drawCircle(ring, 12f * u, p); drawCircle(Color(0xFF263238), 9f * u, p)
+                            val lay = textMeasurer.measure(if (grp.size > 99) "99+" else grp.size.toString(), TextStyle(fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold))
+                            rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
+                            continue
+                        }
+                        val sp = grp.single(); val n = sp.n; val p = sp.p; val g = sp.g; val heard = sp.heard
                         val col = if (heard && g != null) argb(Heard.color(g)) else Color(0xFF9E9E9E)
                         val repeater = n.kind == "repeater" || n.kind == "room server" || (n.kind?.startsWith("ROUTER") == true) || n.kind == "REPEATER"
                         if (repeater) {
@@ -767,6 +804,23 @@ fun MapScreen(model: UiModel) {
     if (revDialog) RevisitDialog(model) { revDialog = false }
     if (tripDialog) TripReviewDialog(model) { tripDialog = false }
     inspectNode?.let { n -> SiteInspectorDialog(model, n) { inspectNode = null } }
+    stackPick?.let { list ->
+        // Nodes whose markers sit on top of each other even close up: pick one to inspect.
+        AlertDialog(onDismissRequest = { stackPick = null },
+            title = { Text("${list.size} nodes here") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("These nodes advertise the same spot or nearly so. Pick one.", fontSize = 13.sp, color = Pal.muted)
+                    list.sortedWith(compareBy<KnownNode> { it.name ?: it.nodeId }).forEach { n ->
+                        TextButton(onClick = { stackPick = null; inspectNode = n }, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+                            Text(siteLabel(n) + (n.kind?.toString()?.lowercase()?.replaceFirstChar { it.uppercase() }?.let { " · $it" } ?: ""),
+                                modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { stackPick = null }) { Text("Close") } })
+    }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */

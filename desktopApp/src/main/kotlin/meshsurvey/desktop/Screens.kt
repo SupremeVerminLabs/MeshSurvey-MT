@@ -52,6 +52,8 @@ object Screens {
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
                             val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0,
+                            /** Map zoom after centring (null = 13). */
+                            val zoom: Double? = null,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -147,6 +149,7 @@ object Screens {
             Shot("fe-phone-site-inspector-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, site = true),
             Shot("fe-phone-cell-peek-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true),
             Shot("fe-phone-cell-half-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, inspect = true, sheetLevel = 1),
+            Shot("fe-phone-map-groups-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, zoom = 11.0),
             Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
             Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
             Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
@@ -212,7 +215,7 @@ object Screens {
                             m.signalDistanceSite = sim.store.knownNodes().firstOrNull { meshsurvey.core.map.NodeIdentity.keyHex(it) == hex && it.lat != null }
                             m.openSignalDistance = true
                         }
-                        m.map.centerOn(world.centerLat, world.centerLon, 13.0)
+                        m.map.centerOn(world.centerLat, world.centerLon, s.zoom ?: 13.0)
                         m.centeredOnce = true
                         s.headingUp?.let { b -> m.tiles.use(meshsurvey.ui.BaseMap.SATELLITE); m.mapFollow = true; m.mapHeadingUp = true; m.map.bearing = b }
                     }
