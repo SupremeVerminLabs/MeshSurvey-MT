@@ -88,9 +88,9 @@ fun FleetScreen(model: UiModel) {
             GearReadout("Nodes", "${sum.total}", width = 84.dp)
             GearReadout("Need a look", "${sum.problems}", if (sum.problems > 0) Pal.bad else MaterialTheme.colorScheme.onSurface, width = 96.dp)
             GearReadout("Watch", "${sum.watch}", if (sum.watch > 0) Pal.warn else MaterialTheme.colorScheme.onSurface, width = 84.dp)
-            GearReadout("Heard last hour", "${sum.heardLastHour}", width = 120.dp)
+            GearReadout("Heard last hour", "${sum.heardLastHour}", width = 150.dp)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GearPill("Routers and repeaters", infraOnly) { infraOnly = true }
             GearPill("Everyone", !infraOnly) { infraOnly = false }
         }
