@@ -160,7 +160,7 @@ fun CompareConsole(
             Column(Modifier.weight(1f)) {
                 Stencil("03 / $source · " + if (demo) "PACKET REPLAY" else if (running) "LIVE" else "STOPPED",
                     color = Pal.muted, size = 11, bold = false)
-                Text("RADIO COMPARISON", style = Condensed, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                BoxWithConstraints { Text("RADIO COMPARISON", style = Condensed, fontSize = if (maxWidth < 300.dp) 23.sp else 30.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2) }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -225,13 +225,14 @@ private fun RadioCard(tag: Char, f: RadioFace, shown: CompareFeed.Shown?, pick: 
                 Stencil(when (r) { Role.TX -> "↑ TX"; Role.RX -> "↓ RX"; Role.MISSED -> "✕ MISSED"; Role.IDLE -> "· IDLE" }, color = accent, size = 11)
             }
             Stencil(f.name.uppercase(), color = Pal.muted, size = 10, bold = false)
-            Box(Modifier.fillMaxWidth().aspectRatio(1.15f), contentAlignment = Alignment.Center) {
+            // the picture stage: about as tall as wide on a phone, capped on wide windows so the readouts stay in view
+            BoxWithConstraints(Modifier.fillMaxWidth()) { Box(Modifier.fillMaxWidth().height(minOf(maxWidth / 1.15f, 210.dp)), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.matchParentSize()) { drawWaves(r, accent, wave.value, sweep) }
                 if (bmp != null) Image(bmp, contentDescription = art.label, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth(0.56f).fillMaxHeight(0.84f))
                 else Canvas(Modifier.fillMaxWidth(0.62f).fillMaxHeight(0.92f)) {
                     drawRadio(f, if (r == Role.RX) wave.value else 1f, if (r == Role.TX) wave.value else 1f, sweep, blink, tm)
                 }
-            }
+            } }
             ArtPicker(pick, art)
             Row(Modifier.fillMaxWidth()) {
                 Readout("RSSI · dBm", rssi?.toString(), Modifier.weight(1f))
@@ -246,8 +247,8 @@ private fun RadioCard(tag: Char, f: RadioFace, shown: CompareFeed.Shown?, pick: 
 
 /** Three arcs on each side of the picture: closing in when the radio hears, spreading out when it sends. */
 private fun DrawScope.drawWaves(r: Role, c: Color, t: Float, sweep: Float) {
-    val cx = size.width / 2; val cy = size.height * 0.42f
-    val base = size.minDimension * 0.30f
+    val cx = size.width / 2; val cy = size.height * 0.5f
+    val base = size.minDimension * 0.36f
     fun pair(radius: Float, alpha: Float, width: Float) {
         if (alpha <= 0.01f) return
         val tl = Offset(cx - radius, cy - radius); val s = Size(2 * radius, 2 * radius)
@@ -258,7 +259,7 @@ private fun DrawScope.drawWaves(r: Role, c: Color, t: Float, sweep: Float) {
     when (r) {
         Role.RX, Role.TX -> {
             // resting arcs, then three moving ones while the packet plays
-            for (k in 0..2) pair(base + k * w * 2.6f, 0.30f, w)
+            for (k in 0..2) pair(base + k * w * 2.6f, 0.55f - k * 0.1f, w)
             if (t < 1f) for (k in 0..2) {
                 val p = ((t * 1.4f) - k * 0.18f).coerceIn(0f, 1f)
                 if (p <= 0f || p >= 1f) continue
