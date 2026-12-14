@@ -154,6 +154,12 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Tests: `core/.../toolkit/BeforeAfterTest.kt`. No render yet (the screenshot build has only a simulated radio, which the
   screen leaves out).
 
+### 2026-12-14 · milestone 2, part 2 (filter chips)
+- Phone map (toolkit only): every active filter shows under the top line as a chip in words ("Radio …", "MeshCore only",
+  "Last 24 h", "Preset …", "SNR ≥ -5 dB", "GPS within 20 m", "My devices only", "2 nodes"); tapping one removes only it; Reset shows
+  with two or more and clears every filter (layers and display choices stay). `core/.../toolkit/FilterChips.kt` + test.
+- Render: `fe-phone-map-chips-coyote`.
+
 ## Rollback
 
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall

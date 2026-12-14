@@ -1132,7 +1132,7 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) FieldTopLineRow(model)
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) { FieldTopLineRow(model); FilterChipRow(model) }
         if (status) MapStatusPill(model)
     }
 }
@@ -1375,3 +1375,33 @@ private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult, 
 
 /** Stops everything this app transmits on every radio (automated tests, adaptive pings, beacon, DM answers). Logging continues. */
 fun stopAll(model: UiModel) = model.station.stopAllTransmissions()
+
+/**
+ * Field Edition: each active map filter as a chip that removes only itself, and Reset when there are two or more.
+ * Nothing shows when no filter is set. Layers and display choices are not filters and never show here.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FilterChipRow(model: UiModel, modifier: Modifier = Modifier) {
+    val all by model.station.receivers.collectAsState()
+    val chips = meshsurvey.core.toolkit.FilterChips.chips(model.mapFilter) { n ->
+        all.firstOrNull { it.radio.info.myNodeNum == n }?.radioLabel() ?: meshsurvey.core.proto.MeshEnums.nodeId(n) }
+    if (chips.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        chips.forEach { c ->
+            Row(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
+                .clickable(onClickLabel = "Remove the filter ${c.label}") {
+                    model.mapFilter = meshsurvey.core.toolkit.FilterChips.remove(model.mapFilter, c.key) }
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(c.label, color = Pal.onOverlay, fontSize = 13.sp, maxLines = 1)
+                Text("  ✕", color = Pal.onOverlay, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (chips.size >= 2) Row(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
+            .clickable(onClickLabel = "Clear every map filter") { model.mapFilter = model.mapFilter.withFiltersCleared() }
+            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Reset", color = Pal.warn, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
