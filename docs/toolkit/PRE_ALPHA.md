@@ -309,3 +309,8 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Sites are re-ranked by added two-way reach, ties by the weaker link margin; "Use this order on the map" applies it.
 - Samples every Nth square each way so a run stays near 2,500 model runs per source; the screen says the sampling.
 - Core: `plan/ModelledReach.kt`, 3 tests (ridge adds reach behind it; impossible reserve reaches nothing on the same mask; one mask and one-way kept apart).
+
+### 2A field readout, part 1: scout-first line (Dec 14)
+- Site finder results open with one plain sentence: which site to scout first, its distance and direction in words, whether it sees your spot, and the new area its mast sees.
+- Only the best site's own gain is quoted; the five alternatives are never added together.
+- Core: `SiteFinder.leadSentence`, test `leadSentenceNamesOneSiteAndOnlyItsOwnGain`. Pre-alpha build only.

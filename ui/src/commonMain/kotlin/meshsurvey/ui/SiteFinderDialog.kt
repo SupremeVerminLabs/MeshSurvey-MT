@@ -222,6 +222,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                               onShow: (SiteFinder.Site) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Results", fontWeight = FontWeight.Bold)
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) SiteFinder.leadSentence(r)?.let { Text(it, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         Text("From where you stand, handhelds can be reached over ${km2(r.baselineM2)} of the ${km2(r.studyM2)} area. " +
             "${r.contendersCast} candidate site${if (r.contendersCast == 1) "" else "s"} checked.", fontSize = 13.sp)
         if (r.partial) Text("Partial: ${km2(r.excludedM2)} of the area has no terrain and was left out of every count. " +

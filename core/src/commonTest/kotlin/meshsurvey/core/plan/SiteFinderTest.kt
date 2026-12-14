@@ -3,6 +3,7 @@ package meshsurvey.core.plan
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.PI
+import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -95,5 +96,15 @@ class SiteFinderTest {
         val (t, p) = cmp.pairs.first { it.second != null }
         assertTrue(t.reach.addedM2 + 1 >= p!!.reach.addedM2 || abs(east(t.lon) - east(p.lon)) > 0, "tall ${t.reach.addedM2} vs planned ${p.reach.addedM2}")
         assertTrue(cmp.plannedOnly.size <= planned.sites.size)
+    }
+
+    @Test fun leadSentenceNamesOneSiteAndOnlyItsOwnGain() {
+        val r = assertNotNull(SiteFinder.run(req, ridge))
+        val line = assertNotNull(SiteFinder.leadSentence(r))
+        assertTrue(line.startsWith("Scout the site 1."), line)
+        assertTrue(" east of you first." in line || " north-east of you first." in line || " south-east of you first." in line, line)
+        val best = r.sites.first().reach.addedM2 / 1e6
+        assertTrue(line.contains(if (best < 10) "${(best * 10).roundToLong() / 10.0} km²" else "${best.roundToLong()} km²"), line)
+        assertNull(SiteFinder.leadSentence(r.copy(sites = emptyList())))
     }
 }
