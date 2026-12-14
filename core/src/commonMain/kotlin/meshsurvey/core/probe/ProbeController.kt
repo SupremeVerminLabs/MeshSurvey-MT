@@ -196,7 +196,7 @@ class ProbeController(
 
     private fun echoFilter() = _state.value.let { ProbeMatch.Filter(it.rssiFilter, it.carpeater) }
 
-    /** MeshCore: a repeater hash (hex, 1 byte = 2 digits); Meshtastic: a node as "!xxxxxxxx". */
+    /** MeshCore: a repeater hash (hex, exactly 1 byte = 2 digits); Meshtastic: a node as "!xxxxxxxx". Only stages it; nothing is sent. */
     fun setTraceTarget(t: String?) = publish { it.copy(traceTarget = t?.trim()?.ifEmpty { null }) }
 
     // ------------------------------------------------------------------ channel set-up
@@ -322,7 +322,11 @@ class ProbeController(
         val t = target?.trim()?.ifEmpty { null } ?: return say("Pick a trace target first")
         return when (radio.protocol) {
             MeshProtocol.MESHCORE -> {
-                val hash = parseHex(t.removePrefix("mc:")) ?: return say("Enter the repeater's hex ID (e.g. a3)")
+                // one byte only: a longer key would be sent as a path of 1-byte hops (toolkit M1); never shortened
+                val hash = when (val c = meshsurvey.core.map.TraceInput.meshCore(t)) {
+                    is meshsurvey.core.map.TraceInput.Check.Refused -> return say(c.reason)
+                    is meshsurvey.core.map.TraceInput.Check.Ok -> parseHex(c.hashHex)!!
+                }
                 blockReason()?.let { return say(it) }
                 val tag = random.nextLong(1, 0xffffffffL)
                 if (!radio.sendMcRadiating(MeshCoreTx.traceRequest(tag, hash), "trace")) return say("Trace refused")

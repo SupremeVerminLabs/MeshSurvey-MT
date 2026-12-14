@@ -173,7 +173,7 @@ class MeshCoreTest {
         val known = store.knownNodes("meshcore")
         assertEquals(setOf("Hilltop RPT", "Friend phone", "Ridge RPT", "Base MC"), known.mapNotNull { it.name }.toSet())
         assertEquals(45.5, known.first { it.name == "Ridge RPT" }.lat)
-        assertEquals("Hilltop RPT (mc:a3)", Heard.label("mc:a3", known))
+        assertEquals("likely Hilltop RPT (mc:a3)", Heard.label("mc:a3", known))
         // per-node filter
         assertEquals(1, store.observations(ObsFilter(heardGroups = setOf("mc:a3"))).size)
         assertEquals(1, store.observations(ObsFilter(heardGroups = setOf("mc:77"))).size)
@@ -222,7 +222,7 @@ class MeshCoreTest {
             KnownNode("meshcore", "a3" + "1".repeat(62), "Barn", "repeater", 1.0, 1.0, 0, "advert"),
             KnownNode("meshtastic", "!1234abcd", "Router", "ROUTER", 1.0, 1.0, 0, "nodedb"))
         assertEquals("possibly Hill or Barn (mc:a3)", Heard.label("mc:a3", k))
-        assertEquals("Router (mt:~cd)", Heard.label(Heard.group("mt:!1234abcd"), k))
+        assertEquals("likely Router (mt:~cd)", Heard.label(Heard.group("mt:!1234abcd"), k))
         assertEquals("mc:ff", Heard.label("mc:ff", k))
     }
 }

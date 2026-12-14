@@ -141,26 +141,49 @@ private fun TraceTarget(model: UiModel, mc: Boolean, current: String?, enabled: 
     var text by remember(engine, current) { mutableStateOf(current ?: "") }
     val dataVersion by engine.dataVersion.collectAsState()
     val nodes by engine.nodes.collectAsState()
-    val choices: List<Pair<String, String>> = remember(engine, mc, dataVersion, nodes) {
-        if (mc) engine.store.knownNodes("meshcore").filter { it.kind == "repeater" || it.kind == "room server" }
-            .map { it.nodeId.take(2) to "${it.name ?: "?"} (${it.nodeId.take(2)})" }.distinctBy { it.first }.take(12)
-        else nodes.values.filter { it.num != engine.radio.info.myNodeNum && it.num in 1..0xfffffffeL }
-            .sortedBy { it.longName ?: it.shortName ?: "" }
-            .map { n -> val id = "!" + n.num.toString(16).padStart(8, '0'); id to "${n.longName ?: n.shortName ?: id} ($id)" }.take(12)
+    // Search every known node by name or ID (toolkit M1): nothing is dropped for sharing a first byte, and no 12-item cut.
+    var query by remember(engine, mc) { mutableStateOf("") }
+    val known = remember(engine, mc, dataVersion, nodes) {
+        if (mc) engine.store.knownNodes("meshcore").filter { meshsurvey.core.map.NodeIdentity.isRepeater(it) }
+        else nodes.values.filter { it.num != engine.radio.info.myNodeNum && it.num in 1..0xfffffffeL }.map { n ->
+            meshsurvey.core.model.KnownNode("meshtastic", "!" + n.num.toString(16).padStart(8, '0'), n.longName ?: n.shortName, null, null, null, 0, "nodedb")
+        }
     }
+    val found = remember(known, query) { meshsurvey.core.map.NodeIdentity.search(query, known) }
+    // MeshCore: the trace sends one byte, so say when other repeaters share it
+    val firstByteCount = remember(known) { known.groupingBy { meshsurvey.core.map.NodeIdentity.keyHex(it).take(2) }.eachCount() }
+    fun idOf(n: meshsurvey.core.model.KnownNode) = if (mc) meshsurvey.core.map.NodeIdentity.keyHex(n).take(2) else n.nodeId
+    val check = if (mc && text.isNotBlank()) meshsurvey.core.map.TraceInput.meshCore(text, known) else null
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (mc) "Trace one repeater" else "Traceroute to a node", fontWeight = FontWeight.Bold)
-            if (choices.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                choices.forEach { (id, label) ->
+            if (known.size > 6) OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search ${known.size} by name or ID") })
+            if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                found.take(40).forEach { n ->
+                    val id = idOf(n)
+                    val shared = if (mc) (firstByteCount[id] ?: 1) - 1 else 0
+                    val label = "${n.name ?: "?"} (${if (mc) id else n.nodeId})" + if (shared > 0) " · shares $id with $shared more" else ""
+                    // Picking only stages the target; the Trace button sends.
                     FilterChip(current == id, { text = id; engine.probes.setTraceTarget(id) }, { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
-            } else Text(if (mc) "No repeaters known yet: they appear after the radio hears their adverts, or type the hex ID."
+            } else if (known.isNotEmpty()) Text("Nothing matches \"$query\".", fontSize = 12.sp, color = Pal.muted)
+            else Text(if (mc) "No repeaters known yet: they appear after the radio hears their adverts, or type the hex ID."
                 else "No nodes known yet: type the node ID as !xxxxxxxx.", fontSize = 12.sp, color = Pal.muted)
+            if (found.size > 40) Text("${found.size - 40} more: search to narrow the list.", fontSize = 12.sp, color = Pal.muted)
+            when (check) {
+                is meshsurvey.core.map.TraceInput.Check.Refused -> Text(check.reason, fontSize = 12.sp, color = Pal.bad)
+                is meshsurvey.core.map.TraceInput.Check.Ok -> if (check.sharedBy.size > 1)
+                    Text("${check.hashHex} is the first byte of ${check.sharedBy.size} known repeaters (" +
+                        check.sharedBy.take(3).joinToString(", ") { it.name ?: "?" } + "). A reply can't say which one answered.",
+                        fontSize = 12.sp, color = Pal.warn)
+                null -> {}
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it; engine.probes.setTraceTarget(it) }, singleLine = true, modifier = Modifier.weight(1f),
                     label = { Text(if (mc) "Repeater hex ID (e.g. a3)" else "Node (!xxxxxxxx)") })
-                Button(onClick = { engine.probes.trace(text) }, enabled = enabled && text.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
+                Button(onClick = { engine.probes.trace(text) }, enabled = enabled && text.isNotBlank() && check !is meshsurvey.core.map.TraceInput.Check.Refused,
+                    modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(if (mc) "Trace" else "Traceroute")
                 }
             }

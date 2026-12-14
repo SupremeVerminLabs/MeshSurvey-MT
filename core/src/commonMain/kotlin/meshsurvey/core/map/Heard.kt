@@ -26,13 +26,16 @@ object Heard {
     fun candidates(group: String, known: List<KnownNode>): List<KnownNode> =
         known.filter { groupOf(it) == group }.sortedBy { if (it.kind == "repeater" || it.kind == "ROUTER" || it.kind == "REPEATER") 0 else 1 }
 
-    /** "Hilltop RPT (mc:a3)", "possibly Hilltop RPT or Barn (mc:a3)", or just the key when nothing matches. */
+    /**
+     * "likely Hilltop RPT (mc:a3)", "possibly Hilltop RPT or Barn (mc:a3)", or just the key when nothing matches. One byte
+     * can't confirm a node: the known list is partial, so a single match stays "likely" (toolkit M1).
+     */
     fun label(group: String, known: List<KnownNode>): String {
         val c = candidates(group, known)
         val name = { n: KnownNode -> n.name ?: n.nodeId.take(8) }
         return when (c.size) {
             0 -> group
-            1 -> "${name(c[0])} ($group)"
+            1 -> "likely ${name(c[0])} ($group)"
             else -> "possibly ${c.take(2).joinToString(" or ") { name(it) }}${if (c.size > 2) " +${c.size - 2}" else ""} ($group)"
         }
     }
