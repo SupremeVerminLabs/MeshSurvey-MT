@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -166,27 +167,57 @@ private fun LinkMap(g: Topology.Graph, links: List<Topology.Link>, picked: Strin
     val bg = Pal.overlay.copy(alpha = 0.4f)
     val hops = remember(g) { g.hops() }
     val maxHop = (hops.values.maxOrNull() ?: 0).coerceAtLeast(1)
-    // Each ring's nodes spread evenly; nodes with no path to your radio go on an outer ring.
-    val rings = remember(g) { g.nodes.groupBy { hops[it.id] ?: (maxHop + 1) } }
+    // Radial tree: each radio sits on the ring of its hop count, inside the slice of the radio it is reached through, so a chain
+    // reads outward in a line and branches fan out. Slices are sized by how many radios hang below. Radios with no path to
+    // yours go evenly round an outer ring.
+    val outer = maxHop + 1
+    val maxRing = remember(g) { if (g.nodes.any { it.id !in hops }) outer else maxHop }
+    val angles = remember(g) {
+        val parent = HashMap<String, String>()
+        for (n in g.nodes.sortedBy { it.id }) {
+            val r = hops[n.id] ?: continue
+            if (r < 2) continue
+            g.links.asSequence().mapNotNull { l -> if (l.from == n.id) l.to else if (l.to == n.id) l.from else null }
+                .filter { hops[it] == r - 1 }.sorted().firstOrNull()?.let { parent[n.id] = it }
+        }
+        val kids = HashMap<String, MutableList<String>>()
+        g.nodes.filter { hops[it.id] == 1 }.sortedBy { it.id }.forEach { kids.getOrPut("·root") { mutableListOf() }.add(it.id) }
+        parent.entries.sortedBy { it.key }.forEach { (c, p) -> kids.getOrPut(p) { mutableListOf() }.add(c) }
+        val leaves = HashMap<String, Int>()
+        fun count(id: String): Int = leaves.getOrPut(id) { (kids[id] ?: emptyList()).sumOf { count(it) }.coerceAtLeast(1) }
+        val out = HashMap<String, Double>()
+        fun place(id: String, from: Double, to: Double) {
+            val cs = kids[id] ?: return
+            val total = cs.sumOf { count(it) }.toDouble()
+            var at = from
+            for (c in cs) { val span = (to - from) * count(c) / total; out[c] = at + span / 2; place(c, at, at + span); at += span }
+        }
+        place("·root", -PI / 2, 3 * PI / 2)
+        val lost = g.nodes.filter { it.id !in hops }
+        lost.forEachIndexed { i, n -> out[n.id] = -PI / 2 + PI / lost.size.coerceAtLeast(1) + 2 * PI * i / lost.size.coerceAtLeast(1) }
+        // A radio whose path didn't resolve (a parent off-screen) still gets a spot.
+        g.nodes.filter { it.id !in out && (hops[it.id] ?: 0) > 0 }.forEachIndexed { i, n -> out[n.id] = 2 * PI * i / 7 }
+        out
+    }
     var size by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+    fun ringR(r: Int, w: Float, h: Float) = minOf(w, h) / 2 * 0.80f * r / maxRing.coerceAtLeast(1)
     fun pos(id: String, w: Float, h: Float): Offset {
-        val r = hops[id] ?: (maxHop + 1)
-        val ring = rings[r] ?: return Offset(w / 2, h / 2)
+        val r = hops[id] ?: outer
         if (r == 0) return Offset(w / 2, h / 2)
-        val i = ring.indexOfFirst { it.id == id }
-        val a = 2 * PI * i / ring.size - PI / 2 + r * 0.35
-        val rad = minOf(w, h) / 2 * 0.82f * r / (rings.keys.maxOrNull() ?: 1)
+        val a = angles[id] ?: 0.0
+        val rad = ringR(r, w, h)
         return Offset((w / 2 + rad * cos(a)).toFloat(), (h / 2 + rad * sin(a)).toFloat())
     }
-    Canvas(Modifier.fillMaxWidth().height(320.dp).background(bg, RoundedCornerShape(4.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val mapH = (maxWidth * 0.85f).coerceIn(300.dp, 520.dp)
+    Canvas(Modifier.fillMaxWidth().height(mapH).background(bg, RoundedCornerShape(4.dp))
         .pointerInput(g) { detectTapGestures { t ->
             g.nodes.minByOrNull { val p = pos(it.id, size.width, size.height); hypot(p.x - t.x, p.y - t.y) }
                 ?.takeIf { val p = pos(it.id, size.width, size.height); hypot(p.x - t.x, p.y - t.y) < 30.dp.toPx() }?.let { onPick(it.id) }
         } }) {
         size = this.size
         val w = this.size.width; val h = this.size.height
-        val maxR = rings.keys.maxOrNull() ?: 1
-        for (r in 1..maxR) drawCircle(ringInk, minOf(w, h) / 2 * 0.82f * r / maxR, Offset(w / 2, h / 2), style = Stroke(1f))
+        for (r in 1..maxRing) drawCircle(ringInk, ringR(r, w, h), Offset(w / 2, h / 2), style = Stroke(1f))
         val u = 1.dp.toPx()
         for (l in links) {
             val a = pos(l.from, w, h); val b = pos(l.to, w, h)
@@ -218,9 +249,15 @@ private fun LinkMap(g: Topology.Graph, links: List<Topology.Link>, picked: Strin
             drawCircle(if (n.isYours) meInk else fg, (if (n.isYours) 8f else 6f) * u, p)
             if (sel) drawCircle(pickInk, 11 * u, p, style = Stroke(2 * u))
             val lay = tm.measure(n.label.take(16), TextStyle(fontSize = 11.sp, color = fg))
-            val x = (p.x - lay.size.width / 2f).coerceIn(2f, w - lay.size.width - 2f)
-            val y = (p.y + 9 * u).coerceAtMost(h - lay.size.height - 2f)
-            drawText(lay, topLeft = Offset(x, y))
+            // Label on the outward side, away from the links that come in from the middle.
+            val dx = p.x - w / 2; val dy = p.y - h / 2; val d = hypot(dx, dy)
+            val ux = if (d < 1f) 0f else dx / d; val uy = if (d < 1f) 1f else dy / d
+            val lw = lay.size.width.toFloat(); val lh = lay.size.height.toFloat()
+            val gap = 10 * u
+            val x0 = when { ux > 0.35f -> p.x + gap; ux < -0.35f -> p.x - gap - lw; else -> p.x - lw / 2 }
+            val y0 = when { uy > 0.35f || d < 1f -> p.y + gap; uy < -0.35f -> p.y - gap - lh; else -> p.y - lh / 2 }
+            drawText(lay, topLeft = Offset(x0.coerceIn(2f, w - lw - 2f), y0.coerceIn(2f, h - lh - 2f)))
         }
+    }
     }
 }
