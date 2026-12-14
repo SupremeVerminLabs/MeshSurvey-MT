@@ -104,7 +104,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                 val res = withContext(Dispatchers.Default) {
                     SiteFinder.run(r, { la, lo -> set.known(la, lo) }, isCancelled = { !ctx.isActive }) { progress = it }
                 }
-                if (res == null) msg = "Scan cancelled." else model.siteFinder = res
+                if (res == null) msg = "Scan cancelled." else { model.siteFinder = res; model.siteFinderPlanned = res }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 msg = "Scan cancelled."; throw e
             } catch (e: Throwable) {
@@ -173,9 +173,12 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                         SiteFinderResults(r, isSaved = { s -> saved.any { kotlin.math.abs(it.lat - s.lat) < 1e-6 && kotlin.math.abs(it.lon - s.lon) < 1e-6 } },
                             onSave = { s -> model.setSavedSites(SavedSites.add(saved, SavedSites.from(r, s, SavedSites.nextId(saved), model.engine.clock.wallMs()))) }) { s ->
                             model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
-                        OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null },
+                        OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null; model.siteFinderPlanned = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
-                        if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
+                        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+                            if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
+                            HorizontalDivider(); AboveIdealSection(model, model.siteFinderPlanned ?: r, scanBusy = job != null)
+                        }
                     }
                     SavedSitesList(model, busy = job != null,
                         onShow = { s -> model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() },

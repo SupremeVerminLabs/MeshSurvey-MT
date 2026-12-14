@@ -85,4 +85,15 @@ class SiteFinderTest {
         assertTrue(req.copy(siteMastM = 500.0).problems().any { it.contains("Mast") })
         assertTrue(req.problems().isEmpty())
     }
+
+    @Test fun tallerMastMatchesPlannedSitesAndAddsArea() {
+        val planned = assertNotNull(SiteFinder.run(req, ridge))
+        val tall = assertNotNull(SiteFinder.run(req.copy(siteMastM = 20.0), ridge))
+        val cmp = SiteFinder.compareMasts(planned, tall)
+        assertEquals(tall.sites.size, cmp.pairs.size)
+        // the ridge site is found at both heights, and a taller mast never sees less from the same spot
+        val (t, p) = cmp.pairs.first { it.second != null }
+        assertTrue(t.reach.addedM2 + 1 >= p!!.reach.addedM2 || abs(east(t.lon) - east(p.lon)) > 0, "tall ${t.reach.addedM2} vs planned ${p.reach.addedM2}")
+        assertTrue(cmp.plannedOnly.size <= planned.sites.size)
+    }
 }
