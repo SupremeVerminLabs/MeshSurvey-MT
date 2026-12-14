@@ -16,15 +16,32 @@ import meshsurvey.core.model.TrackPoint
 object ObservedOverlap {
     enum class Kind(val label: String) {
         A_ONLY("Heard A only"), BOTH("Heard both"), B_ONLY("Heard B only"), NEITHER("Visited, neither heard"),
+        // Network view (3 to 7 sites): which squares only one site reaches, and which two or more share.
+        ONE_SITE("Heard at only one site"), TWO_PLUS("Heard at two or more sites"), NONE("Visited, none heard"),
     }
+
+    /** Kinds a two-site result uses. */
+    val PAIR_KINDS = listOf(Kind.A_ONLY, Kind.BOTH, Kind.B_ONLY, Kind.NEITHER)
+    /** Kinds a network result uses. */
+    val NETWORK_KINDS = listOf(Kind.ONE_SITE, Kind.TWO_PLUS, Kind.NONE)
+    const val MAX_SITES = 7
 
     data class Result(
         val grid: Grid, val cells: Map<Long, Kind>, val counts: Map<Kind, Int>,
         /** Receptions (and the squares they fell in) whose ID fits A or B but also another known node. */
         val ambiguous: Int, val ambiguousCells: Int,
         val preset: String?, val line: String,
+        /** Network view only: the chosen sites in order (their number on the map is index + 1). */
+        val siteIds: List<String> = emptyList(),
+        /** Network view only: for each [Kind.ONE_SITE] square, the one site heard there. */
+        val onlyAt: Map<Long, String> = emptyMap(),
     ) {
         fun count(k: Kind) = counts[k] ?: 0
+        val kinds get() = if (siteIds.isEmpty()) PAIR_KINDS else NETWORK_KINDS
+        /** Network view: how many squares each site alone was heard in. */
+        fun onlyCount(nodeId: String) = onlyAt.values.count { it == nodeId }
+        /** 1-based number of a site in the network view, or null. */
+        fun number(nodeId: String) = siteIds.indexOf(nodeId).takeIf { it >= 0 }?.plus(1)
     }
 
     /** Known nodes this device heard (as the last hop, relayed or not) that one known node fits, most receptions first. */
@@ -82,5 +99,50 @@ object ObservedOverlap {
                 " (${preset ?: "unknown preset"})."
         }
         return Result(grid, cells, counts, amb, ambCells.size, preset, line)
+    }
+
+    /**
+     * Network view for 2 to [MAX_SITES] sites of one kind: squares where exactly one of them was heard (and which), where two or
+     * more were, and visited squares where none was. Same rules as [compute]: one known node must fit an ID, shared IDs are
+     * counted apart, and only the preset the chosen sites were heard on most is used. Sites never heard on that preset are named
+     * in the line. Observed only; it does not say what would happen if a site went offline.
+     */
+    fun computeNetwork(grid: Grid, obs: List<Observation>, track: List<TrackPoint>, sites: List<KnownNode>, known: List<KnownNode>): Result {
+        val chosen = sites.distinctBy { it.nodeId }
+        val ids = chosen.map { it.nodeId }
+        fun empty(line: String) = Result(grid, emptyMap(), emptyMap(), 0, 0, null, line, siteIds = ids)
+        if (chosen.size < 2) return empty("Pick at least two sites.")
+        if (chosen.size > MAX_SITES) return empty("Pick at most $MAX_SITES sites.")
+        if (chosen.map { it.protocol }.distinct().size > 1) return empty("Pick sites of one kind (all MeshCore or all Meshtastic).")
+        val located = obs.filter { it.lat != null && it.lon != null }
+        val idSet = ids.toSet()
+        val tagged = located.mapNotNull { o ->
+            val r = NodeIdentity.resolve(o.heardId ?: return@mapNotNull null, known) ?: return@mapNotNull null
+            val c = r.candidates.map { it.nodeId }
+            if (c.none { it in idSet }) null else o to (if (r.siteUsable) c.single() else "?")
+        }
+        val byPreset = tagged.filter { it.second != "?" }.groupingBy { it.first.preset }.eachCount()
+        if (byPreset.isEmpty()) return empty("None of these sites was heard in this time span.")
+        val preset = byPreset.maxBy { it.value }.key
+        val heardOnPreset = tagged.filter { it.first.preset == preset && it.second != "?" }.map { it.second }.toSet()
+        val missing = chosen.filter { it.nodeId !in heardOnPreset }
+
+        val heard = HashMap<Long, MutableSet<String>>()
+        var amb = 0; val ambCells = HashSet<Long>()
+        for ((o, who) in tagged) {
+            if (o.preset != preset) continue
+            val k = grid.key(o.lat!!, o.lon!!)
+            if (who == "?") { amb++; ambCells += k } else heard.getOrPut(k) { HashSet() } += who
+        }
+        val cells = HashMap<Long, Kind>(); val only = HashMap<Long, String>()
+        heard.forEach { (k, s) -> if (s.size == 1) { cells[k] = Kind.ONE_SITE; only[k] = s.single() } else cells[k] = Kind.TWO_PLUS }
+        val visited = track.filter { it.radioReady }.map { grid.key(it.lat, it.lon) } +
+            located.filter { it.preset == preset }.map { grid.key(it.lat!!, it.lon!!) }
+        visited.forEach { k -> if (k !in cells && k !in ambCells) cells[k] = Kind.NONE }
+        val counts = cells.values.groupingBy { it }.eachCount()
+        fun n(k: Kind) = counts[k] ?: 0
+        val line = "Only one site was heard in ${n(Kind.ONE_SITE)} squares, two or more in ${n(Kind.TWO_PLUS)} (${preset ?: "unknown preset"})." +
+            if (missing.isEmpty()) "" else " ${missing.size} of the sites ${if (missing.size == 1) "was" else "were"} not heard on this preset."
+        return Result(grid, cells, counts, amb, ambCells.size, preset, line, siteIds = ids, onlyAt = only)
     }
 }

@@ -626,11 +626,11 @@ fun MapScreen(model: UiModel) {
                             if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
                             val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                             val col = argb(overlapColor(kind))
-                            if (kind == meshsurvey.core.toolkit.ObservedOverlap.Kind.NEITHER) drawRect(col.copy(alpha = 0.8f), tl, sz, style = Stroke(1.2f * u))
+                            if (overlapOutlineOnly(kind)) drawRect(col.copy(alpha = 0.8f), tl, sz, style = Stroke(1.2f * u))
                             else {
                                 drawRect(col.copy(alpha = 0.6f), tl, sz)
                                 if (sz.width > 22 * u) {
-                                    val lay = textMeasurer.measure(overlapMark(kind), TextStyle(fontSize = 10.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                                    val lay = textMeasurer.measure(overlapMark(ov.result, k, kind), TextStyle(fontSize = 10.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                                     val cp = Offset(tl.x + sz.width / 2, tl.y + sz.height / 2)
                                     rotate(model.map.bearing.toFloat(), cp) { drawText(lay, topLeft = Offset(cp.x - lay.size.width / 2f, cp.y - lay.size.height / 2f)) }
                                 }
@@ -1178,9 +1178,10 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
                 Text("Observed overlap, ${ov.result.preset ?: "?"}", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
                 TextButton(onClick = { model.overlap = null }) { Text("Hide", fontSize = 12.sp) }
             }
-            meshsurvey.core.toolkit.ObservedOverlap.Kind.entries.forEach { k ->
-                LegendRow(argb(overlapColor(k)), k.label.replace(" A", " ${ov.nameA} (A)").replace(" B", " ${ov.nameB} (B)") + " · ${ov.result.count(k)}")
+            ov.result.kinds.forEach { k ->
+                LegendRow(argb(overlapColor(k)), (if (ov.names.isEmpty()) k.label.replace(" A", " ${ov.nameA} (A)").replace(" B", " ${ov.nameB} (B)") else k.label) + " · ${ov.result.count(k)}")
             }
+            if (ov.names.isNotEmpty()) Text(ov.names.mapIndexed { i, n -> "${i + 1} $n" }.joinToString(" · "), fontSize = 11.sp, color = Pal.muted)
         }
         model.distanceBand?.let { db ->
             Row(verticalAlignment = Alignment.CenterVertically) {
