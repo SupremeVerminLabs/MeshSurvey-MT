@@ -112,6 +112,11 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var connectRequest by mutableStateOf(false)
     /** Set by the test wizard: open the map's prediction import. */
     var openPrediction by mutableStateOf(false)
+    /** Field Edition: open the repeater site finder over the map; its last result stays here for the map and for reopening. */
+    var openSiteFinder by mutableStateOf(false)
+    /** Open the Field Edition Tools list (used by the screenshot renders). */
+    var openTools by mutableStateOf(false)
+    var siteFinder by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
     /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */
     var openDevicePrediction by mutableStateOf(false)
     /** Set by the test wizard: which automated session type the Device A controls show first. */
@@ -412,6 +417,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     var tools by remember { mutableStateOf(false) }
     // Field Edition: Tools opens the searchable, grouped list instead of the short menu.
     val fieldTools = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    LaunchedEffect(model.openTools) { if (model.openTools) { tools = fieldTools; model.openTools = false } }
     if (fieldTools && tools) ToolsSheet(model) { tools = false }
     NavigationBar {
         PhoneTab.entries.forEach { p ->
