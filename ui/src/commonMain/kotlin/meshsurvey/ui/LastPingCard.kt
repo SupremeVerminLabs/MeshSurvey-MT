@@ -83,9 +83,9 @@ fun LastPingCard(model: UiModel, modifier: Modifier = Modifier) {
                     NodeIdentity.State.CANDIDATE -> "the only match in your node list"
                     NodeIdentity.State.CONFIRMED -> null
                 }
-                Text(listOfNotNull(signal.ifEmpty { null }, id).joinToString(" · "), fontSize = 12.sp,
-                    color = if (faded) Pal.muted else Pal.onOverlay, modifier = Modifier.padding(start = 18.dp))
-                why?.let { Text(it, fontSize = 11.sp, color = Pal.muted, maxLines = 2, modifier = Modifier.padding(start = 18.dp)) }
+                if (signal.isNotEmpty()) Text(signal, fontSize = 12.sp, color = if (faded) Pal.muted else Pal.onOverlay, modifier = Modifier.padding(start = 18.dp))
+                listOfNotNull(id, why).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                    Text(it, fontSize = 11.sp, color = Pal.muted, maxLines = 3, modifier = Modifier.padding(start = 18.dp)) }
             }
         }
         if (card.newerWaiting) Text("A newer ping is waiting for answers.", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(top = 4.dp))
