@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -34,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -235,7 +237,14 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                 Text("Adds ${km2(s.reach.addedM2)} new · ${km2(s.reach.sharedM2)} you already reach", fontSize = 13.sp)
                 Text(linkText(s.link), fontSize = 13.sp,
                     color = if (s.link.status == Clearance.Status.CLEAR) Pal.ok else Pal.warn)
+                // Toolkit 2A: the ground between you and the site, the first one open
+                val chart = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) androidx.compose.runtime.remember(s, r.request) {
+                    Clearance.chart(s.profile, s.profileM, r.request.freqMHz, r.request.originAntennaM, r.request.siteMastM, r.request.k) } else null
+                var showProfile by androidx.compose.runtime.saveable.rememberSaveable(i) { androidx.compose.runtime.mutableStateOf(i == 0) }
+                if (chart != null && showProfile) ProfileChart(chart, r.request.siteMastM)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (chart != null) TextButton(onClick = { showProfile = !showProfile }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                        Text(if (showProfile) "Hide ground profile" else "Ground profile") }
                     TextButton(onClick = { onShow(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
                     val saved = isSaved(s)
                     TextButton(enabled = !saved, onClick = { onSave(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
@@ -243,6 +252,10 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                 }
             }
         }
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && r.sites.isNotEmpty())
+            Text("Ground profile: brown is the ground with the earth's curve, the line is the straight path from your antenna to " +
+                "the mast top, and the dashed line is the lower edge of the space the signal needs. Ground above the dashed line " +
+                "weakens the signal; the dot marks the tightest point.", fontSize = 12.sp, color = Pal.muted)
         Text("Line of sight only (k = 4/3 earth bulge, first Fresnel zone on your link). Trees, buildings and access are not " +
             "known: go and look before you mount anything.", fontSize = 12.sp, color = Pal.muted)
     }
@@ -258,4 +271,35 @@ private fun linkText(l: Clearance.Result) = when (l.status) {
     Clearance.Status.FRESNEL_INTRUSION -> "Your link to it has line of sight, but ground is inside the radio path (Fresnel zone): expect a weaker signal"
     Clearance.Status.OBSTRUCTED -> "Your link to it is blocked"
     Clearance.Status.UNKNOWN -> "Your link to it crosses ground with no terrain"
+}
+
+/** Ground between you and one site (toolkit 2A). Heights are drawn stretched: a profile is much longer than it is tall. */
+@Composable
+private fun ProfileChart(c: Clearance.Chart, mastM: Double) {
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val fg = MaterialTheme.colorScheme.onSurface
+    val line = if (c.worst < 0 || c.fresnelLow[c.worst] >= c.ground[c.worst]) Pal.ok else Pal.warn
+    val groundCol = androidx.compose.ui.graphics.Color(0xFF8A6A45)
+    val dot = Pal.warn
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(110.dp).padding(vertical = 4.dp)) {
+        val bottom = size.height - 16.dp.toPx()
+        val pad = (c.maxY - c.minY).coerceAtLeast(10.0) * 0.08
+        val lo = c.minY - pad; val hi = c.maxY + pad
+        fun x(d: Double) = (d / c.totalM * size.width).toFloat()
+        fun y(v: Double) = (bottom - (v - lo) / (hi - lo) * bottom).toFloat()
+        val ground = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, bottom); c.distM.indices.forEach { lineTo(x(c.distM[it]), y(c.ground[it])) }; lineTo(size.width, bottom); close()
+        }
+        drawPath(ground, groundCol.copy(alpha = 0.55f))
+        for (i in 1 until c.distM.size) drawLine(line.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(x(c.distM[i - 1]), y(c.fresnelLow[i - 1])),
+            androidx.compose.ui.geometry.Offset(x(c.distM[i]), y(c.fresnelLow[i])), 1.5.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
+        drawLine(line, androidx.compose.ui.geometry.Offset(0f, y(c.ray.first())), androidx.compose.ui.geometry.Offset(size.width, y(c.ray.last())), 2.dp.toPx())
+        if (c.worst >= 0) drawCircle(dot, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(x(c.distM[c.worst]), y(c.ground[c.worst])))
+        val st = androidx.compose.ui.text.TextStyle(fontSize = 10.sp, color = fg.copy(alpha = 0.75f))
+        drawText(tm.measure("You", st), topLeft = androidx.compose.ui.geometry.Offset(2f, bottom + 2.dp.toPx()))
+        val end = tm.measure("Site · ${fmt(c.totalM / 1000, 1)} km · ${fmt(mastM, 0)} m mast", st)
+        drawText(end, topLeft = androidx.compose.ui.geometry.Offset(size.width - end.size.width - 2f, bottom + 2.dp.toPx()))
+        drawText(tm.measure("${fmt(hi, 0)} m", st), topLeft = androidx.compose.ui.geometry.Offset(2f, 0f))
+    }
 }

@@ -58,4 +58,48 @@ object Clearance {
         val st = when { minClear <= 0 -> Status.OBSTRUCTED; minMargin < 0 -> Status.FRESNEL_INTRUSION; else -> Status.CLEAR }
         return Result(st, minClear, minMargin, worst)
     }
+
+    /**
+     * Drawing data for a path profile (toolkit 2A). [ground] already has the earth bulge added, so it can be drawn against
+     * the straight [ray] from one antenna top to the other; [fresnelLow] is the bottom of 60% of the first Fresnel zone.
+     * Long paths are thinned to about [maxPoints] by keeping, in each stretch, the point where the ground comes closest to
+     * the radio path, so a single peak is never dropped. [worst] is the tightest point (index into these arrays; -1 when
+     * the path has no inner points). Null when any point is unknown.
+     */
+    class Chart(val distM: DoubleArray, val ground: DoubleArray, val ray: DoubleArray, val fresnelLow: DoubleArray, val worst: Int,
+                val minY: Double, val maxY: Double, val totalM: Double)
+
+    fun chart(groundM: List<Double?>, totalM: Double, freqMHz: Double, hAM: Double, hBM: Double, k: Double = STANDARD_K,
+              maxPoints: Int = 160): Chart? {
+        if (groundM.size < 2 || totalM <= 0 || groundM.any { it == null || !it.isFinite() }) return null
+        val g = groundM.map { it!! }
+        val n = g.size - 1
+        val a = g.first() + hAM; val b = g.last() + hBM
+        val d = DoubleArray(n + 1) { totalM * it / n }
+        val gr = DoubleArray(n + 1) { g[it] + if (it == 0 || it == n) 0.0 else earthBulge(d[it], totalM - d[it], k) }
+        val ray = DoubleArray(n + 1) { a + (b - a) * it / n }
+        val low = DoubleArray(n + 1) { if (it == 0 || it == n) ray[it] else ray[it] - 0.6 * fresnelRadius(d[it], totalM - d[it], freqMHz) }
+        fun margin(i: Int) = low[i] - gr[i]
+        var worst = -1
+        for (i in 1 until n) if (worst < 0 || margin(i) < margin(worst)) worst = i
+        // Thin: ends, the worst point, and in each bucket the point with the smallest margin
+        val keep = sortedSetOf(0, n)
+        if (worst > 0) keep += worst
+        val inner = n - 1
+        if (inner > 0) {
+            val buckets = maxOf(1, maxPoints - 3)
+            if (inner <= buckets) (1 until n).forEach { keep += it }
+            else for (bkt in 0 until buckets) {
+                val from = 1 + inner * bkt / buckets; val to = 1 + inner * (bkt + 1) / buckets
+                var best = -1
+                for (i in from until to) if (best < 0 || margin(i) < margin(best)) best = i
+                if (best >= 0) keep += best
+            }
+        }
+        val idx = keep.toIntArray()
+        val minY = idx.minOf { minOf(gr[it], low[it]) }
+        val maxY = idx.maxOf { maxOf(gr[it], ray[it]) }
+        return Chart(DoubleArray(idx.size) { d[idx[it]] }, DoubleArray(idx.size) { gr[idx[it]] }, DoubleArray(idx.size) { ray[idx[it]] },
+            DoubleArray(idx.size) { low[idx[it]] }, if (worst > 0) idx.indexOf(worst) else -1, minY, maxY, totalM)
+    }
 }

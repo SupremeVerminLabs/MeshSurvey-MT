@@ -143,6 +143,7 @@ object Screens {
             Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
+            Shot("fe-phone-sitefinder-tall-ranger", 412, 2600, 1f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
             Shot("fe-phone-signal-distance-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, distance = true),
             Shot("fe-desktop-overlap-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, overlap = true),
