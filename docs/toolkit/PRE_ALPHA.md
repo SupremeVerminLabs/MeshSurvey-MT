@@ -43,8 +43,8 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 |---|---|---|
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
-| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link done; marker clusters, map-to-table and replay links, named workspaces, landscape side panel next |
-| 2A · Repeater site finder | quick scan done; radio refinement part 1 done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill. Modelled handheld reach and the above-ideal preview next |
+| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker done; map-to-table and replay links, named workspaces, landscape side panel next |
+| 2A · Repeater site finder | quick scan done; radio refinement parts 1–3 done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach. Field readout sentence and path profile next |
 | 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
@@ -302,3 +302,10 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Tap a group to zoom in two steps. From zoom 17, where the nodes still sit on top of each other, a list opens instead: pick one to open its inspector.
 - Names are drawn only for single markers. The stable app draws every marker as before.
 - Core: `map/MarkerGroups.kt` (greedy, most important marker first, deterministic), 4 tests. Screenshot `fe-phone-map-groups-night`.
+
+### 2A radio refinement, part 4: handheld reach both ways (Dec 14)
+- After "Check radio link": "Model handheld reach" runs the terrain model (ITM, same settings) both ways between a handheld in the study area and you, then each passing site.
+- A square counts only when both directions keep the reserve. One-way reach is shown apart and never counted. Every source is scored on one shared mask.
+- Sites are re-ranked by added two-way reach, ties by the weaker link margin; "Use this order on the map" applies it.
+- Samples every Nth square each way so a run stays near 2,500 model runs per source; the screen says the sampling.
+- Core: `plan/ModelledReach.kt`, 3 tests (ridge adds reach behind it; impossible reserve reaches nothing on the same mask; one mask and one-way kept apart).

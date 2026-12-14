@@ -142,8 +142,9 @@ fun LinkCheckSection(model: UiModel, r: SiteFinder.Result, scanBusy: Boolean) {
                 Text("Dropped from the scan's list", fontSize = 13.sp, color = Pal.muted, modifier = Modifier.padding(top = 4.dp))
                 k.notPassing.forEach { c -> CheckedRow("•", c, k.request) }
             }
+            if (k.passing.isNotEmpty()) ModelledReachBlock(model, r, k)
             Text("Terrain model (Irregular Terrain Model, same settings as Coverage prediction), both directions, the weaker one decides. " +
-                "Sites are still ranked by the new area a mast there can see. Reach from the site to handhelds is not modelled yet. " +
+                "Sites are ranked by the new area a mast there can see until you model handheld reach below. " +
                 "Trees and buildings are not included.", fontSize = 12.sp, color = Pal.muted)
         }
     }
@@ -160,5 +161,61 @@ private fun CheckedRow(lead: String, c: LinkCheck.Checked, q: LinkCheck.Request)
             (l.note?.let { " · $it" } ?: ""), fontSize = 13.sp, color = col)
         if (l.toSite != null && l.toOrigin != null)
             Text("You to site ${fmt(l.toSite!!.rxDbm, 0)} dBm, site to you ${fmt(l.toOrigin!!.rxDbm, 0)} dBm", fontSize = 12.sp, color = Pal.muted)
+    }
+}
+
+/**
+ * Modelled two-way reach to a handheld from you and from each passing site (toolkit 2A). Re-ranks by added modelled reach;
+ * one-way reach is shown apart and never counted. Local, sends nothing.
+ */
+@Composable
+private fun ModelledReachBlock(model: UiModel, r: SiteFinder.Result, k: LinkCheck.Ranking) {
+    val scope = rememberCoroutineScope()
+    var res by remember(k) { mutableStateOf<meshsurvey.core.plan.ModelledReach.Result?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    var progress by remember { mutableStateOf(0f) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 6.dp)) {
+        Text("Handheld reach, both ways", fontWeight = FontWeight.Bold)
+        Text("Models a handheld (your radio settings, ${fmt(r.request.handheldM, 1)} m up) in the study area talking with you and with each " +
+            "passing site, both directions. Counts only squares where both directions keep ${fmt(k.request.reserveDb, 0)} dB to spare.", fontSize = 13.sp)
+        if (job != null) {
+            androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { job?.cancel() }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Cancel") }
+        } else if (res == null) OutlinedButton(onClick = {
+            msg = null; progress = 0f
+            job = scope.launch {
+                try {
+                    val tiles = ArrayList<TerrainTile>()
+                    for (t in Terrain.tilesFor(r.request.originLat, r.request.originLon, r.request.studyRadiusM))
+                        model.platform.terrain?.load(t.first, t.second)?.let { tiles += it }
+                    val set = TerrainSet(tiles)
+                    val ctx = coroutineContext
+                    val m = withContext(Dispatchers.Default) {
+                        meshsurvey.core.plan.ModelledReach.run(r, { la, lo -> set.known(la, lo) }, k, { !ctx.isActive }) { progress = it }
+                    }
+                    if (m == null) msg = "Cancelled." else res = m
+                } catch (e: kotlinx.coroutines.CancellationException) { msg = "Cancelled."; throw e
+                } catch (e: Throwable) { msg = "Failed: ${e.message ?: e}"
+                } finally { job = null }
+            }
+        }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Model handheld reach") }
+        msg?.let { Text(it, fontSize = 13.sp) }
+        res?.let { m ->
+            Text("You reach about ${km2(m.baselineM2)} of the modelled area both ways on your own.", fontSize = 13.sp)
+            m.sites.forEachIndexed { i, s ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    Text("${i + 1}. ${fmt(s.site.distanceM / 1000, 1)} km ${compass(s.site.bearingDeg)} · adds ${km2(s.addedM2)} both ways",
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Shares ${km2(s.sharedM2)} with you" + (if (s.oneWayM2 > 0) " · ${km2(s.oneWayM2)} more one way only (not counted)" else ""),
+                        fontSize = 13.sp, color = Pal.muted)
+                }
+            }
+            if (m.sites.isNotEmpty()) TextButton(onClick = { model.siteFinder = r.copy(sites = m.sites.map { it.site }); model.siteFinderPick = 0 },
+                modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Use this order on the map") }
+            Text((if (m.stride == 1) "Every square was modelled. " else "Sampled one square in every ${m.stride * m.stride} (every ${m.stride} squares each way) to keep it quick. ") +
+                (if (m.excludedM2 > 0) "${km2(m.excludedM2)} the model could not run for every source was left out of all figures. " else "") +
+                "A model, not a promise: trees, buildings and local noise are not included.", fontSize = 12.sp, color = Pal.muted)
+        }
     }
 }
