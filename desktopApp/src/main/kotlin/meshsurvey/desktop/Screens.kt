@@ -51,6 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -140,6 +141,8 @@ object Screens {
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
             Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
+            Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
+            Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
             Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
         val dual = dualStation(tmp)
@@ -170,6 +173,7 @@ object Screens {
                         m.theme = s.theme
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)
+                        s.style?.let { m.mapFilter = m.mapFilter.copy(style = it) }
                         if (s.filtered) m.mapFilter = m.mapFilter.copy(range = meshsurvey.core.map.TimeRange.DAY, protocol = "meshtastic", minSnr = -5.0)
                         if (s.devicePrediction) { m.openPrediction = true; m.openDevicePrediction = true }
                         if (s.tools) m.openTools = true

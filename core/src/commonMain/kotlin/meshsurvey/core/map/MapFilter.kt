@@ -42,6 +42,8 @@ data class MapFilter(
     val showCommunity: Boolean = false,
     /** Absolute time window (History tab: one day); overrides [range] when set. */
     val window: LongRange? = null,
+    /** What measured squares are coloured by (toolkit build; the stable build always uses SIGNAL). */
+    val style: MapStyle = MapStyle.SIGNAL,
 ) {
     /**
      * Clears the filter fields only (review GUI-08): time range, preset, signal, GPS accuracy, own devices, receiver, protocol and
