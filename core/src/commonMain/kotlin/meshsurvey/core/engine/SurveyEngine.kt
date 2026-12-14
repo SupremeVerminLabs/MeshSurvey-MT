@@ -171,6 +171,10 @@ class SurveyEngine(
     val nodes: StateFlow<Map<Long, NodeRecord>> = _nodes
     /** Text chat on this radio's channels (Field Edition). Messages are held in memory only. */
     val chat = meshsurvey.core.chat.ChatController(radio, clock) { n -> _nodes.value[n]?.let { it.longName ?: it.shortName } }
+    /** MeshCore remote administration of repeaters, room servers and sensors (Field Edition). */
+    val mcAdmin = meshsurvey.core.admin.MeshCoreAdmin(radio, clock) { shared.experimentalTx.value }
+    /** MeshCore radio's own noise floor, read while connected (Field Edition; nothing goes over the air). */
+    val noise = NoiseMonitor(radio, clock, { radio.info.publicKeyHex?.take(8) ?: "radio" }).also { it.enabled = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
     private val _ab = MutableStateFlow(AbState())
     val abState: StateFlow<AbState> = _ab
     private val _testRx = MutableStateFlow<List<TestRx>>(emptyList())
@@ -261,6 +265,9 @@ class SurveyEngine(
         radio.transmitBlock = { if (shared.rxOnly.value) "RX-only mode is on" else null }
         radio.addListener(this)
         radio.addListener(chat)
+        radio.addListener(mcAdmin)
+        radio.addListener(noise)
+        radio.mcSyncMessages = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
         logger.addObservationListener { o ->
             _recent.value = (listOf(o) + _recent.value).take(300)
             _stats.value = logger.stats
@@ -386,6 +393,8 @@ class SurveyEngine(
 
     fun tick() {
         flushNodeWrites()
+        mcAdmin.tick()
+        noise.tick()
         checkTiming()
         disconnectAtMono?.let { if (clock.monotonicMs() >= it) { disconnectAtMono = null; switchTo(null) } }
         val due = reconnectAtMono

@@ -3,9 +3,10 @@ package meshsurvey.core.radio
 /**
  * Radio-reported noise floor (toolkit section 4): the reply parser and the sample rules, built and tested on fixtures only.
  *
- * Acquisition is OFF. The request is NOT in [MeshCore.ALLOWED_COMMANDS], and that gate is not loosened here: the byte layout
- * below comes from the hand-off spec and still has to be confirmed against a real companion-firmware reply before any read
- * is sent. Meshtastic gets no invented floor (RSSI minus SNR is not a noise measurement).
+ * Field Edition: the request is sent while a MeshCore radio is idle ([meshsurvey.core.engine.NoiseMonitor]). It is a local
+ * question to the radio over USB or Bluetooth; nothing goes over the air. The byte layout below still has to be confirmed
+ * against one real companion-firmware reply (flagged in HANDOFF.md); a reply that does not fit is shown as "not supported".
+ * Meshtastic gets no invented floor (RSSI minus SNR is not a noise measurement).
  *
  * Expected reply (little-endian like every other MeshCore companion frame): code 24, sub-type 1, int16 noise floor (dBm),
  * int8 last RSSI (dBm), int8 last SNR in quarter dB, uint32 transmit airtime (s), uint32 receive airtime (s): 12 bytes.
@@ -15,7 +16,7 @@ object NoiseFloor {
     const val STATS_RADIO = 1
     const val RESP_STATS = 24
 
-    /** The request that would be sent. Not sendable: the command gate refuses it until the layout is confirmed. */
+    /** The request: radio stats. */
     fun request(): ByteArray = byteArrayOf(CMD_GET_STATS.toByte(), STATS_RADIO.toByte())
 
     sealed class Reply {
