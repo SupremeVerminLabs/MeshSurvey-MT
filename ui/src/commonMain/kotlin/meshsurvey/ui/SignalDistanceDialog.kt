@@ -96,6 +96,7 @@ fun SignalDistanceDialog(model: UiModel, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Row(Modifier.fillMaxWidth().padding(start = Dimens.gutter, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Signal vs distance", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    if (model.station.isSimulated(model.engine)) Text("SIMULATED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Pal.warn)
                     if (site != null) TextButton(onClick = { site = null; receiver = null; visit = null; selected = null },
                         modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Other site") }
                     TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Done") }
@@ -145,14 +146,14 @@ fun SignalDistanceDialog(model: UiModel, onClose: () -> Unit) {
                     }
                     if (plot.bins.isNotEmpty()) {
                         HorizontalDivider()
-                        Text("Distance bands (tap one)", fontWeight = FontWeight.Bold)
+                        Text("Distance bands with readings (tap one)", fontWeight = FontWeight.Bold)
                         plot.bins.forEachIndexed { i, b ->
+                            if (b.count == 0) return@forEachIndexed
                             val sel = i == selected
                             Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).clickable { selected = if (sel) null else i }.padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text("${SignalDistance.km(b.fromM)}–${SignalDistance.km(b.toM)}", Modifier.weight(1f), fontWeight = if (sel) FontWeight.Bold else null)
                                 Text(when {
-                                    b.count == 0 -> "no readings"
                                     b.enough -> "median ${fmt(b.median!!, 1)} ${metric.unit} · ${b.count}"
                                     else -> "${b.count} reading${if (b.count == 1) "" else "s"}, too few for a median"
                                 }, fontSize = 13.sp, color = if (b.enough) Color.Unspecified else Pal.muted)
