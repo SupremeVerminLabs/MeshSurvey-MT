@@ -177,9 +177,18 @@ fun DualScreen(model: UiModel) {
                     Text("Compare needs two radios of the same kind (two Meshtastic or two MeshCore) connected at once, to compare radios or " +
                         "antennas live." + if (phone) "" else " This tab appears on its own while two radios are connected.",
                         fontSize = if (phone) 14.sp else 12.sp, color = Pal.muted)
-                    androidx.compose.material3.Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
-                        modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (live.isEmpty()) "Connect a radio" else "Connect another radio") }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
+                            modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (live.isEmpty()) "Connect a radio" else "Connect another radio") }
+                        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) OutlinedButton(onClick = { model.compareDemo = !model.compareDemo },
+                            modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (model.compareDemo) "Close the demo" else "Watch a demo comparison") }
+                    }
                 }
+            }
+            if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.compareDemo) {
+                Text("Demo: two made-up radios, A on the better antenna. Nothing is sent or received, and nothing is saved.",
+                    fontSize = if (phone) 13.sp else 12.sp, color = Pal.warn)
+                CompareDemoConsole()
             }
             return@Column
         }
@@ -288,20 +297,23 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
             }
         }
 
-        val panels: @Composable () -> Unit = {
+        val toolkit = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+        val panels: @Composable () -> Unit = if (toolkit) { { LiveCompareConsole(run, a, b, view) } } else { {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AntennaPanel(a, "A", DualColors.textA, view?.score?.scoreA, view?.score?.let { it.aOnly to it.bOnly }, view?.score?.let { it.both + it.aOnly },
                     view?.healthA, Modifier.weight(1f))
                 AntennaPanel(b, "B", DualColors.textB, view?.score?.scoreB, view?.score?.let { it.bOnly to it.aOnly }, view?.score?.let { it.both + it.bOnly },
                     view?.healthB, Modifier.weight(1f))
             }
-        }
+        } }
         // Desktop: the two radios first. Phone: the pair and its prerequisites lead, then match quality, then per-radio results.
+        // Field Edition: the Compare console leads on both.
         val phone = LocalUiVariant.current == UiVariant.ANDROID
-        if (!phone) panels()
+        val consoleFirst = !phone || toolkit
+        if (consoleFirst) panels()
 
         val v = view
-        if (v == null) { if (phone) panels(); Text("Comparing…", color = Pal.muted); return@Column }
+        if (v == null) { if (!consoleFirst) panels(); Text("Comparing…", color = Pal.muted); return@Column }
         val mins = (run.endMs() - run.startMs) / 60_000
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -319,7 +331,7 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                 }
             }
         }
-        if (phone) panels()
+        if (!consoleFirst) panels()
         ExportRow(model, run, v)
         var details by remember { mutableStateOf(false) }
         TextButton(onClick = { details = !details }) { Text(if (details) "Hide signal details" else "Signal details (SNR difference)…") }
@@ -527,3 +539,24 @@ fun renderRunPng(m: TextMeasurer, s: DualScore, startMs: Long, endMs: Long, name
 }
 
 private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
+
+
+/** Field Edition: the Compare console fed by the two real radios of a run. */
+@Composable
+private fun LiveCompareConsole(run: DualRun, a: SurveyEngine, b: SurveyEngine, v: DualView?) {
+    val recA by a.recent.collectAsState(); val recB by b.recent.collectAsState()
+    val txA by a.appTx.collectAsState(); val txB by b.appTx.collectAsState()
+    val hA by a.linkHealth.collectAsState(); val hB by b.linkHealth.collectAsState()
+    val stopped = run.stoppedMs.value
+    var now by remember(run) { mutableStateOf(run.endMs()) }
+    LaunchedEffect(run, stopped) { while (true) { now = run.endMs(); if (run.stopped) break; delay(1_000) } }
+    val live = remember(v) { v?.let { meshsurvey.core.toolkit.CompareFeed.from(it.score.points) } }
+    val la = recA.firstOrNull(); val lb = recB.firstOrNull()
+    val s = v?.score
+    val faceA = RadioFace("A", a.radioLabel(), DualSetup.modelName(a.radio.info), DualColors.a, la?.snr, la?.rssi, live?.levelA ?: 0,
+        !hA.stalledNow, s?.scoreA, s?.aOnly, s?.bOnly, s?.let { it.both + it.aOnly }, txA.count, la?.rxMs)
+    val faceB = RadioFace("B", b.radioLabel(), DualSetup.modelName(b.radio.info), DualColors.b, lb?.snr, lb?.rssi, live?.levelB ?: 0,
+        !hB.stalledNow, s?.scoreB, s?.bOnly, s?.aOnly, s?.let { it.both + it.bOnly }, txB.count, lb?.rxMs)
+    CompareConsole(faceA, faceB, live, now, run.startMs, la?.let { it.rxMs to it.packetId }, lb?.let { it.rxMs to it.packetId },
+        txA.count, txB.count, running = stopped == null, demo = false)
+}
