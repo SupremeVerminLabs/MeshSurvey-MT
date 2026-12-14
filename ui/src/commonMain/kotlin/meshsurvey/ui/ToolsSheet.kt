@@ -50,6 +50,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
             ToolCatalog.Target.LINK_TEST -> model.tabRequest = Tab.TEST
             ToolCatalog.Target.COMPARE -> model.tabRequest = Tab.DUAL
             ToolCatalog.Target.CHAT -> model.tabRequest = Tab.CHAT
+            ToolCatalog.Target.NODE_ADMIN -> model.tabRequest = Tab.ADMIN
             ToolCatalog.Target.LAB -> model.tabRequest = Tab.LAB
             ToolCatalog.Target.HISTORY -> model.tabRequest = Tab.HISTORY
             ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }

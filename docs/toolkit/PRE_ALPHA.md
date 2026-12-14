@@ -46,11 +46,12 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker, Windows named workspaces and a remembered Map + live divider, sideways-phone side panel done; map-to-table and replay links not started (the cell panel already lists a square's packets) |
 | 2A · Repeater site finder | quick scan and radio refinement done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach; "scout this site first" line; ground profile per site |
 | 2/3 survey interactions | done in simulation | signal vs distance, observed overlap (two sites and whole network up to 7), go-back list (ranks prediction disagreement; on screen or along a trip), trip review, repeater inspector |
-| R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
+| R · Remote admin (owner's request, Dec 14) | done in simulation | Meshtastic info pulls, battery, reboot, settings changes (current values first, confirm by node); MeshCore admin: login, status, telemetry, CLI console with confirmed changes |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
 | 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names; optional sound when a radio drops or comes back |
-| 4 remainder, backlog | deferred | waits for phone and radio checks of the above; the spec defers the later experiments until the main workflow is proven. Remote setting changes and MeshCore admin need the command gates widened, which this branch does not do. |
+| Compare console, chat, noise floor (owner, Dec 14 afternoon) | done in simulation | reference-frame Compare with board pictures; chat room; live MeshCore noise floor |
+| 4 remainder, backlog | next (gates lifted Dec 14) | waits for phone and radio checks of the above; the spec defers the later experiments until the main workflow is proven. Remote setting changes and MeshCore admin need the command gates widened, which this branch does not do. |
 
 ## Log
 
@@ -201,6 +202,16 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   after 2 minutes of silence. Optional: note readings per direction (N…NW or a name), and it names the best direction only when
   each has 5+ packets and the gap is over 1 dB. Relayed copies never count. For the costly-antenna tester and the solo user alike.
 - `core/.../toolkit/AntennaAim.kt` + test. Not rendered (needs a real radio; the screenshot build has only the simulator).
+
+### 2026-12-14 afternoon · owner lifted the gates; Compare, chat, admin, noise floor
+- 6de4f3b remote Meshtastic settings changes; d141195 + b07bdf9 Compare console after the owner's reference frames with 15
+  web-flasher board pictures (GPL-3.0 data files, credited); 0430bf4 Compare sizing + CI check that the pictures are in the APK
+  (run 49348985326: "Board pictures in the APK: 15").
+- f1556ea chat core (Chat.kt, 8 tests) and 9d5ed9a chat screen; messages memory only.
+- 6127a6d MeshCore admin (MeshCoreAdminProto, MeshCoreAdmin), waiting-message sync, NoiseMonitor (radio stats every 10 s,
+  local only). 6 tests; 661 core tests pass.
+- Node admin screen (NodeAdminScreen.kt, Tab.ADMIN, Tools entries "Noise floor" and "MeshCore node admin", demo, two shots).
+- Needs a real radio: listed in HANDOFF.md checkpoint.
 
 ## Rollback
 

@@ -62,10 +62,10 @@ class MeshCoreAdmin(private val radio: RadioClient, private val clock: Clock, pr
         }
     }
 
-    var state = McAdminState(); private set
-    private val listeners = ArrayList<(McAdminState) -> Unit>()
-    fun addListener(l: (McAdminState) -> Unit) { listeners += l }
-    private fun publish(s: McAdminState) { state = s; listeners.forEach { it(s) } }
+    private val _flow = kotlinx.coroutines.flow.MutableStateFlow(McAdminState())
+    val flow: kotlinx.coroutines.flow.StateFlow<McAdminState> = _flow
+    val state: McAdminState get() = _flow.value
+    private fun publish(s: McAdminState) { _flow.value = s }
     private val known = LinkedHashMap<String, McNode>()
     private var waitingSince = 0L
 
@@ -162,5 +162,40 @@ class MeshCoreAdmin(private val radio: RadioClient, private val clock: Clock, pr
         if (state != meshsurvey.core.radio.RadioState.READY && this.state.login != McLogin.NONE) {
             publish(this.state.copy(login = McLogin.NONE, waiting = null))
         }
+    }
+}
+
+/** Made-up admin and noise data for the Node admin screen's demo and its screenshots. Nothing here comes from a real node. */
+object McAdminDemo {
+    private const val K1 = "d4a91c0e77b2f3a8c6e1093b5d7f2a4e8c1b6d903f5a7e2c4b8d1f6a3e9c0b57"
+    private const val K2 = "5c03e8b1a7d94f26c0e5b3a8d1f7c294e6b0a3d8f1c5e7b29a4d6c0e8f3b1a72"
+    private const val K3 = "9e7b2c4d1a6f803e5b9c2d7a4f1e6b0c3d8a5f2e7b4c9d1a6e3f0b8c5d2a7e41"
+    val nodes = listOf(McNode(K1, "Hilltop Relay", 2), McNode(K2, "Ridge North", 2), McNode(K3, "Trailhead Room", 3))
+
+    fun state(nowMs: Long): McAdminState {
+        val p = K1.take(12)
+        val status = MeshCoreAdminProto.Status(p, 4012, 0, -117, -96, 18_422, 6_105, 1_840, 9 * 86_400L + 14 * 3600,
+            4_210, 1_895, 15_002, 3_420, 2, 6.5, 41, 388, 2_960)
+        val tele = listOf(MeshCoreAdminProto.Reading(1, "Voltage", 4.01, "V"), MeshCoreAdminProto.Reading(2, "Temperature", 11.5, "°C"),
+            MeshCoreAdminProto.Reading(3, "Humidity", 64.0, "%"))
+        val c = listOf(
+            McLine(nowMs - 95_000, true, "ver"), McLine(nowMs - 92_000, false, "v1.9.1 (Build: 03-Nov-2026)"),
+            McLine(nowMs - 70_000, true, "get radio"), McLine(nowMs - 66_000, false, "> 910.525,62.5,7,5"),
+            McLine(nowMs - 40_000, true, "neighbors"),
+            McLine(nowMs - 35_000, false, "a71c03:1:-5.25\n5c03e8:44:7.00\n9e7b2c:310:2.50"),
+        )
+        return McAdminState(nodes, nodes[0], McLogin.ADMIN, status, nowMs - 20_000, tele, nowMs - 18_000, c)
+    }
+
+    /** About ten minutes of readings, one every 10 s, around -117 dBm with a short burst of noise. */
+    fun noise(nowMs: Long): meshsurvey.core.engine.NoiseMonitor.State {
+        val samples = (0 until 60).map { i ->
+            val wobble = listOf(0, -1, 1, 0, -2, 1, 0, -1)[i % 8]
+            val burst = if (i in 38..43) listOf(6, 11, 14, 9, 5, 2)[i - 38] else 0
+            meshsurvey.core.radio.NoiseFloor.Sample(nowMs - (59 - i) * 10_000L, "demo", -117 + wobble + burst, true)
+        }
+        val last = meshsurvey.core.radio.NoiseFloor.Reply.Radio(-116, -94, 7.25, 412, 2_960)
+        return meshsurvey.core.engine.NoiseMonitor.State(true, samples, last,
+            meshsurvey.core.radio.NoiseFloor.baseline(samples, "demo"))
     }
 }
