@@ -175,6 +175,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                             model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
                         OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
+                        if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
                     }
                     SavedSitesList(model, busy = job != null,
                         onShow = { s -> model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() },
@@ -243,7 +244,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
     }
 }
 
-private fun km2(m2: Double) = "${fmt(m2 / 1e6, if (m2 < 1e7) 1 else 0)} km²"
+internal fun km2(m2: Double) = "${fmt(m2 / 1e6, if (m2 < 1e7) 1 else 0)} km²"
 
 internal fun compass(deg: Double): String =
     listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[(((deg % 360) + 360 + 22.5) / 45).toInt() % 8]
