@@ -52,8 +52,8 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names; optional sound when a radio drops or comes back |
 | Compare console, chat, noise floor (owner, Dec 14 afternoon) | done in simulation | reference-frame Compare with board pictures; chat room; live MeshCore noise floor |
 | Astra's ideas, part 1 (owner, Dec 14 evening) | done in simulation | RF calculators; Dashboard, six-item phone bar, favourites; fleet health; settings backups (compare, reviewed restore) |
-| Later experiments | done in simulation except active modes | observer and rover; route planning (GPX/KML, spots, offline check, route focus, existing network); network links view. Active-modes preview not started. |
-| Backlog | next | active-modes preview; Astra's remaining ideas (telemetry history, packet inspector, coverage confidence, survey route generator, solar planner, offline map downloads, deployment records, Windows always-on observer); firmware identify and compatibility only |
+| Later experiments | done in simulation except active modes | observer and rover; route planning (GPX/KML, spots, offline check, route focus, existing network); network links view; Active preview (live-versus-preview test, decision log, recency window). |
+| Backlog | next | Astra's remaining ideas (telemetry history, packet inspector, coverage confidence, survey route generator, solar planner, offline map downloads, deployment records, Windows always-on observer); firmware identify and compatibility only |
 
 ## Log
 
@@ -226,7 +226,10 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   (route focus, existing network, gains per site); Routes and spots screen; route and spots drawn on the map (11 tests).
 - a38dcbb network links (`topology/Topology.kt`, 5 tests): observed, reported and inferred links; one-byte relays drawn only
   when exactly one known radio fits; message text never read. 4353c2d sidebar keeps the open screen in view.
-- 694 core tests pass. Needs a real radio or real files: listed in HANDOFF.md checkpoint.
+- 1dc6e5c network links radial layout. 001257a Active preview (`probe/ActivePreview.kt`, 5 tests) plus 4 checks in
+  ProbeControllerTest that drive the live controller: deferrals logged once, never failed; a held ping holds the following
+  discovery too (kept: no extra airtime); recency window; preview and live send and hold the same on one drive.
+- 703 core tests pass. Needs a real radio or real files: listed in HANDOFF.md checkpoint.
 
 ## Rollback
 
