@@ -3,6 +3,7 @@ package meshsurvey.core.plan
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.roundToLong
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -267,6 +268,25 @@ object SiteFinder {
      * planned site within [matchM] (null: it appears only with the taller mast). [plannedOnly] are planned sites the taller
      * scan no longer lists (other sites beat them).
      */
+    /**
+     * The field readout's first line: one site to scout first, in words (toolkit 2A). Only the best site's own gain is given;
+     * the alternatives' gains are never added up, because only one mast is being chosen. Null when there is no site.
+     */
+    fun leadSentence(r: Result): String? {
+        val s = r.sites.firstOrNull() ?: return null
+        val dir = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")[(((s.bearingDeg % 360) + 360 + 22.5) / 45).toInt() % 8]
+        val km = s.distanceM / 1000
+        val dist = if (km < 10) ((km * 10).roundToLong() / 10.0).toString() else km.roundToLong().toString()
+        val sees = when (s.link.status) {
+            Clearance.Status.CLEAR -> "It has a clear view of your spot"
+            Clearance.Status.FRESNEL_INTRUSION -> "It can see your spot, with ground close to the path"
+            else -> "Your path to it is not confirmed"
+        }
+        val a = s.reach.addedM2 / 1e6
+        val area = if (a < 10) ((a * 10).roundToLong() / 10.0).toString() else a.roundToLong().toString()
+        return "Scout the site $dist km $dir of you first. $sees, and a ${fmtM(r.request.siteMastM)} mast there sees about $area km² you can't see from here."
+    }
+
     class MastCompare(val pairs: List<Pair<Site, Site?>>, val plannedOnly: List<Site>)
 
     fun compareMasts(planned: Result, ideal: Result, matchM: Double = 300.0): MastCompare {
