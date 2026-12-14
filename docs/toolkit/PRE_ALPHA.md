@@ -49,7 +49,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
-| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off |
+| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names |
 | 4 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -394,3 +394,12 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   length and byte order against these tests, then add one narrowly typed, read-only request at 5 to 10 s on an idle
   connection, paused during setup and reconnects, and measure packet loss and battery with it on and off.
 - No Meshtastic floor is invented. No screen yet, because there is nothing real to show.
+
+### 4: last ping's top three (Dec 14)
+- `toolkit/LastPing.kt` (3 tests): newest finished ping or discovery (traces are routes, left on the Pings screen), its three
+  strongest answers by best SNR, age, "old" after 2 min, gone after 30 min, and a note when a newer ping is still waiting.
+- Names: your alias, else the node's name, else the ID as received. Aliases are stored on this device only
+  (`toolkit.aliases` in the local metadata table, no schema change). An ID several known nodes share gets no name and no
+  alias; an unknown short ID can take an alias, with a warning that another node may share it.
+- Map card (toolkit only), Move cycles left, right, bottom; Hide, and a switch on the Pings screen to bring it back.
+- Not built yet: sound or vibration cues, first-run walkthrough, colour-blind palette choice for the card.

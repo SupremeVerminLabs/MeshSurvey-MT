@@ -65,6 +65,14 @@ fun PingsScreen(model: UiModel) {
             else "Meshtastic radio ${engine.radioLabel()}: a channel ping goes out on this app's own private channel, and the radio " +
             "reports whether a neighbour repeated it (not which one). Traceroute shows the route and SNR to a node you pick.",
             fontSize = 13.sp)
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Switch(model.showLastPing, { model.updateShowLastPing(it) })
+            Column {
+                Text("Show the last ping on the map")
+                Text("The three strongest answers to your newest ping or discovery, how long ago, and your own names for nodes.",
+                    fontSize = 12.sp, color = Pal.muted)
+            }
+        }
         if (!ready) { Text("Connect a radio (Radios tab) to send pings.", color = Pal.warn); return@Column }
         if (rxOnly) Text("RX-only is on: nothing is sent. Turn it off in Settings to use pings.", color = Pal.warn)
         // Big Stop while Active is sending: reachable with one thumb while driving (same Stop as the top bar)

@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -147,7 +147,9 @@ object Screens {
             Shot("fe-phone-ready-tall-ranger", 412, 1500, 1f, Tab.MAP, ThemeMode.RANGER, ready = true),
             Shot("fe-desktop-predcheck-coyote", 1280, 900, 1f, Tab.MAP, ThemeMode.COYOTE, prediction = true, predCheck = true),
             Shot("fe-desktop-predswipe-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, prediction = true, predSwipe = true),
+            Shot("fe-desktop-lastping-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, lastPing = true),
             Shot("fe-phone-predswipe-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, prediction = true, predSwipe = true),
+            Shot("fe-phone-lastping-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, lastPing = true),
             Shot("fe-phone-sitefinder-tall-ranger", 412, 2600, 1f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
             Shot("fe-phone-signal-distance-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, distance = true),
@@ -209,6 +211,19 @@ object Screens {
                         if (s.ready) m.openReadiness = true
                         if (s.predCheck) m.openPredCheck = true
                         m.predSwipe = s.predSwipe
+                        if (s.lastPing) {
+                            // Synthetic answers to one ping: two simulated repeaters, one ID the node list does not have; one local name.
+                            val reps = sim.store.knownNodes().filter { meshsurvey.core.map.NodeIdentity.isRepeater(it) }
+                            fun hid(n: meshsurvey.core.model.KnownNode) = if (n.protocol == "meshcore") "mc:" + meshsurvey.core.map.NodeIdentity.keyHex(n).take(4)
+                                else "mt:!" + meshsurvey.core.map.NodeIdentity.keyHex(n)
+                            val heard = reps.take(2).mapIndexed { i, n -> meshsurvey.core.probe.ProbeHeard(hid(n), snr = 7.25 - i * 5.5, rssi = -88 - i * 9, hops = 1) } +
+                                meshsurvey.core.probe.ProbeHeard("mc:7e", snr = -6.5, rssi = -112, hops = 1)
+                            val sent = 1_765_000_000_000L
+                            m.lastPingDemo = listOf(meshsurvey.core.probe.ProbeResult("demo", null, null, meshsurvey.core.probe.ProbeKind.MC_PING, sent,
+                                world.centerLat, world.centerLon, 5.0, null, meshsurvey.core.probe.ProbeOutcome.HEARD, null, heard, "demo"))
+                            m.lastPingDemoNow = sent + 42_000
+                            reps.firstOrNull()?.let { m.aliases = mapOf(it.nodeId to "Water tower") }
+                        }
                         if (s.revisit) m.openRevisit = true
                         if (s.trip) { m.tripReviewFirst = true; m.openTripReview = true }
                         if (s.site) {
