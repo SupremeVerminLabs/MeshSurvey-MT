@@ -91,7 +91,7 @@ fun AntennaAimDialog(model: UiModel, onClose: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Pick a node you hear directly, then turn your antenna slowly and watch the signal. RX only, sends nothing. " +
                         "The numbers change only when that node transmits.", fontSize = 13.sp, color = Pal.muted)
-                    if (live.isEmpty()) { Text("Connect a radio in Radios first.", color = Pal.warn); return@Column }
+                    if (live.isEmpty()) { Text(radiosWhere("Connect a radio in Radios first."), color = Pal.warn); return@Column }
                     if (live.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         live.forEach { e ->
                             val n = e.radio.info.myNodeNum!!
