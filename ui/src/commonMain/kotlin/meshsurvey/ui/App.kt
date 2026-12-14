@@ -133,6 +133,10 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Toolkit observed overlap: open request and the result shown on the map (A, B, both, neither). */
     var openOverlap by mutableStateOf(false)
     var overlap by mutableStateOf<OverlapShown?>(null)
+    /** Site A to start the overlap with (from the repeater inspector). */
+    var overlapA by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
+    /** Request to open the repeater inspector for this node (map tap or screenshot). */
+    var inspectSite by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
     /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
     var openRevisit by mutableStateOf(false)
     var openTripReview by mutableStateOf(false)

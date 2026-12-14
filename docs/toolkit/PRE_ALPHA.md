@@ -45,7 +45,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
 | 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector done; phone three-position sheet, label collision, linked selection with Live/History, workspaces next |
 | 2A · Repeater site finder quick scan | done for the first demo | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again |
-| 2/3 survey interactions | not started | |
+| 2/3 survey interactions | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 4, 5 remainder, backlog | deferred | after the above |
@@ -244,3 +244,9 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   in Past surveys" sends you to the existing exports, so export stays a separate explicit action. Screen `fe-phone-trip-review-ranger`.
 - The app has no Finish button (logging runs while a radio is connected), so the review opens from Tools rather than at Finish.
   `tripReviewFirst` opens it on the newest trip. Not yet: redacted annotations and equipment in the review, saving it as a file.
+
+### Survey interactions, part 5: repeater inspector (Dec 14)
+- Tap a known node's marker on the map (Field Edition, known nodes shown) to open what this device observed from it: identity confidence, direct and relayed counts, visits, first and last heard, median SNR and RSSI of direct packets, which radios and presets heard it, and how old its advertised position is.
+- Receptions from a short ID that other known nodes share are left out and counted separately.
+- Buttons jump to Signal vs distance and to the overlap comparison with this node as site A.
+- Core: `toolkit/SiteInspector.kt`, test `SiteInspectorTest`. UI: `SiteInspectorDialog.kt`. Screenshot `fe-phone-site-inspector-night`.
