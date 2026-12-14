@@ -41,35 +41,14 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
     val ctx = toolContext(model)
 
     fun open(t: ToolCatalog.Tool) {
-        recent = ToolCatalog.touch(recent, t.id); store.setMeta("tools_recent", recent.joinToString(","))
+        recent = ToolCatalog.touch(recent, t.id)
         onClose()
-        when (t.target) {
-            ToolCatalog.Target.MAP -> model.tabRequest = Tab.MAP
-            ToolCatalog.Target.LIVE -> model.tabRequest = Tab.MONITOR
-            ToolCatalog.Target.PINGS -> model.tabRequest = Tab.PINGS
-            ToolCatalog.Target.LINK_TEST -> model.tabRequest = Tab.TEST
-            ToolCatalog.Target.COMPARE -> model.tabRequest = Tab.DUAL
-            ToolCatalog.Target.CHAT -> model.tabRequest = Tab.CHAT
-            ToolCatalog.Target.NODE_ADMIN -> model.tabRequest = Tab.ADMIN
-            ToolCatalog.Target.RF_CALC -> model.tabRequest = Tab.RF
-            ToolCatalog.Target.LAB -> model.tabRequest = Tab.LAB
-            ToolCatalog.Target.HISTORY -> model.tabRequest = Tab.HISTORY
-            ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }
-            ToolCatalog.Target.SITE_FINDER -> { model.tabRequest = Tab.MAP; model.openSiteFinder = true }
-            ToolCatalog.Target.REMOTE_ADMIN -> { model.tabRequest = Tab.TEST; model.testMoreOpen = true }
-            ToolCatalog.Target.BEFORE_AFTER -> { model.tabRequest = Tab.MAP; model.openBeforeAfter = true }
-            ToolCatalog.Target.ANTENNA_AIM -> { model.tabRequest = Tab.MAP; model.openAntennaAim = true }
-            ToolCatalog.Target.SIGNAL_DISTANCE -> { model.tabRequest = Tab.MAP; model.openSignalDistance = true }
-            ToolCatalog.Target.OVERLAP -> { model.tabRequest = Tab.MAP; model.openOverlap = true }
-            ToolCatalog.Target.REVISIT -> { model.tabRequest = Tab.MAP; model.openRevisit = true }
-            ToolCatalog.Target.LINK_PLAN -> { model.tabRequest = Tab.MAP; model.openLinkPlan = true }
-            ToolCatalog.Target.READINESS -> { model.tabRequest = Tab.MAP; model.openReadiness = true }
-            ToolCatalog.Target.TRIP_REVIEW -> { model.tabRequest = Tab.MAP; model.openTripReview = true }
-        }
+        openTool(model, t)
     }
     fun togglePin(t: ToolCatalog.Tool) {
         pinned = if (t.id in pinned) pinned - t.id else pinned + t.id
         store.setMeta("tools_pinned", pinned.joinToString(","))
+        model.favouritesVersion++
     }
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
@@ -89,7 +68,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                     val found = ToolCatalog.search(query)
                     val quick = if (query.isBlank()) ToolCatalog.quick(pinned, recent) else emptyList()
                     if (quick.isNotEmpty()) {
-                        ToolHeader("Pinned and recent")
+                        ToolHeader("Favourites and recent")
                         quick.forEach { ToolRow(it, ctx, it.id in pinned, { open(it) }, { togglePin(it) }) }
                     }
                     ToolCatalog.Group.entries.forEach { g ->
@@ -128,12 +107,12 @@ private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boole
             Text(t.summary, fontSize = 12.sp, color = Pal.muted)
             Text(missing?.let { "Needs: " + radiosWhere(it) } ?: "Ready", fontSize = 12.sp, color = if (missing == null) Pal.ok else Pal.warn)
         }
-        TextButton(onClick = onPin, modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (pinned) "★ Unpin" else "☆ Pin", fontSize = 12.sp) }
+        TextButton(onClick = onPin, modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (pinned) "★ Favourite" else "☆ Favourite", fontSize = 12.sp) }
     }
 }
 
 @Composable
-private fun toolContext(model: UiModel): ToolCatalog.Context {
+internal fun toolContext(model: UiModel): ToolCatalog.Context {
     val all by model.station.receivers.collectAsState()
     val expTx by model.station.shared.experimentalTx.collectAsState()
     val rxOnly by model.station.shared.rxOnly.collectAsState()
@@ -145,4 +124,33 @@ private fun toolContext(model: UiModel): ToolCatalog.Context {
         sameProtocolPair = live.groupBy { it.dualProtocol() }.values.any { it.size >= 2 },
         gpsUsable = g == meshsurvey.core.status.StatusText.Gps.FRESH || g == meshsurvey.core.status.StatusText.Gps.FIXED,
         experimentalTx = expTx, rxOnly = rxOnly)
+}
+
+/** Opens a tool from anywhere (Tools list, dashboard favourites, sidebar) and remembers it as recently used. */
+internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
+    val store = model.station.store
+    store.setMeta("tools_recent", ToolCatalog.touch(ToolCatalog.parseIds(store.getMeta("tools_recent")), t.id).joinToString(","))
+    when (t.target) {
+        ToolCatalog.Target.MAP -> model.tabRequest = Tab.MAP
+        ToolCatalog.Target.LIVE -> model.tabRequest = Tab.MONITOR
+        ToolCatalog.Target.PINGS -> model.tabRequest = Tab.PINGS
+        ToolCatalog.Target.LINK_TEST -> model.tabRequest = Tab.TEST
+        ToolCatalog.Target.COMPARE -> model.tabRequest = Tab.DUAL
+        ToolCatalog.Target.CHAT -> model.tabRequest = Tab.CHAT
+        ToolCatalog.Target.NODE_ADMIN -> model.tabRequest = Tab.ADMIN
+        ToolCatalog.Target.RF_CALC -> model.tabRequest = Tab.RF
+        ToolCatalog.Target.LAB -> model.tabRequest = Tab.LAB
+        ToolCatalog.Target.HISTORY -> model.tabRequest = Tab.HISTORY
+        ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }
+        ToolCatalog.Target.SITE_FINDER -> { model.tabRequest = Tab.MAP; model.openSiteFinder = true }
+        ToolCatalog.Target.REMOTE_ADMIN -> { model.tabRequest = Tab.TEST; model.testMoreOpen = true }
+        ToolCatalog.Target.BEFORE_AFTER -> { model.tabRequest = Tab.MAP; model.openBeforeAfter = true }
+        ToolCatalog.Target.ANTENNA_AIM -> { model.tabRequest = Tab.MAP; model.openAntennaAim = true }
+        ToolCatalog.Target.SIGNAL_DISTANCE -> { model.tabRequest = Tab.MAP; model.openSignalDistance = true }
+        ToolCatalog.Target.OVERLAP -> { model.tabRequest = Tab.MAP; model.openOverlap = true }
+        ToolCatalog.Target.REVISIT -> { model.tabRequest = Tab.MAP; model.openRevisit = true }
+        ToolCatalog.Target.LINK_PLAN -> { model.tabRequest = Tab.MAP; model.openLinkPlan = true }
+        ToolCatalog.Target.READINESS -> { model.tabRequest = Tab.MAP; model.openReadiness = true }
+        ToolCatalog.Target.TRIP_REVIEW -> { model.tabRequest = Tab.MAP; model.openTripReview = true }
+    }
 }

@@ -71,7 +71,10 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     // the Dual tab appears while two or more radios are ready (and stays while it is open), as on the old tab row
     // (the Field Edition always shows it, as Compare, so its demo can be found without two radios)
     val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
-        .filter { (it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF) || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
+        .filter { (it != Tab.HOME && it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF) || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
+        // Field Edition: the six main destinations first (Dashboard, Map, Comms, Radios, History), then the rest
+        .let { l -> if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) l else
+            listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY).filter { it in l } + l.filter { it !in setOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY) } }
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
     Column(Modifier.width(width).fillMaxHeight().background(NavigationBarDefaults.containerColor).padding(vertical = 8.dp)) {
@@ -81,6 +84,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
                 val on = tab == t || (split && (t == Tab.MAP || t == Tab.MONITOR) && (tab == Tab.MAP || tab == Tab.MONITOR))
                 SideItem(t.title, on, collapsed, onClick = { onOpen(t) }) { TabIcon(t) }
             }
+            if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) SidebarFavourites(model, collapsed)
         }
         HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Pal.divider)
         SideItem(if (splitAllowed) "Map + live" else "Map + live (widen the window)", split, collapsed, enabled = splitAllowed, onClick = {
@@ -251,4 +255,15 @@ private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
             }) { Text("Save") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { naming = false }) { Text("Cancel") } })
     }
+}
+
+/** Field Edition sidebar: your favourite tools (or the suggestions) one click away; the Dashboard shows the same list. */
+@Composable
+private fun SidebarFavourites(model: UiModel, collapsed: Boolean) {
+    model.favouritesVersion
+    val (favs, _) = meshsurvey.core.toolkit.ToolCatalog.favourites(
+        meshsurvey.core.toolkit.ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")), limit = 5)
+    if (collapsed || favs.isEmpty()) return
+    Text("FAVOURITES", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 2.dp))
+    favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) { Text("★", fontSize = 16.sp, color = StageInk.rx) } }
 }

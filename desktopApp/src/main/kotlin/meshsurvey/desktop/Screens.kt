@@ -52,6 +52,8 @@ object Screens {
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
                             val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val chatDemo: Boolean = false, val adminDemo: Boolean = false,
+                            /** Use the two-radio station (Dashboard with two ready radios). */
+                            val twoRadios: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -147,6 +149,8 @@ object Screens {
             Shot("fe-phone-rfcalc-coyote", 412, 892, 2f, Tab.RF, ThemeMode.COYOTE),
             Shot("fe-desktop-rfcalc-night", 1280, 800, 1f, Tab.RF, ThemeMode.NIGHT),
             Shot("fe-desktop-admin-demo-ranger", 1280, 900, 1f, Tab.ADMIN, ThemeMode.RANGER, adminDemo = true),
+            Shot("fe-phone-dashboard-ranger", 412, 892, 2f, Tab.HOME, ThemeMode.RANGER),
+            Shot("fe-desktop-dashboard-night", 1280, 800, 1f, Tab.HOME, ThemeMode.NIGHT, twoRadios = true),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
@@ -201,13 +205,13 @@ object Screens {
         for (s in shots) {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {
-                    val st = if (s.tab == Tab.DUAL && !s.compareDemo) dual.first else station
+                    val st = if ((s.tab == Tab.DUAL && !s.compareDemo) || s.twoRadios) dual.first else station
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings,
                         uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP) { m ->
                         m.compareDemo = s.compareDemo
                         m.chatDemo = s.chatDemo
                         m.adminDemo = s.adminDemo
-                        if (s.tab == Tab.DUAL && !s.compareDemo) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else m.engine = sim
+                        if (s.tab == Tab.DUAL && !s.compareDemo) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else if (!s.twoRadios) m.engine = sim
                         m.settingsFold = s.fold
                         m.sidebarCollapsed = s.sidebar
                         m.splitView = s.split
