@@ -159,7 +159,7 @@ object Screens {
             Shot("fe-desktop-observer-demo-night", 1280, 900, 1f, Tab.OBSERVER, ThemeMode.NIGHT, observerDemo = true),
             Shot("fe-phone-routes-demo-ranger", 412, 892, 2f, Tab.ROUTES, ThemeMode.RANGER, routesDemo = true),
             Shot("fe-desktop-routes-demo-night", 1280, 900, 1f, Tab.ROUTES, ThemeMode.NIGHT, routesDemo = true),
-            Shot("fe-phone-map-route-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, routesDemo = true, routeOnMap = true, zoom = 12.0),
+            Shot("fe-phone-map-route-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, routesDemo = true, routeOnMap = true, zoom = 13.0),
             Shot("fe-phone-topology-demo-night", 412, 892, 2f, Tab.TOPOLOGY, ThemeMode.NIGHT, topologyDemo = true),
             Shot("fe-desktop-topology-demo-ranger", 1280, 900, 1f, Tab.TOPOLOGY, ThemeMode.RANGER, topologyDemo = true),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
