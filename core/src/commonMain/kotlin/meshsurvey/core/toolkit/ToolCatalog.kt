@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -76,6 +76,13 @@ object ToolCatalog {
             "Battery from what the node broadcasts, then its settings part by part or all at once, and reboot. Meshtastic only.",
             Target.REMOTE_ADMIN, setOf(Need.RADIO, Need.EXPERIMENTAL_TX),
             listOf("admin", "battery", "preset", "firmware", "reboot", "config", "settings")),
+        Tool("noise-floor", "Noise floor", Group.DIAGNOSE, Air.RX_ONLY,
+            "Your MeshCore radio's own noise level over time, against its usual quiet level. Nothing is sent over the air.",
+            Target.NODE_ADMIN, setOf(Need.RADIO), listOf("noise", "interference", "rf", "quiet", "floor", "solo")),
+        Tool("meshcore-admin", "MeshCore node admin (your own nodes)", Group.DIAGNOSE, Air.SENDS,
+            "Log in to your MeshCore repeater, room server or sensor: status, battery, sensors and commands. Changes ask first.",
+            Target.NODE_ADMIN, setOf(Need.RADIO, Need.EXPERIMENTAL_TX),
+            listOf("admin", "repeater", "room server", "battery", "cli", "neighbors", "reboot", "meshcore")),
         Tool("lab", "Lab", Group.DIAGNOSE, Air.OFFLINE,
             "Experimental analyses and switches, including experimental transmit.", Target.LAB,
             keywords = listOf("experiment", "analysis", "transmit", "segments")),

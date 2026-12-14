@@ -18,10 +18,10 @@ class NoiseMonitor(private val radio: RadioClient, private val clock: Clock, pri
                      val last: NoiseFloor.Reply.Radio? = null, val baseline: NoiseFloor.BaselineState? = null, val note: String? = null)
 
     var enabled = true
-    var state = State(); private set
-    private val listeners = ArrayList<(State) -> Unit>()
-    fun addListener(l: (State) -> Unit) { listeners += l }
-    private fun publish(s: State) { state = s; listeners.forEach { it(s) } }
+    private val _flow = kotlinx.coroutines.flow.MutableStateFlow(State())
+    val flow: kotlinx.coroutines.flow.StateFlow<State> = _flow
+    val state: State get() = _flow.value
+    private fun publish(s: State) { _flow.value = s }
     private var lastAsk = Long.MIN_VALUE / 2
     private var asked = false
 

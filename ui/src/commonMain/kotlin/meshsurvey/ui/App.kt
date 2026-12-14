@@ -59,12 +59,12 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat") }
+enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
 val Tab.title: String get() = if (this == Tab.DUAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "Compare" else label
-val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT
+val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN
 
 /**
  * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
@@ -77,7 +77,7 @@ enum class PhoneTab(val label: String, val target: Tab?) {
 /** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
 fun Tab.phoneParent(): PhoneTab = when (this) {
     Tab.MAP -> PhoneTab.MAP; Tab.MONITOR -> PhoneTab.LIVE; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
-    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.CHAT -> PhoneTab.TOOLS
+    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.CHAT, Tab.ADMIN -> PhoneTab.TOOLS
 }
 
 /** Which layout family is in use (set once at the top of the app). */
@@ -187,6 +187,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var compareDemo by mutableStateOf(false)
     /** Field Edition: the chat screen shows its made-up demo conversation. */
     var chatDemo by mutableStateOf(false)
+    var adminDemo by mutableStateOf(false)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
     var pinRequest by mutableStateOf<PinRequest?>(null)
     /** The Settings dialog is open. Opened from the top bar (every tab but the map), the map's own button, or Radios. */
@@ -469,6 +470,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.LAB -> LabScreen(model)
                         Tab.DUAL -> DualScreen(model)
                         Tab.CHAT -> ChatScreen(model)
+                        Tab.ADMIN -> NodeAdminScreen(model)
                     }
                 }
                 if (phone) PhoneNavBar(model, tab) { openTab(it) }
@@ -837,6 +839,11 @@ internal fun TabIcon(t: Tab) {
             Tab.DUAL -> { // two masts
                 for (x in listOf(0.28f, 0.72f)) { line(x, 0.9f, x, 0.25f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(x * w, 0.2f * h)) }
                 line(0.12f, 0.9f, 0.88f, 0.9f)
+            }
+            Tab.ADMIN -> { // a mast with a key
+                line(0.36f, 0.9f, 0.36f, 0.18f); line(0.2f, 0.9f, 0.52f, 0.9f)
+                drawCircle(c, w * 0.11f, androidx.compose.ui.geometry.Offset(0.68f * w, 0.34f * h), style = stroke)
+                line(0.68f, 0.45f, 0.68f, 0.82f); line(0.68f, 0.62f, 0.8f, 0.62f); line(0.68f, 0.74f, 0.78f, 0.74f)
             }
             Tab.CHAT -> { // speech bubble with a tail
                 drawRoundRect(c, androidx.compose.ui.geometry.Offset(0.1f * w, 0.14f * h), androidx.compose.ui.geometry.Size(0.8f * w, 0.56f * h),
