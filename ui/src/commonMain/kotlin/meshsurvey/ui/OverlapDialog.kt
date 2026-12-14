@@ -78,6 +78,8 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
     var b by remember { mutableStateOf<KnownNode?>(null) }
     var network by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<List<KnownNode>>(emptyList()) }
+    var alongTrip by remember { mutableStateOf(false) }
+    val route = remember { RouteLimit() }
     var data by remember { mutableStateOf<Pair<List<Observation>, List<TrackPoint>>?>(null) }
     val known = remember { store.knownNodes() }
     LaunchedEffect(days) {
@@ -91,11 +93,16 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
     val sites = remember(obs) { obs?.let { ObservedOverlap.sites(it, known) } ?: emptyList() }
     val receivers = data?.first?.mapNotNull { it.receiverNode }?.distinct() ?: emptyList()
     val grid = remember(model.mapFilter.cellM) { Grid(model.mapFilter.cellM.toDouble()) }
-    val result = remember(obs, a, b, grid, network, picked) {
+    val result = remember(obs, a, b, grid, network, picked, alongTrip, route.corridor) {
         val x = a; val y = b; val d = data
-        if (obs == null || d == null) null
-        else if (network) picked.takeIf { it.size >= 2 }?.let { ObservedOverlap.computeNetwork(grid, obs, d.second, it, known) }
-        else if (x == null || y == null) null else ObservedOverlap.compute(grid, obs, d.second, x, y, known)
+        val c = route.corridor
+        if (obs == null || d == null || (alongTrip && c.isNullOrEmpty())) null
+        else {
+            // "Along a trip": only squares along the chosen recorded trip count, for both sites alike.
+            val (o, t) = meshsurvey.core.toolkit.Corridor.limit(grid, if (alongTrip) c else null, obs, d.second)
+            if (network) picked.takeIf { it.size >= 2 }?.let { ObservedOverlap.computeNetwork(grid, o, t, it, known) }
+            else if (x == null || y == null) null else ObservedOverlap.compute(grid, o, t, x, y, known)
+        }
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -123,6 +130,11 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
                             FilterChip(days == d, { days = d }, { Text(l) }, modifier = Modifier.heightIn(min = Dimens.touch))
                         }
                     }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(!alongTrip, { alongTrip = false }, { Text("Anywhere") }, modifier = Modifier.heightIn(min = Dimens.touch))
+                        FilterChip(alongTrip, { alongTrip = true }, { Text("Along a trip") }, modifier = Modifier.heightIn(min = Dimens.touch))
+                    }
+                    if (alongTrip) TripChips(model, grid, route)
                     if (receivers.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(receiver == null, { receiver = null }, { Text("All radios") }, modifier = Modifier.heightIn(min = Dimens.touch))
                         receivers.forEach { r -> FilterChip(receiver == r, { receiver = r }, { Text(radioName(null, r, null)) }, modifier = Modifier.heightIn(min = Dimens.touch)) }

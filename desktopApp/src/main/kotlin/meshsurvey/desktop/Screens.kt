@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -159,6 +159,7 @@ object Screens {
             Shot("fe-desktop-overlap-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, overlap = true),
             Shot("fe-desktop-network-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, network = true),
             Shot("fe-phone-revisit-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, revisit = true),
+            Shot("fe-phone-revisit-trip-tall-night", 412, 1400, 2f, Tab.MAP, ThemeMode.NIGHT, revisit = true, alongTrip = true),
             Shot("fe-phone-revisit-pred-tall-ranger", 412, 1400, 2f, Tab.MAP, ThemeMode.RANGER, prediction = true, revisit = true),
             Shot("fe-phone-trip-review-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, trip = true),
             Shot("fe-phone-site-inspector-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, site = true),
@@ -232,7 +233,7 @@ object Screens {
                             m.lastPingDemoNow = sent + 42_000
                             reps.firstOrNull()?.let { m.aliases = mapOf(it.nodeId to "Water tower") }
                         }
-                        if (s.revisit) m.openRevisit = true
+                        if (s.revisit) { m.revisitAlongTrip = s.alongTrip; m.openRevisit = true }
                         if (s.trip) { m.tripReviewFirst = true; m.openTripReview = true }
                         if (s.site) {
                             val top = meshsurvey.core.toolkit.ObservedOverlap.sites(sim.store.observations(meshsurvey.core.store.ObsFilter()), sim.store.knownNodes()).firstOrNull()?.first

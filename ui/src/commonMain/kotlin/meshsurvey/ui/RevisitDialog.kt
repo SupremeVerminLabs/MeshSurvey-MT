@@ -59,7 +59,7 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
     val store = model.engine.store
     val now = remember { model.engine.clock.wallMs() }
     val cLat = remember { Mercator.lat(model.map.cy) }; val cLon = remember { Mercator.lon(model.map.cx) }
-    var radiusKm by remember { mutableStateOf(5) }
+    var radiusKm by remember { mutableStateOf(if (model.revisitAlongTrip) -1 else 5).also { model.revisitAlongTrip = false } }
     var freshDays by remember { mutableStateOf(30) }
     var data by remember { mutableStateOf<Pair<List<meshsurvey.core.model.Observation>, List<meshsurvey.core.model.TrackPoint>>?>(null) }
     LaunchedEffect(Unit) { data = withContext(Dispatchers.Default) { store.observations(ObsFilter()) to store.track() } }
@@ -78,8 +78,14 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
     }
     val screenRadiusM = remember { model.mapViewPx?.let { (w, h) -> kotlin.math.hypot(w.toDouble(), h.toDouble()) / 2 * Projector(model.map, androidx.compose.ui.geometry.Size(w, h)).metersPerPx(cLat) } }
     val onScreen = radiusKm == 0
-    val ranked = remember(data, radiusKm, freshDays, grid, compared) {
-        data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon,
+    // "Along a trip" (radiusKm -1): a recorded trip is the route; only squares along it count.
+    val alongTrip = radiusKm < 0
+    val route = remember { RouteLimit() }
+    val ranked = remember(data, radiusKm, freshDays, grid, compared, route.corridor) {
+        if (alongTrip) data?.let { (o, t) -> route.corridor?.let { c ->
+            val (lo, lt) = meshsurvey.core.toolkit.Corridor.limit(grid, c, o, t)
+            Revisit.rank(grid, lo, lt, now, freshDays, cLat, cLon, Double.MAX_VALUE, compared = compared) } }
+        else data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon,
             if (onScreen) screenRadiusM ?: 5000.0 else radiusKm * 1000.0, compared = compared, box = if (onScreen) screenBox else null) }
     }
     var saved by remember { mutableStateOf(model.revisitList()) }
@@ -104,7 +110,9 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (model.mapViewPx != null) FilterChip(onScreen, { radiusKm = 0 }, { Text("On screen") }, modifier = Modifier.heightIn(min = Dimens.touch))
                         listOf(2, 5, 20).forEach { k -> FilterChip(radiusKm == k, { radiusKm = k }, { Text("$k km") }, modifier = Modifier.heightIn(min = Dimens.touch)) }
+                        FilterChip(alongTrip, { radiusKm = -1 }, { Text("Along a trip") }, modifier = Modifier.heightIn(min = Dimens.touch))
                     }
+                    if (alongTrip) TripChips(model, grid, route)
                     Text("Old means older than", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7, 30, 90).forEach { d -> FilterChip(freshDays == d, { freshDays = d }, { Text("$d days") }, modifier = Modifier.heightIn(min = Dimens.touch)) }
