@@ -119,6 +119,15 @@ object ToolCatalog {
     fun quick(pinned: List<String>, recent: List<String>, limit: Int = 4): List<Tool> =
         (pinned + recent).distinct().mapNotNull { id -> tools.firstOrNull { it.id == id } }.take(limit)
 
+    /** Suggested until the user marks favourites of their own: the before-you-go check, live packets, compare, RF maths. */
+    val DEFAULT_FAVOURITES = listOf("readiness", "live", "compare", "rf-calc")
+
+    /** The favourites bar: the user's own favourites in the order they chose them, else the suggestions; at most [limit]. */
+    fun favourites(pinned: List<String>, limit: Int = 8): Pair<List<Tool>, Boolean> {
+        val own = pinned.mapNotNull { id -> tools.firstOrNull { it.id == id } }.distinct().take(limit)
+        return if (own.isNotEmpty()) own to true else DEFAULT_FAVOURITES.mapNotNull { id -> tools.firstOrNull { it.id == id } } to false
+    }
+
     /** Stored list of ids (comma separated), unknown ids dropped. */
     fun parseIds(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { id -> tools.any { it.id == id } }
 

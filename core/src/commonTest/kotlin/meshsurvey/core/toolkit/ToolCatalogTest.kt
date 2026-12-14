@@ -39,4 +39,18 @@ class ToolCatalogTest {
         assertEquals(listOf("compare", "lab", "live"), ToolCatalog.quick(listOf("compare"), recent).map { it.id })
         assertEquals(listOf("lab"), ToolCatalog.parseIds("lab, gone,"))
     }
+
+    @Test fun favouritesKeepTheUsersOrderElseSuggest() {
+        val (sugg, own) = ToolCatalog.favourites(emptyList())
+        kotlin.test.assertFalse(own)
+        kotlin.test.assertEquals(ToolCatalog.DEFAULT_FAVOURITES, sugg.map { it.id })
+        val (mine, own2) = ToolCatalog.favourites(listOf("rf-calc", "gone", "chat", "rf-calc"))
+        kotlin.test.assertTrue(own2)
+        kotlin.test.assertEquals(listOf("rf-calc", "chat"), mine.map { it.id })
+        kotlin.test.assertEquals(3, ToolCatalog.favourites(ToolCatalog.tools.map { it.id }, limit = 3).first.size)
+    }
+
+    @Test fun everyToolIdIsUnique() {
+        kotlin.test.assertEquals(ToolCatalog.tools.size, ToolCatalog.tools.map { it.id }.toSet().size)
+    }
 }

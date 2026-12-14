@@ -59,25 +59,49 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
-val Tab.title: String get() = if (this == Tab.DUAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "Compare" else label
-val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF
+val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) label else when (this) {
+    Tab.DUAL -> "Compare"; Tab.CHAT -> "Comms"; Tab.SETUP -> "Radios"; Tab.MONITOR -> "Live packets"; else -> label
+}
+/**
+ * Child screens: Back returns to where they were opened from. In the Field Edition, Comms (chat) is one of the six main
+ * destinations and Live packets moves into Tools.
+ */
+val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF
+else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF
+
+/** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
+val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Tab.HOME else Tab.MAP
 
 /**
  * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
  * shortcuts still name [Tab]s); each maps onto a phone tab, and Tools holds Compare radios, Link test and Lab.
  */
 enum class PhoneTab(val label: String, val target: Tab?) {
-    MAP("Map", Tab.MAP), LIVE("Live", Tab.MONITOR), HISTORY("History", Tab.HISTORY), RADIOS("Radios", Tab.SETUP), TOOLS("Tools", null)
+    MAP("Map", Tab.MAP), LIVE("Live", Tab.MONITOR), HISTORY("History", Tab.HISTORY), RADIOS("Radios", Tab.SETUP), TOOLS("Tools", null),
+    HOME("Home", Tab.HOME), COMMS("Comms", Tab.CHAT);
+
+    companion object {
+        /** The bar in use: the Field Edition has six (Home, Map, Comms, Radios, Tools, History); the stable app keeps five. */
+        fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) listOf(HOME, MAP, COMMS, RADIOS, TOOLS, HISTORY)
+            else listOf(MAP, LIVE, HISTORY, RADIOS, TOOLS)
+    }
 }
 
 /** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
-fun Tab.phoneParent(): PhoneTab = when (this) {
-    Tab.MAP -> PhoneTab.MAP; Tab.MONITOR -> PhoneTab.LIVE; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
-    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.CHAT, Tab.ADMIN, Tab.RF -> PhoneTab.TOOLS
+fun Tab.phoneParent(): PhoneTab {
+    val fe = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    return when (this) {
+        Tab.HOME -> PhoneTab.HOME
+        Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
+        Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
+        Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
+        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF -> PhoneTab.TOOLS
+    }
 }
 
 /** Which layout family is in use (set once at the top of the app). */
@@ -188,6 +212,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Field Edition: the chat screen shows its made-up demo conversation. */
     var chatDemo by mutableStateOf(false)
     var adminDemo by mutableStateOf(false)
+    /** Bumped when favourite tools change, so the dashboard and sidebar redraw. */
+    var favouritesVersion by mutableStateOf(0)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
     var pinRequest by mutableStateOf<PinRequest?>(null)
     /** The Settings dialog is open. Opened from the top bar (every tab but the map), the map's own button, or Radios. */
@@ -351,7 +377,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     val model = remember { UiModel(station, platform, scope).also(onModel) }
     val engine = model.engine
     // First screen: Setup until a radio is connected, then the map.
-    var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) Tab.MAP else Tab.SETUP) }
+    var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) homeTab else Tab.SETUP) }
     // Where a child screen (Compare radios, Link test, Lab) was opened from, so Back returns there.
     var childFrom by remember { mutableStateOf<Tab?>(null) }
     fun openTab(t: Tab) {
@@ -432,8 +458,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.showWelcome) WelcomeDialog(model)
             // Android Back: sheets and dialogs close themselves first (their own handlers are innermost); then a child screen
             // returns to where it was opened from, another tab returns to the Map, and Back on the Map leaves the app.
-            PlatformBackHandler(enabled = phone && tab != Tab.MAP) {
-                if (tab.isChild) { tab = childFrom ?: Tab.MAP; childFrom = null } else tab = Tab.MAP
+            PlatformBackHandler(enabled = phone && tab != homeTab) {
+                if (tab.isChild) { tab = childFrom ?: homeTab; childFrom = null } else tab = homeTab
             }
             // Windows: a collapsible sidebar on the left (it replaced the bottom tab row) and, when wide enough, the optional
             // Map + live split view. Android keeps its bottom bar and layouts unchanged.
@@ -458,6 +484,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (split) SplitMapLive(model) else when (tab) {
+                        Tab.HOME -> DashboardScreen(model)
                         Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
@@ -515,7 +542,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     LaunchedEffect(model.openTools) { if (model.openTools) { tools = fieldTools; model.openTools = false } }
     if (fieldTools && tools) ToolsSheet(model) { tools = false }
     NavigationBar {
-        PhoneTab.entries.forEach { p ->
+        PhoneTab.shown().forEach { p ->
             NavigationBarItem(selected = tab.phoneParent() == p,
                 onClick = { val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } },
                 icon = {
@@ -523,6 +550,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
                         when (p) {
                             PhoneTab.MAP -> TabIcon(Tab.MAP); PhoneTab.LIVE -> TabIcon(Tab.MONITOR); PhoneTab.HISTORY -> TabIcon(Tab.HISTORY)
                             PhoneTab.RADIOS -> TabIcon(Tab.SETUP); PhoneTab.TOOLS -> ToolsIcon()
+                            PhoneTab.HOME -> TabIcon(Tab.HOME); PhoneTab.COMMS -> TabIcon(Tab.CHAT)
                         }
                         if (p == PhoneTab.TOOLS && !fieldTools) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
                             listOf(Triple(Tab.DUAL, "Compare radios", "Two radios side by side"),
@@ -815,6 +843,12 @@ internal fun TabIcon(t: Tab) {
             androidx.compose.ui.geometry.Offset(x1 * w, y1 * h), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = sw)
         when (t) {
+            Tab.HOME -> { // gauge: an arc with a needle
+                drawArc(c, 180f, 180f, false, androidx.compose.ui.geometry.Offset(0.1f * w, 0.22f * h),
+                    androidx.compose.ui.geometry.Size(0.8f * w, 0.8f * h), style = stroke)
+                line(0.5f, 0.62f, 0.72f, 0.38f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(0.5f * w, 0.62f * h))
+                line(0.1f, 0.82f, 0.9f, 0.82f)
+            }
             Tab.SETUP -> { // three sliders
                 listOf(0.25f, 0.5f, 0.75f).forEachIndexed { i, y ->
                     line(0.1f, y, 0.9f, y)
