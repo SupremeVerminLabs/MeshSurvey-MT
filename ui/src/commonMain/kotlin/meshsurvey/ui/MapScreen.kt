@@ -789,7 +789,7 @@ fun MapScreen(model: UiModel) {
             // the tapped square's sheet (phone toolkit); a tool sheet on top of it wins
             if (sheetMode && sheet == null) selected?.let { (key, grid) ->
                 if (sidePanel) CellSheet(model, grid, key, f, data, maxOf(cellLevel, 1), mapHeight, { cellLevel = it }, { selected = null },
-                    Modifier.align(Alignment.CenterEnd).padding(end = 76.dp, top = 8.dp, bottom = 8.dp).width(sideW).fillMaxHeight(), side = true)
+                    Modifier.align(Alignment.CenterEnd).padding(end = 76.dp, top = 64.dp, bottom = 8.dp).width(sideW).fillMaxHeight(), side = true)
                 else CellSheet(model, grid, key, f, data, cellLevel, mapHeight, { cellLevel = it }, { selected = null }, Modifier.align(Alignment.BottomCenter))
             }
         }
