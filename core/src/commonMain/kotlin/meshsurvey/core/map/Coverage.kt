@@ -225,21 +225,33 @@ object Coverage {
 }
 
 /** Colour scales (ARGB). Thresholds are display choices, documented in the user guide. */
+/**
+ * Signal colours, strongest band first. [STANDARD] runs green to red. [COLOUR_SAFE] runs yellow to indigo and gets darker
+ * band by band, so it still reads with red-green colour blindness and in greyscale. The bands and their meaning are the same.
+ */
+enum class SignalPalette { STANDARD, COLOUR_SAFE }
+
 object Scales {
-    fun snr(v: Double): Long = when {
-        v >= 5 -> 0xFF1B9E4BL
-        v >= 0 -> 0xFF8BC34AL
-        v >= -7 -> 0xFFFFC107L
-        v >= -12 -> 0xFFFF7043L
-        else -> 0xFFD32F2FL
-    }
-    fun rssi(v: Int): Long = when {
-        v >= -90 -> 0xFF1B9E4BL
-        v >= -105 -> 0xFF8BC34AL
-        v >= -115 -> 0xFFFFC107L
-        v >= -122 -> 0xFFFF7043L
-        else -> 0xFFD32F2FL
-    }
+    /** What the screens draw with: a setting kept on this device, set by the UI. */
+    var palette = SignalPalette.STANDARD
+    private val STANDARD = longArrayOf(0xFF1B9E4BL, 0xFF8BC34AL, 0xFFFFC107L, 0xFFFF7043L, 0xFFD32F2FL)
+    internal val COLOUR_SAFE = longArrayOf(0xFFFDE725L, 0xFF7AD151L, 0xFF22A884L, 0xFF2A788EL, 0xFF414487L)
+    private fun band(i: Int, p: SignalPalette) = (if (p == SignalPalette.COLOUR_SAFE) COLOUR_SAFE else STANDARD)[i]
+
+    fun snr(v: Double, p: SignalPalette = palette): Long = band(when {
+        v >= 5 -> 0
+        v >= 0 -> 1
+        v >= -7 -> 2
+        v >= -12 -> 3
+        else -> 4
+    }, p)
+    fun rssi(v: Int, p: SignalPalette = palette): Long = band(when {
+        v >= -90 -> 0
+        v >= -105 -> 1
+        v >= -115 -> 2
+        v >= -122 -> 3
+        else -> 4
+    }, p)
     const val NOTHING_HEARD = 0xFF757575L
     const val TEST_NOT_RECEIVED = 0xFF6A1B9AL
     const val TEST_NO_ACK = 0xFFE65100L

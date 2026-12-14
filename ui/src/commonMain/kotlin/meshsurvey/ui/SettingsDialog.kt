@@ -88,6 +88,15 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     ThemeMode.classic.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
                 }
                 if (toolkit) Text("Map colours mean the same in every theme. The theme is kept on this device only.", fontSize = 11.sp, color = Pal.muted)
+                if (toolkit) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Colour-blind friendly signal colours")
+                        Text("Strong to weak runs yellow, green, teal, blue, indigo instead of green to red. Same bands.", fontSize = 11.sp, color = Pal.muted)
+                    }
+                    androidx.compose.material3.Switch(model.signalPalette == meshsurvey.core.map.SignalPalette.COLOUR_SAFE,
+                        { model.updateSignalPalette(if (it) meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD) })
+                }
                 if (model.platform.canKeepScreenOn) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     androidx.compose.material3.Switch(model.keepScreenOn, { model.updateKeepScreenOn(it) })

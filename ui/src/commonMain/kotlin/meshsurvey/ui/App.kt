@@ -190,6 +190,15 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Dark by default (Ranger in the pre-alpha toolkit build); stored with the app's settings on this device. */
     var theme by mutableStateOf(ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha))
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
+    /** Signal colours (toolkit): kept on this device; [meshsurvey.core.map.Scales] draws with it. Read in the map overlay so it redraws. */
+    var signalPalette by mutableStateOf(
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && station.store.getMeta("toolkit.palette") == "safe")
+            meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD
+    ).also { meshsurvey.core.map.Scales.palette = it.value }
+    fun updateSignalPalette(p: meshsurvey.core.map.SignalPalette) {
+        signalPalette = p; meshsurvey.core.map.Scales.palette = p
+        station.store.setMeta("toolkit.palette", if (p == meshsurvey.core.map.SignalPalette.COLOUR_SAFE) "safe" else "standard")
+    }
     /** Keep the screen on while the app is in front (Android; for drives). Off by default; stored with the app's settings. */
     /** Windows sidebar: null = automatic (collapsed in narrow windows), otherwise the user's last choice (remembered). */
     var sidebarCollapsed by mutableStateOf(station.store.getMeta("sidebar")?.let { it == "collapsed" })
