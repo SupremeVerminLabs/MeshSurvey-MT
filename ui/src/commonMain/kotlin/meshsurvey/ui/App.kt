@@ -126,6 +126,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var siteFinder by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
     /** Which site finder result's added/shared/unknown overlay the map shows (index into its sites; 0 = the best). */
     var siteFinderPick by mutableStateOf(0)
+    /** The scan at the planned mast height, kept while the map shows a taller-mast what-if (toolkit pre-alpha). */
+    var siteFinderPlanned by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
     /** Toolkit Signal vs distance: open request, last site, and a distance band shown as a ring on the map. */
     var openSignalDistance by mutableStateOf(false)
     var signalDistanceSite by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)

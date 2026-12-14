@@ -262,5 +262,19 @@ object SiteFinder {
         return Result(req, grid, base, valid, baseM2, studyM2, excluded, views.size, scored.take(req.maxResults), partial, reason, scored)
     }
 
+    /**
+     * "Above ideal" (2A): the same scan with a taller mast, matched against the planned one. For each site of [ideal], the
+     * planned site within [matchM] (null: it appears only with the taller mast). [plannedOnly] are planned sites the taller
+     * scan no longer lists (other sites beat them).
+     */
+    class MastCompare(val pairs: List<Pair<Site, Site?>>, val plannedOnly: List<Site>)
+
+    fun compareMasts(planned: Result, ideal: Result, matchM: Double = 300.0): MastCompare {
+        fun near(a: Site, b: Site) = hypot(planned.grid.eastOf(a.lon) - planned.grid.eastOf(b.lon), planned.grid.northOf(a.lat) - planned.grid.northOf(b.lat)) <= matchM
+        val pairs = ideal.sites.map { s -> s to planned.sites.firstOrNull { near(it, s) } }
+        val plannedOnly = planned.sites.filter { p -> ideal.sites.none { near(it, p) } }
+        return MastCompare(pairs, plannedOnly)
+    }
+
     private fun fmtM(m: Double) = if (m == m.toInt().toDouble()) "${m.toInt()} m" else "$m m"
 }

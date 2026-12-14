@@ -284,3 +284,10 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Core `plan/LinkCheck.kt`, test `LinkCheckTest` (5). UI `LinkCheckSection.kt` under the site finder results.
 - Not yet: modelled reach from each site to handhelds (ranking still uses terrain view), two-way handheld reach, the
   "above ideal" mast preview, filling inputs from the connected radio and saved equipment.
+
+### 2A radio refinement, part 2: taller-mast what-if (Dec 14)
+- Site finder, under the radio link check: "What if the mast were taller?" with 10, 15, 20 and 30 m chips above the planned height.
+- Re-runs the same scan with only the mast height changed. Marks sites that appear only with the taller mast, says how many planned sites drop out, and switches the map between planned and what-if.
+- Wording says plainly it's optimistic: terrain only, no extra power, trees and buildings ignored.
+- Core: `SiteFinder.compareMasts` (matched within 300 m), test `tallerMastMatchesPlannedSitesAndAddsArea`.
+- Fix: the radio link check and this section now show only in the pre-alpha build; the stable app's site finder is unchanged.
