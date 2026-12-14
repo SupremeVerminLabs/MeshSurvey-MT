@@ -59,7 +59,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
@@ -71,8 +71,8 @@ val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.toolkitP
  * destinations and Live packets moves into Tools.
  */
 val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
-    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF
-else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF
+    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET
+else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET
 
 /** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
 val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Tab.HOME else Tab.MAP
@@ -100,7 +100,7 @@ fun Tab.phoneParent(): PhoneTab {
         Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
         Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
         Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
-        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF -> PhoneTab.TOOLS
+        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET -> PhoneTab.TOOLS
     }
 }
 
@@ -212,6 +212,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Field Edition: the chat screen shows its made-up demo conversation. */
     var chatDemo by mutableStateOf(false)
     var adminDemo by mutableStateOf(false)
+    /** Field Edition: Fleet health with made-up nodes and backups (demo and screenshots). */
+    var fleetDemo by mutableStateOf(false)
     /** Bumped when favourite tools change, so the dashboard and sidebar redraw. */
     var favouritesVersion by mutableStateOf(0)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
@@ -499,6 +501,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.CHAT -> ChatScreen(model)
                         Tab.ADMIN -> NodeAdminScreen(model)
                         Tab.RF -> RfCalcScreen(model)
+                        Tab.FLEET -> FleetScreen(model)
                     }
                 }
                 if (phone) PhoneNavBar(model, tab) { openTab(it) }
@@ -874,6 +877,10 @@ internal fun TabIcon(t: Tab) {
             Tab.DUAL -> { // two masts
                 for (x in listOf(0.28f, 0.72f)) { line(x, 0.9f, x, 0.25f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(x * w, 0.2f * h)) }
                 line(0.12f, 0.9f, 0.88f, 0.9f)
+            }
+            Tab.FLEET -> { // three masts with a heart-beat line
+                for (x in listOf(0.2f, 0.5f, 0.8f)) { line(x, 0.92f, x, 0.5f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(x * w, 0.44f * h)) }
+                line(0.06f, 0.22f, 0.3f, 0.22f); line(0.3f, 0.22f, 0.4f, 0.06f); line(0.4f, 0.06f, 0.52f, 0.34f); line(0.52f, 0.34f, 0.6f, 0.22f); line(0.6f, 0.22f, 0.94f, 0.22f)
             }
             Tab.RF -> { // a sine wave over a ruler
                 val p = androidx.compose.ui.graphics.Path(); p.moveTo(0.1f * w, 0.42f * h)

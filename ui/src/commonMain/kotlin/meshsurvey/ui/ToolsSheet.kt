@@ -139,6 +139,7 @@ internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
         ToolCatalog.Target.CHAT -> model.tabRequest = Tab.CHAT
         ToolCatalog.Target.NODE_ADMIN -> model.tabRequest = Tab.ADMIN
         ToolCatalog.Target.RF_CALC -> model.tabRequest = Tab.RF
+        ToolCatalog.Target.FLEET -> model.tabRequest = Tab.FLEET
         ToolCatalog.Target.LAB -> model.tabRequest = Tab.LAB
         ToolCatalog.Target.HISTORY -> model.tabRequest = Tab.HISTORY
         ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }

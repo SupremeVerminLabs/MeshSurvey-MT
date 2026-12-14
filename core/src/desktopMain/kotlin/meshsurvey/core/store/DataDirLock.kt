@@ -40,6 +40,21 @@ class DataDirLock private constructor(val dir: File, private val raf: RandomAcce
         /** The canonical directory, so two spellings of the same path (`a/../a`, symlinks) share one lock. */
         fun effectiveDir(dir: File): File = runCatching { dir.canonicalFile }.getOrDefault(dir.absoluteFile)
 
+        /**
+         * [tryAcquire], retrying while the folder reads as busy for up to [waitMs]. When the app is killed or crashes, Windows
+         * frees its file lock "after a delay that depends on available system resources", so starting the app again right
+         * away could be refused although nothing else runs. A real second copy still holds the lock and is refused after
+         * the wait.
+         */
+        fun acquireWaiting(dir: File, waitMs: Long = 8_000L, stepMs: Long = 250L): Result {
+            val deadline = System.nanoTime() + waitMs * 1_000_000L
+            while (true) {
+                val r = tryAcquire(dir)
+                if (r !is Result.Busy || System.nanoTime() >= deadline) return r
+                Thread.sleep(stepMs)
+            }
+        }
+
         fun tryAcquire(dir: File): Result {
             val d = effectiveDir(dir)
             if (!d.isDirectory && !d.mkdirs()) return Result.Failed(d, "cannot create the data folder")
