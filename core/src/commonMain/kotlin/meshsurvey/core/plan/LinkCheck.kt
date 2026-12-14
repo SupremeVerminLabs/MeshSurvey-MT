@@ -22,6 +22,34 @@ object LinkCheck {
         -174.0 + 10 * log10(bandwidthKHz * 1000) + noiseFigureDb + Lab.demodLimitDb(spreadingFactor)
 
     /** A typical node on Long Fast (250 kHz, SF11): 22 dBm, 2.15 dBi, no cable loss. */
+    /** Presets the link check offers (firmware-verified parameters). */
+    val CHECK_PRESETS = listOf(0, 7, 3, 4, 6)
+
+    /** What "Fill from my radio" could take from the connected radio and the active equipment profile; null = left as typed. */
+    data class Fill(val powerDbm: Double?, val gainDbi: Double?, val preset: Int?, val notes: List<String>)
+
+    /**
+     * Your side of the link from what the radio reports and the equipment profile says. A configured power of 0 means
+     * "firmware default", which depends on the radio, so it is not guessed. A custom (non-preset) LoRa setting is not mapped.
+     */
+    fun fillFrom(txPowerDbm: Int?, modemPreset: Int?, usePreset: Boolean?, antennaGainDbi: Double?): Fill {
+        val notes = ArrayList<String>()
+        val power = when {
+            txPowerDbm == null -> { notes += "no power reported (connect a radio)"; null }
+            txPowerDbm <= 0 -> { notes += "radio uses its firmware default power, so the typed power was kept"; null }
+            else -> { notes += "power $txPowerDbm dBm from the radio"; txPowerDbm.toDouble() }
+        }
+        val preset = when {
+            modemPreset == null -> null
+            usePreset == false -> { notes += "radio uses custom LoRa settings, so the preset was kept"; null }
+            modemPreset !in CHECK_PRESETS -> { notes += "radio's preset isn't one of the choices here, so the preset was kept"; null }
+            else -> { notes += "preset from the radio"; modemPreset }
+        }
+        val gain = antennaGainDbi?.takeIf { it in -10.0..30.0 }
+        if (gain != null) notes += "antenna gain from your equipment profile" else notes += "no antenna gain in your equipment profile"
+        return Fill(power, gain, preset, notes)
+    }
+
     val DEFAULT_RADIO = Radio(22.0, 2.15, 0.0, estimatedSensitivityDbm(250.0, 11))
 
     data class Request(val origin: Radio = DEFAULT_RADIO, val site: Radio = DEFAULT_RADIO, val freqMHz: Double = 915.0,

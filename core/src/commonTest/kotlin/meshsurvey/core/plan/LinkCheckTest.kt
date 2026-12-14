@@ -59,4 +59,14 @@ class LinkCheckTest {
         assertEquals(r.sites.size, ok.passing.size)
         assertEquals(r.sites.map { it.lat to it.lon }, ok.passing.map { it.site.lat to it.site.lon })
     }
+
+    @Test fun fillTakesOnlyWhatIsKnown() {
+        val a = LinkCheck.fillFrom(20, 7, true, 5.0)
+        assertEquals(20.0, a.powerDbm); assertEquals(7, a.preset); assertEquals(5.0, a.gainDbi)
+        val b = LinkCheck.fillFrom(0, 8, true, null)
+        assertEquals(null, b.powerDbm); assertEquals(null, b.preset); assertEquals(null, b.gainDbi)
+        assertEquals(3, b.notes.size)
+        val c = LinkCheck.fillFrom(null, 0, false, 99.0)
+        assertEquals(null, c.powerDbm); assertEquals(null, c.preset); assertEquals(null, c.gainDbi)
+    }
 }
