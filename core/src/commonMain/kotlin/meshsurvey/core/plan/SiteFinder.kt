@@ -100,6 +100,28 @@ object SiteFinder {
         val emptyReason: String?,
     )
 
+    /** What one cell of the study area gets from a site, for the map overlay (toolkit M2A). */
+    enum class Gain { NONE, ADDED, SHARED, UNKNOWN }
+
+    /**
+     * Per-cell overlay for [site] (row-major, [Grid.n] × [Grid.n]): ADDED where the site reaches and your start point does not,
+     * SHARED where both reach, UNKNOWN where either view ran into missing terrain (those cells are left out of every area figure),
+     * NONE elsewhere and outside the study circle.
+     */
+    fun gains(result: Result, site: Site): Array<Gain> {
+        val g = result.grid; val base = result.baseline; val v = site.view
+        return Array(g.n * g.n) { i ->
+            when {
+                !g.inStudy[i] -> Gain.NONE
+                !v.known[i] || !base.known[i] -> Gain.UNKNOWN
+                !result.valid[i] -> Gain.NONE
+                v.visible[i] && base.visible[i] -> Gain.SHARED
+                v.visible[i] -> Gain.ADDED
+                else -> Gain.NONE
+            }
+        }
+    }
+
     private fun bulge(d: Double, k: Double) = d * d / (2 * k * Clearance.EARTH_RADIUS_M)
 
     /**

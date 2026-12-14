@@ -166,7 +166,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
 
                     model.siteFinder?.let { r ->
                         HorizontalDivider()
-                        SiteFinderResults(r) { s -> model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
+                        SiteFinderResults(r) { s -> model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
                         OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
                     }

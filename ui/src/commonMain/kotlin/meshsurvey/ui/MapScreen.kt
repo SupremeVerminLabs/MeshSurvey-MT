@@ -220,6 +220,10 @@ fun MapScreen(model: UiModel) {
         model.communityMapInfo = (r.fetchedMs?.let { "updated ${model.platform.formatDateTime(it).substring(5, 16)}" } ?: "not downloaded yet") + (r.message?.let { " · $it" } ?: "")
     }
     // Windows toolkit: a tapped square opens in a resizable inspector on the right when there is room, else in the dialog (M2).
+    // Site finder overlay for the picked site, built once per result and pick, never in the draw pass (toolkit M2A).
+    val siteOverlay = remember(model.siteFinder, model.siteFinderPick) {
+        model.siteFinder?.let { sf -> sf.sites.getOrNull(model.siteFinderPick)?.let { siteOverlayBitmap(sf, it) } }
+    }
     var docked by remember { mutableStateOf(false) }
     LaunchedEffect(model.mapSelectAt, data) {
         val at = model.mapSelectAt ?: return@LaunchedEffect
@@ -464,6 +468,15 @@ fun MapScreen(model: UiModel) {
                     model.siteFinder?.let { sf ->
                         // Field Edition site finder: the study circle, your start point and the ranked sites (1 = most new area)
                         val rq = sf.request
+                        siteOverlay?.let { img ->
+                            // The picked site's overlay, one pixel per study cell drawn into the study square (cached bitmap).
+                            val g = sf.grid; val h = g.half * rq.cellM
+                            val tl = proj.toOffset(g.lat(h), g.lon(-h)); val br = proj.toOffset(g.lat(-h), g.lon(h))
+                            drawImage(img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                                dstOffset = androidx.compose.ui.unit.IntOffset(tl.x.toInt(), tl.y.toInt()),
+                                dstSize = androidx.compose.ui.unit.IntSize((br.x - tl.x).toInt().coerceAtLeast(1), (br.y - tl.y).toInt().coerceAtLeast(1)),
+                                alpha = 0.5f, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                        }
                         val o = proj.toOffset(rq.originLat, rq.originLon)
                         drawCircle(Color(0xFF2E7BCF), (rq.studyRadiusM / proj.metersPerPx(rq.originLat)).toFloat(), o, style = Stroke(1.5f * u))
                         drawCircle(Color.White, 6f * u, o); drawCircle(Color(0xFF2E7BCF), 4.5f * u, o)
@@ -647,6 +660,32 @@ fun MapScreen(model: UiModel) {
     if (predDialog) PredictionDialog(model) { predDialog = false }
     if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
     if (baDialog) BeforeAfterDialog(model) { baDialog = false }
+}
+
+/** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */
+internal const val SITE_ADDED = 0xFF3DDC97L
+internal const val SITE_SHARED = 0xFF2E7BCFL
+internal const val SITE_UNKNOWN = 0xFF9E9E9EL
+
+private fun siteOverlayBitmap(sf: meshsurvey.core.plan.SiteFinder.Result, site: meshsurvey.core.plan.SiteFinder.Site): androidx.compose.ui.graphics.ImageBitmap {
+    val n = sf.grid.n
+    val gains = meshsurvey.core.plan.SiteFinder.gains(sf, site)
+    val img = androidx.compose.ui.graphics.ImageBitmap(n, n)
+    val canvas = androidx.compose.ui.graphics.Canvas(img)
+    val paints = mapOf(
+        meshsurvey.core.plan.SiteFinder.Gain.ADDED to androidx.compose.ui.graphics.Paint().apply { color = argb(SITE_ADDED) },
+        meshsurvey.core.plan.SiteFinder.Gain.SHARED to androidx.compose.ui.graphics.Paint().apply { color = argb(SITE_SHARED) },
+        meshsurvey.core.plan.SiteFinder.Gain.UNKNOWN to androidx.compose.ui.graphics.Paint().apply { color = argb(SITE_UNKNOWN) },
+    )
+    for (i in gains.indices) {
+        val gain = gains[i]
+        val row = i / n; val col = i % n
+        // unknown is a checkerboard, so it reads as "no data" rather than as a colour band
+        if (gain == meshsurvey.core.plan.SiteFinder.Gain.UNKNOWN && (row + col) % 2 == 1) continue
+        val p = paints[gain] ?: continue
+        canvas.drawRect(col.toFloat(), row.toFloat(), col + 1f, row + 1f, p)
+    }
+    return img
 }
 
 /** Toolkit map style selector: the plain styles, plus "Prediction error" while a prediction is loaded (its compare view). */
@@ -880,6 +919,12 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             TextButton(onClick = { model.communityRefresh++ }) { Text("Refresh", fontSize = 12.sp) }
         }
         if (f.showKnown) Text("▲ repeater  ■ other node, at its advertised position (grey = not heard directly yet)", fontSize = 12.sp, color = Pal.muted)
+        model.siteFinder?.takeIf { it.sites.isNotEmpty() }?.let { sf ->
+            Text("Site ${model.siteFinderPick + 1} of ${sf.sites.size}: what it would reach", fontSize = 12.sp)
+            LegendRow(argb(SITE_ADDED), "New area (you don't reach it now)")
+            LegendRow(argb(SITE_SHARED), "You already reach it")
+            LegendRow(argb(SITE_UNKNOWN), "Checkered: terrain unknown, not counted")
+        }
         if (!f.showGrid) return@Column
         if (d?.cmp != null && f.compare) {
             Text("Measured vs predicted (cells)", fontSize = 12.sp)
