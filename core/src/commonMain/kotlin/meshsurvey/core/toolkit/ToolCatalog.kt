@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -90,6 +90,10 @@ object ToolCatalog {
         Tool("observer-rover", "Observer and rover", Group.COMPARE, Air.OFFLINE,
             "Line up a fixed receiver's recording with a drive: what the rover also heard, where it missed packets, and what can't be judged.",
             Target.OBSERVER, keywords = listOf("observer", "rover", "reference", "base station", "missed", "drive", "compare recordings", "clock")),
+        Tool("topology", "Network links", Group.DIAGNOSE, Air.OFFLINE,
+            "Which radios hear which: links heard directly, reported by traceroutes and repeaters, or guessed, with direction and times.",
+            Target.TOPOLOGY, keywords = listOf("topology", "network", "links", "neighbours", "neighbors", "traceroute", "hops", "graph",
+                "who hears who", "relay")),
         Tool("routes", "Routes and spots", Group.PLAN, Air.OFFLINE,
             "Import GPX or KML routes, keep map spots, check a route is ready for no signal, and plan repeater sites along a road or trail.",
             Target.ROUTES, keywords = listOf("route", "gpx", "kml", "bookmark", "spot", "waypoint", "trail", "road", "corridor",
