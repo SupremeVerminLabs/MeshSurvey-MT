@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,10 @@ fun LinkCheckSection(model: UiModel, r: SiteFinder.Result, scanBusy: Boolean) {
     var ranking by remember(r.grid) { mutableStateOf<LinkCheck.Ranking?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
+    var fillNote by remember { mutableStateOf<String?>(null) }
+    val radio by model.engine.radioStatus.collectAsState()
+    val profiles by model.engine.profiles.collectAsState()
+    val activeId by model.engine.activeProfileId.collectAsState()
 
     val nums = listOf(myPower, myGain, sitePower, siteGain, cable, reserve).map { parseNumber(it) }
     val lp = Presets.params(preset)
@@ -94,6 +99,14 @@ fun LinkCheckSection(model: UiModel, r: SiteFinder.Result, scanBusy: Boolean) {
             label = { Text(label, fontSize = 12.sp) }, singleLine = true, modifier = Modifier.width(150.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         Text("Your radio", fontSize = 13.sp, color = Pal.muted)
+        TextButton(onClick = {
+            val gain = profiles.firstOrNull { it.id == activeId && it.originDevice == null }?.antennaGainDbi
+            val f = LinkCheck.fillFrom(radio.info.txPowerDbm, radio.info.modemPreset, radio.info.usePreset, gain)
+            f.powerDbm?.let { myPower = fmt(it, 0) }; f.gainDbi?.let { myGain = fmt(it, 2).trimEnd('0').trimEnd('.') }; f.preset?.let { preset = it }
+            if (f.powerDbm != null || f.gainDbi != null || f.preset != null) edited = true
+            fillNote = f.notes.joinToString("; ").replaceFirstChar { it.uppercase() } + "."
+        }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Fill from my radio and equipment profile") }
+        fillNote?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { field("Power, dBm", myPower) { myPower = it }; field("Antenna gain, dBi", myGain) { myGain = it } }
         Text("Repeater on the site", fontSize = 13.sp, color = Pal.muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +115,7 @@ fun LinkCheckSection(model: UiModel, r: SiteFinder.Result, scanBusy: Boolean) {
         }
         Text("Preset (sets how weak a signal each radio can still decode)", fontSize = 13.sp, color = Pal.muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(0, 7, 3, 4, 6).forEach { p ->
+            LinkCheck.CHECK_PRESETS.forEach { p ->
                 FilterChip(preset == p, { preset = p; edited = true }, { Text(Presets.displayName(p, true)) }, Modifier.heightIn(min = Dimens.touch))
             }
         }

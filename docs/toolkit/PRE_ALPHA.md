@@ -291,3 +291,8 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Wording says plainly it's optimistic: terrain only, no extra power, trees and buildings ignored.
 - Core: `SiteFinder.compareMasts` (matched within 300 m), test `tallerMastMatchesPlannedSitesAndAddsArea`.
 - Fix: the radio link check and this section now show only in the pre-alpha build; the stable app's site finder is unchanged.
+
+### 2A radio refinement, part 3: fill from my radio (Dec 14)
+- Radio link check: "Fill from my radio and equipment profile" fills your power and preset from what the connected radio reports, and antenna gain from the active equipment profile.
+- It never guesses: power set to "firmware default", a custom LoRa setting, or a preset not offered here leaves the typed value and says why. Reads only what the app already has; sends nothing to the radio.
+- Core: `LinkCheck.fillFrom`, test `fillTakesOnlyWhatIsKnown`.
