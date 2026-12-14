@@ -391,7 +391,9 @@ fun MapScreen(model: UiModel) {
                                 val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                                 val m = c.medianRssi
                                 if (m != null) drawRect(argb(Scales.rssi(m.toInt())).copy(alpha = 0.75f), tl, sz)
-                                else drawRect(Color.Gray.copy(alpha = 0.8f), tl, sz, style = Stroke(1.5f * u))
+                                else { // passed through, heard nothing: a light square with a dark edge, readable on any basemap
+                                    drawRect(Color.White.copy(alpha = 0.22f), tl, sz)
+                                    drawRect(Color(0xFF303030).copy(alpha = 0.7f), tl, sz, style = Stroke(1.5f * u)) }
                             }
                         }
                         drawLine(Color.White, Offset(xd, 0f), Offset(xd, proj.size.height), 2f * u)
@@ -766,10 +768,12 @@ fun MapScreen(model: UiModel) {
                 // The divider's handle and its two labels: drag sideways to slide between predicted (left) and measured (right).
                 val dens = androidx.compose.ui.platform.LocalDensity.current.density
                 val xPx = mapWpx * swipeFrac
-                Row(Modifier.align(Alignment.TopStart).padding(top = 8.dp)
-                    .offset { androidx.compose.ui.unit.IntOffset((xPx - 92f * dens).toInt().coerceAtLeast(0), 0) },
+                // Labels sit just above the handle, so they never cover the map's top bar or summary card.
+                Row(Modifier.align(Alignment.TopStart)
+                    .offset { androidx.compose.ui.unit.IntOffset((xPx - 92f * dens).toInt().coerceIn(0, (mapWpx - 184f * dens).toInt().coerceAtLeast(0)),
+                        (mapHpx / 2 - 56f * dens).toInt()) },
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Predicted", fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.width(84.dp)
+                    Text("Predicted", fontSize = 12.sp, color = Pal.onOverlay, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(84.dp)
                         .background(Pal.overlay, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                     Text("Measured", fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.width(84.dp)
                         .background(Pal.overlay, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
