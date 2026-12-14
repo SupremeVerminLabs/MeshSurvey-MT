@@ -168,7 +168,10 @@ private fun EndPicker(title: String, current: LinkPlan.End?, choices: List<LinkP
         Text(title + ": " + (current?.let { "${it.label} · ${fmt(it.lat, 5)}, ${fmt(it.lon, 5)}" } ?: "not chosen"), fontWeight = FontWeight.Bold)
         current?.let { Text("Position from ${it.source}.", fontSize = 12.sp, color = Pal.muted) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (if (current != null && current !in choices && current.source != "coordinates you typed") listOf(current) + choices else choices).forEach { c ->
+            // A kept end (from the last check) stands in for today's choice of the same name, so no label shows twice
+            val shown = if (current == null || current in choices || current.source == "coordinates you typed") choices
+                else if (choices.any { it.label == current.label }) choices.map { if (it.label == current.label) current else it } else listOf(current) + choices
+            shown.forEach { c ->
                 FilterChip(selected = current == c, onClick = { typing = false; onPick(c) }, label = { Text(c.label) },
                     modifier = Modifier.heightIn(min = Dimens.touch))
             }
@@ -203,7 +206,7 @@ private fun LinkPlanResult(r: LinkPlan.Result, cross: Double, onCross: (Double) 
             ProfileChart(c, r.request.a.label, r.request.b.label, height = 180.dp, cross = cross, onCross = onCross)
             Slider(value = cross.toFloat(), onValueChange = { onCross(it.toDouble()) }, modifier = Modifier.fillMaxWidth())
             val ro = LinkPlan.readout(r, cross)
-            Text("At ${fmt(ro.fromAM / 1000, 2)} km from ${r.request.a.label}: ground ${ro.groundM?.let { fmt(it, 0) + " m" } ?: "unknown"}" +
+            Text("At ${LinkPlan.distText(ro.fromAM)} from ${r.request.a.label}: ground ${ro.groundM?.let { fmt(it, 0) + " m" } ?: "unknown"}" +
                 (ro.clearM?.let { ", straight line ${if (it >= 0) fmt(it, 0) + " m above the ground" else fmt(-it, 0) + " m below the ground"}" } ?: "") +
                 (ro.marginM?.let { ", ${if (it >= 0) fmt(it, 0) + " m to spare for the signal" else fmt(-it, 0) + " m short of the space the signal needs"}" } ?: "") + ".",
                 fontSize = 13.sp)

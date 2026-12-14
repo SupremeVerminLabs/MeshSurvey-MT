@@ -67,5 +67,6 @@ class LinkPlanTest {
         assertTrue(LinkPlan.Request(a, b, -1.0, 2.0, 915.0).problems().isNotEmpty())
         assertTrue(LinkPlan.Request(a, b, 2.0, 2.0, 915.0).problems().isEmpty())
         assertEquals(LinkPlan.MAX_POINTS, LinkPlan.pointsFor(199_000.0, 15.0))
+        assertEquals("20 m", LinkPlan.distText(15.0)); assertEquals("2.7 km", LinkPlan.distText(2_740.0)); assertEquals("27 km", LinkPlan.distText(27_400.0))
     }
 }
