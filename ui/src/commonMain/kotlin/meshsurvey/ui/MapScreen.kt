@@ -53,6 +53,8 @@ import meshsurvey.core.map.CellClass
 import meshsurvey.core.map.CellStats
 import meshsurvey.core.map.Coverage
 import meshsurvey.core.map.MapTime
+import meshsurvey.core.map.MapStyle
+import meshsurvey.core.map.MapStyles
 import meshsurvey.core.map.Grid
 import meshsurvey.core.map.Scales
 import meshsurvey.core.model.Observation
@@ -232,6 +234,7 @@ fun MapScreen(model: UiModel) {
                     // Windows; they were raw pixels, which came out 2.6–3.5× smaller on phones than on a 100 % Windows screen.
                     val u = density
                     if (d == null) return@SlippyMap
+                    val styleNowMs = model.engine.clock.wallMs()
                     val pr = d.pred
                     if (pr != null && f.showBands) for (b in pr.bands.sortedBy { it.dbm }) {
                         val col = argb(Scales.rssi(b.dbm.toInt()))
@@ -271,7 +274,7 @@ fun MapScreen(model: UiModel) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
-                        val col = cellColor(c, f.metric)
+                        val col = cellColor(c, f, styleNowMs)
                         val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
                         val mc = d.cellsMc[c.key]?.takeIf { it.observations > 0 || it.txTotal > 0 }
                         val mt = d.cellsMt[c.key]?.takeIf { it.observations > 0 || it.txTotal > 0 }
@@ -279,7 +282,7 @@ fun MapScreen(model: UiModel) {
                             // both protocols here: MeshCore top-left half, Meshtastic bottom-right half, each by its own signal
                             val upper = Path().apply { moveTo(tl.x, tl.y); lineTo(tl.x + sz.width, tl.y); lineTo(tl.x, tl.y + sz.height); close() }
                             val lower = Path().apply { moveTo(tl.x + sz.width, tl.y); lineTo(tl.x + sz.width, tl.y + sz.height); lineTo(tl.x, tl.y + sz.height); close() }
-                            drawPath(upper, cellColor(mc, f.metric).copy(alpha = 0.5f)); drawPath(lower, cellColor(mt, f.metric).copy(alpha = 0.5f))
+                            drawPath(upper, cellColor(mc, f, styleNowMs).copy(alpha = 0.5f)); drawPath(lower, cellColor(mt, f, styleNowMs).copy(alpha = 0.5f))
                             if (sz.width > 10 * u) drawLine(Color.White.copy(alpha = 0.8f), Offset(tl.x + sz.width, tl.y), Offset(tl.x, tl.y + sz.height), 1f * u)
                         } else drawRect(col.copy(alpha = 0.45f), tl, sz)
                         if (c.direct > 0 && sz.width > 10 * u) drawRect(Color(0xFF0B3D0B), tl, sz, style = Stroke(2f * u))
@@ -596,6 +599,19 @@ fun MapScreen(model: UiModel) {
     if (baDialog) BeforeAfterDialog(model) { baDialog = false }
 }
 
+/** Toolkit map style selector: the plain styles, plus "Prediction error" while a prediction is loaded (its compare view). */
+private fun predictionErrorOn(f: MapFilter) = f.predictionId != null && f.compare
+private fun styleLabel(f: MapFilter) = if (predictionErrorOn(f)) "Prediction error" else f.style.label
+private fun styleQuestion(f: MapFilter) =
+    if (predictionErrorOn(f)) "Where did the real signal beat or miss the prediction?" else f.style.question
+private fun styleUsesMetric(f: MapFilter) = f.style == MapStyle.SIGNAL && !predictionErrorOn(f)
+private fun styleChoices(f: MapFilter): List<Pair<String, MapFilter>> =
+    MapStyle.entries.map { it.label to f.copy(style = it, compare = false) } +
+        (if (f.predictionId != null) listOf("Prediction error" to f.copy(compare = true)) else emptyList())
+
+private fun cellColor(c: CellStats, f: MapFilter, nowMs: Long): Color =
+    MapStyles.color(c, f.style, nowMs)?.let { argb(it) } ?: cellColor(c, f.metric)
+
 private fun cellColor(c: CellStats, m: Metric): Color = when (c.cls) {
     CellClass.MEASURED -> when (m) {
         Metric.SNR -> c.bestSnr?.let { argb(Scales.snr(it)) }
@@ -679,8 +695,13 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
     var filters by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
-        FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+            Menu("Colour: " + styleLabel(f), styleChoices(f).map { (label, n) -> label to { set(n) } })
+        }
+        if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha || styleUsesMetric(f)) {
+            FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
+            FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
+        }
         CheckMenu("Layers", layerItems(model))
         Menu("Map: " + (model.tiles.baseMap?.label ?: "custom"), BaseMap.entries.map { b -> b.label to { model.useBaseMap(b) } })
         val active = activeFilters(f)
@@ -816,11 +837,16 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             Text("Outlined: SNR below −5 dB, RSSI reads high there", fontSize = 12.sp, color = Pal.muted)
             return@Column
         }
+        if (f.style != MapStyle.SIGNAL) {
+            Text("${f.style.label}: ${f.style.question}", fontSize = 12.sp)
+            MapStyles.bands(f.style).forEach { LegendRow(argb(it.color), it.label) }
+        } else {
         val entries = if (f.metric == Metric.SNR)
             listOf(5.0 to "≥ 5 dB", 0.0 to "≥ 0", -7.0 to "≥ −7", -12.0 to "≥ −12", -99.0 to "< −12").map { argb(Scales.snr(it.first)) to it.second }
         else listOf(-80 to "≥ −90 dBm", -100 to "≥ −105", -110 to "≥ −115", -120 to "≥ −122", -130 to "< −122").map { argb(Scales.rssi(it.first)) to it.second }
         Text("Best ${f.metric.name} in cell (measured)", fontSize = 12.sp)
         entries.forEach { (c, l) -> LegendRow(c, l) }
+        }
         LegendRow(argb(Scales.NOTHING_HEARD), "Surveyed, nothing heard")
         LegendRow(argb(Scales.TEST_OK), "Test reached B (B's own ACK / NAK / log)")
         LegendRow(argb(Scales.SEND_ANSWERED), "A node answered a discovery or trace")
@@ -1235,7 +1261,15 @@ private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
     }
     if (model.tiles.baseMap != BaseMap.STREETS) Text(BASE_MAP_NOTE, fontSize = 12.sp, color = Pal.muted)
     Text("Colour squares by", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            styleChoices(f).forEach { (label, n) ->
+                FilterChip(styleLabel(f) == label, { set(n) }, { Text(label) }, Modifier.heightIn(min = Dimens.touch))
+            }
+        }
+        Text(styleQuestion(f), fontSize = 12.sp, color = Pal.muted)
+    }
+    if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha || styleUsesMetric(f)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
         FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
     }

@@ -73,6 +73,10 @@ class CellStats(val key: Long) {
     val txTotal get() = txDelivered + txAnswered + txRepeated + txNoReply + txNotReceived + txSendError
     var bestAccuracyM: Double? = null
     var worstAccuracyM: Double? = null
+    /** Newest reception time in the square (toolkit map style "Age"); null when nothing was heard. */
+    var newestMs: Long? = null
+    /** Distinct transmitters heard on the air in the square (toolkit map style "Overlap"); unknown senders are not counted. */
+    val heardFrom = HashSet<String>()
 
     val bestSnr get() = snrs.maxOrNull()
     val bestRssi get() = rssis.maxOrNull()
@@ -133,6 +137,8 @@ object Coverage {
             o.rssi?.let { c.rssis += it }
             if (o.hopsAway == 0) c.direct++
             c.acc(o.accuracyM)
+            c.newestMs = maxOf(c.newestMs ?: o.rxMs, o.rxMs)
+            o.heardId?.let { c.heardFrom += it }
         }
         for (t in track) {
             if (!t.radioReady) continue

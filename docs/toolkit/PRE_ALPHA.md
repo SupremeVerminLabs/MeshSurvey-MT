@@ -160,6 +160,15 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   with two or more and clears every filter (layers and display choices stay). `core/.../toolkit/FilterChips.kt` + test.
 - Render: `fe-phone-map-chips-coyote`.
 
+### 2026-12-14 · milestone 2, part 3 (map colour choice)
+- Map (toolkit only): "Colour squares by" Signal (as before, SNR or RSSI), Age (how long since anything was heard), Evidence
+  (how many receptions back the square), Overlap (how many different transmitters were heard), and Prediction error while a
+  prediction is loaded (the existing measured-vs-predicted view). Test, probe and "nothing heard" squares keep their own colours
+  in every style. Phone: Settings sheet chips with the style's question underneath; Windows: "Colour:" menu in the map bar.
+  Legend follows the style. `core/.../map/MapStyle.kt` + test; `CellStats` gained newest time and distinct transmitters.
+- Stable build: the style is always Signal, so squares look exactly as before.
+- Renders: `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`.
+
 ## Rollback
 
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall
