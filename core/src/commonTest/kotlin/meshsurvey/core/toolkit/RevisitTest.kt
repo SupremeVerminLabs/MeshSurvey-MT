@@ -64,4 +64,11 @@ class RevisitTest {
         assertEquals(key(5), c.key); assertEquals(listOf(Reason.PREDICTION_DISAGREES), c.reasons)
         assertEquals(meshsurvey.core.map.PredictionCompare.CellClass.WEAKER, c.disagree)
     }
+
+    @Test fun aBoxReplacesTheCircle() {
+        val obs = listOf(o(0, now - day, "a"), o(3, now - day, "a"))
+        val r = Revisit.rank(grid, obs, emptyList(), now, 30, 0.0, 0.0, 1.0, box = Revisit.Box(lat(2), lat(4), -122.1, -121.9))
+        assertEquals(listOf(key(3)), r.map { it.key })
+        assertTrue(Revisit.Box(0.0, 1.0, 179.0, -179.0).contains(0.5, -179.5))   // across the date line
+    }
 }

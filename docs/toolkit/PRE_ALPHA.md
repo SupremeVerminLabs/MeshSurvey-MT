@@ -416,3 +416,5 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   predicted nothing, get the reason "Measured differs from the prediction" and rank higher; the row names how it differs.
   "Passed through, not heard" is weak evidence and does not count. Squares never visited are still never listed.
 - `Revisit.rank(compared = …)` + 1 new test. Shot `fe-phone-revisit-pred-tall-ranger`.
+- Area can now be "On screen" (the part of the map behind the dialog; when the map is turned heading-up, the circle around
+  the screen) besides 2, 5 or 20 km. Drawing an area or choosing a planned route is still not built. +1 test (`Revisit.Box`).

@@ -40,10 +40,12 @@ object Revisit {
     fun rank(grid: Grid, obs: List<Observation>, track: List<TrackPoint>, nowMs: Long, freshDays: Int,
              centerLat: Double, centerLon: Double, radiusM: Double, freshVisits: Int = 3, limit: Int = 30,
              /** Square key to the loaded prediction's comparison class, on the same grid; empty when no prediction is loaded. */
-             compared: Map<Long, PredictionCompare.CellClass> = emptyMap()): List<Cell> {
+             compared: Map<Long, PredictionCompare.CellClass> = emptyMap(),
+             /** A box (south, north, west, east) to use instead of the circle, such as the part of the map on screen. */
+             box: Box? = null): List<Cell> {
         class Acc { val visits = HashSet<String>(); var rx = 0; var lastVisit = 0L; var lastHeard: Long? = null }
         val acc = HashMap<Long, Acc>()
-        fun near(lat: Double, lon: Double) = Geo.distanceM(lat, lon, centerLat, centerLon) <= radiusM
+        fun near(lat: Double, lon: Double) = box?.contains(lat, lon) ?: (Geo.distanceM(lat, lon, centerLat, centerLon) <= radiusM)
         for (t in track) {
             if (!t.radioReady || !near(t.lat, t.lon)) continue
             val a = acc.getOrPut(grid.key(t.lat, t.lon)) { Acc() }
@@ -72,6 +74,10 @@ object Revisit {
         }.filter { it.reasons.isNotEmpty() && !(it.visits >= freshVisits && it.lastHeardMs != null && nowMs - it.lastHeardMs <= oldMs) }
             .sortedWith(compareByDescending<Cell> { it.score }.thenBy { it.lastVisitMs })
             .take(limit)
+    }
+
+    data class Box(val south: Double, val north: Double, val west: Double, val east: Double) {
+        fun contains(lat: Double, lon: Double) = lat in south..north && (if (west <= east) lon in west..east else lon >= west || lon <= east)
     }
 
     /** Comparison classes that count as a disagreement. "Passed through, not heard" is weak evidence and does not count. */
