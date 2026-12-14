@@ -222,6 +222,13 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun retainMbtiles(path: String?) = tiles.retainMbtiles(path)
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    // Toolkit link cues: the system beep, once for a drop and twice for back.
+    override fun playCue(back: Boolean) {
+        Thread {
+            try { repeat(if (back) 2 else 1) { java.awt.Toolkit.getDefaultToolkit().beep(); Thread.sleep(250) } } catch (_: Exception) { }
+        }.apply { isDaemon = true }.start()
+    }
+
     override fun formatTime(ms: Long) = Formats.time(ms)
     override fun formatDateTime(ms: Long) = Formats.dateTime(ms)
     override fun formatDay(ms: Long) = Formats.day(ms)

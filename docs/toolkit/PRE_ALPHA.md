@@ -49,7 +49,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
-| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names |
+| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names; optional sound when a radio drops or comes back |
 | 4 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -402,4 +402,11 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   (`toolkit.aliases` in the local metadata table, no schema change). An ID several known nodes share gets no name and no
   alias; an unknown short ID can take an alias, with a warning that another node may share it.
 - Map card (toolkit only), Move cycles left, right, bottom; Hide, and a switch on the Pings screen to bring it back.
-- Not built yet: sound or vibration cues, first-run walkthrough, colour-blind palette choice for the card.
+- Not built yet: first-run walkthrough, colour-blind palette choice for the card.
+
+### 4: sound when a radio drops or comes back (Dec 14)
+- `toolkit/LinkCues.kt` (3 tests): a cue only after 5 s without a link that was up, one "back" cue when it returns,
+  nothing for the first connection or when you disconnect it yourself, and at most one "lost" cue per radio every 10 s.
+- Settings > Radios switch, off by default. Android plays a system tone on the notification stream (no new permission)
+  plus a vibration through the normal touch feedback; Windows/desktop beeps once for lost, twice for back.
+- Only while the app is open; a phone in the background stays quiet. Not tried on a phone yet.

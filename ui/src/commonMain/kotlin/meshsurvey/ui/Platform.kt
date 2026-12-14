@@ -71,6 +71,8 @@ interface PlatformServices {
     val canKeepScreenOn: Boolean get() = false
     /** Android: keep the screen on while the app is in front. Does nothing elsewhere. */
     fun setKeepScreenOn(on: Boolean) {}
+    /** Toolkit: a short sound when a radio's link drops ([back] false) or comes back ([back] true). Does nothing where unsupported. */
+    fun playCue(back: Boolean) {}
     /** Lets the user pick a local .mbtiles file; returns a readable local path (Android copies it into app storage). */
     fun pickMbtiles(done: (String?) -> Unit)
     /** Opens an MBTiles file read-only (null if it can't be opened). */

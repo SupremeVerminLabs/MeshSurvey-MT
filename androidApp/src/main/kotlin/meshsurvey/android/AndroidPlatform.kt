@@ -73,6 +73,14 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         set(v) { field = v; v?.invoke(screenOn) }
     override val canKeepScreenOn: Boolean get() = true
     override fun setKeepScreenOn(on: Boolean) { screenOn = on; screenOnUi?.invoke(on) }
+    // Toolkit link cues: system tones on the notification stream (follows the phone's volume and Do Not Disturb). No permission needed.
+    override fun playCue(back: Boolean) {
+        try {
+            val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
+            tg.startTone(if (back) android.media.ToneGenerator.TONE_PROP_ACK else android.media.ToneGenerator.TONE_PROP_NACK, 400)
+            Handler(Looper.getMainLooper()).postDelayed({ tg.release() }, 600)
+        } catch (_: RuntimeException) { }
+    }
     override fun compassHeadings() = AndroidCompass.headings(app) { engine.fix.value }
 
     interface FileUi {
