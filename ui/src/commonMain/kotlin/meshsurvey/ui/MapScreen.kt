@@ -4,6 +4,12 @@ package meshsurvey.ui
 import meshsurvey.core.quality.ConfidenceClass
 import meshsurvey.core.quality.ConfidenceRules
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -213,7 +219,36 @@ fun MapScreen(model: UiModel) {
         community = r.cells
         model.communityMapInfo = (r.fetchedMs?.let { "updated ${model.platform.formatDateTime(it).substring(5, 16)}" } ?: "not downloaded yet") + (r.message?.let { " · $it" } ?: "")
     }
-    Column(Modifier.fillMaxSize()) {
+    // Windows toolkit: a tapped square opens in a resizable inspector on the right when there is room, else in the dialog (M2).
+    var docked by remember { mutableStateOf(false) }
+    LaunchedEffect(model.mapSelectAt, data) {
+        val at = model.mapSelectAt ?: return@LaunchedEffect
+        val d = data ?: return@LaunchedEffect
+        val kx = kotlin.math.cos(at.first * kotlin.math.PI / 180)
+        d.cells.keys.minByOrNull { k -> d.grid.bounds(k).let { b ->
+            val e = (b.centerLon - at.second) * kx; val n = b.centerLat - at.first; e * e + n * n } }?.let { selected = it to d.grid }
+        model.mapSelectAt = null
+    }
+    val inspectorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(selected, docked) { if (selected != null && docked) runCatching { inspectorFocus.requestFocus() } }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    docked = !phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && maxWidth >= 900.dp
+    Row(Modifier.fillMaxSize().focusRequester(inspectorFocus).focusable().onPreviewKeyEvent { e ->
+        val sel = selected
+        if (!docked || sel == null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        val dir = when (e.key) {
+            androidx.compose.ui.input.key.Key.DirectionUp -> meshsurvey.core.toolkit.CellNav.Dir.UP
+            androidx.compose.ui.input.key.Key.DirectionDown -> meshsurvey.core.toolkit.CellNav.Dir.DOWN
+            androidx.compose.ui.input.key.Key.DirectionLeft -> meshsurvey.core.toolkit.CellNav.Dir.LEFT
+            androidx.compose.ui.input.key.Key.DirectionRight -> meshsurvey.core.toolkit.CellNav.Dir.RIGHT
+            androidx.compose.ui.input.key.Key.Escape -> { selected = null; return@onPreviewKeyEvent true }
+            else -> return@onPreviewKeyEvent false
+        }
+        val keys = data?.cells?.keys ?: return@onPreviewKeyEvent false
+        meshsurvey.core.toolkit.CellNav.next(sel.second, keys, sel.first, dir)?.let { selected = it to sel.second }
+        true
+    }) {
+    Column(Modifier.weight(1f).fillMaxHeight()) {
         // Desktop keeps the filter strip; phones get Layers, Filters and Prediction buttons on the map instead.
         if (!phone) FilterBar(model, data?.presets ?: emptyList(), { predDialog = true }) { pickNodes = true }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -418,6 +453,14 @@ fun MapScreen(model: UiModel) {
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
                     }
+                    // The square open in the inspector or dialog: a white frame with a dark edge, readable on any style (toolkit M2).
+                    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) selected?.let { (k, g) ->
+                        val b = g.bounds(k)
+                        val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
+                        val sz = Size((br.x - tl.x).coerceAtLeast(6f * u), (br.y - tl.y).coerceAtLeast(6f * u))
+                        drawRect(Color.Black.copy(alpha = 0.7f), tl, sz, style = Stroke(5f * u))
+                        drawRect(Color.White, tl, sz, style = Stroke(2.5f * u))
+                    }
                     model.siteFinder?.let { sf ->
                         // Field Edition site finder: the study circle, your start point and the ranked sites (1 = most new area)
                         val rq = sf.request
@@ -592,7 +635,14 @@ fun MapScreen(model: UiModel) {
             }
         }
     }
-    selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
+    if (docked) selected?.let { (key, grid) ->
+        InspectorPanel(model, cellTitle(grid, key, f), "Arrow keys step to the next square with data · Esc closes", { selected = null }) {
+            CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), 360.dp)
+        }
+    }
+    }
+    }
+    if (!docked) selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
     if (pickNodes) data?.let { d -> NodePicker(model, d) { pickNodes = false } }
     if (predDialog) PredictionDialog(model) { predDialog = false }
     if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
@@ -873,17 +923,25 @@ private fun LegendRow(c: Color, label: String) {
 
 @Composable
 private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cmp: PredictionCompare.Cell?, onClose: () -> Unit) {
+    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        title = { Text(cellTitle(grid, key, f)) },
+        text = { CellDetails(model, grid, key, f, data, cmp, 420.dp) })
+}
+
+private fun cellTitle(grid: Grid, key: Long, f: MapFilter): String =
+    grid.bounds(key).let { b -> "Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}" }
+
+/** A square's figures and receptions: the same content in the phone dialog and the Windows inspector (toolkit M2). */
+@Composable
+private fun CellDetails(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cmp: PredictionCompare.Cell?,
+                        listMax: androidx.compose.ui.unit.Dp) {
     val engine = model.engine
-    val b = grid.bounds(key)
     val names = remember { engine.store.nodeNames() }
     val known = remember { engine.store.knownNodes() }
     // Review GUI-05: the figures are the map's own cell (same filters, time range, receiver, track and test rules), and the list is
     // drawn from the receptions the map loaded, so this dialog cannot count differently from the colour the cell has on the map.
     val cell = data?.cells?.get(key)
     val obs = remember(key, data) { data?.let { Coverage.cellObservations(it.obs, grid, key) } ?: emptyList() }
-    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        title = { Text("Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}") },
-        text = {
             Column {
                 if (data?.truncated == true) Text("The map loaded only the newest $MAP_OBS_LIMIT receptions in this range, so older ones are not counted here either.", fontSize = 12.sp, color = Pal.muted)
                 if (cmp != null) {
@@ -925,7 +983,7 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                     "it alone does not identify a node.",
                     fontSize = 12.sp, color = Pal.muted)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(Modifier.heightIn(max = listMax)) {
                     items(obs) { o ->
                         Column(Modifier.padding(vertical = 3.dp)) {
                             Text("${model.platform.formatDateTime(o.rxMs)}  ${o.type}  ${o.status}", fontSize = 12.sp)
@@ -944,7 +1002,6 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                     }
                 }
             }
-        })
 }
 
 /** Label for a transmitter key: "mt:!xxxxxxxx" (Meshtastic node) or "mc:xx" (MeshCore key-prefix group). */
