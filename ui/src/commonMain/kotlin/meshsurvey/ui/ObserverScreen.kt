@@ -66,7 +66,7 @@ fun ObserverScreen(model: UiModel) {
             Column(Modifier.weight(1f)) {
                 Text("08 / " + if (demo) "DEMO · MADE-UP RECORDINGS" else "RECORDINGS ONLY · NOTHING SENT", fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("OBSERVER AND ROVER", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                Text("OBSERVER AND ROVER", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             }
             if (demo) GearLamp("SIMULATED", StageInk.tx)
         }
@@ -158,11 +158,14 @@ private fun TrackPlot(track: List<Pair<Double, Double>>, r: ObserverRover.Result
         val spanX = ((maxLon - minLon) * k).coerceAtLeast(1e-6); val spanY = (maxLat - minLat).coerceAtLeast(1e-6)
         val pad = 16f
         val scale = minOf((size.width - 2 * pad) / spanX.toFloat(), (size.height - 2 * pad) / spanY.toFloat())
-        fun p(lat: Double, lon: Double) = Offset(pad + ((lon - minLon) * k).toFloat() * scale, size.height - pad - (lat - minLat).toFloat() * scale)
+        // Centre the drive in the box so a mostly north-south drive doesn't hug the left edge.
+        val ox = (size.width - 2 * pad - spanX.toFloat() * scale) / 2; val oy = (size.height - 2 * pad - spanY.toFloat() * scale) / 2
+        fun p(lat: Double, lon: Double) = Offset(pad + ox + ((lon - minLon) * k).toFloat() * scale, size.height - pad - oy - (lat - minLat).toFloat() * scale)
         for (i in 1..3) { val y = size.height * i / 4; drawLine(grid, Offset(0f, y), Offset(size.width, y), 1f) }
         track.zipWithNext().forEach { (a, b) -> drawLine(line.copy(alpha = 0.5f), p(a.first, a.second), p(b.first, b.second), 2f) }
+        // Misses first, so on an out-and-back drive the packets heard on the same road still show on top.
+        r.misses.forEach { m -> drawCircle(miss, 5f, p(m.lat, m.lon)) }
         r.matched.forEach { m -> val la = m.lat; val lo = m.lon; if (la != null && lo != null) drawCircle(hit, 4f, p(la, lo)) }
-        r.misses.forEach { m -> drawCircle(miss, 6f, p(m.lat, m.lon)) }
     }
 }
 

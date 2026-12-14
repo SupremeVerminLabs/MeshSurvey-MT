@@ -49,7 +49,8 @@ fun RfCalcScreen(model: UiModel) {
             Text("06 / OFFLINE · NO RADIO NEEDED", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
             Text("RF CALCULATORS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Link budget", "Airtime", "Fresnel + horizon", "Cable", "Power + VSWR").forEachIndexed { i, l -> GearPill(l, page == i) { page = i } }
         }
         GearPanel("C0", "SHARED SETTINGS") {
