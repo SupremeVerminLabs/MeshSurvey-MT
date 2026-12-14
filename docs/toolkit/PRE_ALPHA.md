@@ -96,6 +96,12 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Radios: "Connect up to 4 radios at once · N of 4 connected" with what mixing and Compare do; warns (does not block) past 4.
   `Station.SUGGESTED_RADIOS = 4` explains the number. Nothing in the code caps radios.
 - Tests: `ui/.../FieldThemeTest.kt` (spec colours, 4.5:1 contrast for every text colour on background and panel, restore rules).
+- Map top line (phone, toolkit only): "Showing all 4 radios · Both protocols · GPS ±5 m · Logging · RX only", each part in words
+  with a matching colour and a mark for warnings; the sending radio is named apart from the map filter. Tap opens Radios.
+  `core/.../toolkit/FieldTopLine.kt` + test.
+- Tools (phone, toolkit only): full-screen, searchable list grouped Survey / Compare / Plan / Diagnose, pinned and recent first,
+  each tool saying Offline, RX only or Sends and the one step that fixes a missing need. Only working tools are listed.
+  `core/.../toolkit/ToolCatalog.kt` + test, `ui/.../ToolsSheet.kt`. No render of the sheet yet.
 
 ## Rollback
 

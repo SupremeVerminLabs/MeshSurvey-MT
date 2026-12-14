@@ -374,7 +374,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.DUAL -> DualScreen(model)
                     }
                 }
-                if (phone) PhoneNavBar(tab) { openTab(it) }
+                if (phone) PhoneNavBar(model, tab) { openTab(it) }
             }
             }
             }
@@ -408,8 +408,11 @@ fun PrealphaRibbon() {
  * open child screen highlights Tools.
  */
 @Composable
-private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
+private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     var tools by remember { mutableStateOf(false) }
+    // Field Edition: Tools opens the searchable, grouped list instead of the short menu.
+    val fieldTools = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    if (fieldTools && tools) ToolsSheet(model) { tools = false }
     NavigationBar {
         PhoneTab.entries.forEach { p ->
             NavigationBarItem(selected = tab.phoneParent() == p,
@@ -420,7 +423,7 @@ private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
                             PhoneTab.MAP -> TabIcon(Tab.MAP); PhoneTab.LIVE -> TabIcon(Tab.MONITOR); PhoneTab.HISTORY -> TabIcon(Tab.HISTORY)
                             PhoneTab.RADIOS -> TabIcon(Tab.SETUP); PhoneTab.TOOLS -> ToolsIcon()
                         }
-                        if (p == PhoneTab.TOOLS) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
+                        if (p == PhoneTab.TOOLS && !fieldTools) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
                             listOf(Triple(Tab.DUAL, "Compare radios", "Two radios side by side"),
                                 Triple(Tab.TEST, "Link test", "Short tests to one radio you choose"),
                                 Triple(Tab.PINGS, "Pings", "TX pings, discovery and traceroutes (MeshCore and Meshtastic)"),
