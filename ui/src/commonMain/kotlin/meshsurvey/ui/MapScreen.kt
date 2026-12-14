@@ -209,6 +209,8 @@ fun MapScreen(model: UiModel) {
     var ovlDialog by remember { mutableStateOf(false) }
     var revDialog by remember { mutableStateOf(false) }
     var tripDialog by remember { mutableStateOf(false) }
+    var inspectNode by remember { mutableStateOf<KnownNode?>(null) }
+    LaunchedEffect(model.inspectSite) { model.inspectSite?.let { inspectNode = it; model.inspectSite = null } }
     LaunchedEffect(model.openTripReview) { if (model.openTripReview) { tripDialog = true; model.openTripReview = false } }
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
@@ -271,12 +273,20 @@ fun MapScreen(model: UiModel) {
             val mapHeight = maxHeight
             val mapWpx = constraints.maxWidth.toFloat(); val mapHpx = constraints.maxHeight.toFloat()
             val d = data
+            val tapDens = androidx.compose.ui.platform.LocalDensity.current.density
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
                 locked = model.mapHold, onUserPan = { if (model.mapFollow) model.mapFollow = false },
                 onTap = { proj, off ->
                     if (d == null) return@SlippyMap
                     val (lat, lon) = proj.toLatLon(off)
+                    // Field Edition: a tap on a known node's marker opens the repeater inspector.
+                    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && f.showKnown) {
+                        val hit = d.known.filter { it.lat != null && it.lon != null }
+                            .map { it to (proj.toOffset(it.lat!!, it.lon!!) - off).getDistance() }
+                            .filter { it.second <= 22f * tapDens }.minByOrNull { it.second }?.first
+                        if (hit != null) { inspectNode = hit; return@SlippyMap }
+                    }
                     val k = d.grid.key(lat, lon)
                     if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) selected = k to d.grid
                 },
@@ -727,6 +737,7 @@ fun MapScreen(model: UiModel) {
     if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
     if (revDialog) RevisitDialog(model) { revDialog = false }
     if (tripDialog) TripReviewDialog(model) { tripDialog = false }
+    inspectNode?.let { n -> SiteInspectorDialog(model, n) { inspectNode = null } }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */

@@ -63,7 +63,7 @@ object AntennaAim {
 
     private fun fmt1(v: Double) = (kotlin.math.round(v * 10) / 10).toString()
 
-    private fun median(v: List<Double>): Double? {
+    fun median(v: List<Double>): Double? {
         if (v.isEmpty()) return null
         val s = v.sorted()
         return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2

@@ -65,7 +65,7 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
     val now = remember { model.engine.clock.wallMs() }
     var days by remember { mutableStateOf<Int?>(30) }
     var receiver by remember { mutableStateOf<Long?>(null) }
-    var a by remember { mutableStateOf<KnownNode?>(null) }
+    var a by remember { mutableStateOf<KnownNode?>(model.overlapA.also { model.overlapA = null }) }
     var b by remember { mutableStateOf<KnownNode?>(null) }
     var data by remember { mutableStateOf<Pair<List<Observation>, List<TrackPoint>>?>(null) }
     val known = remember { store.knownNodes() }

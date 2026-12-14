@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -144,6 +144,7 @@ object Screens {
             Shot("fe-desktop-overlap-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, overlap = true),
             Shot("fe-phone-revisit-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, revisit = true),
             Shot("fe-phone-trip-review-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, trip = true),
+            Shot("fe-phone-site-inspector-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, site = true),
             Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
             Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
             Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
@@ -191,6 +192,10 @@ object Screens {
                         if (s.siteDialog) m.openSiteFinder = true
                         if (s.revisit) m.openRevisit = true
                         if (s.trip) { m.tripReviewFirst = true; m.openTripReview = true }
+                        if (s.site) {
+                            val top = meshsurvey.core.toolkit.ObservedOverlap.sites(sim.store.observations(meshsurvey.core.store.ObsFilter()), sim.store.knownNodes()).firstOrNull()?.first
+                            if (top != null) m.inspectSite = top else System.err.println("site shot: no heard site in the simulation")
+                        }
                         if (s.overlap) {
                             val known = sim.store.knownNodes(); val o = sim.store.observations(meshsurvey.core.store.ObsFilter())
                             val two = meshsurvey.core.toolkit.ObservedOverlap.sites(o, known).take(2).map { it.first }
