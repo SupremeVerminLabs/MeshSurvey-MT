@@ -319,3 +319,8 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Map + live: the divider between the map and the packet list can be dragged (map share 35–75 %); the share is kept between sessions. The stable app keeps its fixed split.
 - Sidebar "Workspace" menu: Field collection, Repeater planning and Review built in, plus up to six of your own ("Save this layout…", Delete). A workspace sets the open tab, Map + live and its divider, map colours and known nodes. It never starts or stops a radio, recording or test.
 - Core: `toolkit/Workspaces.kt`, 3 tests. Screenshot `fe-desktop-workspace-review-ranger`.
+
+### M2: tapped square in a side panel on a sideways phone (Dec 14)
+- When the phone is turned sideways, a tapped square opens in a full-height panel on the right (up to 400 dp wide) instead of the bottom sheet, which would cover most of a short screen. Back or Close shuts it; it always shows the full details.
+- If the tapped square would sit under the panel, the map slides left so the square stays in view.
+- Upright phones keep the three-position sheet. Screenshot `fe-land-cell-side-ranger`.

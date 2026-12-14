@@ -151,6 +151,7 @@ object Screens {
             Shot("fe-phone-site-inspector-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, site = true),
             Shot("fe-phone-cell-peek-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true),
             Shot("fe-phone-cell-half-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, inspect = true, sheetLevel = 1),
+            Shot("fe-land-cell-side-ranger", 892, 412, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true, sheetLevel = 1),
             Shot("fe-phone-map-groups-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, zoom = 11.0),
             Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
             Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
