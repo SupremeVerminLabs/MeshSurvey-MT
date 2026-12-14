@@ -169,6 +169,8 @@ class SurveyEngine(
     val recent: StateFlow<List<Observation>> = _recent
     private val _nodes = MutableStateFlow<Map<Long, NodeRecord>>(emptyMap())
     val nodes: StateFlow<Map<Long, NodeRecord>> = _nodes
+    /** Text chat on this radio's channels (Field Edition). Messages are held in memory only. */
+    val chat = meshsurvey.core.chat.ChatController(radio, clock) { n -> _nodes.value[n]?.let { it.longName ?: it.shortName } }
     private val _ab = MutableStateFlow(AbState())
     val abState: StateFlow<AbState> = _ab
     private val _testRx = MutableStateFlow<List<TestRx>>(emptyList())
@@ -258,6 +260,7 @@ class SurveyEngine(
     init {
         radio.transmitBlock = { if (shared.rxOnly.value) "RX-only mode is on" else null }
         radio.addListener(this)
+        radio.addListener(chat)
         logger.addObservationListener { o ->
             _recent.value = (listOf(o) + _recent.value).take(300)
             _stats.value = logger.stats
