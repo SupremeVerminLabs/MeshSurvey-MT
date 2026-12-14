@@ -9,8 +9,12 @@ plugins {
 val appVersion = (System.getenv("APP_VERSION") ?: "0.1.0").removePrefix("v")
 val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
 
+// Pre-alpha toolkit variant (branch experimental/toolkit-prealpha): its own application id and label so it installs next to
+// the stable app, never the private release key, never a tagged release.
+val toolkitPrealpha = (findProperty("meshsurvey.toolkitPrealpha") as String?) == "true"
+
 // The private release key is used only when the keystore file and all three secrets are present.
-val hasReleaseKey = !System.getenv("ANDROID_KEYSTORE_FILE").isNullOrBlank() &&
+val hasReleaseKey = !toolkitPrealpha && !System.getenv("ANDROID_KEYSTORE_FILE").isNullOrBlank() &&
     File(System.getenv("ANDROID_KEYSTORE_FILE")).isFile &&
     !System.getenv("ANDROID_KEYSTORE_PASSWORD").isNullOrEmpty() &&
     !System.getenv("ANDROID_KEY_ALIAS").isNullOrEmpty() &&
@@ -20,11 +24,13 @@ android {
     namespace = "meshsurvey.android"
     compileSdk = 35
     defaultConfig {
-        applicationId = "meshsurvey.lite"
+        applicationId = if (toolkitPrealpha) "meshsurvey.lite.toolkit" else "meshsurvey.lite"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode
-        versionName = appVersion
+        versionName = if (toolkitPrealpha) "$appVersion-toolkit-prealpha" else appVersion
+        buildConfigField("boolean", "TOOLKIT_PREALPHA", toolkitPrealpha.toString())
+        resValue("string", "app_name", if (toolkitPrealpha) "MeshSurvey Toolkit PRE-ALPHA" else "MeshSurvey Lite")
     }
     signingConfigs {
         // PUBLIC test key committed to the repository. Debug builds always use it, so debug APKs install over
@@ -52,6 +58,9 @@ android {
             isMinifyEnabled = false
             // Tagged releases set REQUIRE_RELEASE_KEY=true: a missing key fails the build instead of quietly
             // shipping an APK signed with the public test key.
+            if (toolkitPrealpha && System.getenv("REQUIRE_RELEASE_KEY") == "true") {
+                throw GradleException("The pre-alpha toolkit build must never be released (REQUIRE_RELEASE_KEY is set)")
+            }
             if (!hasReleaseKey && System.getenv("REQUIRE_RELEASE_KEY") == "true") {
                 throw GradleException("REQUIRE_RELEASE_KEY is set but the private release key is not available")
             }

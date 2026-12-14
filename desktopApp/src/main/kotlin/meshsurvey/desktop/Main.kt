@@ -26,6 +26,8 @@ val APP_VERSION: String = System.getProperty("meshsurvey.version") ?: MainMarker
 private object MainMarker
 
 fun main(args: Array<String>) {
+    // Pre-alpha toolkit build (set by the launcher from the Gradle property): own data folder, no updates, no community writes.
+    if (System.getProperty("meshsurvey.toolkit") == "true") meshsurvey.core.toolkit.BuildVariant.enableToolkitPrealpha()
     // Used by CI on the *installed* app to prove the bundled runtime has everything it needs.
     val st = args.indexOf("--self-test")
     if (st >= 0) exitProcess(SelfTest.run(File(args.getOrNull(st + 1) ?: "meshsurvey-selftest.json")))
@@ -35,7 +37,7 @@ fun main(args: Array<String>) {
     // Bench checks of USB-connected radios for the hardware validation list (see Bench.kt and docs/HARDWARE_SESSION.md)
     if ("--bench" in args) exitProcess(Bench.run(args.toList()))
 
-    val home = File(System.getProperty("meshsurvey.home") ?: (System.getProperty("user.home") + File.separator + ".meshsurvey")).apply { mkdirs() }
+    val home = File(System.getProperty("meshsurvey.home") ?: (System.getProperty("user.home") + File.separator + defaultHomeName())).apply { mkdirs() }
     // The Windows launcher has no console, so write any crash to a file the user can send us.
     val crashLog = File(home, "crash.log")
     fun logCrash(where: String, e: Throwable) = runCatching {
@@ -57,6 +59,9 @@ fun main(args: Array<String>) {
     }
     try { runApp(home) } catch (e: Throwable) { logCrash("startup", e); throw e }
 }
+
+/** The stable app keeps its data in ~/.meshsurvey; the pre-alpha toolkit in ~/.meshsurvey-toolkit, so it never opens the stable database. */
+internal fun defaultHomeName(): String = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) ".meshsurvey-toolkit" else ".meshsurvey"
 
 /** Keeps the lock reachable for the life of the process (an unreachable file handle can be closed by the runtime). */
 private object HeldLock { @Volatile var lock: DataDirLock? = null }
@@ -99,7 +104,8 @@ private fun runApp(home: File) {
         // After Settings → Updates starts the Windows installer, close the same way as the window's close button.
         LaunchedEffect(Unit) { platform.closeForUpdate = closeApp }
         Window(onCloseRequest = closeApp,
-            title = "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
+            title = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "${meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL} — experimental build, separate data"
+                else "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
             // Below about 640 × 520 the top bar and the map panel overlap; Windows otherwise lets the window shrink to a sliver.
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(640, 520) }
             // No unattended transmission: a minimised window stops any automated test session.

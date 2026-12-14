@@ -252,6 +252,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
 
     // ---- In-app updates (Settings → Updates; only when the user asks) ----
     override val updateSupport: UpdateSupport get() = when {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked != null ->
+            UpdateSupport.Unavailable(meshsurvey.core.toolkit.BuildVariant.updatesBlocked!!)
         BuildConfig.DEBUG -> UpdateSupport.Unavailable("This is a debug build, signed with the public test key. Android installs an " +
             "update only if it has the same signing key, so install an alpha or beta (release) build to get updates.")
         BuildConfig.VERSION_CODE <= 1 -> UpdateSupport.Unavailable("This build has no CI build number (local build), so it cannot " +
@@ -260,6 +262,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override fun installUpdate(offer: UpdateOffer, progress: (Float) -> Unit): UpdateResult {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked?.let { return UpdateResult(it) }
         // The user allows "Install unknown apps" for MeshSurvey once. Ask before downloading anything.
         if (!app.packageManager.canRequestPackageInstalls()) {
             app.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

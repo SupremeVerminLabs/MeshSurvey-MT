@@ -62,12 +62,23 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      - name: Build variant (stable, or the pre-alpha toolkit of branch experimental/toolkit-prealpha)
+        id: variant
+        shell: bash
+        run: |
+          if grep -q '^meshsurvey.toolkitPrealpha=true' gradle.properties; then
+            echo "toolkit=true" >> "$GITHUB_OUTPUT"; echo "ARTIFACT_PREFIX=MeshSurvey-Toolkit-PREALPHA" >> "$GITHUB_ENV"
+            echo "::notice::Pre-alpha toolkit build: test key only, no release signing, no release, no updater, own app id and data folder."
+          else
+            echo "toolkit=false" >> "$GITHUB_OUTPUT"; echo "ARTIFACT_PREFIX=MeshSurvey-Lite" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
       - name: Version
         run: bash tools/ci/version.sh
-      - name: Private release key (from repository secrets; empty on forks and pull requests)
+      - name: Private release key (from repository secrets; empty on forks and pull requests; never for the pre-alpha toolkit)
+        if: steps.variant.outputs.toolkit != 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -80,9 +91,9 @@ jobs:
       - name: Android unit tests and installable APK
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ steps.variant.outputs.toolkit != 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ steps.variant.outputs.toolkit != 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ steps.variant.outputs.toolkit != 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
           # A tagged release must never be signed with the public test key.
           REQUIRE_RELEASE_KEY: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: bash ./gradlew :core:testDebugUnitTest :androidApp:assembleRelease :androidApp:assembleDebug --stacktrace
@@ -95,6 +106,11 @@ jobs:
             fp=$("$APKSIGNER" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | sed 's/.*: *//')
             if [ "$fp" = "$test_fp" ]; then echo "$apk: signed with the PUBLIC TEST key ($fp)"; else echo "$apk: signed with a private key, SHA-256 $fp"; fi
           done
+          if [ "${{ steps.variant.outputs.toolkit }}" = "true" ]; then
+            rel=$("$APKSIGNER" verify --print-certs androidApp/build/outputs/apk/release/*.apk | grep -m1 'certificate SHA-256 digest' | sed 's/.*: *//')
+            if [ "$rel" != "$test_fp" ]; then echo "::error::A pre-alpha toolkit APK must carry the public test key only"; exit 1; fi
+            echo "Pre-alpha toolkit: release APK carries the public test key, as required."
+          fi
           if [ -f "$RUNNER_TEMP/release.jks" ]; then
             rel=$("$APKSIGNER" verify --print-certs androidApp/build/outputs/apk/release/*.apk | grep -m1 'certificate SHA-256 digest' | sed 's/.*: *//')
             if [ "$rel" = "$test_fp" ]; then echo "::error::The release key is configured but the release APK still carries the public test key"; exit 1; fi
@@ -105,17 +121,43 @@ jobs:
       - name: Name the APK
         run: |
           mkdir -p out
-          cp androidApp/build/outputs/apk/release/*.apk "out/MeshSurvey-Lite-${APP_VERSION#v}${FILE_SUFFIX}.apk"
+          cp androidApp/build/outputs/apk/release/*.apk "out/${ARTIFACT_PREFIX}-${APP_VERSION#v}${FILE_SUFFIX}.apk"
+      - name: Check the APK's application id (the pre-alpha must install next to the stable app)
+        run: |
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          id=$("$AAPT" dump badging out/*.apk | grep -m1 '^package:' | sed "s/.*name='\([^']*\)'.*/\1/")
+          echo "Application id: $id"
+          if [ "${{ steps.variant.outputs.toolkit }}" = "true" ] && [ "$id" != "meshsurvey.lite.toolkit" ]; then echo "::error::Pre-alpha APK has application id $id"; exit 1; fi
+          if [ "${{ steps.variant.outputs.toolkit }}" != "true" ] && [ "$id" != "meshsurvey.lite" ]; then echo "::error::Stable APK has application id $id"; exit 1; fi
+      # Stable keeps its artifact names; the pre-alpha gets its own, so it cannot be picked up as a stable build.
       - uses: actions/upload-artifact@v7
-        with: { name: MeshSurvey-Android-APK, path: out/*.apk }
+        with: { name: "${{ steps.variant.outputs.toolkit == 'true' && 'Toolkit-PREALPHA-Android-APK-test-only' || 'MeshSurvey-Android-APK' }}", path: out/*.apk }
       - uses: actions/upload-artifact@v7
-        with: { name: MeshSurvey-Android-debug-APK, path: androidApp/build/outputs/apk/debug/*.apk }
+        with: { name: "${{ steps.variant.outputs.toolkit == 'true' && 'Toolkit-PREALPHA-Android-debug-APK' || 'MeshSurvey-Android-debug-APK' }}", path: androidApp/build/outputs/apk/debug/*.apk }
 
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      - name: Build variant (stable, or the pre-alpha toolkit of branch experimental/toolkit-prealpha)
+        id: variant
+        shell: bash
+        run: |
+          if grep -q '^meshsurvey.toolkitPrealpha=true' gradle.properties; then
+            echo "toolkit=true" >> "$GITHUB_OUTPUT"; echo "ARTIFACT_PREFIX=MeshSurvey-Toolkit-PREALPHA" >> "$GITHUB_ENV"
+            echo "::notice::Pre-alpha toolkit build: test key only, no release signing, no release, no updater, own app id and data folder."
+          else
+            echo "toolkit=false" >> "$GITHUB_OUTPUT"; echo "ARTIFACT_PREFIX=MeshSurvey-Lite" >> "$GITHUB_ENV"
+          fi
+      - name: Install and data folder names for this variant
+        shell: bash
+        run: |
+          if [ "${{ steps.variant.outputs.toolkit }}" = "true" ]; then
+            echo "APP_NAME=MeshSurveyToolkit" >> "$GITHUB_ENV"; echo "DATA_DIR_NAME=.meshsurvey-toolkit" >> "$GITHUB_ENV"
+          else
+            echo "APP_NAME=MeshSurvey" >> "$GITHUB_ENV"; echo "DATA_DIR_NAME=.meshsurvey" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
@@ -133,10 +175,20 @@ jobs:
         run: |
           $msi = Get-ChildItem desktopApp/build/compose/binaries/main/msi/*.msi | Select-Object -First 1
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item $msi.FullName "out/MeshSurvey-Lite-$($env:APP_VERSION.TrimStart('v'))$($env:FILE_SUFFIX).msi"
+          Copy-Item $msi.FullName "out/$($env:ARTIFACT_PREFIX)-$($env:APP_VERSION.TrimStart('v'))$($env:FILE_SUFFIX).msi"
       # Uploaded before the smoke test, so the installer can be downloaded even if the test fails.
       - uses: actions/upload-artifact@v7
-        with: { name: MeshSurvey-Windows-Installer, path: out/*.msi }
+        with: { name: "${{ steps.variant.outputs.toolkit == 'true' && 'Toolkit-PREALPHA-Windows-Installer-test-only' || 'MeshSurvey-Windows-Installer' }}", path: out/*.msi }
+      - name: Portable pre-alpha (unzip and run, no installer)
+        if: steps.variant.outputs.toolkit == 'true'
+        shell: pwsh
+        run: |
+          ./gradlew.bat :desktopApp:createDistributable --stacktrace
+          $dir = Get-ChildItem desktopApp/build/compose/binaries/main/app -Directory | Select-Object -First 1
+          Compress-Archive -Path $dir.FullName -DestinationPath "out/$($env:ARTIFACT_PREFIX)-$($env:APP_VERSION.TrimStart('v'))-portable.zip"
+      - uses: actions/upload-artifact@v7
+        if: steps.variant.outputs.toolkit == 'true'
+        with: { name: Toolkit-PREALPHA-Windows-portable-test-only, path: out/*-portable.zip }
       - name: Install silently, run the installed app's self-test without any system Java, uninstall
         shell: pwsh
         timeout-minutes: 15
@@ -146,10 +198,11 @@ jobs:
           $p = Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v install.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 80; throw "MSI install failed: $($p.ExitCode)" }
           # Per-user install goes to %LOCALAPPDATA%\MeshSurvey; only search likely folders (searching all of Program Files takes ages).
-          $roots = @("$env:LOCALAPPDATA\MeshSurvey", "$env:LOCALAPPDATA\Programs\MeshSurvey", "$env:ProgramFiles\MeshSurvey") | Where-Object { Test-Path $_ }
+          $n = $env:APP_NAME
+          $roots = @("$env:LOCALAPPDATA\$n", "$env:LOCALAPPDATA\Programs\$n", "$env:ProgramFiles\$n") | Where-Object { Test-Path $_ }
           Write-Host "Searching: $roots"
-          $exe = $roots | ForEach-Object { Get-ChildItem -Path $_ -Recurse -Filter MeshSurvey.exe -ErrorAction SilentlyContinue } | Select-Object -First 1
-          if (-not $exe) { Get-Content install.log -Tail 80; throw "MeshSurvey.exe not found after install" }
+          $exe = $roots | ForEach-Object { Get-ChildItem -Path $_ -Recurse -Filter "$n.exe" -ErrorAction SilentlyContinue } | Select-Object -First 1
+          if (-not $exe) { Get-Content install.log -Tail 80; throw "$n.exe not found after install" }
           Write-Host "Installed at $($exe.FullName)"
           # Prove no developer tools are needed: hide the runner's JDK from the app.
           $env:JAVA_HOME = $null
@@ -166,9 +219,12 @@ jobs:
 
           # Real launches of the installed app (audit IND-01): a second copy on the same data folder must refuse to start
           # before opening the database, and the folder must be usable again after the first copy is killed.
-          $data = Join-Path $env:USERPROFILE ".meshsurvey"
+          $data = Join-Path $env:USERPROFILE $env:DATA_DIR_NAME
+          # The pre-alpha must never create or open the stable data folder.
+          $stableData = Join-Path $env:USERPROFILE ".meshsurvey"
+          $stableExisted = Test-Path $stableData
           $db = Join-Path $data "meshsurvey.db"; $launchLog = Join-Path $data "launch.log"
-          function Stop-All { Get-Process MeshSurvey, meshsurvey-ble -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
+          function Stop-All { Get-Process $env:APP_NAME, meshsurvey-ble -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
           function Show-Logs { foreach ($f in @("crash.log", "launch.log")) { $x = Join-Path $data $f; if (Test-Path $x) { Write-Host "--- $f"; Get-Content $x -Tail 60 } } }
           try {
             Write-Host "Launch 1 (normal start)"
@@ -197,6 +253,7 @@ jobs:
             if ($after -ne $refusals) { Show-Logs; throw "Launch 3 was refused after launch 1 died" }
             Write-Host "Launch 3 running after launch 1 was killed"
           } finally { Stop-All; Start-Sleep 2 }
+          if ($env:APP_NAME -eq "MeshSurveyToolkit" -and -not $stableExisted -and (Test-Path $stableData)) { throw "The pre-alpha created the stable data folder $stableData" }
           $u = Start-Process msiexec.exe -ArgumentList "/x `"$($msi.FullName)`" /qn" -Wait -PassThru
           if ($u.ExitCode -ne 0) { throw "Uninstall failed: $($u.ExitCode)" }
       - uses: actions/upload-artifact@v7
@@ -211,6 +268,8 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v5
+      - name: Refuse to publish the pre-alpha toolkit
+        run: if grep -q '^meshsurvey.toolkitPrealpha=true' gradle.properties; then echo "::error::The pre-alpha toolkit build is never published"; exit 1; fi
       - name: Version
         run: bash tools/ci/version.sh
       # Named downloads only: the debug APK (public test key) and other artifacts must not end up in the release.
@@ -252,6 +311,8 @@ jobs:
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v5
+      - name: Refuse to publish the pre-alpha toolkit
+        run: if grep -q '^meshsurvey.toolkitPrealpha=true' gradle.properties; then echo "::error::The pre-alpha toolkit build is never published"; exit 1; fi
       - name: Version
         run: bash tools/ci/version.sh
       - uses: actions/download-artifact@v8

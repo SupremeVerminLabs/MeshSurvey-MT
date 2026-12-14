@@ -27,7 +27,7 @@
         android:name=".MeshSurveyApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="MeshSurvey Lite"
+        android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <!-- configChanges: rotation, keyboard, theme and size changes redraw in place instead of recreating the activity,
              which used to reset the open tab, dialogs and GPS source (audit GUI-17 / FN-14). Compose handles these changes. -->

@@ -236,6 +236,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     var closeForUpdate: (() -> Unit)? = null
 
     override val updateSupport: UpdateSupport get() {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked?.let { return UpdateSupport.Unavailable(it) }
         val build = System.getProperty("meshsurvey.build")?.toIntOrNull() ?: 0
         return when {
             !System.getProperty("os.name").orEmpty().startsWith("Windows") ->
@@ -249,6 +250,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     }
 
     override fun installUpdate(offer: UpdateOffer, progress: (Float) -> Unit): UpdateResult {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked?.let { return UpdateResult(it) }
         val msi = UpdateDownload.fetch(offer, File(home, "updates"), progress)
         // Same upgrade code and a higher version: the MSI replaces this install (per user, no administrator rights).
         ProcessBuilder("msiexec", "/i", msi.absolutePath).start()
