@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -83,6 +83,10 @@ object ToolCatalog {
             "Log in to your MeshCore repeater, room server or sensor: status, battery, sensors and commands. Changes ask first.",
             Target.NODE_ADMIN, setOf(Need.RADIO, Need.EXPERIMENTAL_TX),
             listOf("admin", "repeater", "room server", "battery", "cli", "neighbors", "reboot", "meshcore")),
+        Tool("rf-calc", "RF calculators", Group.PLAN, Air.OFFLINE,
+            "Link budget, airtime and duty cycle, Fresnel zone and horizon, cable loss, power and VSWR. No radio needed.",
+            Target.RF_CALC, keywords = listOf("calculator", "link budget", "fspl", "airtime", "duty cycle", "fresnel", "horizon",
+                "cable", "coax", "vswr", "dbm", "watts", "sensitivity", "solo")),
         Tool("lab", "Lab", Group.DIAGNOSE, Air.OFFLINE,
             "Experimental analyses and switches, including experimental transmit.", Target.LAB,
             keywords = listOf("experiment", "analysis", "transmit", "segments")),

@@ -144,6 +144,8 @@ object Screens {
             Shot("fe-phone-chat-demo-ranger", 412, 892, 2f, Tab.CHAT, ThemeMode.RANGER, chatDemo = true),
             Shot("fe-desktop-chat-demo-night", 1280, 800, 1f, Tab.CHAT, ThemeMode.NIGHT, chatDemo = true),
             Shot("fe-phone-admin-demo-night", 412, 892, 2f, Tab.ADMIN, ThemeMode.NIGHT, adminDemo = true),
+            Shot("fe-phone-rfcalc-coyote", 412, 892, 2f, Tab.RF, ThemeMode.COYOTE),
+            Shot("fe-desktop-rfcalc-night", 1280, 800, 1f, Tab.RF, ThemeMode.NIGHT),
             Shot("fe-desktop-admin-demo-ranger", 1280, 900, 1f, Tab.ADMIN, ThemeMode.RANGER, adminDemo = true),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),

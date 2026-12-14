@@ -59,12 +59,12 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin") }
+enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
 val Tab.title: String get() = if (this == Tab.DUAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "Compare" else label
-val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN
+val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF
 
 /**
  * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
@@ -77,7 +77,7 @@ enum class PhoneTab(val label: String, val target: Tab?) {
 /** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
 fun Tab.phoneParent(): PhoneTab = when (this) {
     Tab.MAP -> PhoneTab.MAP; Tab.MONITOR -> PhoneTab.LIVE; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
-    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.CHAT, Tab.ADMIN -> PhoneTab.TOOLS
+    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.CHAT, Tab.ADMIN, Tab.RF -> PhoneTab.TOOLS
 }
 
 /** Which layout family is in use (set once at the top of the app). */
@@ -471,6 +471,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.DUAL -> DualScreen(model)
                         Tab.CHAT -> ChatScreen(model)
                         Tab.ADMIN -> NodeAdminScreen(model)
+                        Tab.RF -> RfCalcScreen(model)
                     }
                 }
                 if (phone) PhoneNavBar(model, tab) { openTab(it) }
@@ -839,6 +840,12 @@ internal fun TabIcon(t: Tab) {
             Tab.DUAL -> { // two masts
                 for (x in listOf(0.28f, 0.72f)) { line(x, 0.9f, x, 0.25f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(x * w, 0.2f * h)) }
                 line(0.12f, 0.9f, 0.88f, 0.9f)
+            }
+            Tab.RF -> { // a sine wave over a ruler
+                val p = androidx.compose.ui.graphics.Path(); p.moveTo(0.1f * w, 0.42f * h)
+                for (i in 1..20) { val x = 0.1f + 0.8f * i / 20f; p.lineTo(x * w, (0.42f - 0.22f * kotlin.math.sin(i / 20f * 2 * kotlin.math.PI.toFloat() * 2)) * h) }
+                drawPath(p, c, style = stroke); line(0.1f, 0.8f, 0.9f, 0.8f)
+                for (x in listOf(0.1f, 0.3f, 0.5f, 0.7f, 0.9f)) line(x, 0.8f, x, 0.7f)
             }
             Tab.ADMIN -> { // a mast with a key
                 line(0.36f, 0.9f, 0.36f, 0.18f); line(0.2f, 0.9f, 0.52f, 0.9f)
