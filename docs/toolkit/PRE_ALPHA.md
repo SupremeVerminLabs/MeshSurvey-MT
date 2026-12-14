@@ -264,3 +264,10 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   where the packet was heard and selects that square, so the inspector opens on it. In the Map + live split view the map half
   updates in place; otherwise the app switches to the Map tab. Packets without a position have no button.
 - Not yet: map to table (selecting a square highlights its rows), replay linking, persisted pane widths.
+
+### M2: node names without pile-ups (Dec 14)
+- Field Edition map: node names are placed after all markers, in screen pixels after heading-up turning. Each name tries right,
+  left, above, then below its marker and is skipped if every spot covers another name or marker. Order: the node picked in
+  the filter, then heard nodes, then newest. Same view gives the same names, so they don't jump around.
+- Core `map/LabelPlacer.kt`, test `LabelPlacerTest` (3). Stable app keeps its old labels.
+- Not yet: clustering dense markers with a count, and picking from a stack.

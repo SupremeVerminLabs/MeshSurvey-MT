@@ -464,6 +464,11 @@ fun MapScreen(model: UiModel) {
                             drawCircle(col, 4.5f * u, p); drawCircle(Color.White, 4.5f * u, p, style = Stroke(1f * u))
                         }
                     }
+                    // Field Edition: names are placed after all markers, avoiding each other and other markers (M2 label clutter).
+                    val tkLabels = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                    val labelCands = ArrayList<meshsurvey.core.map.LabelPlacer.Cand>()
+                    val labelLays = ArrayList<Pair<Offset, androidx.compose.ui.text.TextLayoutResult>>()
+                    val singleNode = f.heardGroups?.singleOrNull()
                     if (f.showKnown) for (n in d.known) {
                         val lat = n.lat ?: continue; val lon = n.lon ?: continue
                         val g = Heard.groupOf(n)
@@ -482,11 +487,22 @@ fun MapScreen(model: UiModel) {
                         val nm = n.name
                         // Measure first, then draw the laid-out text: drawText(String) derives its width limit from the space
                         // left to the canvas edge, which is negative for a node near the right edge and crashed the app.
-                        if (model.map.zoom >= 12 && nm != null && p.x + 10 * u < proj.size.width && p.y > 0 && p.y < proj.size.height) {
+                        if (tkLabels && model.map.zoom >= 12 && nm != null && p.x > 0 && p.x < proj.size.width && p.y > 0 && p.y < proj.size.height) {
+                            val lay = textMeasurer.measure(nm.take(20), TextStyle(fontSize = 12.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
+                            val (sx, sy) = meshsurvey.core.map.LabelPlacer.toScreen(p.x, p.y, model.map.bearing)
+                            labelCands += meshsurvey.core.map.LabelPlacer.Cand(labelLays.size, sx, sy, lay.size.width.toFloat(), lay.size.height.toFloat(),
+                                priority = if (singleNode != null && singleNode == g) 3 else if (heard) 2 else 1, newestMs = n.updatedMs, markR = 10 * u)
+                            labelLays += p to lay
+                        } else if (!tkLabels && model.map.zoom >= 12 && nm != null && p.x + 10 * u < proj.size.width && p.y > 0 && p.y < proj.size.height) {
                             val lay = textMeasurer.measure(nm.take(20), TextStyle(fontSize = 12.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
                             // heading-up: names are turned back so they stay upright on the screen
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
+                    }
+                    if (labelCands.isNotEmpty()) for (pl in meshsurvey.core.map.LabelPlacer.place(labelCands, gap = 2 * u).placed) {
+                        val (p, lay) = labelLays[pl.id]
+                        // heading-up: the offset is in screen directions, so draw it inside the turn-back around the marker
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + pl.dx, p.y + pl.dy)) }
                     }
                     // The square open in the inspector or dialog: a white frame with a dark edge, readable on any style (toolkit M2).
                     if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) selected?.let { (k, g) ->
