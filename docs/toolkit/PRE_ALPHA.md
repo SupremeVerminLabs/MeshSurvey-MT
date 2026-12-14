@@ -357,7 +357,7 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Core: `toolkit/Readiness.kt` (4 tests). Screenshot `fe-phone-ready-tall-ranger`.
 
 ### 5 part 2: how far off is the prediction? (Dec 14)
-- With a prediction loaded and "measured vs predicted" colours on, the legend has "How far off is it?". It opens one screen:
+- With a prediction loaded, its panel on the map has "How far off is it?" beside "Colour tiles by comparison". It opens one screen:
   a bold first line (how many square visits, what share is within the ±6 dB allowance), the typical difference, then a
   test on a visit it never saw: one offset is learned from the earlier days and tried on the newest day, with the fit
   before and after. The answer says whether the offset holds up, makes things worse, or barely matters.
