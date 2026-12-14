@@ -99,7 +99,7 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
                         val d = Geo.distanceM(cLat, cLon, c.lat, c.lon)
                         Column(Modifier.fillMaxWidth().heightIn(min = Dimens.touch)
                             .clickable { model.map.centerOn(c.lat, c.lon, 15.0); model.tabRequest = Tab.MAP; onClose() }.padding(vertical = 4.dp)) {
-                            Text("${i + 1}. ${meshsurvey.core.toolkit.SignalDistance.km(d)} ${compass(Geo.bearingDeg(cLat, cLon, c.lat, c.lon))} · ${c.reasons.joinToString(", ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }}",
+                            Text("${i + 1}. ${meshsurvey.core.toolkit.SignalDistance.km(d)} ${compass(Geo.bearingDeg(cLat, cLon, c.lat, c.lon))} · ${c.reasons.joinToString(" and ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }}",
                                 fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text("${c.visits} visit${if (c.visits == 1) "" else "s"} · ${c.receptions} packets · last visit ${model.platform.formatDateTime(c.lastVisitMs)}" +
                                 (c.lastHeardMs?.let { " · last heard ${model.platform.formatDateTime(it)}" } ?: ""), fontSize = 12.sp, color = Pal.muted)
