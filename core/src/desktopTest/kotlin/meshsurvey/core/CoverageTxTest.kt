@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Map squares count what our sends got: two-way, ACK failed, failed (granular TX marks next to the RX fill). */
+/** Map squares count what our sends got, one count per kind of evidence (toolkit M1: an echo is not a delivery). */
 class CoverageTxTest {
     private fun probe(kind: ProbeKind, outcome: ProbeOutcome, lat: Double? = 45.4, lon: Double? = -75.7) =
         ProbeResult("p${kind}${outcome}${lat}", "s", 1L, kind, 0L, lat, lon, 5.0, null, outcome, null,
@@ -19,16 +19,18 @@ class CoverageTxTest {
     @Test fun probesFillTheThreeTxCountsOfTheirSquare() {
         val grid = Grid(100.0)
         val cells = Coverage.addProbes(Coverage.aggregate(grid, emptyList(), emptyList(), emptyList()), grid, listOf(
-            probe(ProbeKind.MC_PING, ProbeOutcome.HEARD),
-            probe(ProbeKind.MC_DISCOVER, ProbeOutcome.HEARD),
-            probe(ProbeKind.MC_PING, ProbeOutcome.NONE),          // no repeater echoed: TX failed
-            probe(ProbeKind.MT_CHANNEL, ProbeOutcome.NONE),       // sent, no implicit ACK: ACK failed
-            probe(ProbeKind.MC_TRACE, ProbeOutcome.FAILED),       // refused / error: TX failed
+            probe(ProbeKind.MC_PING, ProbeOutcome.HEARD),         // a repeater's echo: repeated, not delivered
+            probe(ProbeKind.MT_CHANNEL, ProbeOutcome.HEARD),      // implicit ACK: a neighbour repeated it, not delivered
+            probe(ProbeKind.MC_DISCOVER, ProbeOutcome.HEARD),     // a node answered
+            probe(ProbeKind.MC_PING, ProbeOutcome.NONE),          // nothing came back
+            probe(ProbeKind.MT_CHANNEL, ProbeOutcome.NONE),       // nothing came back
+            probe(ProbeKind.MC_TRACE, ProbeOutcome.FAILED),       // refused / error
             probe(ProbeKind.MC_PING, ProbeOutcome.PENDING),       // not finished: not counted
             probe(ProbeKind.MC_PING, ProbeOutcome.HEARD, lat = null),
         ))
         val c = cells.getValue(grid.key(45.4, -75.7))
-        assertEquals(2, c.txTwoWay); assertEquals(1, c.txAckFailed); assertEquals(2, c.txFailed)
+        assertEquals(0, c.txDelivered); assertEquals(1, c.txAnswered); assertEquals(2, c.txRepeated)
+        assertEquals(2, c.txNoReply); assertEquals(1, c.txSendError); assertEquals(6, c.txTotal)
         assertEquals(1, cells.size)
     }
 

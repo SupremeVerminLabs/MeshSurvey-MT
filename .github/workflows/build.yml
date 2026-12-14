@@ -125,7 +125,7 @@ jobs:
       - name: Check the APK's application id (the pre-alpha must install next to the stable app)
         run: |
           AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
-          id=$("$AAPT" dump badging out/*.apk | grep -m1 '^package:' | sed "s/.*name='\([^']*\)'.*/\1/")
+          id=$("$AAPT" dump badging out/*.apk | grep -m1 '^package:' | sed "s/^package: name='\([^']*\)'.*/\1/")
           echo "Application id: $id"
           if [ "${{ steps.variant.outputs.toolkit }}" = "true" ] && [ "$id" != "meshsurvey.lite.toolkit" ]; then echo "::error::Pre-alpha APK has application id $id"; exit 1; fi
           if [ "${{ steps.variant.outputs.toolkit }}" != "true" ] && [ "$id" != "meshsurvey.lite" ]; then echo "::error::Stable APK has application id $id"; exit 1; fi

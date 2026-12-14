@@ -41,8 +41,8 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 
 | Milestone | State | Notes |
 |---|---|---|
-| 0 · Protect stable, save progress | done (pending first CI run) | see table above |
-| 1 · Evidence and identity | not started | |
+| 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
+| 1 · Evidence and identity | items 1 and 4 done; 2 and 3 next | shared evidence scope; echo is not a delivery |
 | 2 · Field Edition theme + map layout | not started | |
 | 2A · Repeater site finder quick scan | not started | |
 | 2/3 survey interactions | not started | |
@@ -56,9 +56,24 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   `AndroidPlatform.kt`, `desktopApp/build.gradle.kts`, `Main.kt`, `DesktopPlatform.kt`, `AppUpdater.kt`, `Contributions.kt`,
   `App.kt` (ribbon), `SettingsDialog.kt` (About), `Lab.kt` (report footer), `.github/workflows/build.yml`,
   new `core/.../toolkit/BuildVariant.kt` + `BuildVariantTest.kt`.
-- Local: `:core:desktopTest` (toolkit tests) and `:desktopApp:compileKotlin` pass. CI result: pending.
+- Local: `:core:desktopTest` (toolkit tests) and `:desktopApp:compileKotlin` pass.
+- CI run 49225969242 on 0768d88: core-tests, screens and windows green. android failed only at the new application-id check:
+  the sed took the last `name='…'` of aapt's line (`platformBuildVersionName`). Fixed by anchoring on `^package: name=`.
 - Device checks pending: install the pre-alpha APK next to the stable app on a phone; install the MSI or portable zip next to the
   stable Windows app and confirm `~/.meshsurvey` is untouched.
+
+### 2026-12-14 · milestone 1, items 1 and 4
+- Item 1 (one evidence query): new `core/.../map/Evidence.kt` (`EvidenceScope`, `Evidence.matchesProbe`, `probeRadio`) and
+  `SqlStore.mapProbes`, which applies receiver (probe radio, else its session's receiver), protocol, position and accuracy in SQL
+  before the LIMIT and re-checks each row with the shared rule. A probe whose radio and session disagree is excluded; under a
+  receiver filter an unattributed probe is excluded. `mapTestTx` and `mapPingSenders` take the receiver too (unknown sender or
+  receiver is left out under the filter). MapScreen.load uses one scope, shows a probe-truncation note, and keeps the
+  MeshCore/Meshtastic split when a prediction is loaded (it was dropped before).
+- Item 4 (legend): CellStats now counts txDelivered (B's ACK/log), txAnswered (discovery/trace reply), txRepeated (echo or
+  implicit ACK, delivery unknown), txNoReply, txNotReceived, txSendError. New cell classes SEND_ANSWERED and SEND_REPEATED; only B's
+  own evidence is TEST_REACHED_B. Corner marks and the cell dialog name each kind; "nothing came back" says it isn't a dead zone.
+- Tests: `toolkit/EvidenceScopeTest.kt` (A receives, B probes, select A; selection before cap; echo is not delivery),
+  `CoverageTxTest` updated. Not audited yet: node counts, prediction-target lists, export filters.
 
 ## Rollback
 
