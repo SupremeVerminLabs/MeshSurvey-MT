@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -63,6 +63,9 @@ object ToolCatalog {
             Target.REVISIT, keywords = listOf("revisit", "go back", "thin", "old", "stale", "gaps", "route")),
         Tool("history", "Past surveys", Group.PLAN, Air.OFFLINE,
             "Sessions you recorded, to review, export or compare.", Target.HISTORY, keywords = listOf("sessions", "export", "replay")),
+        Tool("readiness", "Ready to survey?", Group.DIAGNOSE, Air.OFFLINE,
+            "One check before you go: radio, firmware, packets heard, GPS, saving, sending, map and terrain.", Target.READINESS,
+            keywords = listOf("ready", "check", "checklist", "before", "start", "setup", "problem", "help", "new")),
         Tool("live", "Live packets", Group.DIAGNOSE, Air.RX_ONLY,
             "Every packet as it arrives, with signal and the radio that heard it.", Target.LIVE, setOf(Need.RADIO),
             listOf("monitor", "packets", "log", "noise")),
