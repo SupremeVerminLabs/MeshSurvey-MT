@@ -133,6 +133,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Toolkit observed overlap: open request and the result shown on the map (A, B, both, neither). */
     var openOverlap by mutableStateOf(false)
     var overlap by mutableStateOf<OverlapShown?>(null)
+    /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
+    var openRevisit by mutableStateOf(false)
+    var revisitCache by mutableStateOf<List<Pair<Double, Double>>?>(null)
     /** Sites saved for a field check, read from the local database on first use (toolkit M2A); null until read. */
     var savedSitesCache by mutableStateOf<List<meshsurvey.core.plan.SavedSite>?>(null)
     /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */

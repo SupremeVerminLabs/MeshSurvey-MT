@@ -245,7 +245,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
 
 private fun km2(m2: Double) = "${fmt(m2 / 1e6, if (m2 < 1e7) 1 else 0)} km²"
 
-private fun compass(deg: Double): String =
+internal fun compass(deg: Double): String =
     listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[(((deg % 360) + 360 + 22.5) / 45).toInt() % 8]
 
 private fun linkText(l: Clearance.Result) = when (l.status) {

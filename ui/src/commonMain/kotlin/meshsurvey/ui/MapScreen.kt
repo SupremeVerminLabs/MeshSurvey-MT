@@ -207,6 +207,8 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openAntennaAim) { if (model.openAntennaAim) { aimDialog = true; model.openAntennaAim = false } }
     var distDialog by remember { mutableStateOf(false) }
     var ovlDialog by remember { mutableStateOf(false) }
+    var revDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
     LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
@@ -231,6 +233,7 @@ fun MapScreen(model: UiModel) {
         model.siteFinder?.let { sf -> sf.sites.getOrNull(model.siteFinderPick)?.let { siteOverlayBitmap(sf, it) } }
     }
     val savedSites = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
+    val revisit = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.revisitCache) { model.revisitList() } else emptyList()
     var docked by remember { mutableStateOf(false) }
     LaunchedEffect(model.mapSelectAt, data) {
         val at = model.mapSelectAt ?: return@LaunchedEffect
@@ -528,6 +531,14 @@ fun MapScreen(model: UiModel) {
                         drawCircle(Color(0xFFF2B640), ro, c, style = Stroke(2f * u)); if (ri > 0f) drawCircle(Color(0xFFF2B640), ri, c, style = Stroke(2f * u))
                         drawCircle(Color.White, 6f * u, c); drawCircle(Color(0xFFF2B640), 4.5f * u, c)
                     }
+                    // Saved revisit list: hollow circles R1, R2… at the squares to go back to.
+                    revisit.forEachIndexed { i, (la, lo) ->
+                        val p = proj.toOffset(la, lo)
+                        drawCircle(Color.Black, 9f * u, p, style = Stroke(4f * u)); drawCircle(Color(0xFF4FC3F7), 9f * u, p, style = Stroke(2.5f * u))
+                        val lay = textMeasurer.measure("R${i + 1}", TextStyle(fontSize = 12.sp, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 11 * u, p.y - lay.size.height / 2f)) }
+                    }
                     // Sites saved for a field check: hollow diamonds labelled S1, S2…; green once you marked them checked.
                     savedSites.forEachIndexed { i, st ->
                         val p = proj.toOffset(st.lat, st.lon)
@@ -712,6 +723,7 @@ fun MapScreen(model: UiModel) {
     if (aimDialog) AntennaAimDialog(model) { aimDialog = false }
     if (distDialog) SignalDistanceDialog(model) { distDialog = false }
     if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
+    if (revDialog) RevisitDialog(model) { revDialog = false }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */
@@ -976,6 +988,11 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             LegendRow(argb(SITE_ADDED), "New area (you don't reach it now)")
             LegendRow(argb(SITE_SHARED), "You already reach it")
             LegendRow(argb(SITE_UNKNOWN), "Checkered: terrain unknown, not counted")
+        }
+        val revisitSaved = remember(model.revisitCache) { model.revisitList() }
+        if (revisitSaved.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Blue rings R1–R${revisitSaved.size}: your saved revisit list", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+            TextButton(onClick = { model.setRevisitList(emptyList()) }) { Text("Clear", fontSize = 12.sp) }
         }
         model.overlap?.let { ov ->
             Row(verticalAlignment = Alignment.CenterVertically) {

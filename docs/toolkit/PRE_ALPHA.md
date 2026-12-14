@@ -225,3 +225,13 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   purple B, gold both (letters A / B / AB when the square is big enough), grey outline neither; legend with Hide.
   Screen `fe-desktop-overlap-night`.
 - Not yet: limiting to a drawn route, the seven-site "only one / two or more" view.
+
+### 2026-12-14 · survey interactions, part 3: where should I go back?
+- New `core/.../toolkit/Revisit.kt` + `RevisitTest` (3 tests): squares within 2 / 5 / 20 km of the map centre ranked by one
+  visit only, nothing heard, heard long ago, not visited for long (old = older than 7 / 30 / 90 days). A visit is one session
+  (or one day) with the radio ready, so parking counts once. Last visit and last reception kept apart. Well-covered squares
+  (3+ visits, heard recently) and never-visited squares are left out; nothing is interpolated, no road access is claimed.
+- New `ui/.../RevisitDialog.kt`: Tools > Plan. Ranked list with distance and direction from the map centre, tap to centre the
+  map, save the top 10 as a revisit list (local setting `revisit_list`), shown as blue rings R1… with a Clear in the legend.
+  Screen `fe-phone-revisit-coyote`.
+- Not yet: prediction-disagreement ranking, a drawn area or planned route instead of a circle.
