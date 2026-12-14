@@ -165,6 +165,7 @@ private fun LinkMap(g: Topology.Graph, links: List<Topology.Link>, picked: Strin
     val ringInk = Pal.divider; val meInk = StageInk.rx; val pickInk = StageInk.tx
     val inks = Kind.values().associateWith { kindColor(it) }
     val bg = Pal.overlay.copy(alpha = 0.4f)
+    val plate = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
     val hops = remember(g) { g.hops() }
     val maxHop = (hops.values.maxOrNull() ?: 0).coerceAtLeast(1)
     // Radial tree: each radio sits on the ring of its hop count, inside the slice of the radio it is reached through, so a chain
@@ -256,7 +257,11 @@ private fun LinkMap(g: Topology.Graph, links: List<Topology.Link>, picked: Strin
             val gap = 10 * u
             val x0 = when { ux > 0.35f -> p.x + gap; ux < -0.35f -> p.x - gap - lw; else -> p.x - lw / 2 }
             val y0 = when { uy > 0.35f || d < 1f -> p.y + gap; uy < -0.35f -> p.y - gap - lh; else -> p.y - lh / 2 }
-            drawText(lay, topLeft = Offset(x0.coerceIn(2f, w - lw - 2f), y0.coerceIn(2f, h - lh - 2f)))
+            val tl = Offset(x0.coerceIn(2f, w - lw - 2f), y0.coerceIn(2f, h - lh - 2f))
+            // A dark plate behind the name, so a link line passing under it never cuts through the letters.
+            drawRoundRect(plate, Offset(tl.x - 3 * u, tl.y - 1 * u), androidx.compose.ui.geometry.Size(lw + 6 * u, lh + 2 * u),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4 * u))
+            drawText(lay, topLeft = tl)
         }
     }
     }
