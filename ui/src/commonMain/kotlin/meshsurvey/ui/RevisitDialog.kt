@@ -1,0 +1,120 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package meshsurvey.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import meshsurvey.core.map.Grid
+import meshsurvey.core.store.ObsFilter
+import meshsurvey.core.toolkit.Revisit
+import meshsurvey.core.util.Geo
+
+/** The saved revisit list (cached; written to local settings at once). */
+fun UiModel.revisitList(): List<Pair<Double, Double>> =
+    revisitCache ?: Revisit.decode(station.store.getMeta(Revisit.META_KEY)).also { revisitCache = it }
+fun UiModel.setRevisitList(l: List<Pair<Double, Double>>) { revisitCache = l; station.store.setMeta(Revisit.META_KEY, Revisit.encode(l)) }
+
+
+/**
+ * Field Edition "Where should I go back?": squares around the map centre that a new visit would add most to, from your own
+ * recorded drives. Offline. Tap one to centre the map; save the list to see R1, R2… markers on the map.
+ */
+@Composable
+fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
+    val store = model.engine.store
+    val now = remember { model.engine.clock.wallMs() }
+    val cLat = remember { Mercator.lat(model.map.cy) }; val cLon = remember { Mercator.lon(model.map.cx) }
+    var radiusKm by remember { mutableStateOf(5) }
+    var freshDays by remember { mutableStateOf(30) }
+    var data by remember { mutableStateOf<Pair<List<meshsurvey.core.model.Observation>, List<meshsurvey.core.model.TrackPoint>>?>(null) }
+    LaunchedEffect(Unit) { data = withContext(Dispatchers.Default) { store.observations(ObsFilter()) to store.track() } }
+    val grid = remember(model.mapFilter.cellM) { Grid(model.mapFilter.cellM.toDouble()) }
+    val ranked = remember(data, radiusKm, freshDays, grid) {
+        data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon, radiusKm * 1000.0) }
+    }
+    var saved by remember { mutableStateOf(model.revisitList()) }
+
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Row(Modifier.fillMaxWidth().padding(start = Dimens.gutter, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Where should I go back?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    if (model.station.isSimulated(model.engine)) Text("SIMULATED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Pal.warn)
+                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Done") }
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Squares near the map centre where another visit would add the most: one visit only, nothing heard, or heard long ago. " +
+                        "Parking in one spot counts as one visit. Squares you never visited are not listed, and nothing says whether a road gets you there.",
+                        fontSize = 13.sp, color = Pal.muted)
+                    Text("Area around the map centre", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(2, 5, 20).forEach { k -> FilterChip(radiusKm == k, { radiusKm = k }, { Text("$k km") }, modifier = Modifier.heightIn(min = Dimens.touch)) }
+                    }
+                    Text("Old means older than", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(7, 30, 90).forEach { d -> FilterChip(freshDays == d, { freshDays = d }, { Text("$d days") }, modifier = Modifier.heightIn(min = Dimens.touch)) }
+                    }
+                    val r = ranked
+                    if (r == null) { Text("Reading your recorded drives…", color = Pal.muted); return@Column }
+                    if (r.isEmpty()) { Text("Nothing to go back for here: every visited square in this area was visited often and heard recently, or nothing was recorded here yet.", fontSize = 13.sp); return@Column }
+                    HorizontalDivider()
+                    Text("${r.size} squares, best first (tap one to see it on the map)", fontWeight = FontWeight.Bold)
+                    r.take(15).forEachIndexed { i, c ->
+                        val d = Geo.distanceM(cLat, cLon, c.lat, c.lon)
+                        Column(Modifier.fillMaxWidth().heightIn(min = Dimens.touch)
+                            .clickable { model.map.centerOn(c.lat, c.lon, 15.0); model.tabRequest = Tab.MAP; onClose() }.padding(vertical = 4.dp)) {
+                            Text("${i + 1}. ${meshsurvey.core.toolkit.SignalDistance.km(d)} ${compass(Geo.bearingDeg(cLat, cLon, c.lat, c.lon))} · ${c.reasons.joinToString(", ") { it.label.lowercase() }.replaceFirstChar { it.uppercase() }}",
+                                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("${c.visits} visit${if (c.visits == 1) "" else "s"} · ${c.receptions} packets · last visit ${model.platform.formatDateTime(c.lastVisitMs)}" +
+                                (c.lastHeardMs?.let { " · last heard ${model.platform.formatDateTime(it)}" } ?: ""), fontSize = 12.sp, color = Pal.muted)
+                        }
+                    }
+                    Button(onClick = { val l = r.take(10).map { it.lat to it.lon }; model.setRevisitList(l); saved = l },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text("Save the top ${minOf(10, r.size)} as my revisit list") }
+                    if (saved.isNotEmpty()) {
+                        Text("Saved: ${saved.size} squares, shown on the map as R1, R2… Kept on this device only.", fontSize = 12.sp, color = Pal.muted)
+                        OutlinedButton(onClick = { model.setRevisitList(emptyList()); saved = emptyList() },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text("Clear the saved list") }
+                    }
+                }
+            }
+        }
+    }
+}
+

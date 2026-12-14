@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -52,6 +52,9 @@ object ToolCatalog {
         Tool("site-finder", "Find a repeater site", Group.PLAN, Air.OFFLINE,
             "High ground you can reach that would cover the most new area for handhelds, from terrain on this device.",
             Target.SITE_FINDER, keywords = listOf("repeater", "site", "hill", "mast", "viewshed", "line of sight", "plan")),
+        Tool("revisit", "Where should I go back?", Group.PLAN, Air.OFFLINE,
+            "Squares near the map centre where another visit adds most: one visit only, nothing heard, or heard long ago.",
+            Target.REVISIT, keywords = listOf("revisit", "go back", "thin", "old", "stale", "gaps", "route")),
         Tool("history", "Past surveys", Group.PLAN, Air.OFFLINE,
             "Sessions you recorded, to review, export or compare.", Target.HISTORY, keywords = listOf("sessions", "export", "replay")),
         Tool("live", "Live packets", Group.DIAGNOSE, Air.RX_ONLY,
