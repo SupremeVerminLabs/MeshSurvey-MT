@@ -137,6 +137,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var overlapA by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
     /** Request to open the repeater inspector for this node (map tap or screenshot). */
     var inspectSite by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
+    /** Sheet level (0-2) for the square that [mapSelectAt] selects on a phone (screenshots). */
+    var mapSelectLevel by mutableStateOf(0)
     /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
     var openRevisit by mutableStateOf(false)
     var openTripReview by mutableStateOf(false)

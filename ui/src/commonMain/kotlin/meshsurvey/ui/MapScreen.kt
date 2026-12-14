@@ -239,12 +239,17 @@ fun MapScreen(model: UiModel) {
     val savedSites = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
     val revisit = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.revisitCache) { model.revisitList() } else emptyList()
     var docked by remember { mutableStateOf(false) }
+    // Phone toolkit (M2): a tapped square opens in a three-position sheet over the map instead of a dialog.
+    val sheetMode = phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    var cellLevel by remember { mutableStateOf(0) }
+    LaunchedEffect(selected) { if (selected == null) cellLevel = 0 }
     LaunchedEffect(model.mapSelectAt, data) {
         val at = model.mapSelectAt ?: return@LaunchedEffect
         val d = data ?: return@LaunchedEffect
         val kx = kotlin.math.cos(at.first * kotlin.math.PI / 180)
         d.cells.keys.minByOrNull { k -> d.grid.bounds(k).let { b ->
             val e = (b.centerLon - at.second) * kx; val n = b.centerLat - at.first; e * e + n * n } }?.let { selected = it to d.grid }
+        cellLevel = model.mapSelectLevel; model.mapSelectLevel = 0
         model.mapSelectAt = null
     }
     val inspectorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -288,7 +293,11 @@ fun MapScreen(model: UiModel) {
                         if (hit != null) { inspectNode = hit; return@SlippyMap }
                     }
                     val k = d.grid.key(lat, lon)
-                    if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) selected = k to d.grid
+                    if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) {
+                        selected = k to d.grid
+                        // keep the tapped square above the sheet: move it to about a third of the way down
+                        if (sheetMode && off.y > mapHpx * 0.4f) model.map.pan(0f, mapHpx * 0.3f - off.y)
+                    }
                 },
                 overlay = { proj ->
                     // Marker sizes and line widths are in dp (u = pixels per dp), so they look the same on every phone and on
@@ -718,6 +727,10 @@ fun MapScreen(model: UiModel) {
                         Text(pr.name, fontWeight = FontWeight.Bold); predSummary(d)?.let { Text(it, fontSize = 13.sp) }; PredictionDetails(model, d) } }
                 }
             }
+            // the tapped square's sheet (phone toolkit); a tool sheet on top of it wins
+            if (sheetMode && sheet == null) selected?.let { (key, grid) ->
+                CellSheet(model, grid, key, f, data, cellLevel, mapHeight, { cellLevel = it }, { selected = null }, Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
     if (docked) selected?.let { (key, grid) ->
@@ -727,7 +740,7 @@ fun MapScreen(model: UiModel) {
     }
     }
     }
-    if (!docked) selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
+    if (!docked && !sheetMode) selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
     if (pickNodes) data?.let { d -> NodePicker(model, d) { pickNodes = false } }
     if (predDialog) PredictionDialog(model) { predDialog = false }
     if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
@@ -1069,6 +1082,43 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text(cellTitle(grid, key, f)) },
         text = { CellDetails(model, grid, key, f, data, cmp, 420.dp) })
+}
+
+/**
+ * Phone toolkit (M2): the tapped square in a three-position sheet. 0 = one-line summary that leaves the map usable,
+ * 1 = half height with the figures, 2 = nearly full with the receptions list. Back steps down one level, then closes.
+ */
+@Composable
+private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, level: Int,
+                      mapHeight: androidx.compose.ui.unit.Dp, setLevel: (Int) -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    PlatformBackHandler(enabled = true) { if (level > 0) setLevel(level - 1) else onClose() }
+    val cell = data?.cells?.get(key)
+    val maxH = when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
+    androidx.compose.material3.Surface(modifier.fillMaxWidth().heightIn(max = maxH), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        tonalElevation = 3.dp, shadowElevation = 8.dp) {
+        Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
+            // handle: tap to step up a level (wraps back to the summary)
+            Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clickable { setLevel((level + 1) % 3) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(cellTitle(grid, key, f), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                    Text(cell?.let { c ->
+                        listOfNotNull("${c.observations} heard (${c.direct} direct)",
+                            c.snrs.maxOrNull()?.let { "best SNR ${fmt(it, 1)} dB" },
+                            c.newestMs?.let { "newest ${model.platform.formatDateTime(it).substring(5, 16)}" }).joinToString(" · ")
+                    } ?: "Nothing heard here in this view", fontSize = 13.sp, color = Pal.muted)
+                }
+                TextButton(onClick = { setLevel(if (level < 2) level + 1 else 1) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                    Text(if (level < 2) "More" else "Less") }
+                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close") }
+            }
+            if (level > 0) Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), if (level == 1) 160.dp else 600.dp)
+            }
+        }
+    }
 }
 
 private fun cellTitle(grid: Grid, key: Long, f: MapFilter): String =

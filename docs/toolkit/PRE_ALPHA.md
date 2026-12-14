@@ -250,3 +250,11 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Receptions from a short ID that other known nodes share are left out and counted separately.
 - Buttons jump to Signal vs distance and to the overlap comparison with this node as site A.
 - Core: `toolkit/SiteInspector.kt`, test `SiteInspectorTest`. UI: `SiteInspectorDialog.kt`. Screenshot `fe-phone-site-inspector-night`.
+
+### M2: phone sheet for a tapped square (Dec 14)
+- Field Edition on phones: a tapped square opens in a sheet over the map, not a dialog. Three heights: a one-line summary
+  (heard count, best SNR, newest), half height with the figures, nearly full with the receptions list. Tap the handle or More/Less
+  to change height; Back steps down one level, then closes. The map stays usable under the summary.
+- When the tapped square is in the lower part of the map, the map moves so the square stays visible above the sheet.
+- A tool sheet (Layers, Filters, Prediction) opened on top hides the square's sheet until it closes. Stable app keeps the dialog.
+- Screenshots `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`. Landscape side panel not done yet.
