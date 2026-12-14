@@ -164,6 +164,8 @@ object Screens {
             Shot("fe-desktop-topology-demo-ranger", 1280, 900, 1f, Tab.TOPOLOGY, ThemeMode.RANGER, topologyDemo = true),
             Shot("fe-phone-activepreview-demo-coyote", 412, 892, 2f, Tab.ACTIVE_PREVIEW, ThemeMode.COYOTE, activePreviewDemo = true),
             Shot("fe-desktop-activepreview-demo-night", 1280, 900, 1f, Tab.ACTIVE_PREVIEW, ThemeMode.NIGHT, activePreviewDemo = true),
+            Shot("fe-phone-solar-ranger", 412, 892, 2f, Tab.SOLAR, ThemeMode.RANGER),
+            Shot("fe-desktop-solar-coyote", 1280, 900, 1f, Tab.SOLAR, ThemeMode.COYOTE),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
