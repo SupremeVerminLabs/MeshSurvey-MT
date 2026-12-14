@@ -661,15 +661,16 @@ fun MapScreen(model: UiModel) {
                             background = Color(0xAA000000)))
                         rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 11 * u, p.y - lay.size.height / 2f)) }
                     }
-                    // Route shown from Routes and spots: a dark-edged purple line, its name at the start.
+                    // Route shown from Routes and spots: a dark-edged purple line, its name at the end.
                     shownRoute?.let { rt ->
                         val path = Path()
                         rt.points.forEachIndexed { i, p -> val o = proj.toOffset(p.lat, p.lon); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
                         drawPath(path, Color(0xCC000000), style = Stroke(7f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                         drawPath(path, Color(0xFFB388FF), style = Stroke(4f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                        val st = proj.toOffset(rt.points.first().lat, rt.points.first().lon)
+                        // Name at the far end, below the line, so it doesn't sit on a spot pin at the start (a trailhead, say).
+                        val en = proj.toOffset(rt.points.last().lat, rt.points.last().lon)
                         val lay = textMeasurer.measure(rt.name, TextStyle(fontSize = 12.sp, color = Color.White, background = Color(0xAA000000)))
-                        rotate(model.map.bearing.toFloat(), st) { drawText(lay, topLeft = Offset(st.x + 8 * u, st.y - lay.size.height - 4 * u)) }
+                        rotate(model.map.bearing.toFloat(), en) { drawText(lay, topLeft = Offset(en.x - lay.size.width / 2f, en.y + 8 * u)) }
                     }
                     // Map spots: small pins with their names.
                     mapSpots.forEach { b ->

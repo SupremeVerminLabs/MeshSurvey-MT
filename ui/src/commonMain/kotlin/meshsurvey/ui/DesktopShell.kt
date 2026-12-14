@@ -78,7 +78,18 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
     Column(Modifier.width(width).fillMaxHeight().background(NavigationBarDefaults.containerColor).padding(vertical = 8.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // Keep the open screen's entry in view: the Field Edition list is taller than a laptop window.
+        val navScroll = rememberScrollState()
+        val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.toPx() }
+        androidx.compose.runtime.LaunchedEffect(tab, navScroll.viewportSize) {
+            val i = shown.indexOf(tab)
+            if (i >= 0 && navScroll.viewportSize > 0) {
+                val top = i * rowPx
+                if (top < navScroll.value || top + rowPx > navScroll.value + navScroll.viewportSize)
+                    navScroll.scrollTo((top - navScroll.viewportSize / 2f + rowPx / 2).toInt().coerceIn(0, navScroll.maxValue))
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(navScroll), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             shown.forEach { t ->
                 // in the split view both halves count as open
                 val on = tab == t || (split && (t == Tab.MAP || t == Tab.MONITOR) && (tab == Tab.MAP || tab == Tab.MONITOR))
