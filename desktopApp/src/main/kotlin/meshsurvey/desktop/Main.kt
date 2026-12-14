@@ -48,7 +48,7 @@ fun main(args: Array<String>) {
     Thread.setDefaultUncaughtExceptionHandler { t, e -> logCrash("thread ${t.name}", e) }
     // One app per data folder, taken before the database is opened: opening it runs startup recovery, which would mark a
     // survey that another running copy is still recording as interrupted (audit IND-01).
-    when (val lock = DataDirLock.tryAcquire(home)) {
+    when (val lock = DataDirLock.acquireWaiting(home)) {
         is DataDirLock.Result.Acquired -> HeldLock.lock = lock.lock
         is DataDirLock.Result.Busy -> refuseLaunch(home, "MeshSurvey is already running",
             "MeshSurvey is already open on this computer, using the data folder\n${lock.dir}\n\n" +

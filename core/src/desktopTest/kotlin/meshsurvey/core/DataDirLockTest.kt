@@ -99,4 +99,19 @@ class DataDirLockTest {
         assertTrue(File(dir, DataDirLock.FILE_NAME).exists())
         r.lock.close()
     }
+
+    @Test fun waitingAcquireGetsTheLockOnceTheHolderLetsGo() {
+        val dir = kotlin.io.path.createTempDirectory("lockwait").toFile()
+        val a = assertIs<DataDirLock.Result.Acquired>(DataDirLock.tryAcquire(dir))
+        val t = Thread { Thread.sleep(600); a.lock.close() }.also { it.start() }
+        val r = DataDirLock.acquireWaiting(dir, waitMs = 5_000, stepMs = 50)
+        t.join()
+        assertIs<DataDirLock.Result.Acquired>(r).lock.close()
+        // a holder that never lets go is still refused once the wait is over
+        val b = assertIs<DataDirLock.Result.Acquired>(DataDirLock.tryAcquire(dir))
+        val t0 = System.nanoTime()
+        assertIs<DataDirLock.Result.Busy>(DataDirLock.acquireWaiting(dir, waitMs = 300, stepMs = 50))
+        kotlin.test.assertTrue(System.nanoTime() - t0 >= 300_000_000L)
+        b.lock.close()
+    }
 }
