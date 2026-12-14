@@ -33,14 +33,14 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 |---|---|---|
 | Safety (M0) | separate app id, data, installer; uploads, updates, releases refused | install next to the stable app on a phone and on Windows |
 | Evidence (M1) | one filter rule for map, lists and exports; echo is "repeated", never "delivered"; node identity from observed bytes | two radios in one square |
-| Look (M2) | three themes, "connect up to 4 radios" line, map status line, grouped Tools, filter chips with Reset, colour by signal / age / evidence / overlap / prediction error, Windows side inspector with arrow keys; phone sheet for a tapped square (summary, half, full); node names that don't pile up; "On map" from a live packet | readability outdoors, phone sizes |
-| Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again; check radio link both ways with your power, gain and preset | real terrain tiles in your area; visit a site |
+| Look (M2) | three themes, "connect up to 4 radios" line, map status line, grouped Tools, filter chips with Reset, colour by signal / age / evidence / overlap / prediction error, Windows side inspector with arrow keys; phone sheet for a tapped square (summary, half, full); node names that don't pile up; nearby nodes drawn as one numbered circle (tap to zoom in or list them); "On map" from a live packet; on a sideways phone a tapped square opens in a side panel; on Windows a draggable, remembered divider in Map + live and named workspaces (Field collection, Repeater planning, Review, or your own) | readability outdoors, phone sizes, a busy mesh |
+| Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again; a one-line "scout this site first" answer; check radio link both ways with your power, gain and preset (or fill them from your radio and equipment profile); model where a handheld could reach each site both ways; try a taller mast (10 to 30 m) and see which sites only work with it | real terrain tiles in your area; visit a site; a real handheld at a modelled spot |
 | Remote admin (R) | battery from broadcasts; choose what the first pull asks for; ask part by part or all; reboot with confirmation | your own Meshtastic node, remote admin key set up |
 | Tests (T) | before and after with one radio; aim an antenna (live signal, peak hold, best direction) | a real antenna swap; a directional antenna |
 | Survey tools (2/3) | signal vs distance for one repeater; where two repeaters each add coverage (from what you actually heard); a go-back list of squares worth a second visit; a review of each trip (gaps, GPS jumps, new squares); tap a node on the map to see everything heard from it | a few real drives near one or two repeaters |
 
 Not built yet: changing remote node settings (needs its own confirm design), MeshCore remote admin, linked selection with
-Live/History/replay, named workspaces, the phone three-position sheet, label collision, noise floor, survey save/restore, the
+Live/History/replay (the cell panel already lists a square's packets; the live table keeps only the newest 300), noise floor, survey save/restore, the
 rest of milestones 3 to 5. See the status table.
 
 ## Demo script (about 10 minutes, Windows or phone)
@@ -60,19 +60,24 @@ rest of milestones 3 to 5. See the status table.
 8. Tools > Diagnose > Remote admin (needs RX only off and experimental transmit on, your own node): read the battery line, pick
    the first pull, ask for it. Reboot only if you mean it.
 9. Survey tools: with known nodes shown, tap a repeater's marker to open its page, then press Signal vs distance. Back on the map, open Tools > Plan > Where should I go back? and save the top 10; open Tools > Survey > Trip review and pick the newest trip.
+10. Site finder again: read the bold first line. Press "Fill from my radio and equipment profile", then "Check radio link", then
+    "Model handheld reach". Under the results, press a taller mast chip (for example 20 m) and switch the map between planned and what-if.
+11. Zoom the map out until nodes merge into numbered circles; tap one. On a phone, turn it sideways and tap a square. On Windows,
+    drag the Map + live divider, then open the sidebar's Workspace entry, pick Review, and try Save this layout….
 
 ## Screenshots (in `ui-screens`)
 
 `fe-phone-map-ranger`, `fe-phone-radios-ranger`, `fe-phone-settings-coyote`, `fe-phone-dual-night`, `fe-desktop-map-coyote`,
 `fe-desktop-split-ranger`, `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night`,
 `fe-phone-map-chips-coyote`, `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`, `fe-desktop-inspector-coyote`, `fe-p360-radios-night` (small phone),
-`fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`, `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`.
+`fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`, `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`, `fe-land-cell-side-ranger` (sideways phone),
+`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`.
 
 ## Tests
 
 Core unit tests run on every push (`:core:desktopTest`), including the toolkit's own: BuildVariant, EvidenceScope, NodeIdentity,
 FieldTopLine, ToolCatalog, FilterChips, MapStyle, CellNav, BeforeAfter, AntennaAim, Clearance/Reach, SiteFinder, SavedSites,
-RemoteAdmin. The stable app's tests run unchanged in the same job.
+RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces. The stable app's tests run unchanged in the same job.
 
 ## Risks
 
@@ -80,6 +85,9 @@ RemoteAdmin. The stable app's tests run unchanged in the same job.
 - Remote admin sends to a real node when used. Only reads and reboot exist, each behind a confirmation, and only with
   experimental transmit on.
 - The site finder is line of sight only (no trees, buildings, access). Missing terrain is shown and never counted.
+- Link check and handheld reach are models built on that same terrain and a simple link budget. They are a reason to go and
+  look, not a promise; the screens say "modelled" and leave out anything only one way works for.
+- "Fill from my radio" only copies what the radio reports; a firmware-default power (0) or a custom LoRa setting stays as typed.
 - Aim an antenna and before-and-after depend on how often other nodes transmit; quiet meshes give slow, uncertain answers, and
   the screens say so.
 
