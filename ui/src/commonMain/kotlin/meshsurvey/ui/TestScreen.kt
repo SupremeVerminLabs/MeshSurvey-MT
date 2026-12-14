@@ -2,6 +2,7 @@
 
 package meshsurvey.ui
 
+import androidx.compose.foundation.background
 import meshsurvey.core.admin.InfoPart
 import androidx.compose.foundation.layout.FlowRow
 
@@ -457,7 +458,7 @@ private fun CompareCard(model: UiModel) {
     }
 }
 
-/** Read status and reboot of your own nodes over the mesh (remote admin). Nothing else can be changed from here. */
+/** Read status, change a few settings and reboot your own nodes over the mesh (remote admin). */
 @Composable
 private fun RemoteAdminCard(model: UiModel) {
     val engine = model.engine
@@ -467,6 +468,9 @@ private fun RemoteAdminCard(model: UiModel) {
     var idText by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
+    var showEdit by remember { mutableStateOf(false) }
+    var draft by remember(ra.target) { mutableStateOf(mapOf<meshsurvey.core.admin.RemoteField, Long>()) }
+    var review by remember { mutableStateOf(false) }
     val store = model.station.store
     // Admin info pulls: what "Ask for first pull" requests. Battery is always free (from the node's own broadcasts).
     var first by remember { mutableStateOf(InfoPart.parse(store.getMeta("admin_first_pull"))) }
@@ -476,9 +480,9 @@ private fun RemoteAdminCard(model: UiModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Remote admin (your own nodes)", fontWeight = FontWeight.Bold)
-            Text("Read a node's settings or reboot it over the mesh. Works only on nodes with Meshtastic 2.5 or newer that list this radio's " +
-                "public key under Security → Admin keys (set it once with the Meshtastic app). Each request is a short encrypted " +
-                "transmission; nothing else on the node can be changed from here.", fontSize = 12.sp, color = Pal.muted)
+            Text("Read a node's settings, change a few of them, or reboot it over the mesh. Works only on nodes with Meshtastic 2.5 or newer " +
+                "that list this radio's public key under Security → Admin keys (set it once with the Meshtastic app). Each request is a short " +
+                "encrypted transmission; only the settings listed under Change settings can be changed from here.", fontSize = 12.sp, color = Pal.muted)
             Text("MeshCore remote admin is not in this build yet.", fontSize = 11.sp, color = Pal.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val choices = nodes.values.filter { it.num != radio.info.myNodeNum }.sortedBy { it.longName ?: "" }.take(40)
@@ -530,16 +534,84 @@ private fun RemoteAdminCard(model: UiModel) {
                     }
                 }
             }
-            if (ra.target != null && !ra.canReboot) Text("Reboot becomes available for a few minutes after the node answers any request.",
+            if (ra.target != null && !ra.canReboot) Text("Reboot and settings changes become available for a few minutes after the node answers any request.",
                 fontSize = 11.sp, color = Pal.muted)
+            if (ra.target != null && ra.sections.isNotEmpty()) {
+                TextButton(onClick = { showEdit = !showEdit }) { Text(if (showEdit) "Hide settings changes" else "Change settings…") }
+                if (showEdit) RemoteEditPanel(ra, draft, { draft = it }, onReview = { review = true })
+            }
+            if (ra.unconfirmed.isNotEmpty()) Text("Not checked yet: " + ra.unconfirmed.joinToString { "${it.field.label.lowercase()} → " +
+                meshsurvey.core.admin.RemoteConfig.show(it.field, it.to) } + ". Read the node again to check.", fontSize = 11.sp, color = Pal.warn)
             (err ?: ra.message)?.let { Text(it, fontSize = 12.sp) }
         }
     }
     val t = ra.target
+    if (review && t != null) {
+        val edits = draft.map { (f, to) -> meshsurvey.core.admin.RemoteEdit(f, ra.sections[f.section]?.let { meshsurvey.core.admin.RemoteConfig.current(f, it) } ?: 0L, to) }
+            .sortedBy { it.field.ordinal }
+        val name = nodes[t]?.longName ?: ""
+        AlertDialog(onDismissRequest = { review = false },
+            title = { Text("Change ${edits.size} setting${if (edits.size == 1) "" else "s"} on $name ${MeshEnums.nodeId(t)}?") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                edits.forEach { e ->
+                    Text("${e.field.label}: ${meshsurvey.core.admin.RemoteConfig.show(e.field, e.from)} → ${meshsurvey.core.admin.RemoteConfig.show(e.field, e.to)}",
+                        fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    meshsurvey.core.admin.RemoteConfig.warning(e)?.let { Text(it, fontSize = 12.sp,
+                        color = if (meshsurvey.core.admin.RemoteConfig.risky(e)) Pal.bad else Pal.warn) }
+                }
+                Text("Only these numbers change; every other setting stays as the node has it. Radio and role changes can restart the node. " +
+                    "Read it again in a minute to check the change took.", fontSize = 12.sp, color = Pal.muted)
+            } },
+            confirmButton = { Button(onClick = {
+                err = engine.remoteAdmin.change(t, edits); review = false
+                if (err == null) draft = emptyMap()
+            }) { Text("Send to ${nodes[t]?.shortName ?: MeshEnums.nodeId(t)}") } },
+            dismissButton = { TextButton(onClick = { review = false }) { Text("Cancel") } })
+    }
     if (confirm && t != null) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Reboot ${nodes[t]?.longName ?: ""} ${MeshEnums.nodeId(t)}?") },
         text = { Text("The node restarts after 5 s and is off the mesh for up to a minute. If it doesn't come back, someone may need to " +
             "reach it in person. At most one reboot per node every 10 minutes.") },
         confirmButton = { Button(onClick = { err = engine.remoteAdmin.reboot(t); confirm = false }) { Text("Reboot") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+}
+
+
+/** The settings the node reported, each with a picker; changed ones are marked. Sending goes through a confirmation. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RemoteEditPanel(ra: meshsurvey.core.admin.RemoteAdminState, draft: Map<meshsurvey.core.admin.RemoteField, Long>,
+                            onDraft: (Map<meshsurvey.core.admin.RemoteField, Long>) -> Unit, onReview: () -> Unit) {
+    val rc = meshsurvey.core.admin.RemoteConfig
+    Column(Modifier.fillMaxWidth().background(Pal.overlay, androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Current values are what the node reported. Pick a new value to change it; nothing is sent until you confirm.",
+            fontSize = 12.sp, color = Pal.muted)
+        meshsurvey.core.admin.RemoteField.entries.groupBy { it.part }.forEach { (part, fields) ->
+            val raw = ra.sections[fields.first().section]
+            if (raw == null) { Text("${part.label}: read them first to change them", fontSize = 12.sp, color = Pal.muted); return@forEach }
+            Text(part.label, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            fields.forEach { f ->
+                val now = rc.current(f, raw)
+                val pick = draft[f]
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(f.label, fontSize = 13.sp)
+                        Text("now ${rc.show(f, now)}" + (pick?.let { " → ${rc.show(f, it)}" } ?: ""), fontSize = 11.sp,
+                            color = if (pick != null) Pal.warn else Pal.muted, fontWeight = if (pick != null) FontWeight.Bold else null)
+                    }
+                    Menu(pick?.let { rc.show(f, it) } ?: "Keep", listOf("Keep (${rc.show(f, now)})" to { onDraft(draft - f) }) +
+                        rc.choices(f).filter { it != now }.map { v -> rc.show(f, v) to { onDraft(draft + (f to v)) } })
+                }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(enabled = draft.isNotEmpty() && ra.canChange, onClick = onReview, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                Text(if (draft.isEmpty()) "Review changes" else "Review ${draft.size} change${if (draft.size == 1) "" else "s"}…")
+            }
+            if (draft.isNotEmpty()) TextButton(onClick = { onDraft(emptyMap()) }) { Text("Clear") }
+        }
+        if (draft.isNotEmpty() && !ra.canChange) Text("The node's session key has expired. Ask it for its settings again, then review.",
+            fontSize = 11.sp, color = Pal.warn)
+    }
 }

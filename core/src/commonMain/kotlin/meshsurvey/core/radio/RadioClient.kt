@@ -316,7 +316,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         val l = link ?: return null
         if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
         require(to != BROADCAST && to != 0L && to != info.myNodeNum) { "remote admin goes to one other node" }
-        require(meshsurvey.core.proto.Wire.parse(adminPayload).all { it.num in MeshProto.REMOTE_ADMIN_FIELDS }) { "only read requests and reboot are allowed" }
+        require(MeshProto.remoteAdminAllowed(adminPayload)) { "only reads, a keyed device/position/LoRa settings change, and reboot are allowed" }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
         return if (l.send(MeshProto.sendAdminRemote(to, adminPayload, id), permit(id, "remote admin request"))) { appTransmissions++; id } else null

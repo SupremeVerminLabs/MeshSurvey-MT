@@ -109,12 +109,20 @@ data class RemoteAdminState(
     val message: String? = null,
     /** The node's reboot key is fresh (from a response in the last few minutes). */
     val canReboot: Boolean = false,
-)
+    /** Config sections (device, position, LoRa) the node sent this session: their settings can be changed. */
+    val sections: Map<Int, ByteArray> = emptyMap(),
+    /** Changes sent and not yet seen in a re-read of the node. */
+    val unconfirmed: List<RemoteEdit> = emptyList(),
+) {
+    /** Changing settings needs the same fresh session key as a reboot. */
+    val canChange: Boolean get() = canReboot
+}
 
 /**
  * Remote admin for nodes you own (Meshtastic ≥ 2.5 with this radio's public key in their Security → Admin keys):
- * read status/config and reboot. Nothing else is ever sent (enforced again in [RadioClient.sendAdminRemote]).
- * Every request is an explicit user action; reads are spaced ≥ 60 s per node, reboots ≥ 10 min.
+ * read status/config, change a few device, position and LoRa settings ([change]), and reboot. Nothing else is ever sent
+ * (enforced again in [RadioClient.sendAdminRemote]). Every request is an explicit user action; reads are spaced ≥ 60 s
+ * per node, changes ≥ 60 s, reboots ≥ 10 min.
  */
 class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, private val experimentalAllowed: () -> Boolean = { false }) {
     companion object {
@@ -124,6 +132,7 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
         const val MIN_READ_SPACING_MS = 60_000L
         const val MIN_REBOOT_SPACING_MS = 10 * 60_000L
         const val REBOOT_DELAY_S = 5
+        const val MIN_CHANGE_SPACING_MS = 60_000L
 
         fun hint(error: String): String = when (error) {
             "NOT_AUTHORIZED", "ADMIN_PUBLIC_KEY_UNAUTHORIZED" -> "that node does not list this radio's public key as an admin key"
@@ -146,13 +155,14 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
     private val lastRead = HashMap<Pair<Long, InfoPart>, Long>()
     private val heard = HashMap<Long, RemoteNodeStatus>()   // node -> last telemetry only
     private val lastReboot = HashMap<Long, Long>()
+    private val lastChange = HashMap<Long, Long>()
 
     private fun keyFresh() = passkey != null && clock.monotonicMs() - passkeyMono <= PASSKEY_VALID_MS
 
     fun setTarget(node: Long?) {
         if (node == state.target) return
         outstanding.clear(); passkey = null
-        publish(RemoteAdminState(target = node, status = node?.let { heard[it] }))
+        publish(RemoteAdminState(target = node, status = node?.let { heard[it] }))   // sections and unconfirmed changes start empty
     }
 
     /** Device telemetry seen for [node] (broadcast heard, or the radio's node list at connect). Costs nothing on the air. */
@@ -223,6 +233,39 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
         return null
     }
 
+    /**
+     * Changes settings on [node] (the current target, confirmed by the user after seeing each change). Every edit must
+     * start from the value the node reported this session; only those numbers are patched into the node's own section
+     * bytes. Needs a fresh session key from a read; the key is used up, so the next change needs a new read (which also
+     * shows whether this one took). Returns an error or null.
+     */
+    fun change(node: Long, edits: List<RemoteEdit>): String? {
+        if (!experimentalAllowed()) return "Remote admin is experimental: turn on experimental transmit features in the Lab tab first"
+        val t = state.target ?: return "Choose a node"
+        if (node != t) return "The target changed; confirm again"
+        if (radio.state != RadioState.READY) return "Radio not connected"
+        RemoteConfig.check(edits, state.sections)?.let { return it }
+        if (!keyFresh()) return "Read the node's settings again first (its session key is valid for a few minutes)"
+        val now = clock.monotonicMs()
+        lastChange[t]?.let { if (now - it < MIN_CHANGE_SPACING_MS) return "Wait a minute between changes to the same node" }
+        radio.transmitBlock()?.let { return it }
+        val sends = RemoteConfig.payloads(edits, state.sections, passkey!!)
+        var sent = 0
+        for ((_, payload) in sends) {
+            val id = radio.sendAdminRemote(t, payload) ?: break
+            outstanding[id] = "settings change" to now; sent++
+        }
+        if (sent == 0) return "The radio did not accept the request"
+        lastChange[t] = now
+        passkey = null
+        val restarts = edits.any { it.field.section == meshsurvey.core.proto.MeshProto.CONFIG_LORA || it.field == RemoteField.ROLE }
+        publish(state.copy(waiting = outstanding.size, canReboot = false, unconfirmed = state.unconfirmed.filter { u -> edits.none { it.field == u.field } } + edits,
+            message = "Sent ${edits.size} change${if (edits.size == 1) "" else "s"} to ${MeshEnums.nodeId(t)}" +
+                (if (sent < sends.size) " (only $sent of ${sends.size} messages went out)" else "") +
+                (if (restarts) ". The node may restart." else ".") + " Read its settings again in a minute to check they took."))
+        return null
+    }
+
     fun onPacket(rx: ReceivedPacket) {
         val p = rx.packet
         val me = radio.info.myNodeNum ?: return
@@ -235,24 +278,39 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
                 val a = Wire.parse(p.payload ?: return)
                 p.requestId?.let { outstanding.remove(it) }
                 var s = state.status ?: RemoteNodeStatus(t)
+                val sections = HashMap(state.sections)
+                var unconfirmed = state.unconfirmed
+                val verdict = ArrayList<String>()
+                fun section(sec: Int, b: ByteArray) {
+                    sections[sec] = b
+                    val (took, not) = RemoteConfig.verify(unconfirmed, sec, b)
+                    took.forEach { verdict += "${it.field.label.lowercase()} is now ${RemoteConfig.show(it.field, it.to)}" }
+                    not.forEach { verdict += "${it.field.label.lowercase()} is still ${RemoteConfig.show(it.field, RemoteConfig.current(it.field, b))}, not ${RemoteConfig.show(it.field, it.to)}" }
+                    unconfirmed = unconfirmed - (took + not).toSet()
+                }
                 a.f(101)?.bytes?.let { passkey = it; passkeyMono = clock.monotonicMs() }
                 a.f(13)?.bytes?.let { m -> val md = Wire.parse(m)
                     s = s.copy(firmware = md.f(1)?.str, role = md.f(7)?.int ?: 0, hwModel = md.f(9)?.int, hasPkc = md.f(11)?.bool ?: false,
                         answered = s.answered + InfoPart.FIRMWARE) }
                 a.f(6)?.bytes?.let { c -> val cfg = Wire.parse(c)
-                    cfg.f(1)?.bytes?.let { d -> val dc = Wire.parse(d)
+                    cfg.f(1)?.bytes?.let { d -> section(MeshProto.CONFIG_DEVICE, d); val dc = Wire.parse(d)
                         s = s.copy(role = dc.f(1)?.int ?: 0, rebroadcastMode = dc.f(6)?.int ?: 0, nodeInfoBroadcastS = dc.f(7)?.int ?: 0,
                             answered = s.answered + InfoPart.DEVICE) }
-                    cfg.f(2)?.bytes?.let { pos -> val ps = Wire.parse(pos)
+                    cfg.f(2)?.bytes?.let { pos -> section(MeshProto.CONFIG_POSITION, pos); val ps = Wire.parse(pos)
                         s = s.copy(positionBroadcastS = ps.f(1)?.int ?: 0, smartPosition = ps.f(2)?.bool ?: false,
                             fixedPosition = ps.f(3)?.bool ?: false, gpsMode = ps.f(13)?.int ?: 0, answered = s.answered + InfoPart.POSITION) }
-                    cfg.f(6)?.bytes?.let { l -> val lc = MeshProto.decodeLora(l)
+                    cfg.f(6)?.bytes?.let { l -> section(MeshProto.CONFIG_LORA, l); val lc = MeshProto.decodeLora(l)
                         s = s.copy(preset = if (lc.usePreset) MeshEnums.preset(lc.modemPreset ?: 0) else "custom (not a preset)",
                             region = lc.region, hopLimit = lc.hopLimit, txPower = lc.txPower ?: 0, txEnabled = lc.txEnabled,
                             answered = s.answered + InfoPart.RADIO) }
                 }
                 publish(state.copy(status = s.copy(updatedMs = clock.wallMs()), waiting = outstanding.size, canReboot = keyFresh(),
-                    message = if (outstanding.isEmpty()) "Status received" else state.message))
+                    sections = sections, unconfirmed = unconfirmed,
+                    message = when {
+                        verdict.isNotEmpty() -> "Checked on the node: " + verdict.joinToString("; ")
+                        outstanding.isEmpty() -> "Status received"
+                        else -> state.message
+                    }))
             }
             Port.ROUTING -> {
                 val req = p.requestId ?: return
@@ -260,6 +318,8 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
                 val err = try { MeshProto.decodeRouting(p.payload ?: ByteArray(0)).errorReason } catch (_: Exception) { return }
                 if (err == 0) {
                     if (what.first == "reboot" && p.from == t) { outstanding.remove(req); publish(state.copy(waiting = outstanding.size, message = "Reboot acknowledged by the node")) }
+                    if (what.first == "settings change" && p.from == t) { outstanding.remove(req); publish(state.copy(waiting = outstanding.size,
+                        message = "The node acknowledged the change. Read its settings again in a minute to check it took.")) }
                     return
                 }
                 outstanding.remove(req)

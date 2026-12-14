@@ -33,3 +33,17 @@ Short entries, newest last. Each says what was decided and why.
 - **2026-12-14 · Remote admin changes deferred.** Changing a remote node's settings (set_config) needs its own confirm design,
   a before/after screen and a way back; the radio gate stays at reads and reboot until that exists. MeshCore remote admin
   (login, status, telemetry requests) is deferred until firmware fixtures are captured, as the spec asks for trace widths.
+
+## Dec 14 2026: owner lifted the handoff's extra limits
+Vermin said the handoff file's development gates were never requested: build everything, use simulated data and
+automated checks, flag what truly needs hardware. Still not part of the ask: merge to main, tags, releases, deploys.
+
+- **Remote settings changes (Meshtastic).** `MeshProto.REMOTE_ADMIN_FIELDS` now includes set_config (34). The radio gate
+  (`MeshProto.remoteAdminAllowed`) takes a change only when it carries the node's session key, holds exactly one device,
+  position or LoRa section, and is not combined with a reboot. A change patches only the chosen numbers into the section
+  bytes the node itself sent this session (`RemoteConfig.payloads`), so settings the app does not show are kept. Every
+  value comes from a fixed list; the screen shows current values first and the confirmation names the node and each
+  before → after value, with a red warning on a preset change (can leave the node unreachable). The next read reports
+  which changes took. Not offered: region, transmit on/off, channels, owner names, MeshCore (separate item).
+  Needs a real node: firmware acceptance of a keyed remote set_config and which changes restart the node.
+- **Compare console.** Field Edition only; the stable app keeps its Dual page. Demo uses made-up packets, sends nothing.
