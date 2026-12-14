@@ -213,6 +213,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     }
     /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
     var monitorSelectRow: Int? = null
+    /** Field Edition first-run welcome: shown until finished or skipped once on this device. */
+    var showWelcome by mutableStateOf(meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && station.store.getMeta("toolkit.welcome") != "seen")
     /** Toolkit 4: sound and vibration when a radio's link drops or comes back (off unless turned on). */
     var linkCues by mutableStateOf(station.store.getMeta("toolkit.linkcues") == "1")
     fun updateLinkCues(on: Boolean) { linkCues = on; station.store.setMeta("toolkit.linkcues", if (on) "1" else "0") }
@@ -409,6 +411,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
            CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant) {
+            if (model.showWelcome) WelcomeDialog(model)
             // Android Back: sheets and dialogs close themselves first (their own handlers are innermost); then a child screen
             // returns to where it was opened from, another tab returns to the Map, and Back on the Map leaves the app.
             PlatformBackHandler(enabled = phone && tab != Tab.MAP) {

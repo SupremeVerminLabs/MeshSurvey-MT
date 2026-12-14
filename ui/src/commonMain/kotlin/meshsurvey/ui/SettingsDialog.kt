@@ -306,6 +306,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +
                     "experimental build with its own data, separate from the stable app. It does not update itself and does not share to the community map.",
                     fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) TextButton(onClick = { model.settingsOpen = false; model.showWelcome = true }) { Text("Show the welcome again") }
                 Text("MeshSurvey ${engine.edition} ${engine.appVersion} on ${platform.platformName} · device id ${engine.deviceId} · database schema v${engine.store.schemaVersion()}", fontSize = 12.sp)
                 Text("Passive by default: this app only transmits when you start a controlled test to a device you registered. " +
                     "Map colours show measurements only; nothing is interpolated.", fontSize = 12.sp, color = Pal.muted)

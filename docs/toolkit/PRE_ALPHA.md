@@ -402,7 +402,7 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   (`toolkit.aliases` in the local metadata table, no schema change). An ID several known nodes share gets no name and no
   alias; an unknown short ID can take an alias, with a warning that another node may share it.
 - Map card (toolkit only), Move cycles left, right, bottom; Hide, and a switch on the Pings screen to bring it back.
-- Not built yet: first-run walkthrough, colour-blind palette choice for the card.
+- Not built yet: colour-blind palette choice for the card.
 
 ### 4: sound when a radio drops or comes back (Dec 14)
 - `toolkit/LinkCues.kt` (3 tests): a cue only after 5 s without a link that was up, one "back" cue when it returns,
@@ -423,3 +423,9 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Found while checking: on Windows the grouped Tools list (Ready to survey?, Plan a link, Where should I go back?, Aim an
   antenna and the rest) could only be opened from the phone bar, so Windows users had no way in. The sidebar now has
   "Tools" (Field Edition only) that opens the same list. Shot `fe-desktop-tools-ranger`.
+
+### First-run welcome (Dec 14)
+- Four short pages the first time the Field Edition opens: what this build is (own data, nothing shared, nothing sent
+  until a button says it sends), where to connect radios (up to 4), how to read the map, and where Tools are (start with
+  Diagnose > Ready to survey?). Phone and Windows wording differ where the buttons are. Skip at any time; Settings > About
+  has "Show the welcome again". Kept as seen in local metadata (`toolkit.welcome`). Shot `fe-phone-welcome-ranger`.
