@@ -4,6 +4,7 @@ import meshsurvey.core.analysis.DualPoint
 import meshsurvey.core.analysis.PairClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -57,5 +58,50 @@ class CompareFeedTest {
         assertTrue(l.snrEdgeDb!! > 0)
         assertEquals(pa.last().scoreA, l.scoreA, "the demo's running score agrees with the counts")
         assertTrue((0 until 100).map { a.gapMs() }.all { it in 600L..2400L })
+    }
+
+    @Test
+    fun buttonsPickTheNewestPacketOfTheirKindAndNumberItFromTheStart() {
+        val counted = listOf(
+            CompareFeed.Event(1_000, true, true, 4.5, -2.0, -98, -105),
+            CompareFeed.Event(2_000, true, false, 1.0, null, -101, null),
+            CompareFeed.Event(4_000, true, true, 3.0, 3.0, -99, -99),
+        )
+        val sent = CompareFeed.sent('A', 0x55L, listOf(
+            CompareFeed.Heard(3_000, 0x55L, 8.0, -82, hops = 0),
+            CompareFeed.Heard(3_500, 0x55L, 2.0, -110, hops = 1),   // relayed copy: not straight from A
+            CompareFeed.Heard(3_600, 0x99L, 2.0, -110, hops = 0),   // another node
+        ))
+        assertEquals(1, sent.size)
+        val all = CompareFeed.merge(counted, sent)
+        assertEquals(listOf(1_000L, 2_000L, 3_000L, 4_000L), all.map { it.ms })
+
+        val auto = CompareFeed.pick(all, CompareFeed.Mode.AUTO)!!
+        assertEquals(4, auto.seq)
+        assertEquals("Both heard packet 004. Both had the same SNR.", CompareFeed.sentence(auto, CompareFeed.Mode.AUTO))
+
+        val link = CompareFeed.pick(all, CompareFeed.Mode.A_TO_B)!!
+        assertEquals(3, link.seq)
+        assertEquals("Radio A sent packet 003. Radio B heard it straight from A at SNR +8.0 dB.", CompareFeed.sentence(link, CompareFeed.Mode.A_TO_B))
+
+        val first = CompareFeed.pick(all.take(1), CompareFeed.Mode.BOTH)!!
+        assertEquals("Both heard packet 001. Radio A had 6.5 dB higher SNR.", CompareFeed.sentence(first, CompareFeed.Mode.BOTH))
+        assertEquals("Only Radio A heard packet 002 at SNR +1.0 dB. Radio B missed it.",
+            CompareFeed.sentence(CompareFeed.pick(all, CompareFeed.Mode.A_ONLY), CompareFeed.Mode.A_ONLY))
+
+        assertNull(CompareFeed.pick(all, CompareFeed.Mode.B_ONLY))
+        assertTrue(CompareFeed.sentence(null, CompareFeed.Mode.B_TO_A).startsWith("Radio A has not heard Radio B directly"))
+        // direct-link packets never change the score or the bars
+        val live = CompareFeed.of(all)
+        assertEquals(3, live.total); assertEquals(1, live.scoreA)
+        assertEquals("-2.0", CompareFeed.db(-2.0)); assertEquals("+4.5", CompareFeed.db(4.5)); assertEquals("0.0", CompareFeed.db(0.0))
+    }
+
+    @Test
+    fun demoProbesAreDirectLinkPackets() {
+        val d = CompareDemo(seed = 3)
+        val p = d.probe(10, 'B')
+        assertEquals('B', p.sentBy); assertTrue(p.a && !p.b && p.snrA != null && p.rssiA != null)
+        assertTrue(CompareFeed.Mode.B_TO_A.matches(p)); assertFalse(CompareFeed.Mode.AUTO.matches(p).not())
     }
 }

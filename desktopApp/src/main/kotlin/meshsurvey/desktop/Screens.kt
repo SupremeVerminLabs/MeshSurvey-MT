@@ -140,6 +140,8 @@ object Screens {
             Shot("fe-phone-dual-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-desktop-compare-night", 1280, 800, 1f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-phone-compare-demo-ranger", 412, 892, 2f, Tab.DUAL, ThemeMode.RANGER, compareDemo = true),
+            Shot("fe-desktop-compare-demo-ranger", 1280, 900, 1f, Tab.DUAL, ThemeMode.RANGER, compareDemo = true),
+            Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
             Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),

@@ -155,6 +155,8 @@ fun radiosWhere(text: String): String =
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 expect fun decodeImage(bytes: ByteArray): ImageBitmap?
+/** A file bundled with the app (under src/jvmShared/resources), or null if it is missing. */
+expect fun bundledBytes(path: String): ByteArray?
 /** PNG bytes of [img], or null if encoding failed. */
 expect fun encodePng(img: ImageBitmap): ByteArray?
 

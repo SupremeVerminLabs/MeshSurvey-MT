@@ -10,6 +10,17 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -105,46 +116,225 @@ private fun Stencil(text: String, color: Color = Rugged.stencil, size: Int = 11,
     Text(text, color = color, fontSize = size.sp, fontFamily = Rugged.mono, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         letterSpacing = 1.2.sp, maxLines = 1, modifier = modifier)
 
+/** A radio's picture choice: the stored choice ("AUTO" or a [DeviceArt] name), the model it reports, and how to save a pick. */
+class ArtPick(val choice: String?, val hw: Int?, val onPick: (String) -> Unit) {
+    val art: DeviceArt get() = DeviceArt.resolve(choice, hw)
+}
+
+/** Colours of the Compare stage: amber for a radio sending, teal for one receiving (darker on a light theme). */
+private object StageInk {
+    val tx @Composable get() = if (Pal.dark) Color(0xFFFFB347) else Color(0xFFA65400)
+    val rx @Composable get() = if (Pal.dark) Color(0xFF5FD3B0) else Color(0xFF007A5C)
+}
+
+/** Bold condensed titles, as on stencilled equipment. */
+private val Condensed = TextStyle(fontWeight = FontWeight.Black, textGeometricTransform = TextGeometricTransform(scaleX = 0.84f), letterSpacing = 0.6.sp)
+
 /**
- * The whole console. [rxKeyA]/[rxKeyB] change when a radio hears a packet (a wave comes in), [txKeyA]/[txKeyB] when this
- * app sends from it (a wave goes out). [nowMs] and [startMs] are on the same clock as the feed's packet times.
+ * The whole Compare console. Top: two radio cards (picture, waves, latest RSSI and SNR), a plain sentence about the packet
+ * shown and buttons to pick which kind of packet to show. Below: the signal history panel (lead gauge, signal edge, scope
+ * and the strip of latest packets). [all] holds every packet of the run, oldest first, numbered from [firstSeq].
  */
 @Composable
 fun CompareConsole(
-    a: RadioFace, b: RadioFace, live: CompareFeed.Live?, nowMs: Long, startMs: Long,
-    rxKeyA: Any?, rxKeyB: Any?, txKeyA: Any?, txKeyB: Any?,
-    running: Boolean, demo: Boolean, modifier: Modifier = Modifier,
+    a: RadioFace, b: RadioFace, live: CompareFeed.Live?, all: List<CompareFeed.Event>, firstSeq: Int,
+    artA: ArtPick, artB: ArtPick, nowMs: Long, startMs: Long,
+    running: Boolean, demo: Boolean, source: String, modifier: Modifier = Modifier,
 ) {
+    var mode by remember { mutableStateOf(CompareFeed.Mode.AUTO) }
+    var replay by remember { mutableStateOf(0) }
+    // AUTO on a stopped run steps back through the latest packets, one every 1.4 s, then starts again
+    var step by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(mode, running, all.size, replay) {
+        step = null
+        if (mode != CompareFeed.Mode.AUTO || running || all.isEmpty()) return@LaunchedEffect
+        val from = (all.size - 20).coerceAtLeast(0)
+        while (true) for (i in from until all.size) { step = i; delay(1_400) }
+    }
+    val shown = step?.let { i -> all.getOrNull(i)?.let { CompareFeed.Shown(firstSeq + i, it) } } ?: CompareFeed.pick(all, mode, firstSeq)
     val idle = rememberInfiniteTransition()
     val blink by idle.animateFloat(0.25f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
-    Column(modifier.fillMaxWidth().background(Rugged.frame, RoundedCornerShape(8.dp)).border(1.dp, Rugged.edge, RoundedCornerShape(8.dp))
-        .padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // header bar: recording lamp, title, run clock, demo badge
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Canvas(Modifier.size(10.dp)) {
-                val c = if (running) Rugged.red else Rugged.dim
-                drawCircle(c.copy(alpha = if (running) 0.35f * blink else 0.2f), size.minDimension)
-                drawCircle(c.copy(alpha = if (running) blink else 0.6f), size.minDimension / 2)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // title block
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Stencil("03 / $source · " + if (demo) "PACKET REPLAY" else if (running) "LIVE" else "STOPPED",
+                    color = Pal.muted, size = 11, bold = false)
+                Text("RADIO COMPARISON", style = Condensed, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
-            Stencil(if (running) "LINK COMPARE · LIVE" else "LINK COMPARE · STOPPED", size = 12)
-            Spacer(Modifier.weight(1f))
-            if (demo) Box(Modifier.background(Rugged.amber, RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                Stencil("DEMO", color = Color.Black, size = 10)
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    val lamp = if (demo) MaterialTheme.colorScheme.primary else if (running) Rugged.red else Pal.muted
+                    Canvas(Modifier.size(8.dp)) { drawRect(lamp.copy(alpha = if (running) blink else 0.7f)) }
+                    Stencil(if (demo) "SIMULATED" else if (running) "RECORDING" else "STOPPED", color = lamp, size = 11)
+                }
+                Stencil(if (demo) "PRE-ALPHA" else "T+" + clock(nowMs - startMs), color = Pal.muted, size = 11, bold = false)
             }
-            Stencil("T+" + clock(nowMs - startMs), color = Rugged.lcdText, size = 12)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 760.dp
-            if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RadioUnit(a, rxKeyA, txKeyA, nowMs, Modifier.width(250.dp))
-                ComparePanel(live, a, b, Modifier.weight(1f))
-                RadioUnit(b, rxKeyB, txKeyB, nowMs, Modifier.width(250.dp))
-            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RadioUnit(a, rxKeyA, txKeyA, nowMs, Modifier.weight(1f).widthIn(max = 280.dp))
-                    RadioUnit(b, rxKeyB, txKeyB, nowMs, Modifier.weight(1f).widthIn(max = 280.dp))
+            val gap = if (maxWidth < 520.dp) 8.dp else 16.dp
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                RadioCard('A', a, shown, artA, replay, nowMs, Modifier.weight(1f))
+                RadioCard('B', b, shown, artB, replay, nowMs, Modifier.weight(1f))
+            }
+        }
+        ResultStrip(shown, mode)
+        ModeButtons(mode) { m -> if (m == mode) replay++ else mode = m }
+        ComparePanel(live, a, b, Modifier.fillMaxWidth())
+    }
+}
+
+private enum class Role { TX, RX, MISSED, IDLE }
+
+private fun role(tag: Char, e: CompareFeed.Event?): Role = when {
+    e == null -> Role.IDLE
+    e.sentBy == tag -> Role.TX
+    (tag == 'A' && e.a) || (tag == 'B' && e.b) -> Role.RX
+    else -> Role.MISSED
+}
+
+/** One radio: role tag, picture between animated waves, picture picker, and the shown packet's RSSI and SNR. */
+@Composable
+private fun RadioCard(tag: Char, f: RadioFace, shown: CompareFeed.Shown?, pick: ArtPick, replay: Int, nowMs: Long, modifier: Modifier) {
+    val e = shown?.e
+    val r = role(tag, e)
+    val tx = StageInk.tx; val rx = StageInk.rx
+    val accent = when (r) { Role.TX -> tx; Role.RX -> rx; Role.MISSED -> Pal.bad; Role.IDLE -> Pal.muted }
+    val wave = remember { Animatable(1f) }
+    LaunchedEffect(shown?.seq, replay, r) { if (r == Role.TX || r == Role.RX) { wave.snapTo(0f); wave.animateTo(1f, tween(1600, easing = LinearEasing)) } }
+    val idle = rememberInfiniteTransition()
+    val sweep by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(2800, easing = LinearEasing)))
+    val blink by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse))
+    val art = pick.art
+    val bmp = rememberDeviceArt(art)
+    val tm = rememberTextMeasurer()
+    val snr = if (tag == 'A') e?.snrA else e?.snrB
+    val rssi = if (tag == 'A') e?.rssiA else e?.rssiB
+    val shape = RoundedCornerShape(2.dp)
+    val surface = MaterialTheme.colorScheme.surface
+    val outline = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val desc = "Radio $tag, ${f.name}: " + when (r) {
+        Role.TX -> "sent this packet"; Role.RX -> "heard this packet" + (snr?.let { " at SNR ${CompareFeed.db(it)} dB" } ?: "")
+        Role.MISSED -> "missed this packet"; Role.IDLE -> "no packet yet"
+    }
+    Column(modifier.background(surface, shape).border(1.dp, outline, shape).semantics { contentDescription = desc }) {
+        Box(Modifier.fillMaxWidth().height(3.dp).background(accent))
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("RADIO $tag", style = Condensed, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
+                Stencil(when (r) { Role.TX -> "↑ TX"; Role.RX -> "↓ RX"; Role.MISSED -> "✕ MISSED"; Role.IDLE -> "· IDLE" }, color = accent, size = 11)
+            }
+            Stencil(f.name.uppercase(), color = Pal.muted, size = 10, bold = false)
+            Box(Modifier.fillMaxWidth().aspectRatio(1.15f), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize()) { drawWaves(r, accent, wave.value, sweep) }
+                if (bmp != null) Image(bmp, contentDescription = art.label, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth(0.56f).fillMaxHeight(0.84f))
+                else Canvas(Modifier.fillMaxWidth(0.62f).fillMaxHeight(0.92f)) {
+                    drawRadio(f, if (r == Role.RX) wave.value else 1f, if (r == Role.TX) wave.value else 1f, sweep, blink, tm)
                 }
-                ComparePanel(live, a, b, Modifier.fillMaxWidth())
+            }
+            ArtPicker(pick, art)
+            Row(Modifier.fillMaxWidth()) {
+                Readout("RSSI · dBm", rssi?.toString(), Modifier.weight(1f))
+                Readout("SNR · dB", snr?.let { CompareFeed.db(it) }, Modifier.weight(1f))
+            }
+            val ago = f.lastMs?.let { ((nowMs - it) / 1000).coerceAtLeast(0) }
+            Stencil(when { !f.linkOk -> "LINK SILENT"; ago == null -> "NOTHING HEARD YET"; else -> "LAST HEARD ${ago}s AGO" },
+                color = if (!f.linkOk) Pal.bad else Pal.muted, size = 9, bold = !f.linkOk)
+        }
+    }
+}
+
+/** Three arcs on each side of the picture: closing in when the radio hears, spreading out when it sends. */
+private fun DrawScope.drawWaves(r: Role, c: Color, t: Float, sweep: Float) {
+    val cx = size.width / 2; val cy = size.height * 0.42f
+    val base = size.minDimension * 0.30f
+    fun pair(radius: Float, alpha: Float, width: Float) {
+        if (alpha <= 0.01f) return
+        val tl = Offset(cx - radius, cy - radius); val s = Size(2 * radius, 2 * radius)
+        drawArc(c.copy(alpha = alpha), 148f, 64f, false, tl, s, style = Stroke(width, cap = StrokeCap.Round))
+        drawArc(c.copy(alpha = alpha), -32f, 64f, false, tl, s, style = Stroke(width, cap = StrokeCap.Round))
+    }
+    val w = size.minDimension * 0.022f
+    when (r) {
+        Role.RX, Role.TX -> {
+            // resting arcs, then three moving ones while the packet plays
+            for (k in 0..2) pair(base + k * w * 2.6f, 0.30f, w)
+            if (t < 1f) for (k in 0..2) {
+                val p = ((t * 1.4f) - k * 0.18f).coerceIn(0f, 1f)
+                if (p <= 0f || p >= 1f) continue
+                val d = if (r == Role.RX) 1f - p else p
+                pair(base * (0.85f + 0.75f * d), (1f - abs(2 * p - 1)) * 0.95f, w * 1.3f)
+            }
+        }
+        Role.MISSED -> for (k in 0..2) pair(base + k * w * 2.6f, 0.16f, w)
+        Role.IDLE -> for (k in 0..2) pair(base + k * w * 2.6f, 0.10f + 0.10f * ((sweep + k / 3f) % 1f), w)
+    }
+}
+
+@Composable
+private fun Readout(label: String, value: String?, modifier: Modifier) = Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Stencil(label, color = Pal.muted, size = 10, bold = false)
+    Text(value ?: "–", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+}
+
+/** Picture picker: Auto (from the radio's model), the three general pictures, then every board picture. */
+@Composable
+private fun ArtPicker(pick: ArtPick, art: DeviceArt) {
+    var open by remember { mutableStateOf(false) }
+    val auto = pick.choice == null || pick.choice == DeviceArt.AUTO
+    Box {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(2.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)).clickable { open = true }
+            .semantics { contentDescription = "Picture: ${art.label}. Change picture" }.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(art.label + if (auto) " (auto)" else "", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text("▾", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            val fromRadio = DeviceArt.forHw(pick.hw)
+            DropdownMenuItem(text = { Text("Auto: " + (fromRadio?.label ?: "field radio (model not known)")) }, onClick = { pick.onPick(DeviceArt.AUTO); open = false })
+            HorizontalDivider()
+            for (d in DeviceArt.entries) {
+                if (d == DeviceArt.HELTEC_V3) HorizontalDivider()
+                DropdownMenuItem(text = { Text(d.label, fontWeight = if (!auto && d == art) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = { pick.onPick(d.name); open = false })
+            }
+        }
+    }
+}
+
+/** The sentence about the shown packet, with a bar in the colour of what happened. */
+@Composable
+private fun ResultStrip(shown: CompareFeed.Shown?, mode: CompareFeed.Mode) {
+    val e = shown?.e
+    val bar = when { e == null -> Pal.muted; e.sentBy != null -> StageInk.tx; e.a && e.b -> StageInk.rx; else -> Pal.warn }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(2.dp))) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(bar))
+        Text(CompareFeed.sentence(shown, mode), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+    }
+}
+
+/** Which packet to show. Pressing the selected button again plays its waves again. */
+@Composable
+private fun ModeButtons(mode: CompareFeed.Mode, onPick: (CompareFeed.Mode) -> Unit) {
+    val order = listOf(CompareFeed.Mode.BOTH, CompareFeed.Mode.A_ONLY, CompareFeed.Mode.B_ONLY, CompareFeed.Mode.A_TO_B, CompareFeed.Mode.B_TO_A, CompareFeed.Mode.AUTO)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val perRow = if (maxWidth >= 720.dp) 6 else if (maxWidth >= 420.dp) 3 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in order.chunked(perRow)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (m in row) {
+                    val sel = m == mode
+                    val bg = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                    val fg = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp).background(bg, RoundedCornerShape(2.dp))
+                        .border(1.dp, if (sel) bg else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
+                        .clickable { onPick(m) }.semantics { contentDescription = "Show: ${m.label}" + if (sel) ", selected" else "" },
+                        contentAlignment = Alignment.Center) {
+                        Text((if (m == CompareFeed.Mode.AUTO) "▶ " else "") + m.label, style = Condensed, fontSize = 16.sp, color = fg, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -160,43 +350,6 @@ private fun clock(ms: Long): String {
 private fun signedDb(v: Double): String {
     val r = (v * 10).roundToInt() / 10.0
     return (if (r > 0) "+" else "") + r.toString()
-}
-
-/** One radio: the drawing with its waves and meter, and its numbers underneath. */
-@Composable
-private fun RadioUnit(f: RadioFace, rxKey: Any?, txKey: Any?, nowMs: Long, modifier: Modifier) {
-    val rx = remember { Animatable(1f) }
-    val tx = remember { Animatable(1f) }
-    val firstRx = remember { mutableStateOf(rxKey) }
-    val firstTx = remember { mutableStateOf(txKey) }
-    LaunchedEffect(rxKey) { if (rxKey != firstRx.value) { rx.snapTo(0f); rx.animateTo(1f, tween(1300, easing = LinearEasing)) } }
-    LaunchedEffect(txKey) { if (txKey != firstTx.value) { tx.snapTo(0f); tx.animateTo(1f, tween(1500, easing = LinearEasing)) } }
-    val idle = rememberInfiniteTransition()
-    val sweep by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(2800, easing = LinearEasing)))
-    val blink by idle.animateFloat(0f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse))
-    val tm = rememberTextMeasurer()
-    val desc = "Radio ${f.tag}, ${f.name}: reception ${f.level} of 10" + (f.snr?.let { ", last SNR ${signedDb(it)} dB" } ?: "") +
-        (f.score?.let { ", score $it" } ?: "")
-    Column(modifier.background(Rugged.panel, RoundedCornerShape(6.dp)).border(1.dp, Rugged.edge, RoundedCornerShape(6.dp)).padding(6.dp)
-        .semantics { contentDescription = desc }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.background(f.color, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp)) { Stencil(f.tag, color = Color.Black, size = 12) }
-            Stencil(f.name.uppercase(), size = 11, modifier = Modifier.weight(1f))
-        }
-        Stencil(f.model ?: "MODEL UNKNOWN", color = Rugged.dim, size = 9, bold = false)
-        Canvas(Modifier.fillMaxWidth().aspectRatio(0.86f)) { drawRadio(f, rx.value, tx.value, sweep, blink, tm) }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val s = f.score
-            Text(s?.let { if (it > 0) "+$it" else "$it" } ?: "–", fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = Rugged.mono,
-                color = when { s == null || s == 0 -> Rugged.stencil; s > 0 -> Rugged.green; else -> Rugged.red })
-            Stencil("SCORE", color = Rugged.dim, size = 9, modifier = Modifier.padding(bottom = 6.dp))
-        }
-        Stencil("ALONE ${f.alone ?: "–"} · MISSED ${f.missed ?: "–"}", color = Rugged.stencil, size = 10, bold = false)
-        Stencil("HEARD ${f.heard ?: "–"} · SENT ${f.sent}", color = Rugged.dim, size = 10, bold = false)
-        val ago = f.lastMs?.let { ((nowMs - it) / 1000).coerceAtLeast(0) }
-        Stencil(when { !f.linkOk -> "LINK SILENT"; ago == null -> "LAST —"; else -> "LAST ${ago}s AGO" },
-            color = if (!f.linkOk) Rugged.red else Rugged.dim, size = 10, bold = !f.linkOk)
-    }
 }
 
 /**
@@ -479,22 +632,27 @@ fun CompareDemoConsole(modifier: Modifier = Modifier) {
     val demo = remember { CompareDemo(seed = 7) }
     val mark = remember { TimeSource.Monotonic.markNow() }
     val points = remember { mutableStateListOf<DualPoint>() }
+    val all = remember { mutableStateListOf<CompareFeed.Event>() }
+    var dropped by remember { mutableStateOf(0) }
     var now by remember { mutableStateOf(0L) }
-    var rxA by remember { mutableStateOf(0) }; var rxB by remember { mutableStateOf(0) }
     var txA by remember { mutableStateOf(0) }; var txB by remember { mutableStateOf(0) }
+    var artA by remember { mutableStateOf(DeviceArt.BARE_PCB.name) }
+    var artB by remember { mutableStateOf(DeviceArt.COMPLETE_UNIT.name) }
     LaunchedEffect(Unit) {
+        fun add(p: DualPoint) { points += p; all += CompareFeed.events(listOf(p)) }
         // open part way through a run, so there is something to read straight away
         var t = -48_000L
-        while (t < 0) { points += demo.next(t); t += demo.gapMs() }
+        while (t < 0) { add(demo.next(t)); t += demo.gapMs() }
         while (true) {
             delay(250)
             now = mark.elapsedNow().inWholeMilliseconds
             if (now >= t) {
-                val p = demo.next(now); points += p
+                if (demo.sendsProbe()) {
+                    val by = if (all.size % 2 == 0) 'A' else 'B'
+                    all += demo.probe(now, by); if (by == 'A') txA++ else txB++
+                } else add(demo.next(now))
                 if (points.size > 5_000) points.removeAt(0)
-                if (p.cls != PairClass.MOBILE_ONLY) rxA++
-                if (p.cls != PairClass.REFERENCE_ONLY) rxB++
-                if (demo.sendsProbe()) { if (points.size % 2 == 0) txA++ else txB++ }
+                if (all.size > 400) { all.removeAt(0); dropped++ }
                 t = now + demo.gapMs()
             }
         }
@@ -506,5 +664,6 @@ fun CompareDemoConsole(modifier: Modifier = Modifier) {
         live.scoreA, live.aOnly, live.bOnly, live.both + live.aOnly, txA, live.lastA)
     val faceB = RadioFace("B", "Demo radio B", "DEMO · stock whip", DualColors.b, lastB?.snrB, lastB?.rssiB, live.levelB, true,
         -live.scoreA, live.bOnly, live.aOnly, live.both + live.bOnly, txB, live.lastB)
-    CompareConsole(faceA, faceB, live, now, -48_000L, rxA, rxB, txA, txB, running = true, demo = true, modifier = modifier)
+    CompareConsole(faceA, faceB, live, all.toList(), 1 + dropped, ArtPick(artA, null) { artA = it }, ArtPick(artB, null) { artB = it },
+        now, -48_000L, running = true, demo = true, source = "DEMO", modifier = modifier)
 }
