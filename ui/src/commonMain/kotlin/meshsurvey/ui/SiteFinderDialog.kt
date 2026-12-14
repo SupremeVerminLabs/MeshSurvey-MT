@@ -300,9 +300,12 @@ internal fun ProfileChart(c: Clearance.Chart, startLabel: String, endLabel: Stri
             moveTo(0f, bottom); c.distM.indices.forEach { lineTo(x(c.distM[it]), y(c.ground[it])) }; lineTo(size.width, bottom); close()
         }
         drawPath(ground, groundCol.copy(alpha = 0.55f))
-        for (i in 1 until c.distM.size) drawLine(line.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(x(c.distM[i - 1]), y(c.fresnelLow[i - 1])),
-            androidx.compose.ui.geometry.Offset(x(c.distM[i]), y(c.fresnelLow[i])), 1.5.dp.toPx(),
-            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
+        // One path, so the dashes run on along the whole edge instead of restarting at every point
+        val edge = androidx.compose.ui.graphics.Path().apply {
+            c.distM.indices.forEach { if (it == 0) moveTo(x(c.distM[it]), y(c.fresnelLow[it])) else lineTo(x(c.distM[it]), y(c.fresnelLow[it])) }
+        }
+        drawPath(edge, line.copy(alpha = 0.85f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
         drawLine(line, androidx.compose.ui.geometry.Offset(0f, y(c.ray.first())), androidx.compose.ui.geometry.Offset(size.width, y(c.ray.last())), 2.dp.toPx())
         if (c.worst >= 0) drawCircle(dot, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(x(c.distM[c.worst]), y(c.ground[c.worst])))
         val st = androidx.compose.ui.text.TextStyle(fontSize = 10.sp, color = fg.copy(alpha = 0.75f))
