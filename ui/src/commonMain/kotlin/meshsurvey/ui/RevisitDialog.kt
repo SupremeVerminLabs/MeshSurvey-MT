@@ -64,8 +64,10 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
     var data by remember { mutableStateOf<Pair<List<meshsurvey.core.model.Observation>, List<meshsurvey.core.model.TrackPoint>>?>(null) }
     LaunchedEffect(Unit) { data = withContext(Dispatchers.Default) { store.observations(ObsFilter()) to store.track() } }
     val grid = remember(model.mapFilter.cellM) { Grid(model.mapFilter.cellM.toDouble()) }
-    val ranked = remember(data, radiusKm, freshDays, grid) {
-        data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon, radiusKm * 1000.0) }
+    // The map's loaded prediction, if any, on the same square size: squares where it and your measurements disagree rank higher.
+    val compared = remember(model.mapCompared, model.mapFilter.cellM) { model.mapCompared?.takeIf { it.first == model.mapFilter.cellM }?.second.orEmpty() }
+    val ranked = remember(data, radiusKm, freshDays, grid, compared) {
+        data?.let { (o, t) -> Revisit.rank(grid, o, t, now, freshDays, cLat, cLon, radiusKm * 1000.0, compared = compared) }
     }
     var saved by remember { mutableStateOf(model.revisitList()) }
 
@@ -82,6 +84,9 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
                     Text("Squares near the map centre where another visit would add the most: one visit only, nothing heard, or heard long ago. " +
                         "Parking in one spot counts as one visit. Squares you never visited are not listed, and nothing says whether a road gets you there.",
                         fontSize = 13.sp, color = Pal.muted)
+                    Text(if (compared.isNotEmpty()) "Using the prediction loaded on the map: squares where your measurements are stronger or weaker than it, " +
+                        "or heard where it predicted nothing, rank higher. Passing through without hearing anything does not count against it."
+                        else "Load a prediction on the map to also rank squares where it and your measurements disagree.", fontSize = 12.sp, color = Pal.muted)
                     Text("Area around the map centre", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(2, 5, 20).forEach { k -> FilterChip(radiusKm == k, { radiusKm = k }, { Text("$k km") }, modifier = Modifier.heightIn(min = Dimens.touch)) }
@@ -103,6 +108,8 @@ fun RevisitDialog(model: UiModel, onClose: () -> Unit) {
                                 fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text("${c.visits} visit${if (c.visits == 1) "" else "s"} · ${c.receptions} packets · last visit ${model.platform.formatDateTime(c.lastVisitMs)}" +
                                 (c.lastHeardMs?.let { " · last heard ${model.platform.formatDateTime(it)}" } ?: ""), fontSize = 12.sp, color = Pal.muted)
+                            c.disagree?.let { Text("Prediction: ${it.label.replaceFirstChar { ch -> ch.lowercase() }}", fontSize = 12.sp,
+                                color = argb(meshsurvey.core.map.PredictionCompare.color(it))) }
                         }
                     }
                     Button(onClick = { val l = r.take(10).map { it.lat to it.lon }; model.setRevisitList(l); saved = l },

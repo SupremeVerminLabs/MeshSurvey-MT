@@ -160,6 +160,7 @@ fun MapScreen(model: UiModel) {
     val engine = model.engine
     val f = model.mapFilter
     var data by remember { mutableStateOf<MapData?>(null) }
+    LaunchedEffect(data) { model.mapCompared = data?.cmp?.let { c -> model.mapFilter.cellM to c.cells.mapValues { it.value.cls } } }
     var selected by remember { mutableStateOf<Pair<Long, Grid>?>(null) }
     val fix by engine.fix.collectAsState()
 

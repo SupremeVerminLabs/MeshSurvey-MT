@@ -1,6 +1,7 @@
 package meshsurvey.core.toolkit
 
 import meshsurvey.core.map.Grid
+import meshsurvey.core.map.PredictionCompare
 import meshsurvey.core.model.Observation
 import meshsurvey.core.model.TrackPoint
 import meshsurvey.core.util.Geo
@@ -17,11 +18,15 @@ object Revisit {
         NOTHING_HEARD("Nothing heard there"),
         HEARD_LONG_AGO("Last heard a long time ago"),
         VISITED_LONG_AGO("Not visited for a long time"),
+        /** The loaded prediction and your measurements disagree here; another visit shows whether it holds. */
+        PREDICTION_DISAGREES("Measured differs from the prediction"),
     }
 
     data class Cell(
         val key: Long, val lat: Double, val lon: Double, val visits: Int, val receptions: Int,
         val lastVisitMs: Long, val lastHeardMs: Long?, val reasons: List<Reason>, val score: Int,
+        /** How the loaded prediction compares here, when it disagrees. */
+        val disagree: PredictionCompare.CellClass? = null,
     )
 
     private const val DAY = 86_400_000L
@@ -33,7 +38,9 @@ object Revisit {
      * [freshDays] are left out: going back there adds little.
      */
     fun rank(grid: Grid, obs: List<Observation>, track: List<TrackPoint>, nowMs: Long, freshDays: Int,
-             centerLat: Double, centerLon: Double, radiusM: Double, freshVisits: Int = 3, limit: Int = 30): List<Cell> {
+             centerLat: Double, centerLon: Double, radiusM: Double, freshVisits: Int = 3, limit: Int = 30,
+             /** Square key to the loaded prediction's comparison class, on the same grid; empty when no prediction is loaded. */
+             compared: Map<Long, PredictionCompare.CellClass> = emptyMap()): List<Cell> {
         class Acc { val visits = HashSet<String>(); var rx = 0; var lastVisit = 0L; var lastHeard: Long? = null }
         val acc = HashMap<Long, Acc>()
         fun near(lat: Double, lon: Double) = Geo.distanceM(lat, lon, centerLat, centerLon) <= radiusM
@@ -51,19 +58,24 @@ object Revisit {
         }
         val oldMs = freshDays * DAY
         return acc.map { (k, a) ->
+            val dis = compared[k]?.takeIf { it in DISAGREES }
             val reasons = buildList {
                 if (a.visits.size == 1) add(Reason.ONE_VISIT)
                 if (a.lastHeard == null) add(Reason.NOTHING_HEARD)
                 else if (nowMs - a.lastHeard!! > oldMs) add(Reason.HEARD_LONG_AGO)
                 if (nowMs - a.lastVisit > oldMs) add(Reason.VISITED_LONG_AGO)
+                if (dis != null) add(Reason.PREDICTION_DISAGREES)
             }
-            val score: Int = reasons.sumOf { r: Reason -> when (r) { Reason.ONE_VISIT -> 3; Reason.NOTHING_HEARD -> 2; Reason.HEARD_LONG_AGO -> 2; Reason.VISITED_LONG_AGO -> 1 }.toInt() }
+            val score: Int = reasons.sumOf { r: Reason -> when (r) { Reason.ONE_VISIT -> 3; Reason.NOTHING_HEARD -> 2; Reason.HEARD_LONG_AGO -> 2; Reason.VISITED_LONG_AGO -> 1; Reason.PREDICTION_DISAGREES -> 2 }.toInt() }
             val b = grid.bounds(k)
-            Cell(k, b.centerLat, b.centerLon, a.visits.size, a.rx, a.lastVisit, a.lastHeard, reasons, score)
+            Cell(k, b.centerLat, b.centerLon, a.visits.size, a.rx, a.lastVisit, a.lastHeard, reasons, score, dis)
         }.filter { it.reasons.isNotEmpty() && !(it.visits >= freshVisits && it.lastHeardMs != null && nowMs - it.lastHeardMs <= oldMs) }
             .sortedWith(compareByDescending<Cell> { it.score }.thenBy { it.lastVisitMs })
             .take(limit)
     }
+
+    /** Comparison classes that count as a disagreement. "Passed through, not heard" is weak evidence and does not count. */
+    val DISAGREES = setOf(PredictionCompare.CellClass.STRONGER, PredictionCompare.CellClass.WEAKER, PredictionCompare.CellClass.HEARD_NOT_PREDICTED)
 
     // A saved revisit list: one "lat,lon" per entry, kept in local settings under [META_KEY].
     const val META_KEY = "revisit_list"

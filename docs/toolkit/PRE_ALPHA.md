@@ -45,7 +45,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
 | 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker, Windows named workspaces and a remembered Map + live divider, sideways-phone side panel done; map-to-table and replay links not started (the cell panel already lists a square's packets) |
 | 2A · Repeater site finder | quick scan and radio refinement done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach; "scout this site first" line; ground profile per site |
-| 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
+| 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list (now also ranks prediction disagreement), trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
@@ -410,3 +410,9 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Settings > Radios switch, off by default. Android plays a system tone on the notification stream (no new permission)
   plus a vibration through the normal touch feedback; Windows/desktop beeps once for lost, twice for back.
 - Only while the app is open; a phone in the background stays quiet. Not tried on a phone yet.
+
+### 2/3: "Where should I go back?" ranks prediction disagreement (Dec 14)
+- With a prediction loaded on the map (same square size), squares measured stronger or weaker than it, or heard where it
+  predicted nothing, get the reason "Measured differs from the prediction" and rank higher; the row names how it differs.
+  "Passed through, not heard" is weak evidence and does not count. Squares never visited are still never listed.
+- `Revisit.rank(compared = …)` + 1 new test. Shot `fe-phone-revisit-pred-tall-ranger`.
