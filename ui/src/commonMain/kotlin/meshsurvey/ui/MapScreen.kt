@@ -775,6 +775,10 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             val groups = (f.heardGroups?.toList() ?: d.heardCounts.keys.toList()).take(8)
             groups.forEach { g -> LegendRow(argb(Heard.color(g)), Heard.label(g, d.known) + " · ${d.heardCounts[g] ?: 0}") }
             if ((f.heardGroups?.size ?: d.heardCounts.size) > 8) Text("…", fontSize = 12.sp)
+            // toolkit M1: receptions from a first byte several known nodes share are not tied to one site
+            val shared = d.heardCounts.filterKeys { Heard.candidates(it, d.known).size > 1 }.values.sum()
+            if (shared > 0) Text("$shared receptions came from IDs several known nodes share, so they aren't counted for any one site.",
+                fontSize = 12.sp, color = Pal.muted)
         }
         if (f.showCommunity) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Community (trusted median SNR; orange outline = more awaiting review) · ${model.communityMapInfo}", fontSize = 12.sp, color = Pal.muted,

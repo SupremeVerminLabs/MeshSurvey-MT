@@ -42,7 +42,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | Milestone | State | Notes |
 |---|---|---|
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
-| 1 · Evidence and identity | items 1 and 4 done; 2 and 3 next | shared evidence scope; echo is not a delivery |
+| 1 · Evidence and identity | done (code + tests); needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
 | 2 · Field Edition theme + map layout | not started | |
 | 2A · Repeater site finder quick scan | not started | |
 | 2/3 survey interactions | not started | |
@@ -74,6 +74,18 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   own evidence is TEST_REACHED_B. Corner marks and the cell dialog name each kind; "nothing came back" says it isn't a dead zone.
 - Tests: `toolkit/EvidenceScopeTest.kt` (A receives, B probes, select A; selection before cap; echo is not delivery),
   `CoverageTxTest` updated. Not audited yet: node counts, prediction-target lists, export filters.
+
+### 2026-12-14 · milestone 1, items 2 and 3
+- Item 2: new `core/.../map/NodeIdentity.kt` resolves a heard ID from the bytes observed (keeps prefix length, full key vs
+  prefix, Meshtastic relay byte vs full number): CONFIRMED (full key, one match), CANDIDATE (one match in the partial local list),
+  AMBIGUOUS (several), UNKNOWN. `search` finds every known node by name, ID or alias (alias map supported; no alias editor yet).
+  `Heard` one-byte groups stay for old filters; a single match now reads "likely X". The map legend counts receptions from shared
+  first bytes, and the single-node site line still needs a unique node.
+- Item 3: `TraceInput.meshCore` accepts exactly one byte (the trace is sent with 1-byte hashes); longer input is refused with the
+  reason, never shortened. ProbeController uses it. The trace picker lists every known repeater with search (no first-byte dedupe,
+  no 12 cut), says when a byte is shared, and greys out Trace for refused input. Picking a chip only stages the target.
+- Tests: `toolkit/NodeIdentityTest.kt` (A3F1/A3F2 share A3), `ProbeControllerTest.meshCoreTraceRefusesAWiderKeyAndSendsNothing`.
+- Wider trace encodings (2-3 byte hashes) not added: needs firmware fixtures first (spec).
 
 ## Rollback
 

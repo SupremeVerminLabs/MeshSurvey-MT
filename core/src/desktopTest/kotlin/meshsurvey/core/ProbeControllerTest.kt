@@ -89,6 +89,21 @@ class ProbeControllerTest {
         assertEquals(before, m.link.mc.size)
     }
 
+    /** Toolkit M1: a 2-byte key would go out as a 2-hop path of 1-byte hashes; it is refused, never shortened. */
+    @Test fun meshCoreTraceRefusesAWiderKeyAndSendsNothing() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        val before = m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_TRACE_PATH }
+        m.eng.probes.trace("a3f1").let { assertTrue(it.contains("not sent"), it) }
+        assertEquals(before, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_TRACE_PATH })
+        m.eng.probes.trace("a3").let { assertTrue(it.contains("Trace sent"), it) }
+        val sent = m.link.mc.last { frameCode(it) == MeshCoreTx.CMD_SEND_TRACE_PATH }
+        assertEquals(1, sent.size - 10)                       // cmd + tag + auth + flags, then exactly one hash byte
+        assertEquals(0xa3, sent.last().toInt() and 0xff)
+    }
+
     @Test fun wardrivingChannelIsAddedOnlyToAnEmptySlotAfterConfirmation() {
         val m = Mc()
         m.eng.probes.checkChannel()
