@@ -43,7 +43,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 |---|---|---|
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
-| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker done; map-to-table and replay links, named workspaces, landscape side panel next |
+| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker, Windows named workspaces and a remembered Map + live divider done; landscape side panel next; map-to-table and replay links not started |
 | 2A · Repeater site finder | quick scan done; radio refinement parts 1–3 done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach. Field readout sentence and path profile next |
 | 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
@@ -314,3 +314,8 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Site finder results open with one plain sentence: which site to scout first, its distance and direction in words, whether it sees your spot, and the new area its mast sees.
 - Only the best site's own gain is quoted; the five alternatives are never added together.
 - Core: `SiteFinder.leadSentence`, test `leadSentenceNamesOneSiteAndOnlyItsOwnGain`. Pre-alpha build only.
+
+### M2: Windows workspaces and a remembered divider (Dec 14)
+- Map + live: the divider between the map and the packet list can be dragged (map share 35–75 %); the share is kept between sessions. The stable app keeps its fixed split.
+- Sidebar "Workspace" menu: Field collection, Repeater planning and Review built in, plus up to six of your own ("Save this layout…", Delete). A workspace sets the open tab, Map + live and its divider, map colours and known nodes. It never starts or stops a radio, recording or test.
+- Core: `toolkit/Workspaces.kt`, 3 tests. Screenshot `fe-desktop-workspace-review-ranger`.

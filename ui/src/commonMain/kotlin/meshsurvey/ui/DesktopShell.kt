@@ -1,5 +1,6 @@
 package meshsurvey.ui
 
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +86,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             model.updateSplitView(on)
             if (on && tab != Tab.MAP && tab != Tab.MONITOR) onOpen(Tab.MONITOR)
         }) { SplitGlyph() }
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) WorkspaceItem(model, tab, collapsed)
         SideItem("Settings", model.settingsOpen, collapsed, onClick = { model.settingsOpen = true }) {
             MapIconGlyph(MapIcon.GEAR, LocalContentColor.current, Modifier.size(22.dp))
         }
@@ -147,12 +150,41 @@ private fun ChevronGlyph(pointsLeft: Boolean) {
  */
 @Composable
 fun SplitMapLive(model: UiModel) {
-    Row(Modifier.fillMaxSize()) {
-        Pane(Modifier.weight(0.58f)) { MapScreen(model) }
-        VerticalDivider(color = Pal.divider)
-        Pane(Modifier.weight(0.42f)) { MonitorScreen(model, embedded = true) }
+    if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+        Row(Modifier.fillMaxSize()) {
+            Pane(Modifier.weight(0.58f)) { MapScreen(model) }
+            VerticalDivider(color = Pal.divider)
+            Pane(Modifier.weight(0.42f)) { MonitorScreen(model, embedded = true) }
+        }
+        return
+    }
+    // Toolkit (M2): drag the divider to share the width; the share is kept between sessions.
+    var frac by androidx.compose.runtime.remember(model.workspaceRev) { androidx.compose.runtime.mutableStateOf(splitFraction(model)) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val totalPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        Row(Modifier.fillMaxSize()) {
+            Pane(Modifier.weight(frac)) { MapScreen(model) }
+            Box(Modifier.fillMaxHeight().width(8.dp).background(Pal.muted.copy(alpha = 0.25f))
+                .splitDrag { dx -> frac = (frac + dx / totalPx).coerceIn(SPLIT_MIN_FRAC, SPLIT_MAX_FRAC) },
+                contentAlignment = Alignment.Center) { Text("⋮", color = Pal.muted, fontSize = 14.sp) }
+            Pane(Modifier.weight(1f - frac)) { MonitorScreen(model, embedded = true) }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(frac) {
+        kotlinx.coroutines.delay(400)
+        model.station.store.setMeta(SPLIT_META, ((frac * 1000).toInt() / 1000.0).toString())
     }
 }
+
+private const val SPLIT_META = "split_frac"
+internal const val SPLIT_MIN_FRAC = 0.35f
+internal const val SPLIT_MAX_FRAC = 0.75f
+internal fun splitFraction(model: UiModel): Float =
+    (model.station.store.getMeta(SPLIT_META)?.toFloatOrNull() ?: 0.58f).coerceIn(SPLIT_MIN_FRAC, SPLIT_MAX_FRAC)
+
+@Composable
+private fun Modifier.splitDrag(onDelta: (Float) -> Unit): Modifier =
+    this.draggable(androidx.compose.foundation.gestures.rememberDraggableState(onDelta), androidx.compose.foundation.gestures.Orientation.Horizontal)
 
 @Composable
 private fun Pane(modifier: Modifier, content: @Composable () -> Unit) {
@@ -163,3 +195,51 @@ private fun Pane(modifier: Modifier, content: @Composable () -> Unit) {
 
 /** True when the sidebar should show collapsed: the user's choice, or automatic for narrow windows. */
 fun sidebarCollapsed(model: UiModel, windowWidth: Dp): Boolean = model.sidebarCollapsed ?: (windowWidth < SIDEBAR_AUTO_COLLAPSE)
+
+/** Windows (toolkit M2): pick a named workspace, save the current layout under a name, or delete one of your own. */
+@Composable
+private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var own by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(model.ownWorkspaces()) }
+    Box {
+        SideItem("Workspace: " + (model.workspaceName ?: "none"), false, collapsed, onClick = { own = model.ownWorkspaces(); open = true }) {
+            Text("▦", fontSize = 18.sp, color = LocalContentColor.current)
+        }
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            Text("Sets the screen layout only. Radios and recordings carry on.", fontSize = 12.sp, color = Pal.muted,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(260.dp))
+            (meshsurvey.core.toolkit.Workspaces.BUILT_IN + own).forEach { w ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Column { Text(w.name + if (w.name == model.workspaceName) "  ✓" else "")
+                        if (w.note.isNotEmpty()) Text(w.note, fontSize = 12.sp, color = Pal.muted) } },
+                    onClick = { open = false; model.applyWorkspace(w) },
+                    trailingIcon = if (w.builtIn) null else ({
+                        androidx.compose.material3.TextButton(onClick = {
+                            own = own.filterNot { it.id == w.id }; model.setOwnWorkspaces(own)
+                            if (model.workspaceName == w.name) model.workspaceName = null
+                        }) { Text("Delete") }
+                    }))
+            }
+            HorizontalDivider()
+            androidx.compose.material3.DropdownMenuItem(text = { Text("Save this layout…") }, onClick = { open = false; naming = true })
+        }
+    }
+    if (naming) {
+        var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(onDismissRequest = { naming = false },
+            title = { Text("Save this layout") },
+            text = { Column {
+                Text("Keeps the open tab, Map + live and its divider, map colours and known nodes. Up to ${meshsurvey.core.toolkit.Workspaces.MAX_OWN} of your own.", fontSize = 13.sp)
+                androidx.compose.material3.OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
+            } },
+            confirmButton = { androidx.compose.material3.TextButton(enabled = name.isNotBlank(), onClick = {
+                val w = meshsurvey.core.toolkit.Workspaces.Workspace(meshsurvey.core.toolkit.Workspaces.nextId(own), name, tab.name, model.splitView,
+                    splitFraction(model), model.mapFilter.style, model.mapFilter.showKnown)
+                own = meshsurvey.core.toolkit.Workspaces.save(own, w); model.setOwnWorkspaces(own)
+                model.workspaceName = meshsurvey.core.toolkit.Workspaces.clean(name); model.station.store.setMeta("workspace_current", model.workspaceName!!)
+                naming = false
+            }) { Text("Save") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { naming = false }) { Text("Cancel") } })
+    }
+}

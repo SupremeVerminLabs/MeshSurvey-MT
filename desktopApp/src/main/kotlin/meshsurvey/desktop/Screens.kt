@@ -54,6 +54,8 @@ object Screens {
                             val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
+                            /** Field Edition: apply this built-in workspace (Windows). */
+                            val workspace: String? = null,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -154,6 +156,7 @@ object Screens {
             Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
             Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
             Shot("fe-desktop-inspector-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, inspect = true),
+            Shot("fe-desktop-workspace-review-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, workspace = "review"),
             Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
         val dual = dualStation(tmp)
@@ -215,6 +218,7 @@ object Screens {
                             m.signalDistanceSite = sim.store.knownNodes().firstOrNull { meshsurvey.core.map.NodeIdentity.keyHex(it) == hex && it.lat != null }
                             m.openSignalDistance = true
                         }
+                        s.workspace?.let { id -> m.applyWorkspace(meshsurvey.core.toolkit.Workspaces.BUILT_IN.first { it.id == id }) }
                         m.map.centerOn(world.centerLat, world.centerLon, s.zoom ?: 13.0)
                         m.centeredOnce = true
                         s.headingUp?.let { b -> m.tiles.use(meshsurvey.ui.BaseMap.SATELLITE); m.mapFollow = true; m.mapHeadingUp = true; m.map.bearing = b }
