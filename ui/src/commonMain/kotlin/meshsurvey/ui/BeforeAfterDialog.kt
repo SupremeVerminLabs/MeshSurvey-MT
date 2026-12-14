@@ -149,7 +149,7 @@ fun BeforeAfterDialog(model: UiModel, onClose: () -> Unit) {
 private fun parseState(s: String?): List<Long> =
     s?.split(',')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 5 } ?: listOf(0, 0, 0, 0, 0)
 
-private fun radioName(p: MeshProtocol?, num: Long, preset: String?) =
+internal fun radioName(p: MeshProtocol?, num: Long, preset: String?) =
     (if (p == MeshProtocol.MESHCORE) "MeshCore " else if (p == MeshProtocol.MESHTASTIC) "Meshtastic " else "") +
         MeshEnums.nodeId(num) + (preset?.let { " · $it" } ?: "")
 

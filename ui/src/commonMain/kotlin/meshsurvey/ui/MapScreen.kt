@@ -203,6 +203,8 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openSiteFinder) { if (model.openSiteFinder) { siteDialog = true; model.openSiteFinder = false } }
     var baDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openBeforeAfter) { if (model.openBeforeAfter) { baDialog = true; model.openBeforeAfter = false } }
+    var aimDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openAntennaAim) { if (model.openAntennaAim) { aimDialog = true; model.openAntennaAim = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
     val cLat = kotlin.math.round(Mercator.lat(model.map.cy) * 5) / 5; val cLon = kotlin.math.round(Mercator.lon(model.map.cx) * 5) / 5
@@ -671,6 +673,7 @@ fun MapScreen(model: UiModel) {
     if (predDialog) PredictionDialog(model) { predDialog = false }
     if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
     if (baDialog) BeforeAfterDialog(model) { baDialog = false }
+    if (aimDialog) AntennaAimDialog(model) { aimDialog = false }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */

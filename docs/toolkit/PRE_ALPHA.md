@@ -193,6 +193,13 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - `core/.../plan/SavedSites.kt` + test (restart round trip, scan again gives the same best site, damaged lines skipped).
 - Renders: `fe-phone-sitefinder-ranger` (saved list), `fe-phone-map-sites-night` (S1 marker).
 
+### 2026-12-14 · more test options, part 2 (aim an antenna)
+- Tools > Compare > "Aim an antenna" (RX only): pick a node heard directly in the last 15 minutes, then turn a directional
+  antenna. Large newest SNR, median of the last 10, peak hold, packet count and age of the last packet; warns under 5 packets and
+  after 2 minutes of silence. Optional: note readings per direction (N…NW or a name), and it names the best direction only when
+  each has 5+ packets and the gap is over 1 dB. Relayed copies never count. For the costly-antenna tester and the solo user alike.
+- `core/.../toolkit/AntennaAim.kt` + test. Not rendered (needs a real radio; the screenshot build has only the simulator).
+
 ## Rollback
 
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall
