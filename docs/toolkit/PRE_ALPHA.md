@@ -49,7 +49,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
-| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor not built |
+| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off |
 | 4 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -383,3 +383,14 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   measured squares from the same transmitter on the right, both on the same dBm colours. Drag the round handle sideways.
   Squares passed through without hearing it are grey outlines. Labels "Predicted" and "Measured" sit at the divider.
 - Screenshots `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`.
+
+### 4: noise floor, reader only (Dec 14)
+- `radio/NoiseFloor.kt` reads the MeshCore companion "radio stats" reply as the spec describes it (code 24, type 1,
+  int16 floor, int8 last RSSI, int8 quarter-dB SNR, two uint32 airtime counters, little-endian), refuses short, error and
+  other replies, treats 0 and implausible levels as "no reading", learns a per-radio baseline (10th percentile of 30 valid
+  readings, never pooled across radios) and drops airtime when a counter goes backwards. 6 tests on made-up bytes.
+- Reading from a radio is OFF: the request (56, 1) is not in MeshCore's allowed-command list, and that list was not
+  touched (a test checks this). Before turning it on: capture a real reply from the companion firmware in use, confirm
+  length and byte order against these tests, then add one narrowly typed, read-only request at 5 to 10 s on an idle
+  connection, paused during setup and reconnects, and measure packet loss and battery with it on and off.
+- No Meshtastic floor is invented. No screen yet, because there is nothing real to show.
