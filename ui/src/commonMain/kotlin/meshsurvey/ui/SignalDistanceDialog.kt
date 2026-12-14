@@ -59,7 +59,7 @@ import meshsurvey.core.toolkit.SignalDistance.Metric
 /** A distance band around a site, drawn on the map as a ring after "Show on map" in Signal vs distance. */
 data class DistanceBand(val lat: Double, val lon: Double, val fromM: Double, val toM: Double, val label: String)
 
-internal fun siteLabel(n: KnownNode) = n.name?.takeIf { it.isNotBlank() } ?: NodeIdentity.keyHex(n).take(8)
+fun siteLabel(n: KnownNode) = n.name?.takeIf { it.isNotBlank() } ?: NodeIdentity.keyHex(n).take(8)
 
 /**
  * Field Edition "Signal vs distance": how one stationary site's signal falls off with distance, from what this device heard

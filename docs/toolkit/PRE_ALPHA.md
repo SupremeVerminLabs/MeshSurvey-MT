@@ -215,3 +215,13 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   on the map" (gold ring, legend row with Hide). Offline; reads the map's store. Screen `fe-phone-signal-distance-ranger`.
 - Not yet: percentile band by antenna (needs equipment per session), responder-side measurements shown separately (only local
   ones are used now, said on screen).
+
+### 2026-12-14 · survey interactions, part 2: where is a repeater adding coverage?
+- New `core/.../toolkit/ObservedOverlap.kt` + `ObservedOverlapTest` (3 tests): squares split into A only / both / B only /
+  visited with neither (track with radio ready, or other nodes heard); same grid, time span, radio and one shared preset (the
+  one both were heard on most); IDs another known node shares are counted apart and never for a site; different kinds or no
+  shared preset are refused with the reason. Unvisited squares are not listed.
+- New `ui/.../OverlapDialog.kt`: Tools > Compare. Time span, radio, site A and B chips, counts, "Show on the map": blue A,
+  purple B, gold both (letters A / B / AB when the square is big enough), grey outline neither; legend with Hide.
+  Screen `fe-desktop-overlap-night`.
+- Not yet: limiting to a drawn route, the seven-site "only one / two or more" view.
