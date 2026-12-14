@@ -34,7 +34,7 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | Safety (M0) | separate app id, data, installer; uploads, updates, releases refused | install next to the stable app on a phone and on Windows |
 | Evidence (M1) | one filter rule for map, lists and exports; echo is "repeated", never "delivered"; node identity from observed bytes | two radios in one square |
 | Look (M2) | three themes, "connect up to 4 radios" line, map status line, grouped Tools, filter chips with Reset, colour by signal / age / evidence / overlap / prediction error, Windows side inspector with arrow keys; phone sheet for a tapped square (summary, half, full); node names that don't pile up; nearby nodes drawn as one numbered circle (tap to zoom in or list them); "On map" from a live packet; on a sideways phone a tapped square opens in a side panel; on Windows a draggable, remembered divider in Map + live and named workspaces (Field collection, Repeater planning, Review, or your own) | readability outdoors, phone sizes, a busy mesh |
-| Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again; a one-line "scout this site first" answer; check radio link both ways with your power, gain and preset (or fill them from your radio and equipment profile); model where a handheld could reach each site both ways; try a taller mast (10 to 30 m) and see which sites only work with it | real terrain tiles in your area; visit a site; a real handheld at a modelled spot |
+| Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again; a one-line "scout this site first" answer; check radio link both ways with your power, gain and preset (or fill them from your radio and equipment profile); model where a handheld could reach each site both ways; a ground profile from you to each site; try a taller mast (10 to 30 m) and see which sites only work with it | real terrain tiles in your area; visit a site; a real handheld at a modelled spot |
 | Remote admin (R) | battery from broadcasts; choose what the first pull asks for; ask part by part or all; reboot with confirmation | your own Meshtastic node, remote admin key set up |
 | Tests (T) | before and after with one radio; aim an antenna (live signal, peak hold, best direction) | a real antenna swap; a directional antenna |
 | Survey tools (2/3) | signal vs distance for one repeater; where two repeaters each add coverage (from what you actually heard); a go-back list of squares worth a second visit; a review of each trip (gaps, GPS jumps, new squares); tap a node on the map to see everything heard from it | a few real drives near one or two repeaters |
@@ -71,13 +71,13 @@ rest of milestones 3 to 5. See the status table.
 `fe-desktop-split-ranger`, `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night`,
 `fe-phone-map-chips-coyote`, `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`, `fe-desktop-inspector-coyote`, `fe-p360-radios-night` (small phone),
 `fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`, `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`, `fe-land-cell-side-ranger` (sideways phone),
-`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`.
+`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles).
 
 ## Tests
 
 Core unit tests run on every push (`:core:desktopTest`), including the toolkit's own: BuildVariant, EvidenceScope, NodeIdentity,
 FieldTopLine, ToolCatalog, FilterChips, MapStyle, CellNav, BeforeAfter, AntennaAim, Clearance/Reach, SiteFinder, SavedSites,
-RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces. The stable app's tests run unchanged in the same job.
+RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart. The stable app's tests run unchanged in the same job.
 
 ## Risks
 

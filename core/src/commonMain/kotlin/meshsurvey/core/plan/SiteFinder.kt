@@ -83,6 +83,9 @@ object SiteFinder {
         val link: Clearance.Result,
         val reach: Reach,
         val view: Viewshed,
+        /** Terrain from you to the site, evenly spaced, both ends included (toolkit 2A profile); empty when not kept. */
+        val profile: List<Double?> = emptyList(),
+        val profileM: Double = 0.0,
     )
 
     data class Result(
@@ -185,7 +188,8 @@ object SiteFinder {
         return g to total
     }
 
-    private class Contender(val east: Double, val north: Double, val ground: Double, val link: Clearance.Result)
+    private class Contender(val east: Double, val north: Double, val ground: Double, val link: Clearance.Result,
+                            val prof: List<Double?>, val total: Double)
 
     /** Runs the quick scan; null if [isCancelled] said stop. [progress] goes 0..1. */
     fun run(req: SiteRequest, elev: Elevation, isCancelled: () -> Boolean = { false }, progress: (Float) -> Unit = {}): Result? {
@@ -229,7 +233,7 @@ object SiteFinder {
             val (prof, total) = profile(grid, elev, 0.0, 0.0, e, nn)
             val link = Clearance.analyze(prof, total, req.freqMHz, req.originAntennaM, req.siteMastM, req.k)
             if (link.status == Clearance.Status.OBSTRUCTED || link.status == Clearance.Status.UNKNOWN) continue
-            linked += Contender(e, nn, z, link)
+            linked += Contender(e, nn, z, link, prof, total)
         }
         progress(0.2f)
         if (linked.isEmpty()) return empty(base, if (highs.isEmpty()) "No high spots with known terrain inside the search radius. Try a larger search radius."
@@ -255,7 +259,7 @@ object SiteFinder {
         val scored = views.map { (c, v) ->
             val ll = grid.lat(c.north) to grid.lon(c.east)
             Site(ll.first, ll.second, c.ground, (atan2(c.east, c.north) * 180 / PI + 360) % 360, hypot(c.east, c.north), c.link,
-                reach(base.visible, v.visible, valid, area), v)
+                reach(base.visible, v.visible, valid, area), v, c.prof, c.total)
         }.filter { it.reach.addedM2 > 0 }
             .sortedWith(compareByDescending<Site> { it.reach.addedM2 }.thenByDescending { it.link.minFresnelMarginM })
         val partial = excluded > 0.1 * studyM2
@@ -263,11 +267,6 @@ object SiteFinder {
         return Result(req, grid, base, valid, baseM2, studyM2, excluded, views.size, scored.take(req.maxResults), partial, reason, scored)
     }
 
-    /**
-     * "Above ideal" (2A): the same scan with a taller mast, matched against the planned one. For each site of [ideal], the
-     * planned site within [matchM] (null: it appears only with the taller mast). [plannedOnly] are planned sites the taller
-     * scan no longer lists (other sites beat them).
-     */
     /**
      * The field readout's first line: one site to scout first, in words (toolkit 2A). Only the best site's own gain is given;
      * the alternatives' gains are never added up, because only one mast is being chosen. Null when there is no site.
@@ -289,6 +288,11 @@ object SiteFinder {
 
     class MastCompare(val pairs: List<Pair<Site, Site?>>, val plannedOnly: List<Site>)
 
+    /**
+     * "Above ideal" (2A): the same scan with a taller mast, matched against the planned one. For each site of [ideal], the
+     * planned site within [matchM] (null: it appears only with the taller mast). [plannedOnly] are planned sites the taller
+     * scan no longer lists (other sites beat them).
+     */
     fun compareMasts(planned: Result, ideal: Result, matchM: Double = 300.0): MastCompare {
         fun near(a: Site, b: Site) = hypot(planned.grid.eastOf(a.lon) - planned.grid.eastOf(b.lon), planned.grid.northOf(a.lat) - planned.grid.northOf(b.lat)) <= matchM
         val pairs = ideal.sites.map { s -> s to planned.sites.firstOrNull { near(it, s) } }

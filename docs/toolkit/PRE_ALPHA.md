@@ -324,3 +324,11 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - When the phone is turned sideways, a tapped square opens in a full-height panel on the right (up to 400 dp wide) instead of the bottom sheet, which would cover most of a short screen. Back or Close shuts it; it always shows the full details.
 - If the tapped square would sit under the panel, the map slides left so the square stays in view.
 - Upright phones keep the three-position sheet. Screenshot `fe-land-cell-side-ranger`.
+
+### 2A: ground profile for each site (Dec 14)
+- Each site in the site finder results has a small ground profile from you to the site: the ground with the earth's curve, the
+  straight path from your antenna to the mast top, the lower edge of the space the signal needs (60 % of the first Fresnel
+  zone, dashed) and a dot at the tightest point. The first site's profile is open; the others open with "Ground profile".
+- Core: `Clearance.chart` thins long paths to about 160 points but always keeps the point closest to the radio path, so one
+  peak is never lost; it agrees with `Clearance.analyze` on the tightest point. `SiteFinder.Site` now keeps its terrain profile.
+- `ProfileChartTest`, 3 tests. Screenshot `fe-phone-sitefinder-tall-ranger` (the whole dialog on one tall image).
