@@ -17,7 +17,7 @@ kotlin {
             // BackHandler for the Android phone navigation (already used by the Android app module)
             dependencies { implementation(libs.activity.compose) }
         }
-        val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin") }
+        val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources") }
         // tests of the JVM code (terrain store, HTTP), run on the desktop JVM in CI
         val desktopTest by getting { dependencies { implementation(kotlin("test")) } }
         commonMain.dependencies {
@@ -35,5 +35,7 @@ android {
     namespace = "meshsurvey.ui"
     compileSdk = 35
     defaultConfig { minSdk = 26 }
+    // bundled pictures (device boards), read as Java resources by bundledBytes() in jvmShared
+    sourceSets["main"].resources.srcDirs("src/jvmShared/resources")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
