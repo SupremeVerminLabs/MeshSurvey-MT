@@ -208,6 +208,8 @@ fun MapScreen(model: UiModel) {
     var distDialog by remember { mutableStateOf(false) }
     var ovlDialog by remember { mutableStateOf(false) }
     var revDialog by remember { mutableStateOf(false) }
+    var tripDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openTripReview) { if (model.openTripReview) { tripDialog = true; model.openTripReview = false } }
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
     LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
@@ -724,6 +726,7 @@ fun MapScreen(model: UiModel) {
     if (distDialog) SignalDistanceDialog(model) { distDialog = false }
     if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
     if (revDialog) RevisitDialog(model) { revDialog = false }
+    if (tripDialog) TripReviewDialog(model) { tripDialog = false }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */
