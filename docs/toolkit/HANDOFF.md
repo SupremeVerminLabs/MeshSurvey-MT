@@ -37,6 +37,7 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again | real terrain tiles in your area; visit a site |
 | Remote admin (R) | battery from broadcasts; choose what the first pull asks for; ask part by part or all; reboot with confirmation | your own Meshtastic node, remote admin key set up |
 | Tests (T) | before and after with one radio; aim an antenna (live signal, peak hold, best direction) | a real antenna swap; a directional antenna |
+| Survey tools (2/3) | signal vs distance for one repeater; where two repeaters each add coverage (from what you actually heard); a go-back list of squares worth a second visit; a review of each trip (gaps, GPS jumps, new squares); tap a node on the map to see everything heard from it | a few real drives near one or two repeaters |
 
 Not built yet: changing remote node settings (needs its own confirm design), MeshCore remote admin, linked selection with
 Live/History/replay, named workspaces, the phone three-position sheet, label collision, noise floor, survey save/restore, the
@@ -58,13 +59,14 @@ rest of milestones 3 to 5. See the status table.
 7. Tools > Compare > Before and after: listen, change one thing, listen again, read the verdict.
 8. Tools > Diagnose > Remote admin (needs RX only off and experimental transmit on, your own node): read the battery line, pick
    the first pull, ask for it. Reboot only if you mean it.
+9. Survey tools: with known nodes shown, tap a repeater's marker to open its page, then press Signal vs distance. Back on the map, open Tools > Plan > Where should I go back? and save the top 10; open Tools > Survey > Trip review and pick the newest trip.
 
 ## Screenshots (in `ui-screens`)
 
 `fe-phone-map-ranger`, `fe-phone-radios-ranger`, `fe-phone-settings-coyote`, `fe-phone-dual-night`, `fe-desktop-map-coyote`,
 `fe-desktop-split-ranger`, `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night`,
 `fe-phone-map-chips-coyote`, `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`, `fe-desktop-inspector-coyote`, `fe-p360-radios-night` (small phone),
-`fe-p412-monitor-font130-ranger` (large text).
+`fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`.
 
 ## Tests
 
