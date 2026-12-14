@@ -157,7 +157,7 @@ internal fun GearPanel(code: String, title: String, right: (@Composable () -> Un
         Row(Modifier.fillMaxWidth().background(Pal.divider.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(code, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Pal.muted)
-            Text(title, style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(title, style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             right?.invoke()
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
@@ -243,7 +243,7 @@ private fun NoiseChart(samples: List<NoiseFloor.Sample>, quiet: Double?, modifie
 private fun AdminPanel(st: McAdminState, demo: Boolean, onSelect: (String) -> Unit, onLogin: (String) -> String?, onStatus: () -> String?,
                        onTelemetry: () -> String?, onCli: (String, String?) -> String?) {
     var err by remember { mutableStateOf<String?>(null) }
-    GearPanel("B1", "REMOTE NODE · MESHCORE", right = { LoginLamp(st.login) }) {
+    GearPanel("B1", "REMOTE NODE", right = { LoginLamp(st.login) }) {
         if (st.nodes.isEmpty()) {
             Text("Your radio doesn't know any repeaters, room servers or sensors yet. They show up here once your radio has heard " +
                 "their advert and added them to its contacts.", fontSize = 13.sp)
