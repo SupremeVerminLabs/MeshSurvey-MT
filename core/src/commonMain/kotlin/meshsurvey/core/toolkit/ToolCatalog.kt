@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -25,6 +25,9 @@ object ToolCatalog {
         Tool("survey-map", "Drive or walk a survey", Group.SURVEY, Air.RX_ONLY,
             "Log what your radios hear, square by square, on the map.", Target.MAP, setOf(Need.RADIO, Need.GPS),
             listOf("wardrive", "coverage", "map", "listen")),
+        Tool("signal-distance", "Signal vs distance", Group.SURVEY, Air.OFFLINE,
+            "How one fixed node's signal falls off with distance, from what you heard straight from it. Tap a band to see it on the map.",
+            Target.SIGNAL_DISTANCE, keywords = listOf("distance", "range", "falloff", "repeater", "snr", "rssi", "solo")),
         Tool("pings", "Pings, discovery and traces", Group.SURVEY, Air.SENDS,
             "Send one probe and see which repeaters answer or echo it. Works with only your own radio.", Target.PINGS,
             setOf(Need.RADIO, Need.EXPERIMENTAL_TX), listOf("ping", "trace", "traceroute", "discover", "echo", "solo")),

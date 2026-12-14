@@ -205,3 +205,13 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall
 "MeshSurvey Toolkit PRE-ALPHA" (Android app `meshsurvey.lite.toolkit`, Windows "MeshSurveyToolkit") and delete
 `~/.meshsurvey-toolkit`. The stable app and its data are not touched by any of this.
+
+### 2026-12-14 · survey interactions, part 1: signal vs distance
+- New `core/.../toolkit/SignalDistance.kt` + `SignalDistanceTest` (3 tests): direct packets only, receiver position within
+  100 m accuracy, site tied only when one known node fits (ambiguous prefixes never count), bins of 100 m–20 km chosen for at
+  most 24 bins, median and 25–75 % band only with 5+ readings, trend breaks across thin bins, left-out counts by reason.
+- New `ui/.../SignalDistanceDialog.kt`: Tools > Survey > Signal vs distance. Site list (heard directly, with a position), SNR or
+  RSSI, 7 days / 30 days / all, per radio and per visit, plot with dots, band and median, tappable distance bands, "Show this band
+  on the map" (gold ring, legend row with Hide). Offline; reads the map's store. Screen `fe-phone-signal-distance-ranger`.
+- Not yet: percentile band by antenna (needs equipment per session), responder-side measurements shown separately (only local
+  ones are used now, said on screen).

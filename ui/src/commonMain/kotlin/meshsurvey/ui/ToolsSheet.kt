@@ -56,6 +56,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
             ToolCatalog.Target.REMOTE_ADMIN -> { model.tabRequest = Tab.TEST; model.testMoreOpen = true }
             ToolCatalog.Target.BEFORE_AFTER -> { model.tabRequest = Tab.MAP; model.openBeforeAfter = true }
             ToolCatalog.Target.ANTENNA_AIM -> { model.tabRequest = Tab.MAP; model.openAntennaAim = true }
+            ToolCatalog.Target.SIGNAL_DISTANCE -> { model.tabRequest = Tab.MAP; model.openSignalDistance = true }
         }
     }
     fun togglePin(t: ToolCatalog.Tool) {
