@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -145,6 +145,8 @@ object Screens {
             Shot("fe-phone-revisit-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, revisit = true),
             Shot("fe-phone-trip-review-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, trip = true),
             Shot("fe-phone-site-inspector-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, site = true),
+            Shot("fe-phone-cell-peek-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true),
+            Shot("fe-phone-cell-half-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, inspect = true, sheetLevel = 1),
             Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
             Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
             Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
@@ -180,7 +182,7 @@ object Screens {
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)
                         s.style?.let { m.mapFilter = m.mapFilter.copy(style = it) }
-                        if (s.inspect) m.mapSelectAt = world.centerLat + 0.012 to world.centerLon
+                        if (s.inspect) { m.mapSelectAt = world.centerLat + 0.012 to world.centerLon; m.mapSelectLevel = s.sheetLevel }
                         if (s.filtered) m.mapFilter = m.mapFilter.copy(range = meshsurvey.core.map.TimeRange.DAY, protocol = "meshtastic", minSnr = -5.0)
                         if (s.devicePrediction) { m.openPrediction = true; m.openDevicePrediction = true }
                         if (s.tools) m.openTools = true
