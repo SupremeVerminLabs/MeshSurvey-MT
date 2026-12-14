@@ -49,7 +49,9 @@ import meshsurvey.core.toolkit.ToolCatalog
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(model: UiModel) {
-    val all by model.station.receivers.collectAsState()
+    val receivers by model.station.receivers.collectAsState()
+    // radios that are connected or being connected; an idle, never-connected slot is not a radio yet
+    val all = receivers.filter { e -> e.radioStatus.collectAsState().value.state != RadioState.DISCONNECTED || e.connectionWanted.collectAsState().value }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -123,7 +125,7 @@ private fun RadioCard(model: UiModel, e: SurveyEngine) {
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).background(tone, CircleShape))
-            Text(radioName(info.protocol, info.myNodeNum ?: 0, null).uppercase(), style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f),
+            Text((info.myNodeNum?.let { radioName(info.protocol, it, null) } ?: "Radio (connecting)").uppercase(), style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(lamp, style = Condensed, fontSize = 12.sp, color = tone)
         }
