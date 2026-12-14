@@ -50,6 +50,8 @@ interface PlatformServices {
     fun openText(done: (String?) -> Unit)
     /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
     fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
+    /** Pick GPX or KML route files; platforms without their own titled dialog use [openFiles]. */
+    fun openRouteFiles(done: (List<PickedFile>) -> Unit) = openFiles(done)
     /**
      * Compass readings for the heading-up map: degrees from true north that the top of the screen (or, with the phone held
      * upright, its back) faces, smoothed. Collect only while needed (the sensor runs while collected). Null where the device

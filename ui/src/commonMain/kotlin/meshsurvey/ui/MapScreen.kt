@@ -273,6 +273,10 @@ fun MapScreen(model: UiModel) {
     }
     val savedSites = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
     val revisit = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.revisitCache) { model.revisitList() } else emptyList()
+    val mapSpots = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.bookmarksCache, model.routesDemo, model.routesDemoAt) {
+        model.bookmarks() + (model.demoRoutesNow()?.second ?: emptyList())
+    } else emptyList()
+    val shownRoute = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) model.shownRoute else null
     var docked by remember { mutableStateOf(false) }
     // Phone toolkit (M2): a tapped square opens in a three-position sheet over the map instead of a dialog.
     val sheetMode = phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
@@ -656,6 +660,25 @@ fun MapScreen(model: UiModel) {
                         val lay = textMeasurer.measure("R${i + 1}", TextStyle(fontSize = 12.sp, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             background = Color(0xAA000000)))
                         rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 11 * u, p.y - lay.size.height / 2f)) }
+                    }
+                    // Route shown from Routes and spots: a dark-edged purple line, its name at the start.
+                    shownRoute?.let { rt ->
+                        val path = Path()
+                        rt.points.forEachIndexed { i, p -> val o = proj.toOffset(p.lat, p.lon); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+                        drawPath(path, Color(0xCC000000), style = Stroke(7f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        drawPath(path, Color(0xFFB388FF), style = Stroke(4f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        val st = proj.toOffset(rt.points.first().lat, rt.points.first().lon)
+                        val lay = textMeasurer.measure(rt.name, TextStyle(fontSize = 12.sp, color = Color.White, background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), st) { drawText(lay, topLeft = Offset(st.x + 8 * u, st.y - lay.size.height - 4 * u)) }
+                    }
+                    // Map spots: small pins with their names.
+                    mapSpots.forEach { b ->
+                        val p = proj.toOffset(b.lat, b.lon)
+                        val pin = Path().apply { moveTo(p.x, p.y); lineTo(p.x - 6 * u, p.y - 12 * u); lineTo(p.x + 6 * u, p.y - 12 * u); close() }
+                        drawPath(pin, Color.Black, style = Stroke(3f * u)); drawPath(pin, Color(0xFFB388FF))
+                        drawCircle(Color.Black, 7f * u, Offset(p.x, p.y - 14 * u)); drawCircle(Color(0xFFB388FF), 5.5f * u, Offset(p.x, p.y - 14 * u))
+                        val lay = textMeasurer.measure(b.name, TextStyle(fontSize = 11.sp, color = Color.White, background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 9 * u, p.y - 14 * u - lay.size.height / 2f)) }
                     }
                     // Sites saved for a field check: hollow diamonds labelled S1, S2…; green once you marked them checked.
                     savedSites.forEachIndexed { i, st ->

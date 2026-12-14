@@ -207,6 +207,11 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         done(d.files.orEmpty().map { f -> meshsurvey.ui.PickedFile(f.name) { f.readBytes() } })
     }
 
+    override fun openRouteFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) {
+        val d = FileDialog(null as Frame?, "Open route files (.gpx, .kml)", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }
+        done(d.files.orEmpty().map { f -> meshsurvey.ui.PickedFile(f.name) { f.readBytes() } })
+    }
+
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.FileTerrainStore(File(home, "terrain"),
         "MeshSurvey/$APP_VERSION (terrain for coverage prediction)")
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 8)
