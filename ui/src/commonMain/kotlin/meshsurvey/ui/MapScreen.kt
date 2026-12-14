@@ -299,7 +299,12 @@ fun MapScreen(model: UiModel) {
         if (!phone) FilterBar(model, data?.presets ?: emptyList(), { predDialog = true }) { pickNodes = true }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val mapHeight = maxHeight
+            val tapDensOuter = androidx.compose.ui.platform.LocalDensity.current.density
             val mapWpx = constraints.maxWidth.toFloat(); val mapHpx = constraints.maxHeight.toFloat()
+            // Phone in landscape (toolkit M2): the tapped square opens in a side panel instead of a bottom sheet.
+            val sidePanel = sheetMode && maxWidth > maxHeight
+            val sideW = minOf(maxWidth * 0.45f, 400.dp)
+            val sideWpx = sideW.value * tapDensOuter
             val d = data
             val tapDens = androidx.compose.ui.platform.LocalDensity.current.density
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
@@ -327,7 +332,8 @@ fun MapScreen(model: UiModel) {
                     if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) {
                         selected = k to d.grid
                         // keep the tapped square above the sheet: move it to about a third of the way down
-                        if (sheetMode && off.y > mapHpx * 0.4f) model.map.pan(0f, mapHpx * 0.3f - off.y)
+                        if (sidePanel) { val free = mapWpx - sideWpx - 76f * tapDens; if (off.x > free - 20f * tapDens) model.map.pan(free / 2f - off.x, 0f) }
+                        else if (sheetMode && off.y > mapHpx * 0.4f) model.map.pan(0f, mapHpx * 0.3f - off.y)
                     }
                 },
                 overlay = { proj ->
@@ -782,7 +788,9 @@ fun MapScreen(model: UiModel) {
             }
             // the tapped square's sheet (phone toolkit); a tool sheet on top of it wins
             if (sheetMode && sheet == null) selected?.let { (key, grid) ->
-                CellSheet(model, grid, key, f, data, cellLevel, mapHeight, { cellLevel = it }, { selected = null }, Modifier.align(Alignment.BottomCenter))
+                if (sidePanel) CellSheet(model, grid, key, f, data, maxOf(cellLevel, 1), mapHeight, { cellLevel = it }, { selected = null },
+                    Modifier.align(Alignment.CenterEnd).padding(end = 76.dp, top = 8.dp, bottom = 8.dp).width(sideW).fillMaxHeight(), side = true)
+                else CellSheet(model, grid, key, f, data, cellLevel, mapHeight, { cellLevel = it }, { selected = null }, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -1160,15 +1168,17 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
  */
 @Composable
 private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, level: Int,
-                      mapHeight: androidx.compose.ui.unit.Dp, setLevel: (Int) -> Unit, onClose: () -> Unit, modifier: Modifier) {
-    PlatformBackHandler(enabled = true) { if (level > 0) setLevel(level - 1) else onClose() }
+                      mapHeight: androidx.compose.ui.unit.Dp, setLevel: (Int) -> Unit, onClose: () -> Unit, modifier: Modifier, side: Boolean = false) {
+    // A side panel (landscape) has no levels: Back closes it.
+    PlatformBackHandler(enabled = true) { if (level > 0 && !side) setLevel(level - 1) else onClose() }
     val cell = data?.cells?.get(key)
     val maxH = when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
-    androidx.compose.material3.Surface(modifier.fillMaxWidth().heightIn(max = maxH), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+    androidx.compose.material3.Surface(if (side) modifier else modifier.fillMaxWidth().heightIn(max = maxH),
+        shape = if (side) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         tonalElevation = 3.dp, shadowElevation = 8.dp) {
         Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
             // handle: tap to step up a level (wraps back to the summary)
-            Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clickable { setLevel((level + 1) % 3) }, contentAlignment = Alignment.Center) {
+            if (!side) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clickable { setLevel((level + 1) % 3) }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1180,12 +1190,12 @@ private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data:
                             c.newestMs?.let { "newest ${model.platform.formatDateTime(it).substring(5, 16)}" }).joinToString(" · ")
                     } ?: "Nothing heard here in this view", fontSize = 13.sp, color = Pal.muted)
                 }
-                TextButton(onClick = { setLevel(if (level < 2) level + 1 else 1) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                if (!side) TextButton(onClick = { setLevel(if (level < 2) level + 1 else 1) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
                     Text(if (level < 2) "More" else "Less") }
                 TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close") }
             }
             if (level > 0) Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-                CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), if (level == 1) 160.dp else 600.dp)
+                CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), if (side) 400.dp else if (level == 1) 160.dp else 600.dp)
             }
         }
     }
