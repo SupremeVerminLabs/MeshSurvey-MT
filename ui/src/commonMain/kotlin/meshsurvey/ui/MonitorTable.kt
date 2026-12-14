@@ -155,6 +155,16 @@ private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, 
 /** All fields of one reception as plain lines, for the clipboard. */
 private fun fieldsText(fields: List<Pair<String, String>>) = fields.joinToString("\n") { (l, v) -> "$l: $v" }
 
+/** Field Edition linked selection: jump from a packet to the map square where it was heard (the map's own selection). */
+private fun showOnMap(model: UiModel, o: Observation) {
+    val lat = o.lat ?: return; val lon = o.lon ?: return
+    model.map.centerOn(lat, lon, model.map.zoom.coerceAtLeast(14.0))
+    model.mapSelectAt = lat to lon
+    if (!model.splitView) model.tabRequest = Tab.MAP
+}
+
+private fun canShowOnMap(o: Observation) = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && o.lat != null && o.lon != null
+
 /** Windows: the selected packet beside the table. The text can be selected; Copy puts every field on the clipboard. */
 @Composable
 private fun PacketPanel(model: UiModel, rx: SurveyEngine, o: Observation, n: NodeRecord?, modifier: Modifier, onClose: () -> Unit) {
@@ -164,6 +174,7 @@ private fun PacketPanel(model: UiModel, rx: SurveyEngine, o: Observation, n: Nod
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode), fontWeight = FontWeight.Bold,
                 fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (canShowOnMap(o)) TextButton(onClick = { showOnMap(model, o) }) { Text("On map") }
             TextButton(onClick = { clip.setText(AnnotatedString(fieldsText(fields))) }) { Text("Copy") }
             TextButton(onClick = onClose) { Text("Close") }
         }
@@ -180,7 +191,9 @@ private fun PacketDialog(model: UiModel, rx: SurveyEngine, o: Observation, n: No
         title = { Text(n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode), maxLines = 2) },
         text = { SelectionContainer { FieldList(fields, Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) } },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        dismissButton = { TextButton(onClick = { clip.setText(AnnotatedString(fieldsText(fields))) }) { Text("Copy all") } })
+        dismissButton = { Row {
+            if (canShowOnMap(o)) TextButton(onClick = { onClose(); showOnMap(model, o) }) { Text("Show on map") }
+            TextButton(onClick = { clip.setText(AnnotatedString(fieldsText(fields))) }) { Text("Copy all") } } })
 }
 
 @Composable
