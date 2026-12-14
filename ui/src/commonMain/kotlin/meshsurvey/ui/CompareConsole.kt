@@ -122,13 +122,13 @@ class ArtPick(val choice: String?, val hw: Int?, val onPick: (String) -> Unit) {
 }
 
 /** Colours of the Compare stage: amber for a radio sending, teal for one receiving (darker on a light theme). */
-private object StageInk {
+internal object StageInk {
     val tx @Composable get() = if (Pal.dark) Color(0xFFFFB347) else Color(0xFFA65400)
     val rx @Composable get() = if (Pal.dark) Color(0xFF5FD3B0) else Color(0xFF007A5C)
 }
 
 /** Bold condensed titles, as on stencilled equipment. */
-private val Condensed = TextStyle(fontWeight = FontWeight.Black, textGeometricTransform = TextGeometricTransform(scaleX = 0.84f), letterSpacing = 0.6.sp)
+internal val Condensed = TextStyle(fontWeight = FontWeight.Black, textGeometricTransform = TextGeometricTransform(scaleX = 0.84f), letterSpacing = 0.6.sp)
 
 /**
  * The whole Compare console. Top: two radio cards (picture, waves, latest RSSI and SNR), a plain sentence about the packet

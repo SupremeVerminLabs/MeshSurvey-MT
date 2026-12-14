@@ -212,3 +212,32 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
         }
     }
 }
+
+/** Made-up conversation for the chat screen's demo (no radio needed). Names and text are invented; nothing is sent. */
+object ChatDemo {
+    val channels = listOf(ChatChannel(0, ""), ChatChannel(1, "Trailhead"), ChatChannel(2, "Repeater ops"))
+    private const val HILL = 0x4f21a0c3L
+    private const val VAN = 0x9b03e117L
+    private const val BASE = 0x1c7d55e0L
+
+    fun state(nowMs: Long, extra: List<ChatMessage> = emptyList()): ChatState {
+        var id = 1L
+        fun m(agoS: Int, ch: Int, from: Long?, name: String?, text: String, mine: Boolean = false, status: ChatStatus? = null,
+              snr: Double? = null, rssi: Int? = null, hops: Int? = null, note: String? = null, peer: Long? = null) =
+            ChatMessage(id++, nowMs - agoS * 1000L, ch, peer, from, name, text, mine, status, snr, rssi, hops, null, note)
+        val log = listOf(
+            m(1260, 0, HILL, "Hilltop Relay", "Morning check-in. Battery 4.07 V, solar charging.", snr = 6.25, rssi = -96, hops = 0),
+            m(1100, 0, VAN, "Survey Van", "Copy. Heading out along the ridge road, logging as I go.", snr = -3.5, rssi = -114, hops = 1),
+            m(900, 0, null, null, "Thanks both. I'll be at the base station until noon.", mine = true, status = ChatStatus.HEARD),
+            m(610, 0, VAN, "Survey Van", "Lost the hilltop behind the quarry, picked it back up at the bridge.", snr = -9.75, rssi = -121, hops = 2),
+            m(420, 0, null, null, "Noted. Marking the quarry as a gap.", mine = true, status = ChatStatus.HEARD),
+            m(300, 0, BASE, "Base North", "Seeing you both here. Channel use is 11 percent.", snr = 2.0, rssi = -104, hops = 1),
+            m(120, 0, null, null, "Anyone hearing the new antenna on the water tower?", mine = true, status = ChatStatus.SENDING),
+            m(700, 1, HILL, "Hilltop Relay", "Trail is clear to the second gate.", snr = 5.5, rssi = -98, hops = 0),
+            m(500, 2, BASE, "Base North", "Reboot planned for 6 PM, about 2 minutes off air.", snr = 1.25, rssi = -106, hops = 1),
+            m(200, 0, null, null, "Can you check your hop limit tonight?", mine = true, status = ChatStatus.DELIVERED, peer = BASE),
+            m(150, 0, BASE, "Base North", "Will do, it's at 3 now.", snr = 1.75, rssi = -105, hops = 1, peer = BASE),
+        ) + extra
+        return ChatState(MeshProtocol.MESHTASTIC, channels, log.sortedBy { it.ms }, mapOf(1 to 1, 2 to 1))
+    }
+}
