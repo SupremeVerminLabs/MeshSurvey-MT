@@ -50,7 +50,7 @@ object PredictionCheck {
         val withinTolerance get() = if (cells.isEmpty()) 0.0 else cells.count { abs(it.residual()) <= toleranceDb }.toDouble() / cells.size
         fun lines(): List<String> = buildList {
             if (cells.isEmpty()) { add("Nothing to compare yet: no direct reception with a position and an RSSI inside the predicted coverage."); return@buildList }
-            add("${cells.size} square visit${s(cells.size)} over ${visits.size} visit${s(visits.size)}: " +
+            add("${cells.size} square${s(cells.size)} measured " + (if (visits.size == 1) "on 1 visit" else "across ${visits.size} visits") + ": " +
                 "${pct(withinTolerance)} within ±${toleranceDb.toInt()} dB of the predicted band.")
             medianResidualDb?.let { r -> add(when {
                 abs(r) < 0.5 -> "Typically inside the predicted band."
