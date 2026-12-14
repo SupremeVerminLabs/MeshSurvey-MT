@@ -258,3 +258,9 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - When the tapped square is in the lower part of the map, the map moves so the square stays visible above the sheet.
 - A tool sheet (Layers, Filters, Prediction) opened on top hides the square's sheet until it closes. Stable app keeps the dialog.
 - Screenshots `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`. Landscape side panel not done yet.
+
+### M2: linked selection, part 1 (Dec 14)
+- Field Edition, Windows live table: a selected packet's panel has "On map" (the dialog has "Show on map"). It centres the map on
+  where the packet was heard and selects that square, so the inspector opens on it. In the Map + live split view the map half
+  updates in place; otherwise the app switches to the Map tab. Packets without a position have no button.
+- Not yet: map to table (selecting a square highlights its rows), replay linking, persisted pane widths.
