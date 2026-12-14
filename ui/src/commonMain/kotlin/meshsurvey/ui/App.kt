@@ -62,6 +62,8 @@ import meshsurvey.core.radio.RadioState
 enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
+/** Name shown for a tab: the Field Edition calls the Dual page Compare. */
+val Tab.title: String get() = if (this == Tab.DUAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "Compare" else label
 val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB
 
 /**
@@ -181,6 +183,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** The current dual-radio run of each protocol pair, by protocol tag (score counts from its start). */
     val dualRuns = androidx.compose.runtime.mutableStateMapOf<String, DualRun>()
     var dualChecklistOpen by mutableStateOf(true)
+    /** Field Edition: the Compare demo (made-up radios) is open on the Compare page. */
+    var compareDemo by mutableStateOf(false)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
     var pinRequest by mutableStateOf<PinRequest?>(null)
     /** The Settings dialog is open. Opened from the top bar (every tab but the map), the map's own button, or Radios. */

@@ -69,7 +69,8 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     var readyCount = 0
     allRx.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) readyCount++ } }
     // the Dual tab appears while two or more radios are ready (and stays while it is open), as on the old tab row
-    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL }
+    // (the Field Edition always shows it, as Compare, so its demo can be found without two radios)
+    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
     Column(Modifier.width(width).fillMaxHeight().background(NavigationBarDefaults.containerColor).padding(vertical = 8.dp)) {
@@ -77,7 +78,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             shown.forEach { t ->
                 // in the split view both halves count as open
                 val on = tab == t || (split && (t == Tab.MAP || t == Tab.MONITOR) && (tab == Tab.MAP || tab == Tab.MONITOR))
-                SideItem(t.label, on, collapsed, onClick = { onOpen(t) }) { TabIcon(t) }
+                SideItem(t.title, on, collapsed, onClick = { onOpen(t) }) { TabIcon(t) }
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Pal.divider)
