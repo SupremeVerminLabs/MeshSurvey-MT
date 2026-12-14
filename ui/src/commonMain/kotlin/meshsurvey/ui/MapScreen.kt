@@ -1130,12 +1130,6 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             Text("Measured vs predicted (cells)", fontSize = 12.sp)
             PredictionCompare.CellClass.entries.forEach { LegendRow(argb(PredictionCompare.color(it)), it.label) }
             Text("Outlined: SNR below −5 dB, RSSI reads high there", fontSize = 12.sp, color = Pal.muted)
-            d.check?.let { rep ->
-                var open by remember { mutableStateOf(false) }
-                LaunchedEffect(model.openPredCheck) { if (model.openPredCheck) { open = true; model.openPredCheck = false } }
-                TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("How far off is it?", fontSize = 13.sp) }
-                if (open) PredictionCheckDialog(rep, d.pred?.name ?: "prediction") { open = false }
-            }
             return@Column
         }
         if (f.style != MapStyle.SIGNAL) {
@@ -1339,6 +1333,12 @@ private fun PredictionDetails(model: UiModel, d: MapData) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(f.compare, { model.mapFilter = f.copy(compare = !f.compare) }, { Text("Colour tiles by comparison", fontSize = 12.sp) })
             FilterChip(f.showBands, { model.mapFilter = f.copy(showBands = !f.showBands) }, { Text("Bands", fontSize = 12.sp) })
+            d.check?.let { rep ->
+                var open by remember { mutableStateOf(false) }
+                LaunchedEffect(model.openPredCheck) { if (model.openPredCheck) { open = true; model.openPredCheck = false } }
+                FilterChip(false, { open = true }, { Text("How far off is it?", fontSize = 12.sp) })
+                if (open) PredictionCheckDialog(rep, d.pred?.name ?: "prediction") { open = false }
+            }
         }
         d.cmp?.lines()?.forEach { Text("• $it", fontSize = 12.sp) }
         Text("RSSI measured by your radio vs the planner's predicted received signal. The planner's settings (antenna heights, gains, " +

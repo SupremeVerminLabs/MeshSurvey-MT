@@ -36,7 +36,7 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | Look (M2) | three themes, "connect up to 4 radios" line, map status line, grouped Tools, filter chips with Reset, colour by signal / age / evidence / overlap / prediction error, Windows side inspector with arrow keys; phone sheet for a tapped square (summary, half, full); node names that don't pile up; nearby nodes drawn as one numbered circle (tap to zoom in or list them); "On map" from a live packet; on a sideways phone a tapped square opens in a side panel; on Windows a draggable, remembered divider in Map + live and named workspaces (Field collection, Repeater planning, Review, or your own) | readability outdoors, phone sizes, a busy mesh |
 | Site finder (M2A) | ranks high ground by new area for handhelds; pins, coverage overlay, save for a field check that survives restarts, scan again; a one-line "scout this site first" answer; check radio link both ways with your power, gain and preset (or fill them from your radio and equipment profile); model where a handheld could reach each site both ways; a ground profile from you to each site; try a taller mast (10 to 30 m) and see which sites only work with it | real terrain tiles in your area; visit a site; a real handheld at a modelled spot |
 | Plan a link (5) | two points from GPS, map centre, saved sites, known nodes or typed; heights and frequency; ground profile, straight path, Fresnel zone, movable crosshair; incomplete terrain never called clear | a real link you know works, and one you know doesn't |
-| Test the prediction (5) | "How far off is it?" from the prediction legend: histogram of measured minus predicted, what was left out, and one offset learned on earlier days tested on the newest day | two drives on different days past a repeater you have a prediction for |
+| Test the prediction (5) | "How far off is it?" from the prediction panel: histogram of measured minus predicted, what was left out, and one offset learned on earlier days tested on the newest day | two drives on different days past a repeater you have a prediction for |
 | Ready to survey? (4) | one checklist before you go: radio, firmware, packets heard, matching settings, GPS, saving, sending, map, terrain, each with the step that fixes it; asks the radios nothing | a real radio just connected; a phone with location off |
 | Remote admin (R) | battery from broadcasts; choose what the first pull asks for; ask part by part or all; reboot with confirmation | your own Meshtastic node, remote admin key set up |
 | Tests (T) | before and after with one radio; aim an antenna (live signal, peak hold, best direction) | a real antenna swap; a directional antenna |
@@ -44,7 +44,7 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 
 Not built yet: changing remote node settings (needs its own confirm design), MeshCore remote admin, linked selection with
 Live/History/replay (the cell panel already lists a square's packets; the live table keeps only the newest 300), noise floor, survey save/restore, the
-rest of milestones 3 to 5. See the status table.
+the measured-vs-predicted swipe on the map, the radio snapshot diff, and the rest of milestones 3 to 5. See the status table.
 
 ## Demo script (about 10 minutes, Windows or phone)
 
@@ -70,7 +70,7 @@ rest of milestones 3 to 5. See the status table.
 12. Tools > Plan > Plan a link: A = Map centre, B = a saved site or a node; Check this link. Drag on the profile; change
     a height and watch the answer change.
 13. Tools > Diagnose > Ready to survey?: read the first line; disconnect the radio or turn location off and watch the rows change.
-14. Load a prediction (Map > Prediction…), keep measured-vs-predicted colours, and press "How far off is it?" in the legend.
+14. Load a prediction (Map > Prediction…), and press "How far off is it?" in its panel on the map.
 
 ## Screenshots (in `ui-screens`)
 
