@@ -54,6 +54,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
             ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }
             ToolCatalog.Target.SITE_FINDER -> { model.tabRequest = Tab.MAP; model.openSiteFinder = true }
             ToolCatalog.Target.REMOTE_ADMIN -> { model.tabRequest = Tab.TEST; model.testMoreOpen = true }
+            ToolCatalog.Target.BEFORE_AFTER -> { model.tabRequest = Tab.MAP; model.openBeforeAfter = true }
         }
     }
     fun togglePin(t: ToolCatalog.Tool) {

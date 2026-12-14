@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -34,6 +34,9 @@ object ToolCatalog {
         Tool("compare", "Compare radios", Group.COMPARE, Air.RX_ONLY,
             "Two radios of the same kind side by side: which hears more, and by how much.", Target.COMPARE,
             setOf(Need.TWO_RADIOS_SAME_PROTOCOL), listOf("a/b", "ab", "antenna", "dual", "side by side")),
+        Tool("before-after", "Before and after (one radio)", Group.COMPARE, Air.RX_ONLY,
+            "Listen, change one thing (antenna, height, cable, spot), listen again: same transmitters compared by signal.",
+            Target.BEFORE_AFTER, setOf(Need.RADIO), listOf("antenna", "swap", "a/b", "height", "cable", "mast", "solo")),
         Tool("prediction", "Coverage prediction", Group.PLAN, Air.OFFLINE,
             "Predicted coverage from terrain for a transmitter you place, checked against what was heard.", Target.PREDICTION,
             keywords = listOf("longley", "terrain", "predict", "plan", "site")),

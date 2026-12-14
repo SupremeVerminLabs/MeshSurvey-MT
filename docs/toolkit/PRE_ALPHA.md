@@ -47,7 +47,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 2A · Repeater site finder quick scan | in progress; engine, screen and map pins done | added/overlap/unknown cell overlay and saving a plan next |
 | 2/3 survey interactions | not started | |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
-| T · More test options (owner's request, Dec 14) | planned with 2/3 and 4 | one radio alone through to a costly-antenna A/B |
+| T · More test options (owner's request, Dec 14) | part 1 done: before and after with one radio | more in the plan below |
 | 4, 5 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -141,6 +141,18 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Tools > Diagnose > "Remote admin (your own nodes)" opens it directly (it was behind More on Link test).
 - Tests: `RemoteAdminTest` (first pull sends only the LoRa read; battery shows with nothing sent; per-part spacing; node-list
   battery never replaces a heard one; stored choice).
+
+### 2026-12-14 · milestone T, part 1 (before and after)
+- Tools > Compare > "Before and after (one radio)" (`ui/.../BeforeAfterDialog.kt`, `core/.../toolkit/BeforeAfter.kt`): listen,
+  change one thing (antenna, height, cable, spot), listen again. Transmitters heard 3+ times in both windows are compared by
+  median SNR and RSSI, per transmitter heard on the air (a relayed packet counts for its relay). Verdict Better / Worse / About the
+  same (±1 dB) needs 3 such transmitters and a majority moving the same way. Warns on windows under 10 minutes and on traffic
+  that changed a lot; lists transmitters heard only before or only after. RX only. The windows are kept in the toolkit's
+  settings, so closing the screen or the app does not lose the test.
+- Who it is for: someone with only their own radio (no second node needed), and the costly-antenna tester as a quick first look
+  before a proper two-radio Compare run.
+- Tests: `core/.../toolkit/BeforeAfterTest.kt`. No render yet (the screenshot build has only a simulated radio, which the
+  screen leaves out).
 
 ## Rollback
 
