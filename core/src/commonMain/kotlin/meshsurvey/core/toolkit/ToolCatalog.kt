@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -94,6 +94,10 @@ object ToolCatalog {
             "What Active would send on a trip or route, and why it would hold a ping; try pacing and how long a square stays covered.",
             Target.ACTIVE_PREVIEW, keywords = listOf("active", "preview", "smart pinging", "deferred", "held", "skipped", "pacing",
                 "conservative", "liberal", "airtime", "schedule", "countdown")),
+        Tool("solar", "Solar and battery", Group.PLAN, Air.OFFLINE,
+            "Will a node left on a hill keep going through winter? Daily use, panel harvest by month, cloudy runs, and what would be enough.",
+            Target.SOLAR, keywords = listOf("solar", "battery", "panel", "power", "winter", "mah", "watts", "charger", "mppt",
+                "autonomy", "repeater power", "off grid")),
         Tool("topology", "Network links", Group.DIAGNOSE, Air.OFFLINE,
             "Which radios hear which: links heard directly, reported by traceroutes and repeaters, or guessed, with direction and times.",
             Target.TOPOLOGY, keywords = listOf("topology", "network", "links", "neighbours", "neighbors", "traceroute", "hops", "graph",
