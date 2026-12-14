@@ -48,7 +48,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
-| 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; the map swipe is not built |
+| 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
 | 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor not built |
 | 4 remainder, backlog | deferred | after the above |
 
@@ -367,7 +367,7 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   and where the prediction shows no coverage. Missing receptions never supply a number. The bands are never changed.
 - Needs at least 10 squares to learn from and 5 to check on two different days; otherwise it says what is missing.
 - Core: `map/PredictionCheck.kt` (3 tests). Screenshot `fe-desktop-predcheck-coyote` (the simulated drive is one day,
-  so it shows the "needs a second visit" line). Not built: the measured-vs-predicted swipe on the map.
+  so it shows the "needs a second visit" line). Swipe added afterwards (below).
 
 ### 4: changes on your radio (read-only snapshot diff) (Dec 14)
 - At the bottom of Ready to survey?, each ready radio is compared with a reference saved on this device: firmware, region,
@@ -377,3 +377,9 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Uses only what the radio already reported on connect; asks it nothing. Keys, raw config bytes and positions are never
   saved. The reference lives in this app's own settings table on this device.
 - Core: `toolkit/RadioSnapshot.kt` (3 tests).
+
+### 5 part 2: side by side on the map (Dec 14)
+- With a prediction loaded, "Side by side" in its panel splits the map with a white divider: predicted bands on the left,
+  measured squares from the same transmitter on the right, both on the same dBm colours. Drag the round handle sideways.
+  Squares passed through without hearing it are grey outlines. Labels "Predicted" and "Measured" sit at the divider.
+- Screenshots `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`.

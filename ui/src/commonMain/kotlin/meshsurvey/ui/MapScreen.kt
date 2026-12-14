@@ -49,6 +49,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
@@ -241,6 +245,7 @@ fun MapScreen(model: UiModel) {
     var linkDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
     var readyDialog by remember { mutableStateOf(false) }
+    var swipeFrac by remember { mutableStateOf(0.5f) }
     LaunchedEffect(model.openReadiness) { if (model.openReadiness) { readyDialog = true; model.openReadiness = false } }
     LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
     LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
@@ -349,7 +354,8 @@ fun MapScreen(model: UiModel) {
                     if (d == null) return@SlippyMap
                     val styleNowMs = model.engine.clock.wallMs()
                     val pr = d.pred
-                    if (pr != null && f.showBands) for (b in pr.bands.sortedBy { it.dbm }) {
+                    val swipeOn = model.predSwipe && pr != null && d.cmp != null && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                    fun drawBands(fillA: Float) { if (pr != null) for (b in pr.bands.sortedBy { it.dbm }) {
                         val col = argb(Scales.rssi(b.dbm.toInt()))
                         for (poly in b.polys) {
                             val tl = proj.toOffset(poly.maxLat, poly.minLon); val br = proj.toOffset(poly.minLat, poly.maxLon)
@@ -367,12 +373,33 @@ fun MapScreen(model: UiModel) {
                                 path.close()
                             }
                             path.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                            drawPath(path, col.copy(alpha = 0.10f))
+                            drawPath(path, col.copy(alpha = fillA))
                             drawPath(path, col.copy(alpha = 0.7f), style = Stroke(1.2f * u))
                         }
-                    }
+                    } }
                     val cmp = d.cmp
-                    if (f.showGrid && cmp != null && f.compare) for (c in cmp.cells.values) {
+                    if (swipeOn && cmp != null) {
+                        // Toolkit 5 part 2: predicted bands left of the divider, measured signal from the same transmitter right of
+                        // it, both on the same dBm colour scale, so the two can be compared by sliding the divider.
+                        val xd = proj.size.width * swipeFrac
+                        clipRect(right = xd) { drawBands(0.45f) }
+                        clipRect(left = xd) {
+                            for (c in cmp.cells.values) {
+                                val b = d.grid.bounds(c.key)
+                                val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
+                                if (br.x < xd || br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
+                                val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
+                                val m = c.medianRssi
+                                if (m != null) drawRect(argb(Scales.rssi(m.toInt())).copy(alpha = 0.75f), tl, sz)
+                                else drawRect(Color.Gray.copy(alpha = 0.8f), tl, sz, style = Stroke(1.5f * u))
+                            }
+                        }
+                        drawLine(Color.White, Offset(xd, 0f), Offset(xd, proj.size.height), 2f * u)
+                        drawLine(Color.Black.copy(alpha = 0.5f), Offset(xd + 2f * u, 0f), Offset(xd + 2f * u, proj.size.height), 1f * u)
+                    }
+                    else if (pr != null && f.showBands) drawBands(0.10f)
+                    if (swipeOn) Unit
+                    else if (f.showGrid && cmp != null && f.compare) for (c in cmp.cells.values) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
@@ -734,6 +761,26 @@ fun MapScreen(model: UiModel) {
                 Button(onClick = { fitAll() }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = off, contentColor = offTxt)) {
                     Text("Fit", fontSize = 12.sp)
                 }
+            }
+            if (model.predSwipe && data?.pred != null && data?.cmp != null && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+                // The divider's handle and its two labels: drag sideways to slide between predicted (left) and measured (right).
+                val dens = androidx.compose.ui.platform.LocalDensity.current.density
+                val xPx = mapWpx * swipeFrac
+                Row(Modifier.align(Alignment.TopStart).padding(top = 8.dp)
+                    .offset { androidx.compose.ui.unit.IntOffset((xPx - 92f * dens).toInt().coerceAtLeast(0), 0) },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Predicted", fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.width(84.dp)
+                        .background(Pal.overlay, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text("Measured", fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.width(84.dp)
+                        .background(Pal.overlay, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                Box(Modifier.align(Alignment.TopStart)
+                    .offset { androidx.compose.ui.unit.IntOffset((xPx - 22f * dens).toInt(), (mapHpx / 2 - 22f * dens).toInt()) }
+                    .size(44.dp).background(Color.White, CircleShape)
+                    .semantics { contentDescription = "Divider between predicted and measured; drag sideways" }
+                    .pointerInput(mapWpx) { detectHorizontalDragGestures { ch, dx ->
+                        ch.consume(); swipeFrac = (swipeFrac + dx / mapWpx).coerceIn(0.05f, 0.95f) } },
+                    contentAlignment = Alignment.Center) { Text("◀▶", color = Color.Black, fontSize = 13.sp) }
             }
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
@@ -1337,6 +1384,7 @@ private fun PredictionDetails(model: UiModel, d: MapData) {
                 var open by remember { mutableStateOf(false) }
                 LaunchedEffect(model.openPredCheck) { if (model.openPredCheck) { open = true; model.openPredCheck = false } }
                 FilterChip(false, { open = true }, { Text("How far off is it?", fontSize = 12.sp) })
+                FilterChip(model.predSwipe, { model.predSwipe = !model.predSwipe }, { Text("Side by side", fontSize = 12.sp) })
                 if (open) PredictionCheckDialog(rep, d.pred?.name ?: "prediction") { open = false }
             }
         }
