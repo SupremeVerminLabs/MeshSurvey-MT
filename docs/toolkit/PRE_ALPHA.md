@@ -296,3 +296,9 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Radio link check: "Fill from my radio and equipment profile" fills your power and preset from what the connected radio reports, and antenna gain from the active equipment profile.
 - It never guesses: power set to "firmware default", a custom LoRa setting, or a preset not offered here leaves the typed value and says why. Reads only what the app already has; sends nothing to the radio.
 - Core: `LinkCheck.fillFrom`, test `fillTakesOnlyWhatIsKnown`.
+
+### M2: numbered marker groups (Dec 14)
+- Known-node markers that would overlap on screen become one dark circle with a count. Its ring takes the colour of a heard node in it, grey if none was heard.
+- Tap a group to zoom in two steps. From zoom 17, where the nodes still sit on top of each other, a list opens instead: pick one to open its inspector.
+- Names are drawn only for single markers. The stable app draws every marker as before.
+- Core: `map/MarkerGroups.kt` (greedy, most important marker first, deterministic), 4 tests. Screenshot `fe-phone-map-groups-night`.
