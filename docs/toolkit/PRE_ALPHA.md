@@ -51,7 +51,9 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; "Side by side" divider on the map |
 | 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor: reply reader built on test data, reading from a radio still off; last ping's top three on the map with local names; optional sound when a radio drops or comes back |
 | Compare console, chat, noise floor (owner, Dec 14 afternoon) | done in simulation | reference-frame Compare with board pictures; chat room; live MeshCore noise floor |
-| 4 remainder, backlog | next (gates lifted Dec 14) | waits for phone and radio checks of the above; the spec defers the later experiments until the main workflow is proven. Remote setting changes and MeshCore admin need the command gates widened, which this branch does not do. |
+| Astra's ideas, part 1 (owner, Dec 14 evening) | done in simulation | RF calculators; Dashboard, six-item phone bar, favourites; fleet health; settings backups (compare, reviewed restore) |
+| Later experiments | done in simulation except active modes | observer and rover; route planning (GPX/KML, spots, offline check, route focus, existing network); network links view. Active-modes preview not started. |
+| Backlog | next | active-modes preview; Astra's remaining ideas (telemetry history, packet inspector, coverage confidence, survey route generator, solar planner, offline map downloads, deployment records, Windows always-on observer); firmware identify and compatibility only |
 
 ## Log
 
@@ -212,6 +214,19 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   local only). 6 tests; 661 core tests pass.
 - Node admin screen (NodeAdminScreen.kt, Tab.ADMIN, Tools entries "Noise floor" and "MeshCore node admin", demo, two shots).
 - Needs a real radio: listed in HANDOFF.md checkpoint.
+
+### 2026-12-14 evening · Astra's ideas part 1 and the later experiments
+- 6218b30 Compare demo line; 3362048 RF calculators (`plan/RfCalc.kt`, 5 tests) and shared equipment-panel helpers.
+- 0d9a43f Dashboard, six-item phone bar, favourites; 8034c5b idle radio slots hidden.
+- 5aab2b4 fleet health and settings backups (`FleetTest`); Windows waits up to 8 s for a crashed copy's data-folder lock.
+- 38fd27c observer and rover comparison (`ObserverRoverTest`): clocks calibrated from shared packets; a miss only when the
+  rover was listening with a fresh position.
+- 3532abe phone layout fixes (Fleet, RF calculators, Observer).
+- 1f8750f route planning: `plan/Routes.kt` (GPX/KML import, saved routes and spots, offline readiness), `plan/RoutePlan.kt`
+  (route focus, existing network, gains per site); Routes and spots screen; route and spots drawn on the map (11 tests).
+- a38dcbb network links (`topology/Topology.kt`, 5 tests): observed, reported and inferred links; one-byte relays drawn only
+  when exactly one known radio fits; message text never read. 4353c2d sidebar keeps the open screen in view.
+- 694 core tests pass. Needs a real radio or real files: listed in HANDOFF.md checkpoint.
 
 ## Rollback
 

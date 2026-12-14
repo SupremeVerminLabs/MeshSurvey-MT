@@ -12,36 +12,38 @@ in `PRE_ALPHA.md`; design choices are in `DECISIONS.md`.
 Never merge this branch, tag it, publish a release, or change `tools/community/worker.js`. The `meshsurvey.toolkitPrealpha=true`
 line in `gradle.properties` must never reach main.
 
-### Checkpoint (Dec 14, ~18:00 UTC)
+### Checkpoint (Dec 14, evening UTC)
 
 Since Dec 14 morning the owner has lifted the original hand-off's hardware gates: this is a pre-alpha playground, priorities
 are GUI, features and reliable downloadable builds; anything that truly needs a radio is listed under "Needs a real radio" and
 work goes on around it. Still never: merge, tag, release, deploy, touch the community Worker, or send to a real radio from CI.
 
-**Done since then (all on this branch, CI green):** remote Meshtastic settings changes (current values first, confirm naming
-the node); Compare console rebuilt after the owner's four reference frames, with 15 board pictures from the Meshtastic web
-flasher (GPL-3.0, kept as separate files with their licence in `ui/src/jvmShared/resources/meshsurvey/devices/`, credit in
+**Done (all on this branch, CI green):** remote Meshtastic settings changes (current values first, confirm naming the node);
+Compare console rebuilt after the owner's four reference frames, with 15 board pictures from the Meshtastic web flasher
+(GPL-3.0, kept as separate files with their licence in `ui/src/jvmShared/resources/meshsurvey/devices/`, credit in
 `docs/credits/DEVICE_PICTURES.md`; CI checks all 15 are inside the APK); chat room (channels per radio, Meshtastic direct
 messages, delivery ticks, memory only); MeshCore remote admin (log in, status, sensors, CLI console, changes confirmed by node
-name, password/radio/erase/OTA not offered); waiting-message sync for MeshCore; live noise floor for MeshCore radios (local
-question, nothing on air, learns the radio's own quiet level); Node admin screen with a demo.
+name, password/radio/erase/OTA not offered); waiting-message sync for MeshCore; live noise floor for MeshCore radios; Node admin
+screen with a demo. Then: RF calculators; Dashboard with a six-item phone bar (Home, Map, Comms, Radios, Tools, History) and
+favourites; fleet health; settings backups with compare and restore (restore is the same reviewed, confirmed change list);
+observer and rover comparison; route planning (GPX/KML routes, map spots, "ready offline?" check, route focus and existing
+network in the site finder); network links view (heard, reported and guessed links). Windows: a crashed copy's data-folder
+lock no longer blocks starting again straight away.
 
 **In flight:** nothing half-built. If the newest commit's CI is not green, fix that first.
 
 **Next, in order:**
-1. Polish pass in the equipment look (Compare's "one radio connected" card is long in demo mode on phones; the rest of the
-   screens to the Compare / Chat / Node admin style).
-2. Deferred experiments: observer/rover mode, route planning (GPX/KML import, corridors, bookmarks), network topology view,
-   active-modes preview.
-3. Astra's ideas (owner: "consider these", not must-do), in this order: six-destination layout (Dashboard, Map, Comms,
-   Radios, Tools, History) with a favourites bar; RF calculator suite; fleet and repeater health dashboard; configuration
-   backup, compare and restore; then telemetry history, packet inspector, live topology, coverage confidence, survey route
-   generator, solar planner, offline maps, deployment records, Windows always-on observer. Firmware: identify and check
-   compatibility only, no flashing.
+1. Active-modes preview (scheduled pings shown with a countdown and skip reasons; never adds airtime beyond what is set).
+2. Astra's remaining ideas (owner: "consider these", not must-do): telemetry history, packet inspector, coverage confidence,
+   survey route generator, solar planner, offline map downloads, deployment records, Windows always-on observer. Firmware:
+   identify and check compatibility only, no flashing.
+3. Observer and rover: draw the rover's track on the real map (today it is a plot on its own screen).
+4. Keep polishing; check every new screenshot on a phone size and on Windows.
 
 **Needs a real radio (flag, don't block):** MeshCore admin, status, telemetry and CLI byte layouts; MeshCore radio stats
 (noise floor) layout; MeshCore synced message layouts; Meshtastic chat delivery ticks; remote settings changes on a real node;
-board pictures on a real phone screen. All were written from the firmware sources and tested on simulated bytes.
+board pictures on a real phone screen; GPX and KML files exported by real apps (CalTopo, Gaia, Google Earth, OsmAnd); MeshCore
+discovery and trace answers feeding the network links view. All were written from the firmware sources and tested on simulated bytes.
 
 ## Getting the test builds
 
@@ -83,6 +85,13 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | MeshCore node admin | log in to your repeater, room server or sensor (password never saved); status, sensors, command console; reading commands go at once, changes ask first; password, radio, erase and firmware update not offered | your own MeshCore repeater |
 | Noise floor | MeshCore radio's own noise level every 10 s, its usual quiet level, a chart and a plain sentence; firmware without it is asked once | a MeshCore radio near a noisy charger, then away from it |
 | Survey tools (2/3) | signal vs distance for one repeater; where two repeaters each add coverage (from what you actually heard); a go-back list of squares worth a second visit; a review of each trip (gaps, GPS jumps, new squares); tap a node on the map to see everything heard from it | a few real drives near one or two repeaters |
+| RF calculators | link budget, airtime and duty cycle, Fresnel zone and radio horizon, cable loss, power and VSWR; shared frequency and preset; offline | figures you already trust from a datasheet or another calculator |
+| Dashboard and favourites | phone bar Home, Map, Comms, Radios, Tools, History; one card per connected radio (state, battery, channel use, logged, noise, unread chat); your own pinned tools, or four suggestions | a radio connected for a while; pin and reorder a few tools |
+| Fleet health | every node the radio knows, problems first (silent, low battery, busy channel), routers and repeaters or everyone; from the node list only, nothing sent | a mesh with a few of your own repeaters |
+| Settings backups | keep a node's remotely changeable settings in the app; compare with now or another backup; restore is the same reviewed list, confirmed by node name | back up your own node, change one thing, compare, restore |
+| Observer and rover | lines up a fixed receiver's recording with a drive; matches the same packet in both, works out the clock difference, calls a packet missed only when the rover was really listening and had a fresh position; everything else listed as can't-judge with the reason | a home receiver recording while you drive |
+| Routes and spots | GPX or KML routes and points (up to 20 routes, 4000 points each); show a route on the map; saved map spots; "Ready offline?" for terrain and the offline map around a route or spot; plan repeater sites along a route, counting what your existing network (saved sites or repeaters your radio knows) already covers | a route exported from your usual GPS app; plan along your commute |
+| Network links | who hears whom from packet headers, traceroutes and MeshCore discovery or trace answers; heard directly (solid), reported (dashed), guessed from a relay byte (dotted, only when exactly one radio fits); direction, counts, times; tap a radio for its links; never reads message text | a few traceroutes on a real mesh |
 
 Not built yet: see "Next" in the checkpoint above.
 
@@ -118,19 +127,28 @@ Not built yet: see "Next" in the checkpoint above.
     log in, press Ask for status, then a reading command such as "get radio". Type "set tx 20" and read the confirmation
     (Cancel unless you mean it). With no MeshCore radio, press Show a demo.
 
+19. Tools > Plan > RF calculators: change the frequency and preset, read the link budget verdict, then try Airtime.
+20. Home: read each radio's card; open Tools, pin two tools with the star and see them appear on Home.
+21. Tools > Diagnose > Fleet health: press Show a demo (or use your radio's node list); switch between routers and everyone.
+22. Tools > Compare > Observer and rover: press Show a demo; read the result and the can't-judge reasons under it.
+23. Tools > Plan > Routes and spots: press Show a demo (or import a GPX or KML file). Show a route on the map, press
+    "Ready offline?", then "Plan repeater sites along it" and, in the site finder, "Rank sites for this"; pick one.
+    Save the map centre as a spot and press Go there.
+24. Tools > Diagnose > Network links: press Show a demo; turn "Guessed" off and on; tap a radio to list only its links.
+
 ## Screenshots (in `ui-screens`)
 
 `fe-phone-map-ranger`, `fe-phone-radios-ranger`, `fe-phone-settings-coyote`, `fe-phone-dual-night`, `fe-desktop-map-coyote`,
 `fe-desktop-split-ranger`, `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night`,
 `fe-phone-map-chips-coyote`, `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`, `fe-desktop-inspector-coyote`, `fe-p360-radios-night` (small phone),
 `fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`, `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`, `fe-land-cell-side-ranger` (sideways phone),
-`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles), `fe-phone-linkplan-tall-coyote`, `fe-phone-ready-tall-ranger`, `fe-desktop-predcheck-coyote`, `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`, `fe-desktop-lastping-ranger`, `fe-phone-lastping-ranger`, `fe-phone-revisit-pred-tall-ranger`, `fe-desktop-tools-ranger`, `fe-phone-welcome-ranger`, `fe-phone-safecolours-ranger`, `fe-desktop-network-night`, `fe-phone-revisit-trip-tall-night`, `fe-phone-compare-demo-ranger`, `fe-desktop-compare-demo-ranger`, `fe-phone-compare-night`, `fe-phone-chat-demo-ranger`, `fe-desktop-chat-demo-night`, `fe-phone-admin-demo-night`, `fe-desktop-admin-demo-ranger`.
+`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles), `fe-phone-linkplan-tall-coyote`, `fe-phone-ready-tall-ranger`, `fe-desktop-predcheck-coyote`, `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`, `fe-desktop-lastping-ranger`, `fe-phone-lastping-ranger`, `fe-phone-revisit-pred-tall-ranger`, `fe-desktop-tools-ranger`, `fe-phone-welcome-ranger`, `fe-phone-safecolours-ranger`, `fe-desktop-network-night`, `fe-phone-revisit-trip-tall-night`, `fe-phone-compare-demo-ranger`, `fe-desktop-compare-demo-ranger`, `fe-phone-compare-night`, `fe-phone-chat-demo-ranger`, `fe-desktop-chat-demo-night`, `fe-phone-admin-demo-night`, `fe-desktop-admin-demo-ranger`, `fe-phone-rfcalc-coyote`, `fe-desktop-rfcalc-night`, `fe-phone-dashboard-ranger`, `fe-desktop-dashboard-night`, `fe-phone-fleet-demo-night`, `fe-desktop-fleet-demo-ranger`, `fe-phone-observer-demo-coyote`, `fe-desktop-observer-demo-night`, `fe-phone-routes-demo-ranger`, `fe-desktop-routes-demo-night`, `fe-phone-map-route-night`, `fe-phone-topology-demo-night`, `fe-desktop-topology-demo-ranger`.
 
 ## Tests
 
 Core unit tests run on every push (`:core:desktopTest`), including the toolkit's own: BuildVariant, EvidenceScope, NodeIdentity,
 FieldTopLine, ToolCatalog, FilterChips, MapStyle, CellNav, BeforeAfter, AntennaAim, Clearance/Reach, SiteFinder, SavedSites,
-RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues, Revisit, Corridor, SignalDistance, SiteInspector, TripReview, ObservedOverlap (two sites and whole network), Scales (signal colours), RemoteConfig, Chat, MeshCoreAdmin (login, status, telemetry, commands, synced messages, noise floor). The stable app's tests run unchanged in the same job.
+RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues, Revisit, Corridor, SignalDistance, SiteInspector, TripReview, ObservedOverlap (two sites and whole network), Scales (signal colours), RemoteConfig, Chat, MeshCoreAdmin (login, status, telemetry, commands, synced messages, noise floor), RfCalc, Fleet (health and backups), ObserverRover, Routes (GPX/KML, saved routes and spots, offline check), RoutePlan, Topology. The stable app's tests run unchanged in the same job.
 
 ## Risks
 
@@ -143,6 +161,11 @@ RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, L
   layout difference. The screens say what they got and never guess at a short reply.
 - MeshCore admin and remote settings send to a real node when used, only with experimental transmit on; changes are confirmed
   by node name and risky commands are not offered.
+- Route planning is terrain line of sight only, like the site finder. GPX and KML import is tested on hand-written files, not
+  yet on files exported by real apps.
+- The network links view draws only what packets and probes show; a quiet link can exist without appearing. Relay bytes that fit
+  several radios are counted, never drawn.
+- Observer and rover needs both recordings on one device and compatible radio settings; it says can't-judge rather than guess.
 - Chat messages live in memory only and vanish when the app closes (on purpose, for privacy).
 - The drop and back sounds, the colour-blind colours and the welcome have only been seen in simulated screenshots, not
   heard on a phone or checked with a colour-vision simulator or outdoors.
