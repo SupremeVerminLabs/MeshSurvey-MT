@@ -35,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -1109,7 +1111,52 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) FieldTopLineRow(model)
         if (status) MapStatusPill(model)
+    }
+}
+
+/**
+ * Field Edition (toolkit pre-alpha): the map's always-visible status line, in words with a matching colour. Tap: Radios.
+ * See [meshsurvey.core.toolkit.FieldTopLine] for what each part means.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier) {
+    val sv = stationView(model)
+    val all by model.station.receivers.collectAsState()
+    val expTx by model.station.shared.experimentalTx.collectAsState()
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    val fix by model.engine.fix.collectAsState()
+    val g = gpsState(fix, model.engine)
+    val gpsOk = g == meshsurvey.core.status.StatusText.Gps.FRESH || g == meshsurvey.core.status.StatusText.Gps.FIXED
+    val live = all.filter { it.connectionWanted.collectAsState().value && !model.station.isSimulated(it) }
+    val f = model.mapFilter
+    val view = f.receiverNode?.let { n -> all.firstOrNull { it.radio.info.myNodeNum == n }?.radioLabel() ?: "radio !${n.toString(16)}" }
+    val listening = sv.radios.any { it.kind == meshsurvey.core.status.StatusText.RadioView.Kind.READY }
+    val input = meshsurvey.core.toolkit.FieldTopLine.Input(
+        viewRadio = view, liveRadios = live.size, protocol = f.protocol, gps = gpsTiny(fix, model.engine), gpsUsable = gpsOk,
+        logging = listening && gpsOk,
+        tx = when { sv.sending -> meshsurvey.core.toolkit.FieldTopLine.Tx.SENDING; expTx && !rxOnly -> meshsurvey.core.toolkit.FieldTopLine.Tx.ARMED
+            else -> meshsurvey.core.toolkit.FieldTopLine.Tx.RX_ONLY },
+        sendingOn = sv.sendingOn.map { it.radioLabel() })
+    val parts = meshsurvey.core.toolkit.FieldTopLine.parts(input)
+    androidx.compose.foundation.layout.FlowRow(modifier.background(Pal.overlay, RoundedCornerShape(4.dp))
+        .clickable(onClickLabel = "Open Radios") { model.tabRequest = Tab.SETUP }
+        .semantics(mergeDescendants = true) { contentDescription = meshsurvey.core.toolkit.FieldTopLine.text(input) }
+        .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        parts.forEach { p ->
+            val c = when (p.tone) {
+                meshsurvey.core.toolkit.FieldTopLine.Tone.NORMAL -> Pal.onOverlay
+                meshsurvey.core.toolkit.FieldTopLine.Tone.GOOD -> Pal.ok
+                meshsurvey.core.toolkit.FieldTopLine.Tone.WARN -> Pal.warn
+                meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT -> Pal.bad
+            }
+            val mark = when (p.tone) { meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT -> "■ "; meshsurvey.core.toolkit.FieldTopLine.Tone.WARN -> "▲ "; else -> "" }
+            Text(mark + p.text, color = c, fontSize = 12.sp, maxLines = 1,
+                fontWeight = if (p.tone == meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT) FontWeight.Bold else FontWeight.Normal)
+        }
     }
 }
 

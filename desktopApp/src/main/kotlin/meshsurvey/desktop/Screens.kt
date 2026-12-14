@@ -125,6 +125,15 @@ object Screens {
             Shot("desktop-monitor-font130-dark", 1280, 800, 1f, Tab.MONITOR, ThemeMode.DARK, fontScale = 1.3f, selectRow = 0),
             Shot("desktop-setup-dark", 1280, 800, 1f, Tab.SETUP, ThemeMode.DARK),
             Shot("narrow-map-dark", 760, 640, 1f, Tab.MAP, ThemeMode.DARK),
+            // Field Edition (toolkit pre-alpha) themes
+            Shot("fe-phone-map-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER),
+            Shot("fe-phone-radios-ranger", 412, 892, 2f, Tab.SETUP, ThemeMode.RANGER),
+            Shot("fe-p360-radios-night", 360, 780, 2f, Tab.SETUP, ThemeMode.NIGHT),
+            Shot("fe-phone-settings-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, settings = true),
+            Shot("fe-phone-dual-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
+            Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
+            Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
+            Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
             Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
         val dual = dualStation(tmp)
