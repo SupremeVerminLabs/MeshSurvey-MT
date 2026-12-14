@@ -71,6 +71,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     // the Dual tab appears while two or more radios are ready (and stays while it is open), as on the old tab row
     // (the Field Edition always shows it, as Compare, so its demo can be found without two radios)
     val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
+        .filter { it != Tab.CHAT || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
     Column(Modifier.width(width).fillMaxHeight().background(NavigationBarDefaults.containerColor).padding(vertical = 8.dp)) {

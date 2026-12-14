@@ -6,7 +6,7 @@ package meshsurvey.core.toolkit
  * and nothing is offered that cannot run. Only tools that work are listed: planned ones are added when they exist.
  */
 object ToolCatalog {
-    enum class Group(val label: String) { SURVEY("Survey"), COMPARE("Compare"), PLAN("Plan"), DIAGNOSE("Diagnose") }
+    enum class Group(val label: String) { SURVEY("Survey"), TALK("Talk"), COMPARE("Compare"), PLAN("Plan"), DIAGNOSE("Diagnose") }
 
     /** What a tool does on the air. */
     enum class Air(val label: String) { OFFLINE("Offline"), RX_ONLY("RX only"), SENDS("Sends") }
@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -37,6 +37,9 @@ object ToolCatalog {
         Tool("link-test", "Link test", Group.SURVEY, Air.SENDS,
             "Short tests to one radio you choose, with delivery and signal for each.", Target.LINK_TEST,
             setOf(Need.RADIO, Need.EXPERIMENTAL_TX), listOf("test", "delivery", "ack", "range")),
+        Tool("chat", "Chat room", Group.TALK, Air.SENDS,
+            "Read and send text on the channels each of your radios has set up, or message one node.", Target.CHAT, setOf(Need.RADIO),
+            listOf("chat", "message", "text", "talk", "dm", "direct", "channel", "inbox")),
         Tool("compare", "Compare radios", Group.COMPARE, Air.RX_ONLY,
             "Two radios of the same kind side by side: which hears more, and by how much.", Target.COMPARE,
             setOf(Need.TWO_RADIOS_SAME_PROTOCOL), listOf("a/b", "ab", "antenna", "dual", "side by side")),
