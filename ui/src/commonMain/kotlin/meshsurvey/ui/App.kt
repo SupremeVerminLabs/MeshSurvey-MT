@@ -123,6 +123,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Toolkit: select the square with data nearest this point on the map (linked selection; also used by the screenshot build). */
     var mapSelectAt by mutableStateOf<Pair<Double, Double>?>(null)
     var siteFinder by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
+    /** Which site finder result's added/shared/unknown overlay the map shows (index into its sites; 0 = the best). */
+    var siteFinderPick by mutableStateOf(0)
     /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */
     var openDevicePrediction by mutableStateOf(false)
     /** Set by the test wizard: which automated session type the Device A controls show first. */

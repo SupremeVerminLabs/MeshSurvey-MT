@@ -178,6 +178,14 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Not yet: linking the inspector to Live and History rows and to replay, named workspaces, the phone three-position sheet.
 - Render: `fe-desktop-inspector-coyote`.
 
+### 2026-12-14 · milestone 2A, part 4 (site coverage overlay)
+- Map: the picked site finder result (best by default; "Show on map" picks another) shades the study area: mint = new area the
+  site would add, blue = area you already reach, grey checkerboard = terrain unknown (never counted). Drawn from one bitmap built
+  when the result or pick changes, not per frame, so panning stays smooth. Legend explains it.
+- `SiteFinder.gains` + test: the overlay's mint area equals the "added" figure in the results list exactly.
+- Not yet: saving a plan.
+- Render: `fe-phone-map-sites-night` now shows the overlay.
+
 ## Rollback
 
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall

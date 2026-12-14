@@ -48,6 +48,21 @@ class SiteFinderTest {
         for (i in r.valid.indices) if (r.valid[i]) assertTrue(r.grid.east(i % r.grid.n) >= -1_050)
     }
 
+    @Test fun overlayMarksAddedSharedAndUnknownCells() {
+        val holey = Elevation { la, lo -> val e = east(lo); if (e < -1_000) null else ridge.at(la, lo) }
+        val r = assertNotNull(SiteFinder.run(req, holey))
+        val best = r.sites.first()
+        val gains = SiteFinder.gains(r, best)
+        val g = r.grid
+        val counts = gains.groupingBy { it }.eachCount()
+        // the overlay's added area is exactly the area the result reports
+        assertEquals(best.reach.addedM2, (counts[SiteFinder.Gain.ADDED] ?: 0) * g.cellAreaM2, 1e-6)
+        assertTrue((counts[SiteFinder.Gain.SHARED] ?: 0) > 0)
+        // the void band shows as unknown, never as added or shared
+        for (i in gains.indices) if (g.inStudy[i] && g.east(i % g.n) < -1_100) assertEquals(SiteFinder.Gain.UNKNOWN, gains[i])
+        for (i in gains.indices) if (!g.inStudy[i]) assertEquals(SiteFinder.Gain.NONE, gains[i])
+    }
+
     @Test fun flatGroundHasNothingToAddAndSaysSo() {
         val r = assertNotNull(SiteFinder.run(req, Elevation { _, _ -> 10.0 }))
         assertTrue(r.sites.isEmpty()); assertNotNull(r.emptyReason)
