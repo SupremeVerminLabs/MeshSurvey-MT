@@ -183,8 +183,15 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   site would add, blue = area you already reach, grey checkerboard = terrain unknown (never counted). Drawn from one bitmap built
   when the result or pick changes, not per frame, so panning stays smooth. Legend explains it.
 - `SiteFinder.gains` + test: the overlay's mint area equals the "added" figure in the results list exactly.
-- Not yet: saving a plan.
 - Render: `fe-phone-map-sites-night` now shows the overlay.
+
+### 2026-12-14 · milestone 2A, part 5 (save for a field check)
+- Each result has "Save for a field check". Saved sites are written to the local database at once (meta `site_plans`), so
+  killing and reopening the app keeps them (first demo). The site finder lists them with Show on map, Scan again (rebuilds the
+  full result from the saved origin and assumptions), Mark checked and Remove. The map shows them as hollow diamonds S1, S2…,
+  green once checked. Saved on the device only; nothing is uploaded.
+- `core/.../plan/SavedSites.kt` + test (restart round trip, scan again gives the same best site, damaged lines skipped).
+- Renders: `fe-phone-sitefinder-ranger` (saved list), `fe-phone-map-sites-night` (S1 marker).
 
 ## Rollback
 

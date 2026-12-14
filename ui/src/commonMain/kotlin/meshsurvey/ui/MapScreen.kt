@@ -224,6 +224,7 @@ fun MapScreen(model: UiModel) {
     val siteOverlay = remember(model.siteFinder, model.siteFinderPick) {
         model.siteFinder?.let { sf -> sf.sites.getOrNull(model.siteFinderPick)?.let { siteOverlayBitmap(sf, it) } }
     }
+    val savedSites = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
     var docked by remember { mutableStateOf(false) }
     LaunchedEffect(model.mapSelectAt, data) {
         val at = model.mapSelectAt ?: return@LaunchedEffect
@@ -488,6 +489,16 @@ fun MapScreen(model: UiModel) {
                             val lay = textMeasurer.measure("${i + 1}", TextStyle(fontSize = 12.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
                         }
+                    }
+                    // Sites saved for a field check: hollow diamonds labelled S1, S2…; green once you marked them checked.
+                    savedSites.forEachIndexed { i, st ->
+                        val p = proj.toOffset(st.lat, st.lon)
+                        val dia = Path().apply { moveTo(p.x, p.y - 10 * u); lineTo(p.x + 10 * u, p.y); lineTo(p.x, p.y + 10 * u); lineTo(p.x - 10 * u, p.y); close() }
+                        drawPath(dia, Color.Black, style = Stroke(4f * u))
+                        drawPath(dia, if (st.checked) Color(0xFF3DDC97) else Color(0xFFF2B640), style = Stroke(2.5f * u))
+                        val lay = textMeasurer.measure("S${i + 1}", TextStyle(fontSize = 12.sp, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 12 * u, p.y - lay.size.height / 2f)) }
                     }
                     fix?.let { fx ->
                         val p = proj.toOffset(fx.lat, fx.lon)
