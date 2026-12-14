@@ -238,6 +238,8 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     var linkDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
+    var readyDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openReadiness) { if (model.openReadiness) { readyDialog = true; model.openReadiness = false } }
     LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
     LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
@@ -813,6 +815,7 @@ fun MapScreen(model: UiModel) {
     if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
     if (revDialog) RevisitDialog(model) { revDialog = false }
     if (linkDialog) LinkPlanDialog(model) { linkDialog = false }
+    if (readyDialog) ReadinessDialog(model) { readyDialog = false }
     if (tripDialog) TripReviewDialog(model) { tripDialog = false }
     inspectNode?.let { n -> SiteInspectorDialog(model, n) { inspectNode = null } }
     stackPick?.let { list ->

@@ -49,6 +49,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link | first part done | two points (GPS, map centre, saved sites, known nodes, typed), heights, frequency, ground profile with a movable crosshair; measured-vs-predicted next |
+| 4 · Ready to survey? | first part done | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain |
 | 4 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -344,3 +345,13 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Great-circle path, k = 4/3 applied once, sampling at half the terrain spacing (at most 4000 points), up to 200 km.
 - Core: `plan/LinkPlan.kt` (5 tests, including the spec's 10 km fixture). The last result is kept while the app runs.
   Screenshot `fe-phone-linkplan-tall-coyote` (synthetic terrain).
+
+### 4: Ready to survey? (Dec 14)
+- Tools > Diagnose > Ready to survey? One screen with a bold first line ("Ready to survey" or "N things to look at before
+  you go") and a row each for radio, firmware, hearing the mesh, same settings (only when two radios of one protocol
+  differ), position, saving receptions, sending, map and terrain. Each row that needs something says the one step that
+  fixes it; "Open Radios" appears while no radio is ready.
+- Read-only: it uses what the app already knows and asks the radios nothing. Firmware is shown, not judged (no trusted
+  list of good versions). Free storage is not checked, and the screen says so. Experimental transmit and missing terrain
+  are notes, not problems; terrain counts tiles within 20 km of the map centre.
+- Core: `toolkit/Readiness.kt` (4 tests). Screenshot `fe-phone-ready-tall-ranger`.
