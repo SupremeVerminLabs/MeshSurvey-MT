@@ -350,6 +350,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             // the content area decides phone-width layouts on Windows (the sidebar takes part of the window)
             CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) PrealphaRibbon()
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
                 if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
@@ -384,6 +385,21 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
            }
           }
         }
+    }
+}
+
+/**
+ * Always-visible mark of the pre-alpha toolkit build (its own data, no uploads, no updates), so a screenshot or a glance can
+ * never be mistaken for the stable app.
+ */
+@Composable
+fun PrealphaRibbon() {
+    Row(Modifier.fillMaxWidth().background(Color(0xFFFFC26A)).padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL, color = Color(0xFF141812), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1, softWrap = false)
+        Text("  ·  experimental · separate data · no uploads", color = Color(0xFF141812), fontSize = 11.sp, maxLines = 1,
+            softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

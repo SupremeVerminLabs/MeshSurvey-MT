@@ -47,6 +47,7 @@ class MeshSurveyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.TOOLKIT_PREALPHA) meshsurvey.core.toolkit.BuildVariant.enableToolkitPrealpha()
         station = Station(SqlStore(AndroidSqlDriver(this)), JvmClock(), Edition.LITE, BuildConfig.VERSION_NAME,
             configBackups = FileBackupStore(java.io.File(filesDir, "preset-backups")),
             simStoreFactory = { SqlStore(AndroidSqlDriver(this, "simulation.db")) })

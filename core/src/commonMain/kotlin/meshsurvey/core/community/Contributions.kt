@@ -181,6 +181,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
      * Returns a message for the user. Safe to call again at any time: acknowledged parts are not resent.
      */
     fun upload(sessionId: String, dayOf: (Long) -> String, ownNodes: Set<Long>, nowMs: Long, post: (String, String) -> String): String {
+        meshsurvey.core.toolkit.BuildVariant.communityWritesBlocked?.let { return it }
         val s = settings
         val dest = s.destinationKey
         if (s.destination == Destination.OFF || s.endpoint.isBlank()) return "Community sharing is turned off"
@@ -341,6 +342,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
      * receipt, token and frozen parts stay as they were, so it can be tried again. Local data is unchanged.
      */
     fun withdraw(sessionId: String, nowMs: Long, post: (String, String) -> String): String {
+        meshsurvey.core.toolkit.BuildVariant.communityWritesBlocked?.let { return it }
         val c = store.contribution(sessionId, settings.destinationKey) ?: return "Nothing was uploaded"
         if (c.status == ContributionStatus.WITHDRAWN) return "Already withdrawn"
         val token = c.deleteToken ?: return "No withdrawal token for this upload"
@@ -377,6 +379,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     }
 
     fun reportOddity(text: String, lat: Double?, lon: Double?, day: String, post: (String, String) -> String): String {
+        meshsurvey.core.toolkit.BuildVariant.communityWritesBlocked?.let { return it }
         val s = settings
         if (s.destination == Destination.OFF) return "Community sharing is turned off"
         if (!s.supportsOddityReports) return "Reports are not offered by this destination"
