@@ -370,6 +370,33 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         return if (l.send(MeshProto.sendPacket(BROADCAST, Port.PRIVATE, payload, id, wantAck = true, channel = ch), permit(id, "channel ping"))) { appTransmissions++; id } else null
     }
 
+    /**
+     * Chat (Field Edition): a text message the user typed and pressed Send on, broadcast on channel slot [channel] or sent
+     * to one node [to], with want_ack so the radio reports a neighbour repeating it or the node acknowledging it. Only
+     * [meshsurvey.core.chat.ChatController] calls this. RX-only and Stop are honoured like every other send.
+     */
+    fun sendChatText(text: String, channel: Int, to: Long = BROADCAST): Long? {
+        val l = link ?: return null
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
+        val bytes = text.encodeToByteArray()
+        require(bytes.size in 1..200) { "chat messages are 1 to 200 bytes" }
+        require(channelSlots[channel]?.second?.let { it != 0 } == true) { "channel $channel is not set up" }
+        require(to != 0L && to != info.myNodeNum) { "not a node to message" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
+        val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
+        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, bytes, id, wantAck = true, channel = channel), permit(id, "chat message"))) { appTransmissions++; id } else null
+    }
+
+    /** Chat (Field Edition): a MeshCore channel message the user typed and pressed Send on. */
+    fun mcSendChatText(channel: Int, timestampS: Long, text: String): Boolean {
+        val l = link ?: return false
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        require(channel in 0 until mcMaxChannels) { "no such MeshCore channel" }
+        require(text.encodeToByteArray().size in 1..130) { "chat messages are 1 to 130 bytes" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
+        return if (l.sendMeshCore(MeshCoreTx.sendChannelText(channel, timestampS, text), permit(-1, "chat message"))) { appTransmissions++; true } else false
+    }
+
     /** Reads every MeshCore channel slot (answers arrive as RESP_CHANNEL_INFO through onMeshCoreResponse). */
     fun mcReadChannels(): Boolean {
         if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
