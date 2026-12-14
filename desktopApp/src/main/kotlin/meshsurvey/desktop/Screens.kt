@@ -142,6 +142,7 @@ object Screens {
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
             Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
+            Shot("fe-desktop-tools-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-linkplan-tall-coyote", 412, 2000, 1f, Tab.MAP, ThemeMode.COYOTE, linkPlan = true),
             Shot("fe-phone-ready-tall-ranger", 412, 1500, 1f, Tab.MAP, ThemeMode.RANGER, ready = true),

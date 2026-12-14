@@ -418,3 +418,8 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - `Revisit.rank(compared = …)` + 1 new test. Shot `fe-phone-revisit-pred-tall-ranger`.
 - Area can now be "On screen" (the part of the map behind the dialog; when the map is turned heading-up, the circle around
   the screen) besides 2, 5 or 20 km. Drawing an area or choosing a planned route is still not built. +1 test (`Revisit.Box`).
+
+### Windows: Tools in the sidebar (Dec 14)
+- Found while checking: on Windows the grouped Tools list (Ready to survey?, Plan a link, Where should I go back?, Aim an
+  antenna and the rest) could only be opened from the phone bar, so Windows users had no way in. The sidebar now has
+  "Tools" (Field Edition only) that opens the same list. Shot `fe-desktop-tools-ranger`.

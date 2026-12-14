@@ -86,7 +86,14 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             model.updateSplitView(on)
             if (on && tab != Tab.MAP && tab != Tab.MONITOR) onOpen(Tab.MONITOR)
         }) { SplitGlyph() }
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) WorkspaceItem(model, tab, collapsed)
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+            // Field Edition: the grouped, searchable Tools list (on the phone it is the Tools tab).
+            var tools by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(model.openTools) { if (model.openTools) { tools = true; model.openTools = false } }
+            SideItem("Tools", tools, collapsed, onClick = { tools = true }) { ToolsIcon() }
+            if (tools) ToolsSheet(model) { tools = false }
+            WorkspaceItem(model, tab, collapsed)
+        }
         SideItem("Settings", model.settingsOpen, collapsed, onClick = { model.settingsOpen = true }) {
             MapIconGlyph(MapIcon.GEAR, LocalContentColor.current, Modifier.size(22.dp))
         }
