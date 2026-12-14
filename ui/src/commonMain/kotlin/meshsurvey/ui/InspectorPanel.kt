@@ -59,7 +59,10 @@ internal fun InspectorPanel(model: UiModel, title: String, hint: String?, onClos
                 TextButton(onClick = onClose) { Text("Close ✕") }
             }
             hint?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { content() }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // the dialog's text size, so the figures read the same in both places
+                androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.bodyMedium) { content() }
+            }
         }
     }
 }
