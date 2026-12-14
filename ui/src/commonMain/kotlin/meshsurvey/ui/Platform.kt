@@ -145,6 +145,11 @@ private val NOT_NEEDED = kotlinx.coroutines.flow.MutableStateFlow<BackgroundStat
 /** Android phones get the five-tab phone bar, sheets and row lists; desktop keeps tabs, tables and dialogs at any width. */
 enum class UiVariant { DESKTOP, ANDROID }
 
+/** The radios screen is "Radios" on phones and "Setup" in the Windows sidebar; say the one this build shows. */
+@androidx.compose.runtime.Composable
+fun radiosWhere(text: String): String =
+    if (LocalUiVariant.current == UiVariant.DESKTOP) text.replace("in Radios", "in Setup") else text
+
 /** System Back (Android); a no-op on desktop. The innermost enabled handler wins. */
 @androidx.compose.runtime.Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)

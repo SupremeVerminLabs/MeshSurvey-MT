@@ -123,7 +123,7 @@ private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boole
                 Text("$mark ${t.air.label}", fontSize = 12.sp, color = color)
             }
             Text(t.summary, fontSize = 12.sp, color = Pal.muted)
-            Text(missing?.let { "Needs: $it" } ?: "Ready", fontSize = 12.sp, color = if (missing == null) Pal.ok else Pal.warn)
+            Text(missing?.let { "Needs: " + radiosWhere(it) } ?: "Ready", fontSize = 12.sp, color = if (missing == null) Pal.ok else Pal.warn)
         }
         TextButton(onClick = onPin, modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (pinned) "★ Unpin" else "☆ Pin", fontSize = 12.sp) }
     }

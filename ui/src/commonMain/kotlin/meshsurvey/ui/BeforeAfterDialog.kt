@@ -84,7 +84,7 @@ fun BeforeAfterDialog(model: UiModel, onClose: () -> Unit) {
                     Text("Test one change with one radio: an antenna, a height, a cable or a spot. Listen, make the change, listen again. " +
                         "The same transmitters are compared by signal. RX only, sends nothing. Works with only your own radio.",
                         fontSize = 13.sp, color = Pal.muted)
-                    if (live.isEmpty() && receiver == null) { Text("Connect a radio in Radios first.", color = Pal.warn); return@Column }
+                    if (live.isEmpty() && receiver == null) { Text(radiosWhere("Connect a radio in Radios first."), color = Pal.warn); return@Column }
                     if (step == 0 && live.size > 1) {
                         Text("Radio", fontWeight = FontWeight.Bold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
