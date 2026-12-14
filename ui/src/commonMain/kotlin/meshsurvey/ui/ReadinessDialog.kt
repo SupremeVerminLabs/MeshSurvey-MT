@@ -81,7 +81,7 @@ fun ReadinessDialog(model: UiModel, onClose: () -> Unit) {
         gps = when (g) { StatusText.Gps.FRESH -> Readiness.Gps.FRESH; StatusText.Gps.FIXED -> Readiness.Gps.TYPED
             StatusText.Gps.STALE -> Readiness.Gps.STALE; StatusText.Gps.MISSING -> Readiness.Gps.NONE },
         gpsAccuracyM = fix?.accuracyM, gpsAgeS = fix?.let { model.engine.logger.fixAgeMs(it) }?.div(1000),
-        rxOnly = rxOnly, experimentalTx = expTx, offlineMap = model.tiles.offlineOnly,
+        rxOnly = rxOnly, experimentalTx = expTx, offlineMap = model.offlineMode, mapFile = model.tiles.urlTemplate.startsWith("mbtiles:"),
         terrainHere = have?.let { h -> need.count { it in h } } ?: need.size, terrainNeeded = need.size,
         savedThisSession = stats.logged)
     val items = Readiness.check(input)

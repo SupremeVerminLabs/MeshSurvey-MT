@@ -45,5 +45,6 @@ class ReadinessTest {
         assertEquals(Readiness.State.INFO, state(items, "sending"))
         assertEquals(Readiness.State.INFO, state(items, "terrain"))
         assertEquals("Ready to survey", Readiness.summary(items))
+        assertEquals(Readiness.State.READY, state(Readiness.check(input().copy(mapFile = true)), "map"))
     }
 }

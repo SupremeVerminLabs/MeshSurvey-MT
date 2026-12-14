@@ -30,6 +30,8 @@ object Readiness {
         val terrainHere: Int, val terrainNeeded: Int,
         /** Receptions saved this session. */
         val savedThisSession: Int,
+        /** The map is drawn from a map file (MBTiles) on this device. */
+        val mapFile: Boolean = false,
     )
 
     data class Item(val key: String, val title: String, val state: State, val detail: String, val fix: String? = null)
@@ -89,14 +91,18 @@ object Readiness {
             else Item("sending", "Sending", State.INFO, "Experimental transmit is on: tools marked Sends can transmit when you start them.",
                 "Turn on RX only in Settings if you only want to listen."))
         // Map and terrain
-        add(if (i.offlineMap) Item("map", "Map", State.INFO, "Offline mode: only map tiles already saved on this device show.")
-            else Item("map", "Map", State.INFO, "Map tiles load from the internet as you move. Without signal, only tiles seen before show.",
-                "For areas without signal, save a map file (MBTiles) in Map settings before you go."))
+        add(when {
+            i.mapFile -> Item("map", "Map", State.READY, "Drawn from a map file on this device, so it works without signal.")
+            i.offlineMap -> Item("map", "Map", State.INFO, "Offline mode: only map tiles already saved on this device show.")
+            else -> Item("map", "Map", State.INFO, "Map tiles load from the internet as you move. Without signal, only tiles seen before show.",
+                "For areas without signal, add a map file (MBTiles) in Settings > Map tiles before you go.")
+        })
         add(when {
             i.terrainNeeded == 0 -> Item("terrain", "Terrain", State.INFO, "No terrain needed here.")
             i.terrainHere >= i.terrainNeeded -> Item("terrain", "Terrain", State.READY, "Terrain for this area is on this device (site finder, link planning, prediction).")
-            else -> Item("terrain", "Terrain", State.INFO, "${i.terrainNeeded - i.terrainHere} of ${i.terrainNeeded} terrain tiles for this area are missing. " +
-                "Surveying works without them; only planning tools need them.", "Get them in Tools > Coverage prediction.")
+            else -> Item("terrain", "Terrain", State.INFO, (if (i.terrainNeeded == 1) "The terrain for this area is not on this device. "
+                else "${i.terrainNeeded - i.terrainHere} of ${i.terrainNeeded} terrain tiles for this area are not on this device. ") +
+                "Surveying works without it; only the planning tools need it.", "Get it in Tools > Plan > Coverage prediction.")
         })
     }
 

@@ -148,7 +148,9 @@ fun LinkPlanDialog(model: UiModel, onClose: () -> Unit) {
                     problems.forEach { Text(it, color = Pal.warn, fontSize = 13.sp) }
 
                     if (busy) Text("Reading the terrain…", fontSize = 13.sp)
-                    else Button(enabled = req != null && problems.isEmpty() && (result == null || stale), onClick = { req?.let { check(it) } },
+                    else if (result != null && !stale) Text("Change an end to check another link. Heights and frequency update the answer at once.",
+                        fontSize = 13.sp, color = Pal.muted)
+                    else Button(enabled = req != null && problems.isEmpty(), onClick = { req?.let { check(it) } },
                         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text(if (result == null) "Check this link" else "Check the new ends") }
                     msg?.let { Text(it, fontSize = 13.sp, color = Pal.warn) }
 
