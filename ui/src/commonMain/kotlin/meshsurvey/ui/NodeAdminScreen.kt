@@ -105,7 +105,7 @@ fun NodeAdminScreen(model: UiModel) {
                 AdminTitle("MESHCORE · ${radioName(info.protocol, info.myNodeNum ?: 0, info.preset)}", demo = false)
                 if (mc.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     mc.forEachIndexed { i, r -> val inf = r.radioStatus.collectAsState().value.info
-                        Pill(radioName(inf.protocol, inf.myNodeNum ?: 0, null), r == e) { pick = i } }
+                        GearPill(radioName(inf.protocol, inf.myNodeNum ?: 0, null), r == e) { pick = i } }
                 }
                 val noise by e.noise.flow.collectAsState()
                 NoisePanel(noise, liveNote = "Asked every ${e.noise.intervalMs / 1000} s over the cable or Bluetooth. Nothing is sent over the air.")
@@ -126,12 +126,12 @@ private fun AdminTitle(source: String, demo: Boolean) {
             Text("05 / $source", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("NODE ADMIN", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
         }
-        if (demo) Lamp("SIMULATED", StageInk.tx)
+        if (demo) GearLamp("SIMULATED", StageInk.tx)
     }
 }
 
 @Composable
-private fun Lamp(label: String, color: Color) {
+internal fun GearLamp(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.border(1.dp, color, RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
@@ -140,7 +140,7 @@ private fun Lamp(label: String, color: Color) {
 }
 
 @Composable
-private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun GearPill(label: String, on: Boolean, onClick: () -> Unit) {
     val a = StageInk.rx
     Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(4.dp)).background(if (on) a.copy(alpha = 0.16f) else Color.Transparent)
         .border(1.dp, if (on) a else Pal.divider, RoundedCornerShape(4.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp),
@@ -151,7 +151,7 @@ private fun Pill(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** A titled equipment panel: a thin frame with a stencil-style header strip. */
 @Composable
-private fun Panel(code: String, title: String, right: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) {
+internal fun GearPanel(code: String, title: String, right: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
         .border(1.dp, Pal.divider, RoundedCornerShape(4.dp))) {
         Row(Modifier.fillMaxWidth().background(Pal.divider.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -166,7 +166,7 @@ private fun Panel(code: String, title: String, right: (@Composable () -> Unit)? 
 
 /** One readout: a small label over a large monospace value. */
 @Composable
-private fun Readout(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface, width: Dp = 108.dp) {
+internal fun GearReadout(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface, width: Dp = 108.dp) {
     Column(Modifier.width(width)) {
         Text(label.uppercase(), style = Condensed, fontSize = 11.sp, color = Pal.muted, maxLines = 1)
         Text(value, fontFamily = FontFamily.Monospace, fontSize = 18.sp, color = color, maxLines = 1)
@@ -181,20 +181,20 @@ private fun NoisePanel(s: NoiseMonitor.State, liveNote: String?) {
     val last = s.samples.lastOrNull { it.valid }
     val above = if (ready != null && last != null) NoiseFloor.aboveBaseline(last, ready.b) else null
     val tone = when { above == null -> MaterialTheme.colorScheme.onSurface; above >= 10 -> Pal.bad; above >= 5 -> Pal.warn; else -> Pal.ok }
-    Panel("A1", "THIS RADIO · NOISE FLOOR", right = {
-        when (s.supported) { true -> Lamp("LIVE", StageInk.rx); false -> Lamp("NOT SUPPORTED", Pal.muted); null -> Lamp("WAITING", Pal.muted) }
+    GearPanel("A1", "THIS RADIO · NOISE FLOOR", right = {
+        when (s.supported) { true -> GearLamp("LIVE", StageInk.rx); false -> GearLamp("NOT SUPPORTED", Pal.muted); null -> GearLamp("WAITING", Pal.muted) }
     }) {
         if (s.supported == false) {
             Text("This radio's firmware did not answer the stats question, so it can't report its noise floor. Newer MeshCore " +
                 "companion firmware does.", fontSize = 13.sp)
-            return@Panel
+            return@GearPanel
         }
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Readout("Noise now", last?.noiseDbm?.let { "$it dBm" } ?: "--", tone)
-            Readout("Quiet level", ready?.b?.dbm?.let { "${it.toInt()} dBm" } ?: "--")
-            Readout("Above quiet", above?.let { (if (it >= 0) "+" else "") + it.toInt() + " dB" } ?: "--", tone)
-            s.last?.let { Readout("Last packet", "${it.lastRssiDbm} dBm") }
+            GearReadout("Noise now", last?.noiseDbm?.let { "$it dBm" } ?: "--", tone)
+            GearReadout("Quiet level", ready?.b?.dbm?.let { "${it.toInt()} dBm" } ?: "--")
+            GearReadout("Above quiet", above?.let { (if (it >= 0) "+" else "") + it.toInt() + " dB" } ?: "--", tone)
+            s.last?.let { GearReadout("Last packet", "${it.lastRssiDbm} dBm") }
         }
         NoiseChart(s.samples, ready?.b?.dbm, Modifier.fillMaxWidth().height(120.dp))
         val words = when (val b = s.baseline) {
@@ -243,18 +243,18 @@ private fun NoiseChart(samples: List<NoiseFloor.Sample>, quiet: Double?, modifie
 private fun AdminPanel(st: McAdminState, demo: Boolean, onSelect: (String) -> Unit, onLogin: (String) -> String?, onStatus: () -> String?,
                        onTelemetry: () -> String?, onCli: (String, String?) -> String?) {
     var err by remember { mutableStateOf<String?>(null) }
-    Panel("B1", "REMOTE NODE · MESHCORE", right = { LoginLamp(st.login) }) {
+    GearPanel("B1", "REMOTE NODE · MESHCORE", right = { LoginLamp(st.login) }) {
         if (st.nodes.isEmpty()) {
             Text("Your radio doesn't know any repeaters, room servers or sensors yet. They show up here once your radio has heard " +
                 "their advert and added them to its contacts.", fontSize = 13.sp)
-            return@Panel
+            return@GearPanel
         }
         Text("NODE", style = Condensed, fontSize = 11.sp, color = Pal.muted)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            st.nodes.forEach { n -> Pill((n.name ?: n.keyHex.take(8)) + " · " + n.kind, n.keyHex == st.target?.keyHex) { err = null; onSelect(n.keyHex) } }
+            st.nodes.forEach { n -> GearPill((n.name ?: n.keyHex.take(8)) + " · " + n.kind, n.keyHex == st.target?.keyHex) { err = null; onSelect(n.keyHex) } }
         }
         val t = st.target
-        if (t == null) { Text("Pick one of your own nodes to log in to it.", fontSize = 13.sp, color = Pal.muted); return@Panel }
+        if (t == null) { Text("Pick one of your own nodes to log in to it.", fontSize = 13.sp, color = Pal.muted); return@GearPanel }
         Text("Key ${t.keyHex.take(16)}…", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
         if (st.login != McLogin.ADMIN && st.login != McLogin.GUEST) {
             var pw by remember(t.keyHex) { mutableStateOf("") }
@@ -275,11 +275,11 @@ private fun AdminPanel(st: McAdminState, demo: Boolean, onSelect: (String) -> Un
 
 @Composable
 private fun LoginLamp(l: McLogin) = when (l) {
-    McLogin.ADMIN -> Lamp("ADMIN", Pal.ok)
-    McLogin.GUEST -> Lamp("GUEST", StageInk.rx)
-    McLogin.SENDING -> Lamp("LOGGING IN", Pal.warn)
-    McLogin.FAILED -> Lamp("REFUSED", Pal.bad)
-    McLogin.NONE -> Lamp("LOGGED OUT", Pal.muted)
+    McLogin.ADMIN -> GearLamp("ADMIN", Pal.ok)
+    McLogin.GUEST -> GearLamp("GUEST", StageInk.rx)
+    McLogin.SENDING -> GearLamp("LOGGING IN", Pal.warn)
+    McLogin.FAILED -> GearLamp("REFUSED", Pal.bad)
+    McLogin.NONE -> GearLamp("LOGGED OUT", Pal.muted)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -293,21 +293,21 @@ private fun StatusBlock(st: McAdminState, onStatus: () -> Unit, onTelemetry: () 
     st.status?.let { s ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val v = s.batteryMv / 1000.0
-            Readout("Battery", "${(v * 100).toInt() / 100.0} V", if (v < 3.5) Pal.bad else if (v < 3.7) Pal.warn else Pal.ok)
-            Readout("Up for", uptime(s.uptimeS))
-            Readout("Its noise", "${s.noiseFloorDbm} dBm")
-            Readout("Last heard", "${s.lastRssiDbm} dBm")
-            s.lastSnrDb?.let { Readout("Last SNR", "$it dB") }
-            Readout("Heard / sent", "${s.packetsReceived} / ${s.packetsSent}", width = 150.dp)
-            Readout("Air time", "${s.airtimeS / 60} min")
-            Readout("Queue", "${s.txQueue}", if (s.txQueue > 4) Pal.warn else MaterialTheme.colorScheme.onSurface)
-            s.floodDuplicates?.let { Readout("Duplicates", "$it") }
+            GearReadout("Battery", "${(v * 100).toInt() / 100.0} V", if (v < 3.5) Pal.bad else if (v < 3.7) Pal.warn else Pal.ok)
+            GearReadout("Up for", uptime(s.uptimeS))
+            GearReadout("Its noise", "${s.noiseFloorDbm} dBm")
+            GearReadout("Last heard", "${s.lastRssiDbm} dBm")
+            s.lastSnrDb?.let { GearReadout("Last SNR", "$it dB") }
+            GearReadout("Heard / sent", "${s.packetsReceived} / ${s.packetsSent}", width = 150.dp)
+            GearReadout("Air time", "${s.airtimeS / 60} min")
+            GearReadout("Queue", "${s.txQueue}", if (s.txQueue > 4) Pal.warn else MaterialTheme.colorScheme.onSurface)
+            s.floodDuplicates?.let { GearReadout("Duplicates", "$it") }
         }
     }
     st.telemetry?.let { r ->
         if (r.isEmpty()) Text("The node answered with no sensor readings.", fontSize = 13.sp, color = Pal.muted)
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            r.forEach { Readout(it.label, "${it.value} ${it.unit}".trim()) }
+            r.forEach { GearReadout(it.label, "${it.value} ${it.unit}".trim()) }
         }
     }
 }
