@@ -235,3 +235,12 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   map, save the top 10 as a revisit list (local setting `revisit_list`), shown as blue rings R1… with a Clear in the legend.
   Screen `fe-phone-revisit-coyote`.
 - Not yet: prediction-disagreement ranking, a drawn area or planned route instead of a circle.
+
+### 2026-12-14 · survey interactions, part 4: trip review
+- New `core/.../toolkit/TripReview.kt` + `TripReviewTest` (2 tests): time, distance from fixes good to 30 m (GPS jumps over
+  ~250 km/h counted and skipped, measured on from the last good fix), share of good fixes, radio gaps of 2 min or more,
+  squares and new squares (never visited before the trip), packets and node IDs, plain notes on anything that weakens it.
+- New `ui/.../TripReviewDialog.kt`: Tools > Survey > Trip review. Pick one of the last 20 trips; read-only; "Export or back up
+  in Past surveys" sends you to the existing exports, so export stays a separate explicit action. Screen `fe-phone-trip-review-ranger`.
+- The app has no Finish button (logging runs while a radio is connected), so the review opens from Tools rather than at Finish.
+  `tripReviewFirst` opens it on the newest trip. Not yet: redacted annotations and equipment in the review, saving it as a file.

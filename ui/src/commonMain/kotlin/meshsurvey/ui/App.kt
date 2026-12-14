@@ -135,6 +135,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var overlap by mutableStateOf<OverlapShown?>(null)
     /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
     var openRevisit by mutableStateOf(false)
+    var openTripReview by mutableStateOf(false)
+    /** Open Trip review straight on the newest trip (after Finish, and for screenshots). */
+    var tripReviewFirst by mutableStateOf(false)
     var revisitCache by mutableStateOf<List<Pair<Double, Double>>?>(null)
     /** Sites saved for a field check, read from the local database on first use (toolkit M2A); null until read. */
     var savedSitesCache by mutableStateOf<List<meshsurvey.core.plan.SavedSite>?>(null)
