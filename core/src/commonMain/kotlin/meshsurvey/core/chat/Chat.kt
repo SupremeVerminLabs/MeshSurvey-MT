@@ -9,6 +9,8 @@ import meshsurvey.core.proto.Wire
 import meshsurvey.core.proto.f
 import meshsurvey.core.radio.MeshCore
 import meshsurvey.core.radio.MeshCoreTx
+import meshsurvey.core.radio.MeshCoreAdminProto
+import meshsurvey.core.util.hexToBytes
 import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.RadioListener
@@ -162,10 +164,36 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
     override fun onMeshCoreResponse(frame: ByteArray) {
         when (frame.firstOrNull()?.toInt()?.and(0xff)) {
             MeshCoreTx.RESP_CHANNEL_INFO -> MeshCoreTx.decodeChannelInfo(frame)?.let { mcChannels[it.index] = it; publish() }
+            MeshCoreAdminProto.RESP_CHANNEL_MSG_RECV, MeshCoreAdminProto.RESP_CHANNEL_MSG_RECV_V3,
+            MeshCoreAdminProto.RESP_CONTACT_MSG_RECV, MeshCoreAdminProto.RESP_CONTACT_MSG_RECV_V3 -> MeshCoreAdminProto.parseMessage(frame)?.let(::synced)
             MeshCoreTx.RESP_SENT -> {
                 val i = log.indexOfFirst { it.mine && it.status == ChatStatus.SENDING }
                 if (i >= 0) { log[i] = log[i].copy(status = ChatStatus.SENT); publish() }
             }
+        }
+    }
+
+    private val mcNames = HashMap<String, String>()
+
+    override fun onMeshCoreNode(publicKeyHex: String, type: Int, name: String?, lat: Double?, lon: Double?, fromContacts: Boolean) {
+        if (name != null && publicKeyHex.length >= 12) mcNames[publicKeyHex.take(12)] = name
+    }
+
+    /** A message the MeshCore radio handed over on sync: channel messages it decrypted, and direct messages to this radio. */
+    private fun synced(m: MeshCoreAdminProto.Message) {
+        if (m.txtType != MeshCoreAdminProto.TXT_PLAIN) return
+        val now = clock.wallMs()
+        if (m.channel != null) {
+            val name = m.text.substringBefore(": ", "").ifBlank { null }
+            val body = m.text.substringAfter(": ", m.text)
+            if (body.startsWith(MeshCoreTx.PING_PREFIX)) return
+            // the same message may already have come in from the raw packet log
+            if (log.any { !it.mine && it.channel == m.channel && it.peer == null && it.text == body && now - it.ms < 120_000 }) return
+            add(ChatMessage(nextId++, now, m.channel, null, null, name, body, false, null, m.snr, null, m.pathLen.takeIf { it != 0xff }, null))
+        } else {
+            val prefix = m.prefixHex ?: return
+            val peer = meshsurvey.core.radio.MeshCoreIds.fromPrefix(prefix.take(8).hexToBytes() ?: return)
+            add(ChatMessage(nextId++, now, 0, peer, peer, mcNames[prefix], m.text, false, null, m.snr, null, m.pathLen.takeIf { it != 0xff }, null))
         }
     }
 
