@@ -28,3 +28,8 @@ Short entries, newest last. Each says what was decided and why.
 - **2026-12-14 · Site finder candidates.** Candidates are local highs on a lattice twice the cell size, clustered and spread over 8
   bearings, at most 24 cast. Line-of-sight viewsheds (not ITM) keep a scan to seconds on a phone; the result says it is a quick
   line-of-sight scan, not a coverage prediction.
+- **2026-12-14 · Admin info pulls.** Parts follow the firmware's own requests, one read per part; nothing new is invented on the
+  air. Battery is taken from telemetry the node already broadcasts instead of asking (Meshtastic has no admin read for battery).
+- **2026-12-14 · Remote admin changes deferred.** Changing a remote node's settings (set_config) needs its own confirm design,
+  a before/after screen and a way back; the radio gate stays at reads and reboot until that exists. MeshCore remote admin
+  (login, status, telemetry requests) is deferred until firmware fixtures are captured, as the spec asks for trace widths.

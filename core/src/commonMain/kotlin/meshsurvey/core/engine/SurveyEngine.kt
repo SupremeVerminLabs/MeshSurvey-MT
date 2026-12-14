@@ -538,6 +538,7 @@ class SurveyEngine(
 
     override fun onNode(node: NodeRecord) {
         if (node.num == radio.info.myNodeNum) node.metrics?.let { updateMetrics(it) }
+        else node.metrics?.let { remoteAdmin.onMetrics(node.num, it, fromNodeList = true) }
         _nodes.value = radio.nodes.toMap()
         val role = node.role?.let { meshsurvey.core.proto.MeshEnums.role(it) }
         val hasPos = node.lat != null && node.lon != null && node.num != radio.info.myNodeNum && meshsurvey.core.util.Geo.validLatLon(node.lat, node.lon)

@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -45,6 +45,10 @@ object ToolCatalog {
         Tool("live", "Live packets", Group.DIAGNOSE, Air.RX_ONLY,
             "Every packet as it arrives, with signal and the radio that heard it.", Target.LIVE, setOf(Need.RADIO),
             listOf("monitor", "packets", "log", "noise")),
+        Tool("remote-admin", "Remote admin (your own nodes)", Group.DIAGNOSE, Air.SENDS,
+            "Battery from what the node broadcasts, then its settings part by part or all at once, and reboot. Meshtastic only.",
+            Target.REMOTE_ADMIN, setOf(Need.RADIO, Need.EXPERIMENTAL_TX),
+            listOf("admin", "battery", "preset", "firmware", "reboot", "config", "settings")),
         Tool("lab", "Lab", Group.DIAGNOSE, Air.OFFLINE,
             "Experimental analyses and switches, including experimental transmit.", Target.LAB,
             keywords = listOf("experiment", "analysis", "transmit", "segments")),

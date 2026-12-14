@@ -10,6 +10,39 @@ import meshsurvey.core.radio.RadioState
 import meshsurvey.core.radio.ReceivedPacket
 import meshsurvey.core.util.Clock
 
+/**
+ * The parts of a node's info that can be pulled separately. Each part that needs asking is exactly one standard Meshtastic
+ * admin read (get_device_metadata or get_config of one type); battery is never asked for: nodes broadcast it in their own
+ * device telemetry, so it is shown from what was last heard and costs no airtime.
+ */
+enum class InfoPart(val label: String, val detail: String) {
+    BATTERY("Battery and channel use", "From the node's own broadcasts. No request, no airtime."),
+    RADIO("Radio settings", "Preset, region, hop limit, TX power. 1 request."),
+    FIRMWARE("Firmware and board", "Firmware version, hardware, role. 1 request."),
+    POSITION("Position settings", "How often it sends its position, GPS. 1 request."),
+    DEVICE("Device settings", "Role, rebroadcast mode, node info interval. 1 request.");
+
+    /** The admin request for this part; null when it is never asked for. */
+    fun request(): ByteArray? = when (this) {
+        BATTERY -> null
+        RADIO -> MeshProto.adminGetConfig(5)
+        FIRMWARE -> MeshProto.adminGetMetadata()
+        POSITION -> MeshProto.adminGetConfig(1)
+        DEVICE -> MeshProto.adminGetConfig(0)
+    }
+
+    companion object {
+        /** Ask order for "everything" (the order the app always used). */
+        val ASK_ORDER = listOf(FIRMWARE, RADIO, DEVICE, POSITION)
+        /** Default first pull: battery (free) and the radio settings (one request). */
+        val DEFAULT_FIRST: Set<InfoPart> = setOf(BATTERY, RADIO)
+        fun requestsFor(parts: Set<InfoPart>) = ASK_ORDER.count { it in parts }
+        fun parse(s: String?): Set<InfoPart> =
+            s?.split(',')?.mapNotNull { n -> entries.firstOrNull { it.name == n.trim() } }?.toSet()?.takeIf { it.isNotEmpty() } ?: DEFAULT_FIRST
+        fun store(parts: Set<InfoPart>) = entries.filter { it in parts }.joinToString(",") { it.name }
+    }
+}
+
 /** What a remote node reported about itself (null = not reported yet). */
 data class RemoteNodeStatus(
     val node: Long,
@@ -26,8 +59,33 @@ data class RemoteNodeStatus(
     val smartPosition: Boolean? = null,
     val fixedPosition: Boolean? = null,
     val gpsMode: Int? = null,
+    val rebroadcastMode: Int? = null,
+    val nodeInfoBroadcastS: Int? = null,
     val updatedMs: Long? = null,
+    /** Last device telemetry heard from the node (battery 101 = on external power). */
+    val batteryLevel: Int? = null,
+    val voltage: Float? = null,
+    val channelUtilPct: Float? = null,
+    val airUtilTxPct: Float? = null,
+    val metricsMs: Long? = null,
+    /** The metrics came from the radio's node list at connect rather than a broadcast heard in this session. */
+    val metricsFromNodeList: Boolean = false,
+    /** Parts answered by the node in this session. */
+    val answered: Set<InfoPart> = emptySet(),
 ) {
+    /** Battery line, or null when the node's telemetry has not been heard. */
+    fun batteryLine(nowMs: Long): String? {
+        if (batteryLevel == null && voltage == null && channelUtilPct == null && airUtilTxPct == null) return null
+        val parts = listOfNotNull(
+            batteryLevel?.let { if (it > 100) "on external power" else "battery $it %" },
+            voltage?.takeIf { it > 0f }?.let { "${(it * 100).toInt() / 100.0} V" },
+            channelUtilPct?.let { "channel use ${it.toInt()} %" },
+            airUtilTxPct?.let { "its own airtime ${(it * 10).toInt() / 10.0} %" })
+        val age = metricsMs?.let { ((nowMs - it) / 60_000).coerceAtLeast(0) }
+        val src = if (metricsFromNodeList) "from your radio's node list" else age?.let { if (it < 1) "heard just now" else "heard $it min ago" }
+        return parts.joinToString(" · ").replaceFirstChar { it.uppercase() } + (src?.let { " ($it)" } ?: "")
+    }
+
     /** Readable lines for the UI. */
     fun lines(): List<String> = listOfNotNull(
         firmware?.let { "Firmware $it" + (hwModel?.let { h -> " · ${MeshEnums.hwModelName(h)}" } ?: "") },
@@ -38,6 +96,8 @@ data class RemoteNodeStatus(
         positionBroadcastS?.let { "Position every ${if (it == 0) "default (15 min)" else "${it / 60} min"}" +
             (if (smartPosition == true) " · smart" else "") + (if (fixedPosition == true) " · fixed position" else "") +
             (gpsMode?.let { g -> " · GPS ${listOf("disabled", "enabled", "not present").getOrElse(g) { "mode $g" }}" } ?: "") },
+        rebroadcastMode?.let { "Rebroadcast ${listOf("all", "all, skip decoding", "local only", "known only", "none", "core port numbers only").getOrElse(it) { "mode $it" }}" +
+            (nodeInfoBroadcastS?.let { n -> " · node info every ${if (n == 0) "default (3 h)" else "${n / 60} min"}" } ?: "") },
     )
 }
 
@@ -83,7 +143,8 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
     private val outstanding = LinkedHashMap<Long, Pair<String, Long>>()   // packet id -> (what, sent mono)
     private var passkey: ByteArray? = null
     private var passkeyMono = 0L
-    private val lastRead = HashMap<Long, Long>()
+    private val lastRead = HashMap<Pair<Long, InfoPart>, Long>()
+    private val heard = HashMap<Long, RemoteNodeStatus>()   // node -> last telemetry only
     private val lastReboot = HashMap<Long, Long>()
 
     private fun keyFresh() = passkey != null && clock.monotonicMs() - passkeyMono <= PASSKEY_VALID_MS
@@ -91,28 +152,56 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
     fun setTarget(node: Long?) {
         if (node == state.target) return
         outstanding.clear(); passkey = null
-        publish(RemoteAdminState(target = node))
+        publish(RemoteAdminState(target = node, status = node?.let { heard[it] }))
     }
 
-    /** Reads metadata, LoRa, device and position settings (4 small requests). Returns an error or null. */
-    fun read(): String? {
+    /** Device telemetry seen for [node] (broadcast heard, or the radio's node list at connect). Costs nothing on the air. */
+    fun onMetrics(node: Long, m: meshsurvey.core.proto.DeviceMetricsInfo, fromNodeList: Boolean) {
+        if (m.batteryLevel == null && m.voltage == null && m.channelUtilization == null && m.airUtilTx == null) return
+        val prev = heard[node]
+        // a node-list copy never replaces a broadcast heard in this session
+        if (fromNodeList && prev != null && !prev.metricsFromNodeList) return
+        val h = RemoteNodeStatus(node, batteryLevel = m.batteryLevel, voltage = m.voltage, channelUtilPct = m.channelUtilization,
+            airUtilTxPct = m.airUtilTx, metricsMs = clock.wallMs(), metricsFromNodeList = fromNodeList)
+        heard[node] = h
+        if (node == state.target) publish(state.copy(status = (state.status ?: RemoteNodeStatus(node)).copy(batteryLevel = h.batteryLevel,
+            voltage = h.voltage, channelUtilPct = h.channelUtilPct, airUtilTxPct = h.airUtilTxPct, metricsMs = h.metricsMs,
+            metricsFromNodeList = fromNodeList)))
+    }
+
+    /** Seconds until [part] may be asked of the current target again (0 = now). */
+    fun waitSeconds(part: InfoPart): Int {
+        val t = state.target ?: return 0
+        val last = lastRead[t to part] ?: return 0
+        return ((MIN_READ_SPACING_MS - (clock.monotonicMs() - last) + 999) / 1000).coerceAtLeast(0).toInt()
+    }
+
+    /**
+     * Asks the node for [parts] (one small request each; battery is never asked for). Parts asked in the last 60 s are
+     * skipped. Returns an error or null.
+     */
+    fun read(parts: Set<InfoPart> = InfoPart.entries.toSet()): String? {
         if (!experimentalAllowed()) return "Remote admin is experimental: turn on experimental transmit features in the Lab tab first"
         val t = state.target ?: return "Choose a node"
         if (radio.state != RadioState.READY) return "Radio not connected"
         if (t == radio.info.myNodeNum) return "This is your own radio — its settings are already shown under Setup"
         val now = clock.monotonicMs()
-        lastRead[t]?.let { if (now - it < MIN_READ_SPACING_MS) return "Wait ${(MIN_READ_SPACING_MS - (now - it) + 999) / 1000} s before asking again" }
+        val wanted = InfoPart.ASK_ORDER.filter { it in parts }
+        if (wanted.isEmpty()) return if (InfoPart.BATTERY in parts) "Battery is shown from the node's own broadcasts: nothing to ask" else "Choose what to ask for"
+        val due = wanted.filter { p -> lastRead[t to p]?.let { now - it >= MIN_READ_SPACING_MS } ?: true }
+        if (due.isEmpty()) return "Wait ${wanted.minOf { waitSeconds(it) }} s before asking again"
         radio.transmitBlock()?.let { return it }
-        val reqs = listOf("metadata" to MeshProto.adminGetMetadata(), "LoRa config" to MeshProto.adminGetConfig(5),
-            "device config" to MeshProto.adminGetConfig(0), "position config" to MeshProto.adminGetConfig(1))
         var sent = 0
-        for ((what, payload) in reqs) {
-            val id = radio.sendAdminRemote(t, payload) ?: continue
-            outstanding[id] = what to now; sent++
+        for (part in due) {
+            val id = radio.sendAdminRemote(t, part.request()!!) ?: continue
+            outstanding[id] = part.label.lowercase() to now; sent++
+            lastRead[t to part] = now
         }
         if (sent == 0) return "The radio did not accept the request"
-        lastRead[t] = now
-        publish(state.copy(waiting = outstanding.size, message = "Asked ${MeshEnums.nodeId(t)} for its status ($sent requests)…"))
+        val skipped = wanted.size - due.size
+        publish(state.copy(waiting = outstanding.size, message = "Asked ${MeshEnums.nodeId(t)} for " +
+            due.joinToString { it.label.lowercase() } + " ($sent request${if (sent == 1) "" else "s"})" +
+            (if (skipped > 0) "; $skipped asked less than a minute ago" else "") + "…"))
         return null
     }
 
@@ -137,6 +226,8 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
     fun onPacket(rx: ReceivedPacket) {
         val p = rx.packet
         val me = radio.info.myNodeNum ?: return
+        if (p.portnum == Port.TELEMETRY && p.from != me) p.payload?.let { pl ->
+            runCatching { MeshProto.decodeTelemetryDeviceMetrics(pl) }.getOrNull()?.let { onMetrics(p.from, it, fromNodeList = false) } }
         val t = state.target ?: return
         when (p.portnum) {
             Port.ADMIN -> {
@@ -146,15 +237,19 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
                 var s = state.status ?: RemoteNodeStatus(t)
                 a.f(101)?.bytes?.let { passkey = it; passkeyMono = clock.monotonicMs() }
                 a.f(13)?.bytes?.let { m -> val md = Wire.parse(m)
-                    s = s.copy(firmware = md.f(1)?.str, role = md.f(7)?.int ?: 0, hwModel = md.f(9)?.int, hasPkc = md.f(11)?.bool ?: false) }
+                    s = s.copy(firmware = md.f(1)?.str, role = md.f(7)?.int ?: 0, hwModel = md.f(9)?.int, hasPkc = md.f(11)?.bool ?: false,
+                        answered = s.answered + InfoPart.FIRMWARE) }
                 a.f(6)?.bytes?.let { c -> val cfg = Wire.parse(c)
-                    cfg.f(1)?.bytes?.let { d -> s = s.copy(role = Wire.parse(d).f(1)?.int ?: 0) }
+                    cfg.f(1)?.bytes?.let { d -> val dc = Wire.parse(d)
+                        s = s.copy(role = dc.f(1)?.int ?: 0, rebroadcastMode = dc.f(6)?.int ?: 0, nodeInfoBroadcastS = dc.f(7)?.int ?: 0,
+                            answered = s.answered + InfoPart.DEVICE) }
                     cfg.f(2)?.bytes?.let { pos -> val ps = Wire.parse(pos)
                         s = s.copy(positionBroadcastS = ps.f(1)?.int ?: 0, smartPosition = ps.f(2)?.bool ?: false,
-                            fixedPosition = ps.f(3)?.bool ?: false, gpsMode = ps.f(13)?.int ?: 0) }
+                            fixedPosition = ps.f(3)?.bool ?: false, gpsMode = ps.f(13)?.int ?: 0, answered = s.answered + InfoPart.POSITION) }
                     cfg.f(6)?.bytes?.let { l -> val lc = MeshProto.decodeLora(l)
                         s = s.copy(preset = if (lc.usePreset) MeshEnums.preset(lc.modemPreset ?: 0) else "custom (not a preset)",
-                            region = lc.region, hopLimit = lc.hopLimit, txPower = lc.txPower ?: 0, txEnabled = lc.txEnabled) }
+                            region = lc.region, hopLimit = lc.hopLimit, txPower = lc.txPower ?: 0, txEnabled = lc.txEnabled,
+                            answered = s.answered + InfoPart.RADIO) }
                 }
                 publish(state.copy(status = s.copy(updatedMs = clock.wallMs()), waiting = outstanding.size, canReboot = keyFresh(),
                     message = if (outstanding.isEmpty()) "Status received" else state.message))

@@ -46,7 +46,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 2 · Field Edition theme + map layout | in progress | themes + Classic switch, "connect up to 4 radios" line done; top line, style selector, chips, sheet, Tools groups, Windows inspector next |
 | 2A · Repeater site finder quick scan | in progress; engine, screen and map pins done | added/overlap/unknown cell overlay and saving a plan next |
 | 2/3 survey interactions | not started | |
-| R · Remote admin (owner's request, Dec 14) | planned after 2A | read-only state first; every change confirmed by the user, names the node and the change; no existing gate loosened |
+| R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | planned with 2/3 and 4 | one radio alone through to a costly-antenna A/B |
 | 4, 5 remainder, backlog | deferred | after the above |
 
@@ -126,6 +126,21 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Map: the study circle, your start point and gold numbered diamonds for the ranked sites, with a thin line from you to each.
 - Renders: `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night` (synthetic terrain). The earlier
   `fe-phone-*` renders were drawn with the Windows layout; they now use the phone layout.
+
+### 2026-12-14 · milestone R, part 1 (admin info pulls)
+- `core/.../admin/RemoteAdmin.kt`: a node's info is split into parts, each exactly one standard Meshtastic admin read: Radio
+  settings (get_config LORA), Firmware and board (get_device_metadata), Position settings (get_config POSITION), Device settings
+  (get_config DEVICE, now also rebroadcast mode and node info interval). Battery and channel use are never asked for: they come
+  from the node's own device telemetry broadcasts (or the radio's node list at connect), so they cost no airtime.
+- "Ask for first pull" requests the parts ticked (default: battery + radio settings = 1 request); each part has its own Ask
+  button; "Ask for everything" sends the 4 reads. The 60 s spacing is now per part, so asking for one part does not block the
+  others. The choice is kept in the toolkit's own settings (`admin_first_pull`).
+- The card shows what is already known first (battery line, then answered settings), then the ask buttons. Reboot still needs a
+  fresh session key, a confirm screen naming the node, and 10 minutes between reboots. The radio gate is unchanged (fields 5, 12,
+  97, 101 only).
+- Tools > Diagnose > "Remote admin (your own nodes)" opens it directly (it was behind More on Link test).
+- Tests: `RemoteAdminTest` (first pull sends only the LoRa read; battery shows with nothing sent; per-part spacing; node-list
+  battery never replaces a heard one; stored choice).
 
 ## Rollback
 

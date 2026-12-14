@@ -2,6 +2,7 @@
 
 package meshsurvey.ui
 
+import meshsurvey.core.admin.InfoPart
 import androidx.compose.foundation.layout.FlowRow
 
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +90,8 @@ fun TestScreen(model: UiModel) {
             TargetCard(model)
             SurveyRole(model, radio.state == RadioState.READY)
         } else ReferenceRole(model)
-        var more by remember { mutableStateOf(false) }
+        var more by remember { mutableStateOf(model.testMoreOpen) }
+        LaunchedEffect(model.testMoreOpen) { if (model.testMoreOpen) { more = true; model.testMoreOpen = false } }
         TextButton(onClick = { more = !more }) { Text(if (more) "Hide more options" else "More options (test on another preset, remote admin, compare logs)") }
         if (more) { PresetCard(model); RemoteAdminCard(model); CompareCard(model) }
     }
@@ -465,12 +467,19 @@ private fun RemoteAdminCard(model: UiModel) {
     var idText by remember { mutableStateOf("") }
     var err by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
+    val store = model.station.store
+    // Admin info pulls: what "Ask for first pull" requests. Battery is always free (from the node's own broadcasts).
+    var first by remember { mutableStateOf(InfoPart.parse(store.getMeta("admin_first_pull"))) }
+    var showParts by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(model.engine.clock.wallMs()) }
+    LaunchedEffect(ra.target) { while (true) { now = model.engine.clock.wallMs(); kotlinx.coroutines.delay(1000) } }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Remote admin (your own nodes)", fontWeight = FontWeight.Bold)
             Text("Read a node's settings or reboot it over the mesh. Works only on nodes with Meshtastic 2.5 or newer that list this radio's " +
                 "public key under Security → Admin keys (set it once with the Meshtastic app). Each request is a short encrypted " +
                 "transmission; nothing else on the node can be changed from here.", fontSize = 12.sp, color = Pal.muted)
+            Text("MeshCore remote admin is not in this build yet.", fontSize = 11.sp, color = Pal.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val choices = nodes.values.filter { it.num != radio.info.myNodeNum }.sortedBy { it.longName ?: "" }.take(40)
                 Menu(ra.target?.let { t -> (nodes[t]?.longName ?: "") + " " + MeshEnums.nodeId(t) } ?: "Choose a node",
@@ -481,18 +490,48 @@ private fun RemoteAdminCard(model: UiModel) {
                     if (n == null) err = "Not a node ID" else { engine.remoteAdmin.setTarget(n); err = null }
                 }) { Text("Use ID") }
             }
+            // What is already known first (read-only): battery from broadcasts, then anything the node answered.
+            if (ra.target != null) {
+                val st = ra.status
+                Text(st?.batteryLine(now) ?: "Battery: not heard yet. Nodes broadcast it on their own, usually every 30 minutes.",
+                    fontSize = 13.sp, color = if (st?.batteryLine(now) == null) Pal.muted else androidx.compose.ui.graphics.Color.Unspecified)
+                st?.lines()?.forEach { Text(it, fontSize = 13.sp) }
+                st?.updatedMs?.let { Text("Settings as reported at ${model.platform.formatTime(it)}", fontSize = 11.sp, color = Pal.muted) }
+            }
+            val ready = ra.target != null && radio.state == RadioState.READY
+            val firstReq = InfoPart.requestsFor(first)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(enabled = ra.target != null && radio.state == RadioState.READY, onClick = { err = engine.remoteAdmin.read() }) {
-                    Text(if (ra.waiting > 0) "Waiting (${ra.waiting})…" else "Read status")
+                Button(enabled = ready && firstReq > 0, onClick = { err = engine.remoteAdmin.read(first) }) {
+                    Text(if (ra.waiting > 0) "Waiting (${ra.waiting})…" else "Ask for first pull ($firstReq request${if (firstReq == 1) "" else "s"})")
                 }
+                OutlinedButton(enabled = ready, onClick = { err = engine.remoteAdmin.read() }) { Text("Ask for everything (4 requests)") }
                 OutlinedButton(enabled = ra.target != null && ra.canReboot, onClick = { confirm = true }) { Text("Reboot…") }
             }
-            if (ra.target != null && !ra.canReboot) Text("Reboot becomes available for a few minutes after the node answers a status read.",
-                fontSize = 11.sp, color = Pal.muted)
-            ra.status?.let { st ->
-                st.lines().forEach { Text(it, fontSize = 13.sp) }
-                st.updatedMs?.let { Text("As reported at ${model.platform.formatTime(it)}", fontSize = 11.sp, color = Pal.muted) }
+            TextButton(onClick = { showParts = !showParts }) { Text(if (showParts) "Hide the parts" else "Ask part by part, or change the first pull") }
+            if (showParts) {
+                Text("Each part is one short request. In a busy mesh, ask for only what you need; where it is quiet, ask for everything. " +
+                    "Ticked parts are what \"Ask for first pull\" requests.", fontSize = 12.sp, color = Pal.muted)
+                InfoPart.entries.forEach { part ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = part in first, onCheckedChange = { on ->
+                            first = if (on) first + part else first - part
+                            store.setMeta("admin_first_pull", InfoPart.store(first))
+                        })
+                        Column(Modifier.weight(1f)) {
+                            Text(part.label + (if (ra.status?.answered?.contains(part) == true) "  ✓ answered" else ""), fontSize = 13.sp)
+                            Text(part.detail, fontSize = 11.sp, color = Pal.muted)
+                        }
+                        if (part.request() != null) {
+                            val wait = if (ra.target != null) { now; engine.remoteAdmin.waitSeconds(part) } else 0
+                            OutlinedButton(enabled = ready && wait == 0, onClick = { err = engine.remoteAdmin.read(setOf(part)) }) {
+                                Text(if (wait > 0) "${wait} s" else "Ask")
+                            }
+                        }
+                    }
+                }
             }
+            if (ra.target != null && !ra.canReboot) Text("Reboot becomes available for a few minutes after the node answers any request.",
+                fontSize = 11.sp, color = Pal.muted)
             (err ?: ra.message)?.let { Text(it, fontSize = 12.sp) }
         }
     }

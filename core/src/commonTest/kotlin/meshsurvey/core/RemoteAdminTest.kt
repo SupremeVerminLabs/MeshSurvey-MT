@@ -1,5 +1,6 @@
 package meshsurvey.core
 
+import meshsurvey.core.admin.InfoPart
 import meshsurvey.core.proto.MeshProto
 import meshsurvey.core.proto.Port
 import meshsurvey.core.proto.ProtoWriter
@@ -79,5 +80,63 @@ class RemoteAdminTest {
         assertFailsWith<IllegalArgumentException> { h.engine.radio.sendAdminRemote(me, MeshProto.adminGetMetadata()) }
         // ConfigType DEVICE_CONFIG = 0 must still be on the wire (oneof presence)
         assertEquals(0, Wire.parse(MeshProto.adminGetConfig(0)).f(5)!!.int)
+    }
+    @Test fun firstPullAsksOnlyForTheChosenPartsAndBatteryCostsNothing() {
+        val h = Harness(myNode = me).also { it.engine.shared.setExperimentalTx(true) }
+        val ra = h.engine.remoteAdmin
+        ra.setTarget(node)
+        // the node broadcasts its own battery: shown without asking
+        h.rx(FromRadioEncoder.packet(node, 0xffffffffL, 55, Port.TELEMETRY, FromRadioEncoder.deviceTelemetry(h.liveTime(), 87, 4.05f, 12f, 1.5f),
+            snr = 2f, rssi = -100, rxTime = h.liveTime()))
+        val st0 = h.engine.remoteAdminState.value.status!!
+        assertEquals(87, st0.batteryLevel)
+        assertTrue(st0.batteryLine(h.clock.wallMs())!!.startsWith("Battery 87 %"))
+        assertEquals(0, sent(h).size)                                   // nothing sent for battery
+        assertNotNull(ra.read(setOf(InfoPart.BATTERY)))                  // battery alone: nothing to ask
+        assertEquals(0, sent(h).size)
+        // default first pull: battery + radio settings = one LoRa config request
+        assertEquals(1, InfoPart.requestsFor(InfoPart.DEFAULT_FIRST))
+        assertNull(ra.read(InfoPart.DEFAULT_FIRST))
+        val first = sent(h)
+        assertEquals(1, first.size)
+        val adm = Wire.parse(Wire.parse(Wire.parse(first[0]).f(4)!!.bytes!!).f(2)!!.bytes!!)
+        assertEquals(5, adm.f(5)!!.int)                                  // get_config LORA_CONFIG only
+        // the rest one by one: firmware now is fine, radio again within 60 s is not
+        assertNull(ra.read(setOf(InfoPart.FIRMWARE)))
+        assertEquals(2, sent(h).size)
+        assertNotNull(ra.read(setOf(InfoPart.RADIO)))
+        assertTrue(ra.waitSeconds(InfoPart.RADIO) in 1..60)
+        assertEquals(0, ra.waitSeconds(InfoPart.POSITION))
+        // "everything" sends only what was not asked in the last minute (device + position)
+        assertNull(ra.read())
+        assertEquals(4, sent(h).size)
+        h.clock.advance(61_000)
+        assertNull(ra.read(setOf(InfoPart.RADIO)))
+        assertEquals(5, sent(h).size)
+        // battery from a new broadcast survives and the target's status keeps it
+        assertEquals(87, h.engine.remoteAdminState.value.status!!.batteryLevel)
+    }
+
+    @Test fun nodeListBatteryNeverReplacesOneHeardThisSession() {
+        val h = Harness(myNode = me)
+        val ra = h.engine.remoteAdmin
+        ra.onMetrics(node, meshsurvey.core.proto.DeviceMetricsInfo(50, null, null, null), fromNodeList = false)
+        ra.onMetrics(node, meshsurvey.core.proto.DeviceMetricsInfo(20, null, null, null), fromNodeList = true)
+        ra.setTarget(node)
+        assertEquals(50, h.engine.remoteAdminState.value.status!!.batteryLevel)
+        ra.onMetrics(0x0d0d0d0dL, meshsurvey.core.proto.DeviceMetricsInfo(101, 4.9f, null, null), fromNodeList = true)
+        ra.setTarget(0x0d0d0d0dL)
+        val line = h.engine.remoteAdminState.value.status!!.batteryLine(h.clock.wallMs())!!
+        assertTrue(line.startsWith("On external power")); assertTrue(line.contains("node list"))
+    }
+
+    @Test fun firstPullChoiceIsStoredByName() {
+        assertEquals(InfoPart.DEFAULT_FIRST, InfoPart.parse(null))
+        assertEquals(InfoPart.DEFAULT_FIRST, InfoPart.parse("nonsense"))
+        val pick = setOf(InfoPart.BATTERY, InfoPart.FIRMWARE, InfoPart.POSITION)
+        assertEquals(pick, InfoPart.parse(InfoPart.store(pick)))
+        assertEquals(2, InfoPart.requestsFor(pick))
+        // every part that is asked for is one read the radio gate allows (get_config 5 or metadata 12), never a write
+        for (p in InfoPart.entries) p.request()?.let { r -> assertTrue(Wire.parse(r).all { it.num in MeshProto.REMOTE_ADMIN_FIELDS && (it.num == 5 || it.num == 12) }) }
     }
 }
