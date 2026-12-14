@@ -147,6 +147,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openReadiness by mutableStateOf(false)
     /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */
     var openPredCheck by mutableStateOf(false)
+    /** Toolkit: predicted bands and measured squares side by side on the map, split by a draggable divider. */
+    var predSwipe by mutableStateOf(false)
     /** Last "Plan a link" result (toolkit section 5): the screen reopens on it. */
     var linkPlan by mutableStateOf<meshsurvey.core.plan.LinkPlan.Result?>(null)
     var openTripReview by mutableStateOf(false)
