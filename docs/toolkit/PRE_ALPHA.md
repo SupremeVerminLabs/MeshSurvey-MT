@@ -402,7 +402,7 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   (`toolkit.aliases` in the local metadata table, no schema change). An ID several known nodes share gets no name and no
   alias; an unknown short ID can take an alias, with a warning that another node may share it.
 - Map card (toolkit only), Move cycles left, right, bottom; Hide, and a switch on the Pings screen to bring it back.
-- Not built yet: colour-blind palette choice for the card.
+- Colour-blind signal colours: see below.
 
 ### 4: sound when a radio drops or comes back (Dec 14)
 - `toolkit/LinkCues.kt` (3 tests): a cue only after 5 s without a link that was up, one "back" cue when it returns,
@@ -429,3 +429,12 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
   until a button says it sends), where to connect radios (up to 4), how to read the map, and where Tools are (start with
   Diagnose > Ready to survey?). Phone and Windows wording differ where the buttons are. Skip at any time; Settings > About
   has "Show the welcome again". Kept as seen in local metadata (`toolkit.welcome`). Shot `fe-phone-welcome-ranger`.
+
+### Colour-blind friendly signal colours (Dec 14)
+- Settings > Appearance, Field Edition only: "Colour-blind friendly signal colours". Strong to weak runs yellow, green,
+  teal, blue, indigo (viridis steps) instead of green to red. Same SNR and RSSI bands, same meaning; every band is clearly
+  darker than the one above, so it also reads in greyscale. Squares, dots, the legend and the live packet list follow it.
+- Kept on this device (`toolkit.palette` in local metadata, no schema change). Other map colours (tests, answered sends,
+  overlap, site finder) are unchanged; they are told apart by legend words as well as colour.
+- `ScalesTest` (3): standard colours unchanged, the safe palette keeps exactly the same bands, each safe band is darker.
+- Shot `fe-phone-safecolours-ranger`. Not yet checked with a colour-vision simulator or outdoors.

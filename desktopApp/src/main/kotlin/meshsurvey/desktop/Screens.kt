@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -144,6 +144,7 @@ object Screens {
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-desktop-tools-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-phone-welcome-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, welcome = true),
+            Shot("fe-phone-safecolours-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, safeColours = true),
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-linkplan-tall-coyote", 412, 2000, 1f, Tab.MAP, ThemeMode.COYOTE, linkPlan = true),
             Shot("fe-phone-ready-tall-ranger", 412, 1500, 1f, Tab.MAP, ThemeMode.RANGER, ready = true),
@@ -215,6 +216,8 @@ object Screens {
                         if (s.predCheck) m.openPredCheck = true
                         m.predSwipe = s.predSwipe
                         m.showWelcome = s.welcome
+                        m.signalPalette = if (s.safeColours) meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD
+                        meshsurvey.core.map.Scales.palette = m.signalPalette
                         if (s.lastPing) {
                             // Synthetic answers to one ping: two simulated repeaters, one ID the node list does not have; one local name.
                             val reps = sim.store.knownNodes().filter { meshsurvey.core.map.NodeIdentity.isRepeater(it) }

@@ -350,6 +350,7 @@ fun MapScreen(model: UiModel) {
                     }
                 },
                 overlay = { proj ->
+                    model.signalPalette // read so the squares redraw when the signal colours change
                     // Marker sizes and line widths are in dp (u = pixels per dp), so they look the same on every phone and on
                     // Windows; they were raw pixels, which came out 2.6–3.5× smaller on phones than on a 100 % Windows screen.
                     val u = density
@@ -1198,6 +1199,7 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             Text("${f.style.label}: ${f.style.question}", fontSize = 12.sp)
             MapStyles.bands(f.style).forEach { LegendRow(argb(it.color), it.label) }
         } else {
+        model.signalPalette // the legend follows the signal colours
         val entries = if (f.metric == Metric.SNR)
             listOf(5.0 to "≥ 5 dB", 0.0 to "≥ 0", -7.0 to "≥ −7", -12.0 to "≥ −12", -99.0 to "< −12").map { argb(Scales.snr(it.first)) to it.second }
         else listOf(-80 to "≥ −90 dBm", -100 to "≥ −105", -110 to "≥ −115", -120 to "≥ −122", -130 to "< −122").map { argb(Scales.rssi(it.first)) to it.second }
