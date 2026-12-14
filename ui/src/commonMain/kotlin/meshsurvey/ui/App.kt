@@ -143,6 +143,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var mapSelectLevel by mutableStateOf(0)
     /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
     var openRevisit by mutableStateOf(false)
+    var openLinkPlan by mutableStateOf(false)
+    /** Last "Plan a link" result (toolkit section 5): the screen reopens on it. */
+    var linkPlan by mutableStateOf<meshsurvey.core.plan.LinkPlan.Result?>(null)
     var openTripReview by mutableStateOf(false)
     /** Open Trip review straight on the newest trip (after Finish, and for screenshots). */
     var tripReviewFirst by mutableStateOf(false)

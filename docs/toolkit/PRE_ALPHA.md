@@ -43,12 +43,13 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 |---|---|---|
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
-| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker, Windows named workspaces and a remembered Map + live divider done; landscape side panel next; map-to-table and replay links not started |
-| 2A · Repeater site finder | quick scan done; radio refinement parts 1–3 done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach. Field readout sentence and path profile next |
+| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector, phone three-position sheet, node names without pile-ups, packet-to-map link, numbered marker groups with a stack picker, Windows named workspaces and a remembered Map + live divider, sideways-phone side panel done; map-to-table and replay links not started (the cell panel already lists a square's packets) |
+| 2A · Repeater site finder | quick scan and radio refinement done | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again; check radio link both ways (ITM) with backfill, filled from the connected radio; taller-mast what-if; modelled two-way handheld reach; "scout this site first" line; ground profile per site |
 | 2/3 survey interactions | first set done | signal vs distance, observed overlap, go-back list, trip review, repeater inspector (simulation only) |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
-| 4, 5 remainder, backlog | deferred | after the above |
+| 5 · Plan a link | first part done | two points (GPS, map centre, saved sites, known nodes, typed), heights, frequency, ground profile with a movable crosshair; measured-vs-predicted next |
+| 4 remainder, backlog | deferred | after the above |
 
 ## Log
 
@@ -332,3 +333,14 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Core: `Clearance.chart` thins long paths to about 160 points but always keeps the point closest to the radio path, so one
   peak is never lost; it agrees with `Clearance.analyze` on the tightest point. `SiteFinder.Site` now keeps its terrain profile.
 - `ProfileChartTest`, 3 tests. Screenshot `fe-phone-sitefinder-tall-ranger` (the whole dialog on one tall image).
+
+### 5: Plan a link (Dec 14)
+- Tools > Plan > Plan a link. Pick each end from your GPS, the map centre, a saved site, a nearby known node (advertised
+  position, marked approximate) or typed coordinates; each end says where its position came from. Set both antenna heights
+  and the frequency; changes recalculate at once from the profile already read (no second terrain read).
+- Shows distance and true bearing, then two separate answers: does the straight line clear the ground (by how much, where),
+  and is 60 % of the first Fresnel zone clear (margin, where). A profile with any point lacking terrain is "incomplete" and
+  is never called clear. Drag on the profile, or use the slider, to read ground, line clearance and margin at any point.
+- Great-circle path, k = 4/3 applied once, sampling at half the terrain spacing (at most 4000 points), up to 200 km.
+- Core: `plan/LinkPlan.kt` (5 tests, including the spec's 10 km fixture). The last result is kept while the app runs.
+  Screenshot `fe-phone-linkplan-tall-coyote` (synthetic terrain).

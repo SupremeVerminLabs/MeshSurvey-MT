@@ -36,6 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -241,7 +244,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                 val chart = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) androidx.compose.runtime.remember(s, r.request) {
                     Clearance.chart(s.profile, s.profileM, r.request.freqMHz, r.request.originAntennaM, r.request.siteMastM, r.request.k) } else null
                 var showProfile by androidx.compose.runtime.saveable.rememberSaveable(i) { androidx.compose.runtime.mutableStateOf(i == 0) }
-                if (chart != null && showProfile) ProfileChart(chart, r.request.siteMastM)
+                if (chart != null && showProfile) ProfileChart(chart, "You", "Site · ${fmt(chart.totalM / 1000, 1)} km · ${fmt(r.request.siteMastM, 0)} m mast")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (chart != null) TextButton(onClick = { showProfile = !showProfile }, modifier = Modifier.heightIn(min = Dimens.touch)) {
                         Text(if (showProfile) "Hide ground profile" else "Ground profile") }
@@ -275,13 +278,19 @@ private fun linkText(l: Clearance.Result) = when (l.status) {
 
 /** Ground between you and one site (toolkit 2A). Heights are drawn stretched: a profile is much longer than it is tall. */
 @Composable
-private fun ProfileChart(c: Clearance.Chart, mastM: Double) {
+internal fun ProfileChart(c: Clearance.Chart, startLabel: String, endLabel: String, height: androidx.compose.ui.unit.Dp = 110.dp,
+                          cross: Double? = null, onCross: ((Double) -> Unit)? = null) {
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
     val fg = MaterialTheme.colorScheme.onSurface
     val line = if (c.worst < 0 || c.fresnelLow[c.worst] >= c.ground[c.worst]) Pal.ok else Pal.warn
     val groundCol = androidx.compose.ui.graphics.Color(0xFF8A6A45)
     val dot = Pal.warn
-    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(110.dp).padding(vertical = 4.dp)) {
+    val pick = if (onCross == null) Modifier else Modifier.pointerInput(c) {
+        detectTapGestures { onCross((it.x / size.width).toDouble().coerceIn(0.0, 1.0)) }
+    }.pointerInput(c) {
+        detectHorizontalDragGestures { ch, _ -> onCross((ch.position.x / size.width).toDouble().coerceIn(0.0, 1.0)) }
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(height).padding(vertical = 4.dp).then(pick)) {
         val bottom = size.height - 16.dp.toPx()
         val pad = (c.maxY - c.minY).coerceAtLeast(10.0) * 0.08
         val lo = c.minY - pad; val hi = c.maxY + pad
@@ -297,8 +306,10 @@ private fun ProfileChart(c: Clearance.Chart, mastM: Double) {
         drawLine(line, androidx.compose.ui.geometry.Offset(0f, y(c.ray.first())), androidx.compose.ui.geometry.Offset(size.width, y(c.ray.last())), 2.dp.toPx())
         if (c.worst >= 0) drawCircle(dot, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(x(c.distM[c.worst]), y(c.ground[c.worst])))
         val st = androidx.compose.ui.text.TextStyle(fontSize = 10.sp, color = fg.copy(alpha = 0.75f))
-        drawText(tm.measure("You", st), topLeft = androidx.compose.ui.geometry.Offset(2f, bottom + 2.dp.toPx()))
-        val end = tm.measure("Site · ${fmt(c.totalM / 1000, 1)} km · ${fmt(mastM, 0)} m mast", st)
+        cross?.let { f -> val cx = (f * size.width).toFloat()
+            drawLine(fg.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(cx, 0f), androidx.compose.ui.geometry.Offset(cx, bottom), 1.dp.toPx()) }
+        drawText(tm.measure(startLabel, st), topLeft = androidx.compose.ui.geometry.Offset(2f, bottom + 2.dp.toPx()))
+        val end = tm.measure(endLabel, st)
         drawText(end, topLeft = androidx.compose.ui.geometry.Offset(size.width - end.size.width - 2f, bottom + 2.dp.toPx()))
         drawText(tm.measure("${fmt(hi, 0)} m", st), topLeft = androidx.compose.ui.geometry.Offset(2f, 0f))
     }

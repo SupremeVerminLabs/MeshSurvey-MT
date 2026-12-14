@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -143,6 +143,7 @@ object Screens {
             Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
+            Shot("fe-phone-linkplan-tall-coyote", 412, 2000, 1f, Tab.MAP, ThemeMode.COYOTE, linkPlan = true),
             Shot("fe-phone-sitefinder-tall-ranger", 412, 2600, 1f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
             Shot("fe-phone-signal-distance-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, distance = true),
@@ -200,6 +201,7 @@ object Screens {
                             sites?.sites?.getOrNull(1)?.let { st -> m.savedSitesCache = listOf(meshsurvey.core.plan.SavedSites.from(sites, st, 1, 1_765_000_000_000L)) }
                         }
                         if (s.siteDialog) m.openSiteFinder = true
+                        if (s.linkPlan) { m.linkPlan = syntheticLink(world.centerLat, world.centerLon); m.openLinkPlan = true }
                         if (s.revisit) m.openRevisit = true
                         if (s.trip) { m.tripReviewFirst = true; m.openTripReview = true }
                         if (s.site) {
@@ -294,14 +296,26 @@ object Screens {
     /** Concentric square-ish rings (GeoJSON, Site Planner style) of predicted dBm around a point. */
     /** A site finder result over made-up terrain (two hills on a gentle plain), so the screen and map pins can be drawn. */
     private fun syntheticSites(lat0: Double, lon0: Double): meshsurvey.core.plan.SiteFinder.Result? {
+        val req = meshsurvey.core.plan.SiteFinder.SiteRequest(lat0, lon0, searchRadiusM = 4_000.0, studyRadiusM = 6_000.0)
+        return meshsurvey.core.plan.SiteFinder.run(req, syntheticElevation(lat0, lon0))
+    }
+
+    /** Two hills and a low rise on a gentle plain, all made up. */
+    private fun syntheticElevation(lat0: Double, lon0: Double): meshsurvey.core.plan.Elevation {
         val mLat = 111_320.0; val mLon = 111_320.0 * cos(lat0 * Math.PI / 180)
         fun hill(e: Double, n: Double, ce: Double, cn: Double, h: Double, w: Double) = h * Math.exp(-((e - ce) * (e - ce) + (n - cn) * (n - cn)) / (w * w))
-        val elev = meshsurvey.core.plan.Elevation { la, lo ->
+        return meshsurvey.core.plan.Elevation { la, lo ->
             val e = (lo - lon0) * mLon; val n = (la - lat0) * mLat
             100.0 + e * 0.002 + hill(e, n, 2600.0, 900.0, 160.0, 500.0) + hill(e, n, -2200.0, 2600.0, 120.0, 450.0) + hill(e, n, 400.0, 300.0, 18.0, 250.0)
         }
-        val req = meshsurvey.core.plan.SiteFinder.SiteRequest(lat0, lon0, searchRadiusM = 4_000.0, studyRadiusM = 6_000.0)
-        return meshsurvey.core.plan.SiteFinder.run(req, elev)
+    }
+
+    /** A planned link from the centre to a point past the low rise, over the made-up terrain. */
+    private fun syntheticLink(lat0: Double, lon0: Double): meshsurvey.core.plan.LinkPlan.Result {
+        val mLat = 111_320.0; val mLon = 111_320.0 * cos(lat0 * Math.PI / 180)
+        val a = meshsurvey.core.plan.LinkPlan.End("Map centre", lat0, lon0, "the centre of the map")
+        val b = meshsurvey.core.plan.LinkPlan.End("Site S1", lat0 + 900.0 / mLat, lon0 + 2600.0 / mLon, "a site you saved")
+        return meshsurvey.core.plan.LinkPlan.run(meshsurvey.core.plan.LinkPlan.Request(a, b, 2.0, 6.0, 915.0), syntheticElevation(lat0, lon0), stepM = 15.0)
     }
 
     private fun ringsGeoJson(lat: Double, lon: Double): String {
