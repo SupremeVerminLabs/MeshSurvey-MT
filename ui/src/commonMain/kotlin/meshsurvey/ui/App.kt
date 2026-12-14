@@ -116,6 +116,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openSiteFinder by mutableStateOf(false)
     /** Open the Field Edition Tools list (used by the screenshot renders). */
     var openTools by mutableStateOf(false)
+    /** Open Link test with its More options shown (Tools > Remote admin). */
+    var testMoreOpen by mutableStateOf(false)
     var siteFinder by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
     /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */
     var openDevicePrediction by mutableStateOf(false)
