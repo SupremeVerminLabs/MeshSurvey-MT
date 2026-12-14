@@ -49,7 +49,9 @@ object Screens {
                             /** Windows layout: sidebar collapsed (null = automatic), Map + live split view, a packet row to open. */
                             val sidebar: Boolean? = null, val split: Boolean = false, val selectRow: Int? = null,
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
-                            val android: Boolean = name.startsWith("phone") || name.startsWith("p360") || name.startsWith("p412") || name.startsWith("land"))
+                            /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
+                            val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false,
+                            val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
         out.mkdirs()
@@ -134,9 +136,13 @@ object Screens {
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
             Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
+            Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
+            Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
+            Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
             Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
         val dual = dualStation(tmp)
+        val sites = syntheticSites(world.centerLat, world.centerLon)
         // the video chart the Dual tab exports, drawn from the same scripted run
         try {
             val run = dual.second(dual.first)
@@ -164,6 +170,9 @@ object Screens {
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)
                         if (s.devicePrediction) { m.openPrediction = true; m.openDevicePrediction = true }
+                        if (s.tools) m.openTools = true
+                        if (s.siteFinder) m.siteFinder = sites
+                        if (s.siteDialog) m.openSiteFinder = true
                         m.map.centerOn(world.centerLat, world.centerLon, 13.0)
                         m.centeredOnce = true
                         s.headingUp?.let { b -> m.tiles.use(meshsurvey.ui.BaseMap.SATELLITE); m.mapFollow = true; m.mapHeadingUp = true; m.map.bearing = b }
@@ -235,6 +244,18 @@ object Screens {
     }
 
     /** Concentric square-ish rings (GeoJSON, Site Planner style) of predicted dBm around a point. */
+    /** A site finder result over made-up terrain (two hills on a gentle plain), so the screen and map pins can be drawn. */
+    private fun syntheticSites(lat0: Double, lon0: Double): meshsurvey.core.plan.SiteFinder.Result? {
+        val mLat = 111_320.0; val mLon = 111_320.0 * cos(lat0 * Math.PI / 180)
+        fun hill(e: Double, n: Double, ce: Double, cn: Double, h: Double, w: Double) = h * Math.exp(-((e - ce) * (e - ce) + (n - cn) * (n - cn)) / (w * w))
+        val elev = meshsurvey.core.plan.Elevation { la, lo ->
+            val e = (lo - lon0) * mLon; val n = (la - lat0) * mLat
+            100.0 + e * 0.002 + hill(e, n, 2600.0, 900.0, 160.0, 500.0) + hill(e, n, -2200.0, 2600.0, 120.0, 450.0) + hill(e, n, 400.0, 300.0, 18.0, 250.0)
+        }
+        val req = meshsurvey.core.plan.SiteFinder.SiteRequest(lat0, lon0, searchRadiusM = 4_000.0, studyRadiusM = 6_000.0)
+        return meshsurvey.core.plan.SiteFinder.run(req, elev)
+    }
+
     private fun ringsGeoJson(lat: Double, lon: Double): String {
         fun ring(rDeg: Double): String = (0..36).joinToString(",", "[", "]") { k ->
             val a = k / 36.0 * 2 * Math.PI

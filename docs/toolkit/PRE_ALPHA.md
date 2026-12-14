@@ -44,7 +44,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
 | 2 · Field Edition theme + map layout | in progress | themes + Classic switch, "connect up to 4 radios" line done; top line, style selector, chips, sheet, Tools groups, Windows inspector next |
-| 2A · Repeater site finder quick scan | in progress; scan engine and spec fixtures pass locally | screen under Tools > Plan, map overlay next |
+| 2A · Repeater site finder quick scan | in progress; engine, screen and map pins done | added/overlap/unknown cell overlay and saving a plan next |
 | 2/3 survey interactions | not started | |
 | R · Remote admin (owner's request, Dec 14) | planned after 2A | read-only state first; every change confirmed by the user, names the node and the change; no existing gate loosened |
 | T · More test options (owner's request, Dec 14) | planned with 2/3 and 4 | one radio alone through to a costly-antenna A/B |
@@ -117,6 +117,15 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   counts voids as sea level (see DECISIONS).
 - Tests: `core/.../plan/ClearanceReachTest.kt`, `SiteFinderTest.kt` (ridge found, void band makes Partial, flat and no-terrain
   give a reason, cancel, refuses bad input).
+
+### 2026-12-14 · milestone 2A, screen
+- Tools > Plan > "Find a repeater site" (`ui/.../SiteFinderDialog.kt`): start from GPS (when within 50 m) or the map centre; your
+  antenna, mast, search and study radius; says which terrain tiles are needed and which are missing; Scan with progress and Cancel;
+  results ranked with distance and direction, ground height, new area, area you already reach, and your link to the site in words.
+  Partial and empty results say why. "Show on map" centres the map on a site; "Clear" removes the results.
+- Map: the study circle, your start point and gold numbered diamonds for the ranked sites, with a thin line from you to each.
+- Renders: `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night` (synthetic terrain). The earlier
+  `fe-phone-*` renders were drawn with the Windows layout; they now use the phone layout.
 
 ## Rollback
 

@@ -191,6 +191,8 @@ fun MapScreen(model: UiModel) {
     var pickNodes by remember { mutableStateOf(false) }
     var predDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openPrediction) { if (model.openPrediction) { predDialog = true; model.openPrediction = false } }
+    var siteDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openSiteFinder) { if (model.openSiteFinder) { siteDialog = true; model.openSiteFinder = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
     val cLat = kotlin.math.round(Mercator.lat(model.map.cy) * 5) / 5; val cLon = kotlin.math.round(Mercator.lon(model.map.cx) * 5) / 5
@@ -411,6 +413,21 @@ fun MapScreen(model: UiModel) {
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
                     }
+                    model.siteFinder?.let { sf ->
+                        // Field Edition site finder: the study circle, your start point and the ranked sites (1 = most new area)
+                        val rq = sf.request
+                        val o = proj.toOffset(rq.originLat, rq.originLon)
+                        drawCircle(Color(0xFF2E7BCF), (rq.studyRadiusM / proj.metersPerPx(rq.originLat)).toFloat(), o, style = Stroke(1.5f * u))
+                        drawCircle(Color.White, 6f * u, o); drawCircle(Color(0xFF2E7BCF), 4.5f * u, o)
+                        sf.sites.forEachIndexed { i, st ->
+                            val p = proj.toOffset(st.lat, st.lon)
+                            drawLine(Color(0xCCFFFFFF), o, p, 1f * u)
+                            val dia = Path().apply { moveTo(p.x, p.y - 11 * u); lineTo(p.x + 11 * u, p.y); lineTo(p.x, p.y + 11 * u); lineTo(p.x - 11 * u, p.y); close() }
+                            drawPath(dia, Color(0xFFF2B640)); drawPath(dia, Color.Black, style = Stroke(1.5f * u))
+                            val lay = textMeasurer.measure("${i + 1}", TextStyle(fontSize = 12.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
+                        }
+                    }
                     fix?.let { fx ->
                         val p = proj.toOffset(fx.lat, fx.lon)
                         fx.accuracyM?.let { drawCircle(Color(0x332196F3), (it / proj.metersPerPx(fx.lat)).toFloat(), p) }
@@ -573,6 +590,7 @@ fun MapScreen(model: UiModel) {
     selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
     if (pickNodes) data?.let { d -> NodePicker(model, d) { pickNodes = false } }
     if (predDialog) PredictionDialog(model) { predDialog = false }
+    if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
 }
 
 private fun cellColor(c: CellStats, m: Metric): Color = when (c.cls) {
