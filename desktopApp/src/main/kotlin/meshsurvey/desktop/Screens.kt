@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -157,6 +157,7 @@ object Screens {
             Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
             Shot("fe-phone-signal-distance-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, distance = true),
             Shot("fe-desktop-overlap-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, overlap = true),
+            Shot("fe-desktop-network-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, network = true),
             Shot("fe-phone-revisit-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, revisit = true),
             Shot("fe-phone-revisit-pred-tall-ranger", 412, 1400, 2f, Tab.MAP, ThemeMode.RANGER, prediction = true, revisit = true),
             Shot("fe-phone-trip-review-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, trip = true),
@@ -244,6 +245,17 @@ object Screens {
                                 val r = meshsurvey.core.toolkit.ObservedOverlap.compute(meshsurvey.core.map.Grid(250.0), o, sim.store.track(), two[0], two[1], known)
                                 m.overlap = meshsurvey.ui.OverlapShown(r, meshsurvey.ui.siteLabel(two[0]), meshsurvey.ui.siteLabel(two[1]))
                             } else System.err.println("overlap shot: fewer than two sites in the simulation")
+                            m.mapFilter = m.mapFilter.copy(showGrid = false)
+                        }
+                        if (s.network) {
+                            val known = sim.store.knownNodes(); val o = sim.store.observations(meshsurvey.core.store.ObsFilter())
+                            val heard = meshsurvey.core.toolkit.ObservedOverlap.sites(o, known).map { it.first }
+                            val kind = heard.groupingBy { it.protocol }.eachCount().maxByOrNull { it.value }?.key
+                            val net = heard.filter { it.protocol == kind }.take(meshsurvey.core.toolkit.ObservedOverlap.MAX_SITES)
+                            if (net.size >= 2) {
+                                val r = meshsurvey.core.toolkit.ObservedOverlap.computeNetwork(meshsurvey.core.map.Grid(250.0), o, sim.store.track(), net, known)
+                                m.overlap = meshsurvey.ui.OverlapShown(r, "", "", net.map { meshsurvey.ui.siteLabel(it) })
+                            } else System.err.println("network shot: fewer than two sites of one kind in the simulation")
                             m.mapFilter = m.mapFilter.copy(showGrid = false)
                         }
                         if (s.distance) {

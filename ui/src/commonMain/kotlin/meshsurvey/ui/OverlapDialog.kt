@@ -45,15 +45,24 @@ import meshsurvey.core.store.ObsFilter
 import meshsurvey.core.toolkit.ObservedOverlap
 import meshsurvey.core.toolkit.ObservedOverlap.Kind
 
-/** An observed-overlap result shown on the map, with the two sites' names for the legend. */
-data class OverlapShown(val result: ObservedOverlap.Result, val nameA: String, val nameB: String)
+/** An observed-overlap result shown on the map, with the two sites' names (or, in the network view, every site's) for the legend. */
+data class OverlapShown(val result: ObservedOverlap.Result, val nameA: String, val nameB: String, val names: List<String> = emptyList())
 
 internal const val OVL_A = 0xFF2E7BCF        // blue
 internal const val OVL_B = 0xFF9C6ADE        // purple
 internal const val OVL_BOTH = 0xFFF2B640     // gold (overlap)
 internal const val OVL_NEITHER = 0xFF9E9E9E  // grey outline
-internal fun overlapColor(k: Kind): Long = when (k) { Kind.A_ONLY -> OVL_A; Kind.B_ONLY -> OVL_B; Kind.BOTH -> OVL_BOTH; Kind.NEITHER -> OVL_NEITHER }
-internal fun overlapMark(k: Kind): String = when (k) { Kind.A_ONLY -> "A"; Kind.B_ONLY -> "B"; Kind.BOTH -> "AB"; Kind.NEITHER -> "" }
+internal const val OVL_ONE = 0xFF3DDC97      // mint: only one site reaches it
+internal fun overlapColor(k: Kind): Long = when (k) {
+    Kind.A_ONLY -> OVL_A; Kind.B_ONLY -> OVL_B; Kind.BOTH, Kind.TWO_PLUS -> OVL_BOTH; Kind.NEITHER, Kind.NONE -> OVL_NEITHER; Kind.ONE_SITE -> OVL_ONE
+}
+/** The letter or number drawn in a big-enough square: A, B, AB; in the network view the one site's number, or 2+. */
+internal fun overlapMark(r: ObservedOverlap.Result, cell: Long, k: Kind): String = when (k) {
+    Kind.A_ONLY -> "A"; Kind.B_ONLY -> "B"; Kind.BOTH -> "AB"; Kind.TWO_PLUS -> "2+"
+    Kind.ONE_SITE -> r.onlyAt[cell]?.let { r.number(it) }?.toString() ?: ""
+    Kind.NEITHER, Kind.NONE -> ""
+}
+internal fun overlapOutlineOnly(k: Kind) = k == Kind.NEITHER || k == Kind.NONE
 
 /**
  * Field Edition "Where is a repeater adding coverage?": pick sites A and B, a time span and a radio; the map then shows the
@@ -67,6 +76,8 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
     var receiver by remember { mutableStateOf<Long?>(null) }
     var a by remember { mutableStateOf<KnownNode?>(model.overlapA.also { model.overlapA = null }) }
     var b by remember { mutableStateOf<KnownNode?>(null) }
+    var network by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<List<KnownNode>>(emptyList()) }
     var data by remember { mutableStateOf<Pair<List<Observation>, List<TrackPoint>>?>(null) }
     val known = remember { store.knownNodes() }
     LaunchedEffect(days) {
@@ -80,9 +91,11 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
     val sites = remember(obs) { obs?.let { ObservedOverlap.sites(it, known) } ?: emptyList() }
     val receivers = data?.first?.mapNotNull { it.receiverNode }?.distinct() ?: emptyList()
     val grid = remember(model.mapFilter.cellM) { Grid(model.mapFilter.cellM.toDouble()) }
-    val result = remember(obs, a, b, grid) {
+    val result = remember(obs, a, b, grid, network, picked) {
         val x = a; val y = b; val d = data
-        if (x == null || y == null || obs == null || d == null) null else ObservedOverlap.compute(grid, obs, d.second, x, y, known)
+        if (obs == null || d == null) null
+        else if (network) picked.takeIf { it.size >= 2 }?.let { ObservedOverlap.computeNetwork(grid, obs, d.second, it, known) }
+        else if (x == null || y == null) null else ObservedOverlap.compute(grid, obs, d.second, x, y, known)
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -95,7 +108,14 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pick two sites. The map then shows where you heard only A, both, or only B, using the same squares, time span, " +
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(!network, { network = false }, { Text("Two sites") }, modifier = Modifier.heightIn(min = Dimens.touch))
+                        FilterChip(network, { network = true }, { Text("Whole network (up to ${ObservedOverlap.MAX_SITES})") }, modifier = Modifier.heightIn(min = Dimens.touch))
+                    }
+                    Text(if (network) "Pick up to ${ObservedOverlap.MAX_SITES} sites of one kind. The map then shows where only one of them was heard (with its number) " +
+                        "and where two or more were, using the same squares, time span, radio and preset. Squares only one site reaches are the ones " +
+                        "that would lose service first. This is what was observed, not what would happen if one went offline. Offline, sends nothing."
+                        else "Pick two sites. The map then shows where you heard only A, both, or only B, using the same squares, time span, " +
                         "radio and preset for both. This is what was observed, not what would happen if one went offline. Offline, sends nothing.",
                         fontSize = 13.sp, color = Pal.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -109,6 +129,17 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
                     }
                     if (obs == null) { Text("Reading recorded packets…", color = Pal.muted); return@Column }
                     if (sites.size < 2) { Text("Fewer than two known sites were heard in this time span. Sites show here once your radio has heard them and knows them.", fontSize = 13.sp); return@Column }
+                    if (network) {
+                        Text("Sites (${picked.size} of ${ObservedOverlap.MAX_SITES})", fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            sites.take(16).forEach { (n, c) ->
+                                val i = picked.indexOfFirst { it.nodeId == n.nodeId }
+                                FilterChip(i >= 0, { picked = if (i >= 0) picked.filterNot { it.nodeId == n.nodeId } else picked + n },
+                                    { Text((if (i >= 0) "${i + 1}  " else "") + "${siteLabel(n)} · $c") },
+                                    enabled = i >= 0 || picked.size < ObservedOverlap.MAX_SITES, modifier = Modifier.heightIn(min = Dimens.touch))
+                            }
+                        }
+                    } else
                     listOf("A" to a, "B" to b).forEach { (slot, cur) ->
                         Text("Site $slot" + (cur?.let { ": ${siteLabel(it)}" } ?: ""), fontWeight = FontWeight.Bold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -123,12 +154,20 @@ fun OverlapDialog(model: UiModel, onClose: () -> Unit) {
                     HorizontalDivider()
                     Text(r.line, fontSize = 15.sp)
                     if (r.cells.isNotEmpty()) {
-                        Kind.entries.forEach { k -> LegendRow(argb(overlapColor(k)), "${k.label.replace(" A", " ${siteLabel(a!!)}").replace(" B", " ${siteLabel(b!!)}")} · ${r.count(k)} squares") }
+                        if (network) {
+                            r.kinds.forEach { k -> LegendRow(argb(overlapColor(k)), "${k.label} · ${r.count(k)} squares") }
+                            Text("Heard alone, by site", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            picked.forEachIndexed { i, n -> Text("${i + 1}  ${siteLabel(n)}: only one heard in ${r.onlyCount(n.nodeId)} squares", fontSize = 13.sp) }
+                        } else
+                        r.kinds.forEach { k -> LegendRow(argb(overlapColor(k)), "${k.label.replace(" A", " ${siteLabel(a!!)}").replace(" B", " ${siteLabel(b!!)}")} · ${r.count(k)} squares") }
                         if (r.ambiguous > 0) Text("${r.ambiguous} receptions in ${r.ambiguousCells} squares came from an ID another known node shares, so they count for neither.",
                             fontSize = 12.sp, color = Pal.muted)
                         Text("Squares never visited are not shown. A single pass can miss a packet, so a thin square says little on its own.",
                             fontSize = 12.sp, color = Pal.muted)
-                        Button(onClick = { model.overlap = OverlapShown(r, siteLabel(a!!), siteLabel(b!!)); model.tabRequest = Tab.MAP; onClose() },
+                        Button(onClick = {
+                            model.overlap = if (network) OverlapShown(r, "", "", picked.map { siteLabel(it) }) else OverlapShown(r, siteLabel(a!!), siteLabel(b!!))
+                            model.tabRequest = Tab.MAP; onClose()
+                        },
                             modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text("Show on the map") }
                     }
                 }
