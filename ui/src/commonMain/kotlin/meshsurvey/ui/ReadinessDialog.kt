@@ -103,6 +103,8 @@ fun ReadinessDialog(model: UiModel, onClose: () -> Unit) {
                     HorizontalDivider()
                     items.forEach { ReadinessRow(it) }
                     HorizontalDivider()
+                    SnapshotSection(model, all.filter { it.radioStatus.collectAsState().value.state == RadioState.READY })
+                    HorizontalDivider()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (items.first { it.key == "radio" }.state != Readiness.State.READY)
                             OutlinedButton(onClick = { onClose(); model.tabRequest = Tab.SETUP }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Open Radios") }
@@ -131,6 +133,46 @@ private fun ReadinessRow(i: Readiness.Item) {
             Text(i.title, fontWeight = FontWeight.Bold)
             Text(i.detail, fontSize = 13.sp)
             i.fix?.let { Text(it, fontSize = 13.sp, color = Pal.muted) }
+        }
+    }
+}
+
+/**
+ * "Changes on your radio": each ready radio's reported settings against the reference saved on this device. Read-only to the
+ * radio; the only write is the reference itself, kept in this app's own settings.
+ */
+@Composable
+private fun SnapshotSection(model: UiModel, ready: List<meshsurvey.core.engine.SurveyEngine>) {
+    Text("Changes on your radio", fontWeight = FontWeight.Bold)
+    if (ready.isEmpty()) { Text("Connect a radio to compare its settings with last time.", fontSize = 13.sp, color = Pal.muted); return }
+    var version by remember { mutableStateOf(0) }
+    ready.forEach { e ->
+        val info = e.radioStatus.collectAsState().value.info
+        val key = meshsurvey.core.toolkit.RadioSnapshot.metaKey(info) ?: return@forEach
+        val store = model.station.store
+        val now = meshsurvey.core.toolkit.RadioSnapshot.fields(info)
+        val saved = remember(key, version) { meshsurvey.core.toolkit.RadioSnapshot.decode(store.getMeta(key)) }
+        val savedAt = remember(key, version) { store.getMeta("$key.at")?.toLongOrNull() }
+        val label = e.radioLabel()
+        fun save() { store.setMeta(key, meshsurvey.core.toolkit.RadioSnapshot.encode(now)); store.setMeta("$key.at", e.clock.wallMs().toString()); version++ }
+        val changes = meshsurvey.core.toolkit.RadioSnapshot.diff(saved, now)
+        val since = savedAt?.let { " (saved " + model.platform.formatDateTime(it).take(16) + ")" } ?: ""
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            when {
+                saved.isEmpty() -> {
+                    Text("$label: nothing saved to compare with yet.", fontSize = 13.sp)
+                    Text("Save its settings now, and next time this screen shows anything that changed (firmware, preset, power, hop limit…).",
+                        fontSize = 13.sp, color = Pal.muted)
+                    OutlinedButton(onClick = ::save, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Remember these settings") }
+                }
+                changes.isEmpty() -> Text("✓ $label: same settings as last saved$since.", fontSize = 13.sp, color = Pal.ok)
+                else -> {
+                    Text("▲ $label: ${changes.size} change${if (changes.size == 1) "" else "s"} since last saved$since", fontSize = 13.sp, color = Pal.warn)
+                    changes.forEach { Text("· " + it.text(), fontSize = 13.sp) }
+                    Text("Results from before and after a change may not compare like for like.", fontSize = 12.sp, color = Pal.muted)
+                    OutlinedButton(onClick = ::save, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Use these as the new reference") }
+                }
+            }
         }
     }
 }
