@@ -1,6 +1,6 @@
 # MeshSurvey Toolkit · PRE-ALPHA — checkpoint
 
-Read this first when resuming. Then: `git status`, `git log --oneline -15`, compare with `origin/main`, run the smoke check
+Read this first when resuming (plain-language overview, demo script and rollback: `HANDOFF.md`). Then: `git status`, `git log --oneline -15`, compare with `origin/main`, run the smoke check
 below, and start at the first unfinished item.
 
 ```text
@@ -43,11 +43,11 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 |---|---|---|
 | 0 · Protect stable, save progress | done; first CI: core, screens, Windows green, Android failed on a CI parse bug (fixed in the M1 commit) | see table above |
 | 1 · Evidence and identity | done; CI green at 0799690; needs a two-radio field check | shared evidence scope; echo is not a delivery; observed-bytes identity; 1-byte trace only |
-| 2 · Field Edition theme + map layout | in progress | themes + Classic switch, "connect up to 4 radios" line done; top line, style selector, chips, sheet, Tools groups, Windows inspector next |
-| 2A · Repeater site finder quick scan | in progress; engine, screen and map pins done | added/overlap/unknown cell overlay and saving a plan next |
+| 2 · Field Edition theme + map layout | mostly done | themes, radios line, top line, Tools groups, filter chips, colour choice, Windows inspector done; phone three-position sheet, label collision, linked selection with Live/History, workspaces next |
+| 2A · Repeater site finder quick scan | done for the first demo | engine, screen, pins, coverage overlay, save for a field check (kept across restarts), scan again |
 | 2/3 survey interactions | not started | |
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
-| T · More test options (owner's request, Dec 14) | part 1 done: before and after with one radio | more in the plan below |
+| T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 4, 5 remainder, backlog | deferred | after the above |
 
 ## Log
