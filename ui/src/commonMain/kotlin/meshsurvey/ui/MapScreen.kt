@@ -786,6 +786,15 @@ fun MapScreen(model: UiModel) {
                         ch.consume(); swipeFrac = (swipeFrac + dx / mapWpx).coerceIn(0.05f, 0.95f) } },
                     contentAlignment = Alignment.Center) { Text("◀▶", color = Color.Black, fontSize = 13.sp) }
             }
+            if (model.showLastPing && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+                // Toolkit 4: last ping's top three. "Move" cycles left, right and bottom so it can sit clear of what you need.
+                val spot = when (model.lastPingSpot) {
+                    1 -> Modifier.align(Alignment.CenterEnd).padding(end = if (phone) 104.dp else 64.dp)
+                    2 -> Modifier.align(Alignment.BottomCenter).padding(bottom = if (phone) panelH + 56.dp else 72.dp)
+                    else -> Modifier.align(Alignment.CenterStart).padding(start = 8.dp)
+                }
+                LastPingCard(model, spot)
+            }
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))

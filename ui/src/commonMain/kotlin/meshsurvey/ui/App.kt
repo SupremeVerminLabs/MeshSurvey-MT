@@ -149,6 +149,15 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openPredCheck by mutableStateOf(false)
     /** Toolkit: predicted bands and measured squares side by side on the map, split by a draggable divider. */
     var predSwipe by mutableStateOf(false)
+    /** Toolkit 4: the last ping's top three on the map, where it sits (0 left, 1 right, 2 bottom) and your local names for nodes. */
+    var showLastPing by mutableStateOf(station.store.getMeta("toolkit.lastping") != "0")
+    fun updateShowLastPing(on: Boolean) { showLastPing = on; station.store.setMeta("toolkit.lastping", if (on) "1" else "0") }
+    var lastPingSpot by mutableStateOf(station.store.getMeta("toolkit.lastping.spot")?.toIntOrNull()?.coerceIn(0, 2) ?: 0)
+    fun moveLastPing() { lastPingSpot = (lastPingSpot + 1) % 3; station.store.setMeta("toolkit.lastping.spot", lastPingSpot.toString()) }
+    var aliases by mutableStateOf(meshsurvey.core.toolkit.LastPing.decode(station.store.getMeta(meshsurvey.core.toolkit.LastPing.META_ALIASES)))
+    /** Screenshots only: probe results and the time to show on the last-ping card in place of the radio's. */
+    var lastPingDemo by mutableStateOf<List<meshsurvey.core.probe.ProbeResult>?>(null)
+    var lastPingDemoNow: Long? = null
     /** Last "Plan a link" result (toolkit section 5): the screen reopens on it. */
     var linkPlan by mutableStateOf<meshsurvey.core.plan.LinkPlan.Result?>(null)
     var openTripReview by mutableStateOf(false)
