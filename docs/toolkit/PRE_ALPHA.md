@@ -49,7 +49,7 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | R · Remote admin (owner's request, Dec 14) | part 1 done: info pulls, free battery, own Tools entry | Meshtastic reads + reboot only; settings changes and MeshCore not yet (see DECISIONS) |
 | T · More test options (owner's request, Dec 14) | before and after; aim an antenna | more in the plan below |
 | 5 · Plan a link and test the prediction | parts 1 and 2 done | Plan a link (two points, heights, frequency, ground profile, crosshair); "How far off is it?" histogram and a test on a withheld visit; the map swipe is not built |
-| 4 · Ready to survey? | first part done | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain |
+| 4 · Ready to survey? | done (checklist and radio snapshot diff) | one checklist: radio, firmware, packets heard, same settings, GPS, saving, sending, map, terrain; changes on each radio since a saved reference; noise floor not built |
 | 4 remainder, backlog | deferred | after the above |
 
 ## Log
@@ -368,3 +368,12 @@ Nothing outside this branch changes. To drop the experiment: delete branch `expe
 - Needs at least 10 squares to learn from and 5 to check on two different days; otherwise it says what is missing.
 - Core: `map/PredictionCheck.kt` (3 tests). Screenshot `fe-desktop-predcheck-coyote` (the simulated drive is one day,
   so it shows the "needs a second visit" line). Not built: the measured-vs-predicted swipe on the map.
+
+### 4: changes on your radio (read-only snapshot diff) (Dec 14)
+- At the bottom of Ready to survey?, each ready radio is compared with a reference saved on this device: firmware, region,
+  preset, frequency slot and overrides, custom bandwidth / spreading factor / coding rate, transmit power setting,
+  transmit allowed, hop limit, primary channel name and advertised name. "Remember these settings" saves the first
+  reference; after a change, the list shows before → after and "Use these as the new reference".
+- Uses only what the radio already reported on connect; asks it nothing. Keys, raw config bytes and positions are never
+  saved. The reference lives in this app's own settings table on this device.
+- Core: `toolkit/RadioSnapshot.kt` (3 tests).
