@@ -81,7 +81,7 @@ the rest of milestones 3 to 5. See the status table.
 `fe-desktop-split-ranger`, `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night`,
 `fe-phone-map-chips-coyote`, `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`, `fe-desktop-inspector-coyote`, `fe-p360-radios-night` (small phone),
 `fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`, `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`, `fe-land-cell-side-ranger` (sideways phone),
-`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles), `fe-phone-linkplan-tall-coyote`, `fe-phone-ready-tall-ranger`, `fe-desktop-predcheck-coyote`, `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`, `fe-desktop-lastping-ranger`, `fe-phone-lastping-ranger`.
+`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles), `fe-phone-linkplan-tall-coyote`, `fe-phone-ready-tall-ranger`, `fe-desktop-predcheck-coyote`, `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`, `fe-desktop-lastping-ranger`, `fe-phone-lastping-ranger`, `fe-phone-revisit-pred-tall-ranger`.
 
 ## Tests
 

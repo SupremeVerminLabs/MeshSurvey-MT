@@ -52,4 +52,16 @@ class RevisitTest {
         val l = listOf(37.1 to -122.2, 37.3 to -121.9)
         assertEquals(l, Revisit.decode(Revisit.encode(l))); assertEquals(emptyList(), Revisit.decode("junk;;1,x"))
     }
+
+    @Test fun predictionDisagreementRanksUpButWeakEvidenceDoesNot() {
+        // two visits each, heard yesterday: nothing to go back for on its own
+        val obs = listOf(o(5, now - day, "a"), o(5, now - day, "b"), o(6, now - day, "a"), o(6, now - day, "b"))
+        assertTrue(rank(obs, emptyList()).isEmpty())
+        val cmp = mapOf(key(5) to meshsurvey.core.map.PredictionCompare.CellClass.WEAKER,
+            key(6) to meshsurvey.core.map.PredictionCompare.CellClass.PREDICTED_NOT_HEARD)
+        val r = Revisit.rank(grid, obs, emptyList(), now, 30, 37.0, -122.0, 50_000.0, compared = cmp)
+        val c = r.single()
+        assertEquals(key(5), c.key); assertEquals(listOf(Reason.PREDICTION_DISAGREES), c.reasons)
+        assertEquals(meshsurvey.core.map.PredictionCompare.CellClass.WEAKER, c.disagree)
+    }
 }
