@@ -169,7 +169,18 @@ fun DualScreen(model: UiModel) {
     } }
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (phone) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        val demoOn = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.compareDemo && live.size < 2
+        if (phone && !demoOn) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        if (demoOn) {
+            // the demo console carries its own title; keep the way out to one short line above it
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Demo: two made-up radios, A on the better antenna. Nothing is sent, received or saved.",
+                    fontSize = if (phone) 13.sp else 12.sp, color = Pal.warn, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { model.compareDemo = false }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close demo") }
+            }
+            CompareDemoConsole()
+            return@Column
+        }
         if (live.size < 2) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(if (phone) Dimens.gutter else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,11 +195,6 @@ fun DualScreen(model: UiModel) {
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (model.compareDemo) "Close the demo" else "Watch a demo comparison") }
                     }
                 }
-            }
-            if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.compareDemo) {
-                Text("Demo: two made-up radios, A on the better antenna. Nothing is sent or received, and nothing is saved.",
-                    fontSize = if (phone) 13.sp else 12.sp, color = Pal.warn)
-                CompareDemoConsole()
             }
             return@Column
         }
