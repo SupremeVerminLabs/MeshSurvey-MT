@@ -169,6 +169,15 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - Stable build: the style is always Signal, so squares look exactly as before.
 - Renders: `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`.
 
+### 2026-12-14 · milestone 2, part 4 (Windows inspector)
+- Windows (toolkit only, map at least 900 dp wide): a tapped square opens in an inspector on the right instead of a dialog. Drag its
+  left edge to resize (280 to 640 dp; the width is kept). Arrow keys step to the nearest square with data in that direction, Esc
+  closes. The open square gets a white frame on the map. Narrower windows and phones keep the dialog.
+- `CellDetails` is shared by the dialog and the inspector, so both always show the same figures. `ui/.../InspectorPanel.kt`;
+  `core/.../toolkit/CellNav.kt` + test. `UiModel.mapSelectAt` selects the square nearest a point (first step of linked selection).
+- Not yet: linking the inspector to Live and History rows and to replay, named workspaces, the phone three-position sheet.
+- Render: `fe-desktop-inspector-coyote`.
+
 ## Rollback
 
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall
