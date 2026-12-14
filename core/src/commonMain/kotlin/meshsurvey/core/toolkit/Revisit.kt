@@ -14,7 +14,7 @@ import meshsurvey.core.util.Geo
 object Revisit {
     enum class Reason(val label: String) {
         ONE_VISIT("Only one visit"),
-        NOTHING_HEARD("Visited, nothing heard"),
+        NOTHING_HEARD("Nothing heard there"),
         HEARD_LONG_AGO("Last heard a long time ago"),
         VISITED_LONG_AGO("Not visited for a long time"),
     }
