@@ -43,10 +43,11 @@ fun SiteInspectorDialog(model: UiModel, n: KnownNode, onClose: () -> Unit) {
     var s by remember { mutableStateOf<SiteInspector.Summary?>(null) }
     LaunchedEffect(n.nodeId) { s = withContext(Dispatchers.Default) { SiteInspector.summarize(n, store.observations(ObsFilter()), store.knownNodes(), now) } }
     AlertDialog(onDismissRequest = onClose,
-        title = { Text(siteLabel(n) + (n.kind?.let { " · $it" } ?: "")) },
+        title = { Text(siteLabel(n) + (n.kind?.toString()?.lowercase()?.replaceFirstChar { it.uppercase() }?.let { " · $it" } ?: "")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val v = s
+                if (model.station.isSimulated(model.engine)) Text("SIMULATED", color = Pal.warn, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 if (v == null) { Text("Reading what was heard…", color = Pal.muted); return@Column }
                 @Composable fun row(k: String, t: String) = Row(Modifier.fillMaxWidth()) { Text(k, Modifier.weight(0.38f), color = Pal.muted, fontSize = 13.sp); Text(t, Modifier.weight(0.62f), fontSize = 13.sp) }
                 row("Identity", identityText(v.identity))
