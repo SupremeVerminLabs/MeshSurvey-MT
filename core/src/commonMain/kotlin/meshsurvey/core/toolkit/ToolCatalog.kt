@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -87,6 +87,9 @@ object ToolCatalog {
             "Every node your radio knows, problems first: silent, low battery, busy channel. Back up, compare and restore your own nodes' settings.",
             Target.FLEET, setOf(Need.RADIO), listOf("fleet", "health", "repeater", "router", "battery", "silent", "backup", "restore",
                 "compare settings", "config", "dashboard")),
+        Tool("observer-rover", "Observer and rover", Group.COMPARE, Air.OFFLINE,
+            "Line up a fixed receiver's recording with a drive: what the rover also heard, where it missed packets, and what can't be judged.",
+            Target.OBSERVER, keywords = listOf("observer", "rover", "reference", "base station", "missed", "drive", "compare recordings", "clock")),
         Tool("rf-calc", "RF calculators", Group.PLAN, Air.OFFLINE,
             "Link budget, airtime and duty cycle, Fresnel zone and horizon, cable loss, power and VSWR. No radio needed.",
             Target.RF_CALC, keywords = listOf("calculator", "link budget", "fspl", "airtime", "duty cycle", "fresnel", "horizon",
