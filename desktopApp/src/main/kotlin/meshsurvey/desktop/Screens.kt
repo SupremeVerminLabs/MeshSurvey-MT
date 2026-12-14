@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -140,6 +140,7 @@ object Screens {
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
+            Shot("fe-phone-signal-distance-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, distance = true),
             Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
             Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
             Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
@@ -185,6 +186,11 @@ object Screens {
                             sites?.sites?.getOrNull(1)?.let { st -> m.savedSitesCache = listOf(meshsurvey.core.plan.SavedSites.from(sites, st, 1, 1_765_000_000_000L)) }
                         }
                         if (s.siteDialog) m.openSiteFinder = true
+                        if (s.distance) {
+                            val hex = world.repeaterNum.toString(16).padStart(8, '0')
+                            m.signalDistanceSite = sim.store.knownNodes().firstOrNull { meshsurvey.core.map.NodeIdentity.keyHex(it) == hex && it.lat != null }
+                            m.openSignalDistance = true
+                        }
                         m.map.centerOn(world.centerLat, world.centerLon, 13.0)
                         m.centeredOnce = true
                         s.headingUp?.let { b -> m.tiles.use(meshsurvey.ui.BaseMap.SATELLITE); m.mapFollow = true; m.mapHeadingUp = true; m.map.bearing = b }

@@ -205,6 +205,8 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openBeforeAfter) { if (model.openBeforeAfter) { baDialog = true; model.openBeforeAfter = false } }
     var aimDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openAntennaAim) { if (model.openAntennaAim) { aimDialog = true; model.openAntennaAim = false } }
+    var distDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
     val cLat = kotlin.math.round(Mercator.lat(model.map.cy) * 5) / 5; val cLon = kotlin.math.round(Mercator.lon(model.map.cx) * 5) / 5
@@ -492,6 +494,18 @@ fun MapScreen(model: UiModel) {
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
                         }
                     }
+                    // Signal vs distance: the chosen distance band around its site, as a shaded ring.
+                    model.distanceBand?.let { db ->
+                        val c = proj.toOffset(db.lat, db.lon); val mpp = proj.metersPerPx(db.lat)
+                        val ro = (db.toM / mpp).toFloat(); val ri = (db.fromM / mpp).toFloat()
+                        val ring = Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addOval(androidx.compose.ui.geometry.Rect(c, ro)); if (ri > 0f) addOval(androidx.compose.ui.geometry.Rect(c, ri))
+                        }
+                        drawPath(ring, Color(0x33F2B640))
+                        drawCircle(Color(0xFFF2B640), ro, c, style = Stroke(2f * u)); if (ri > 0f) drawCircle(Color(0xFFF2B640), ri, c, style = Stroke(2f * u))
+                        drawCircle(Color.White, 6f * u, c); drawCircle(Color(0xFFF2B640), 4.5f * u, c)
+                    }
                     // Sites saved for a field check: hollow diamonds labelled S1, S2…; green once you marked them checked.
                     savedSites.forEachIndexed { i, st ->
                         val p = proj.toOffset(st.lat, st.lon)
@@ -674,6 +688,7 @@ fun MapScreen(model: UiModel) {
     if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
     if (baDialog) BeforeAfterDialog(model) { baDialog = false }
     if (aimDialog) AntennaAimDialog(model) { aimDialog = false }
+    if (distDialog) SignalDistanceDialog(model) { distDialog = false }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */
@@ -938,6 +953,12 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             LegendRow(argb(SITE_ADDED), "New area (you don't reach it now)")
             LegendRow(argb(SITE_SHARED), "You already reach it")
             LegendRow(argb(SITE_UNKNOWN), "Checkered: terrain unknown, not counted")
+        }
+        model.distanceBand?.let { db ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Gold ring: ${db.label} (distance band from Signal vs distance)", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+                TextButton(onClick = { model.distanceBand = null }) { Text("Hide", fontSize = 12.sp) }
+            }
         }
         if (!f.showGrid) return@Column
         if (d?.cmp != null && f.compare) {
