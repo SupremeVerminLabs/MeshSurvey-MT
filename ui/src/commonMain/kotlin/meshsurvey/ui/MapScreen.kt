@@ -206,6 +206,8 @@ fun MapScreen(model: UiModel) {
     var aimDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openAntennaAim) { if (model.openAntennaAim) { aimDialog = true; model.openAntennaAim = false } }
     var distDialog by remember { mutableStateOf(false) }
+    var ovlDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
     LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
@@ -494,6 +496,26 @@ fun MapScreen(model: UiModel) {
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
                         }
                     }
+                    // Observed overlap: squares that heard only A, both, only B (filled, with a letter when big enough), or neither (outline).
+                    model.overlap?.let { ov ->
+                        val g = ov.result.grid
+                        for ((k, kind) in ov.result.cells) {
+                            val b = g.bounds(k)
+                            val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
+                            if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
+                            val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
+                            val col = argb(overlapColor(kind))
+                            if (kind == meshsurvey.core.toolkit.ObservedOverlap.Kind.NEITHER) drawRect(col.copy(alpha = 0.8f), tl, sz, style = Stroke(1.2f * u))
+                            else {
+                                drawRect(col.copy(alpha = 0.6f), tl, sz)
+                                if (sz.width > 22 * u) {
+                                    val lay = textMeasurer.measure(overlapMark(kind), TextStyle(fontSize = 10.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                                    val cp = Offset(tl.x + sz.width / 2, tl.y + sz.height / 2)
+                                    rotate(model.map.bearing.toFloat(), cp) { drawText(lay, topLeft = Offset(cp.x - lay.size.width / 2f, cp.y - lay.size.height / 2f)) }
+                                }
+                            }
+                        }
+                    }
                     // Signal vs distance: the chosen distance band around its site, as a shaded ring.
                     model.distanceBand?.let { db ->
                         val c = proj.toOffset(db.lat, db.lon); val mpp = proj.metersPerPx(db.lat)
@@ -689,6 +711,7 @@ fun MapScreen(model: UiModel) {
     if (baDialog) BeforeAfterDialog(model) { baDialog = false }
     if (aimDialog) AntennaAimDialog(model) { aimDialog = false }
     if (distDialog) SignalDistanceDialog(model) { distDialog = false }
+    if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
 }
 
 /** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */
@@ -954,6 +977,15 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             LegendRow(argb(SITE_SHARED), "You already reach it")
             LegendRow(argb(SITE_UNKNOWN), "Checkered: terrain unknown, not counted")
         }
+        model.overlap?.let { ov ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Observed overlap, ${ov.result.preset ?: "?"}", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+                TextButton(onClick = { model.overlap = null }) { Text("Hide", fontSize = 12.sp) }
+            }
+            meshsurvey.core.toolkit.ObservedOverlap.Kind.entries.forEach { k ->
+                LegendRow(argb(overlapColor(k)), k.label.replace(" A", " ${ov.nameA} (A)").replace(" B", " ${ov.nameB} (B)") + " · ${ov.result.count(k)}")
+            }
+        }
         model.distanceBand?.let { db ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Gold ring: ${db.label} (distance band from Signal vs distance)", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
@@ -994,7 +1026,7 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
 }
 
 @Composable
-private fun LegendRow(c: Color, label: String) {
+internal fun LegendRow(c: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(end = 4.dp).background(c, RoundedCornerShape(2.dp)).padding(6.dp))
         Text(label, fontSize = 12.sp)

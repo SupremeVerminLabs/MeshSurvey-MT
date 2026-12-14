@@ -57,6 +57,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
             ToolCatalog.Target.BEFORE_AFTER -> { model.tabRequest = Tab.MAP; model.openBeforeAfter = true }
             ToolCatalog.Target.ANTENNA_AIM -> { model.tabRequest = Tab.MAP; model.openAntennaAim = true }
             ToolCatalog.Target.SIGNAL_DISTANCE -> { model.tabRequest = Tab.MAP; model.openSignalDistance = true }
+            ToolCatalog.Target.OVERLAP -> { model.tabRequest = Tab.MAP; model.openOverlap = true }
         }
     }
     fun togglePin(t: ToolCatalog.Tool) {
