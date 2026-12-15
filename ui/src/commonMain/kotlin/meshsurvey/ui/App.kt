@@ -537,9 +537,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
                 if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
-                TerrainFetchNote()
                 // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
                 else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
+                TerrainFetchNote()
                 PresetBanner(model)
                 BackgroundNotice(platform)
                 SilenceNotice(model)
