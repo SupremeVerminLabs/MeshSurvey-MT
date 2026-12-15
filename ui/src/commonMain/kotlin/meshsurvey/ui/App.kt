@@ -397,7 +397,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                   allowAutoUpload: Boolean = true,
                   initialSettings: Boolean = false,
                   /** Overrides the platform's layout family (screen renders draw the Android layout on desktop). */
-                  uiVariant: UiVariant? = null, onModel: (UiModel) -> Unit = {}) {
+                  uiVariant: UiVariant? = null,
+                  /** Screen renders: draw the Field Edition start-up at this point (0..1) instead of running it. */
+                  introAt: Float? = null,
+                  onModel: (UiModel) -> Unit = {}) {
     val variant = uiVariant ?: platform.uiVariant
     val phone = variant == UiVariant.ANDROID
     val scope = rememberCoroutineScope()
@@ -545,11 +548,17 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
+            // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)
+            // (process-wide flag: turning an Android phone rebuilds the screen and must not replay it)
+            var introOn by remember { mutableStateOf(introAt != null || (allowAutoUpload && !IntroOnce.shown)) }
+            if (Field.on && introOn) StartupIntro("${engine.edition} ${engine.appVersion}", introAt) { introOn = false; IntroOnce.shown = true }
            }
           }
         }
     }
 }
+
+private object IntroOnce { var shown = false }
 
 /**
  * Always-visible mark of the pre-alpha toolkit build (its own data, no uploads, no updates), so a screenshot or a glance can
