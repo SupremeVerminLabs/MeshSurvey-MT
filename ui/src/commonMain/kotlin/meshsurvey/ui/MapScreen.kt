@@ -77,6 +77,7 @@ import meshsurvey.core.map.PredictionMap
 import meshsurvey.core.model.KnownNode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
@@ -801,7 +802,24 @@ fun MapScreen(model: UiModel) {
                 MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
                 MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
             }
-            if (!phone) Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 8.dp),
+            if (!phone && Field.on) Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.End) {
+                // Field Edition: a column of dark panel keys; lit (with an LED) when a mode is on
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FieldMapKey("+", "Zoom in") { model.map.zoom = (model.map.zoom + 1).coerceAtMost(19.0) }
+                    FieldMapKey("−", "Zoom out") { model.map.zoom = (model.map.zoom - 1).coerceAtLeast(2.0) }
+                }
+                FieldMapKey("Centre", "Centre on you", icon = MapIcon.CENTER, wide = true) { fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
+                FieldMapKey(if (model.mapFollow) "Following" else "Follow", "Follow your position", on = model.mapFollow, wide = true) {
+                    model.mapFollow = !model.mapFollow
+                    if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) }
+                }
+                FieldMapKey(if (model.mapHeadingUp) "Heading up" else "North up", headingName(), on = model.mapHeadingUp, icon = MapIcon.NORTH,
+                    iconRotation = -model.map.bearing.toFloat(), wide = true) { toggleHeading() }
+                FieldMapKey(if (model.mapHold) "Held" else "Hold", "Hold (lock map and panel)", on = model.mapHold, icon = MapIcon.LOCK, wide = true) { model.mapHold = !model.mapHold }
+                FieldMapKey("Fit", "Fit everything logged", icon = MapIcon.FIT, wide = true) { fitAll() }
+            }
+            else if (!phone) Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 4.dp)) {
                 val zp = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 val zm = Modifier.size(if (phone) Dimens.touch else 44.dp)
@@ -1604,6 +1622,18 @@ private fun MapStatusPill(model: UiModel, modifier: Modifier = Modifier) {
     val sv = stationView(model)
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     val text = sv.label + " · " + gpsShort(model)
+    if (Field.on) {
+        // a lit status lamp on a dark plate, in the activity's colour
+        val c = activityColor(sv.activity)
+        Row(modifier.widthIn(max = if (phone) 320.dp else 260.dp).background(Color.Black.copy(alpha = 0.72f)).border(1.dp, c.copy(alpha = 0.8f))
+            .clickable { model.tabRequest = Tab.SETUP }.padding(horizontal = 10.dp, vertical = if (phone) 8.dp else 5.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Led(c, 8.dp)
+            Text(text.uppercase(), fontFamily = MonoFamily, fontSize = if (phone) 12.sp else 11.sp, letterSpacing = 0.6.sp, color = Color.White,
+                maxLines = if (phone) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        return
+    }
     Text(text, color = Color.White, fontSize = if (phone) 13.sp else 11.sp, maxLines = if (phone) 2 else 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier.widthIn(max = if (phone) 300.dp else 220.dp).background(activityColor(sv.activity), RoundedCornerShape(10.dp))
@@ -1631,11 +1661,14 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             val pred = d?.pred
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
             Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
-                .background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+                .then(if (Field.on) Modifier.background(if (open == "prediction") cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.66f), CutCornerShape(topStart = 8.dp))
+                    .border(1.dp, cs.primary.copy(alpha = if (open == "prediction") 1f else 0.35f), CutCornerShape(topStart = 8.dp))
+                    else Modifier.background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp)))
                 .clickable { if (pred != null) onSheet("prediction") else onPrediction() }.padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.Center) {
-                val fg = if (open == "prediction") cs.onPrimary else cs.onSecondaryContainer
-                Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val fg = if (open == "prediction") cs.onPrimary else if (Field.on) cs.primary else cs.onSecondaryContainer
+                if (Field.on && pred == null) Text("PREDICTION", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = fg, maxLines = 1)
+                else Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (pred != null) Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
             }
             StatusDot(model) { status = !status }
@@ -1820,7 +1853,9 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
             Text("■ STOP sending", fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
         }
         // One panel: the protocol shown (one button that cycles) and what this app sends. Hold locks it, except STOP.
-        Row(Modifier.background(Pal.overlay, RoundedCornerShape(16.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+        Row(Modifier.then(if (Field.on) Modifier.background(Color.Black.copy(alpha = 0.7f), CutCornerShape(topStart = 10.dp))
+                .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CutCornerShape(topStart = 10.dp))
+                else Modifier.background(Pal.overlay, RoundedCornerShape(16.dp))).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val pf = model.mapFilter.protocol
             val (short, next) = when (pf) {
@@ -1836,13 +1871,15 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
                 Text(short, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-            Row(Modifier.background(cs.surface.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val segShape = if (Field.on) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(10.dp)
+            Row(Modifier.background(cs.surface.copy(alpha = 0.35f), if (Field.on) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(12.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 @Composable fun Seg(label: String, on: Boolean, enabled: Boolean, click: () -> Unit) =
                     TextButton(onClick = click, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.touch)
-                        .background(if (on) cs.primary else Color.Transparent, RoundedCornerShape(10.dp)),
+                        .background(if (on) cs.primary else Color.Transparent, segShape),
+                        shape = segShape,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = if (on) cs.onPrimary else Pal.onOverlay)) {
-                        Text(label, fontSize = 13.sp)
+                        if (Field.on) Text(label.uppercase(), style = Condensed, fontSize = 15.sp, letterSpacing = 1.sp) else Text(label, fontSize = 13.sp)
                     }
                 Seg("Passive", !sending, !held) { stopAll(model); msg = if (sending) "Stopped: listening only" else null }
                 Seg("Ping", false, !held && !rxOnly) { msg = ready() ?: model.engine.probes.ping() }
