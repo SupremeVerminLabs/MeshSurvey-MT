@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -48,7 +52,9 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
             Text("Radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Settings") }
         }
-        Step("1", "Radio") {
+        if (Field.on) {
+            FieldRadios(model, radios, onConnect = { connectOpen = true })
+        } else Step("1", "Radio") {
             if (radios.isEmpty()) Text("No radio connected.", fontSize = 13.sp, color = Pal.muted)
             radios.forEach { e ->
                 val st by e.radioStatus.collectAsState()
@@ -92,8 +98,51 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
     if (connectOpen) ConnectDialog(model) { connectOpen = false }
 }
 
+/** Field Edition: one device card per connected radio, then an empty slot for each place left (up to four radios). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.SurveyEngine>, onConnect: () -> Unit) {
+    val max = 4
+    GearPanel("R1", "RADIOS · ${radios.size} OF $max CONNECTED") {
+        Text("Connect up to $max radios at once, MeshCore and Meshtastic together. Tap a card to make it the radio the other screens use.",
+            fontSize = 13.sp, color = Pal.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            radios.forEach { e ->
+                androidx.compose.runtime.key(e) {
+                    FieldRadioCard(model, e, selected = e === model.engine && radios.size > 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (e !== model.engine) OutlinedButton(onClick = { model.engine = e }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Use this one") }
+                            TextButton(onClick = { model.engine = e; model.disconnectSelected() }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Disconnect") }
+                        }
+                    }
+                }
+            }
+            repeat((max - radios.size).coerceAtLeast(0)) { i -> EmptySlot(radios.size + i + 1, onConnect) }
+        }
+    }
+}
+
+/** A free place for a radio: a dashed outline with a connect button. */
+@Composable
+private fun EmptySlot(n: Int, onConnect: () -> Unit) {
+    val line = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    Column(Modifier.widthIn(min = 280.dp, max = 400.dp).heightIn(min = 142.dp).drawBehind {
+            drawRect(line, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
+        }.clickable(onClickLabel = "Connect a radio", onClick = onConnect).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("SLOT $n · EMPTY", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = Pal.muted)
+        Text("No radio here yet.", fontSize = 13.sp, color = Pal.muted)
+        OutlinedButton(onClick = onConnect, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Connect a radio") }
+    }
+}
+
 @Composable
 private fun Step(n: String, title: String, content: @Composable () -> Unit) {
+    if (Field.on) {
+        GearPanel("0$n", title.uppercase()) { content() }
+        return
+    }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("$n  $title", fontWeight = FontWeight.Bold, fontSize = 16.sp)
