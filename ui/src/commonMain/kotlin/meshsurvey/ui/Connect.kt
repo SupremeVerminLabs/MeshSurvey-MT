@@ -10,11 +10,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +57,9 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${radioLabel(radio.state)} ${radio.detail}" + (engine.reconnectInS?.let { " · reconnecting in $it s" } ?: ""), fontSize = 13.sp)
         val receivers by model.station.receivers.collectAsState()
+        val max = meshsurvey.core.engine.Station.SUGGESTED_RADIOS
+        val live = receivers.count { it.connectionWanted.value && !model.station.isSimulated(it) }
+        RadioCountNote(live, max)
         if (wanted) Button(onClick = { model.disconnectSelected() }) {
             Text(if (receivers.size > 1) "Disconnect ${engine.radioLabel()}" else "Disconnect")
         }
@@ -114,6 +114,9 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
                         if (o.kind != LinkKind.SIMULATED) realFactory() // validate now so errors show immediately
                         engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory); msg = null
                         model.connectedOption[engine] = o.id
+                        // the always-on observer reconnects this USB radio when the computer starts it
+                        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+                            runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
                         model.engine = engine
                         if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {
                             if (o.kind == LinkKind.SIMULATED) model.gpsOptionsSim() else platform.defaultGps()?.let { model.startGps(it) }
@@ -128,6 +131,25 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
             "cable, or close the radio's own app, then Search again.", fontSize = 12.sp, color = Pal.warn)
         if (radio.state == RadioState.DISCONNECTED && options.isEmpty() && !scanning) Text("No radios found.", fontSize = 12.sp)
         msg?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }
+    }
+}
+
+/**
+ * Says plainly that several radios can work at once and be compared, with how many are connected now. Past
+ * [meshsurvey.core.engine.Station.SUGGESTED_RADIOS] it warns rather than blocks: USB radios on Windows can go further.
+ */
+@Composable
+fun RadioCountNote(live: Int, max: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Connect up to $max radios at once" + if (live > 0) " · $live of $max connected" else "",
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+        Text("Mix MeshCore and Meshtastic, or use two radios of the same kind on different presets or antennas. " +
+            "Each radio logs on its own. Tools > Compare radios puts two radios of the same kind side by side: one MeshCore " +
+            "pair and one Meshtastic pair can run at the same time.",
+            fontSize = 12.sp, color = Pal.muted)
+        if (live >= max) Text(if (live > max) "$live radios are connected. Past $max, Bluetooth links on most phones start to drop; USB radios on Windows hold up better."
+            else "$max radios are connected. A further Bluetooth radio may drop out on most phones; a USB radio on Windows is fine.",
+            fontSize = 12.sp, color = Pal.warn)
     }
 }
 

@@ -41,7 +41,7 @@ private val post: (Runnable) -> Unit = { SwingUtilities.invokeLater(it) }
 
 class DesktopPlatform(private val home: File, private val engine: SurveyEngine) : PlatformServices {
     override val platformName = "Desktop (${System.getProperty("os.name")})"
-    private val tiles = TileDiskCache(File(home, "tiles"), "MeshSurvey/$APP_VERSION (Meshtastic RF survey tool)") { openMbtiles(it) }
+    private val tiles = TileDiskCache(File(home, "tiles"), "MeshSurvey/$APP_VERSION (Meshtastic RF survey tool)", File(home, "offline-maps")) { openMbtiles(it) }
     private val simGps = SimGps(engine.clock, post)
     private var nmea: NmeaGps? = null
 
@@ -207,8 +207,23 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         done(d.files.orEmpty().map { f -> meshsurvey.ui.PickedFile(f.name) { f.readBytes() } })
     }
 
+    override fun openRouteFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) {
+        val d = FileDialog(null as Frame?, "Open route files (.gpx, .kml)", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }
+        done(d.files.orEmpty().map { f -> meshsurvey.ui.PickedFile(f.name) { f.readBytes() } })
+    }
+
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.FileTerrainStore(File(home, "terrain"),
         "MeshSurvey/$APP_VERSION (terrain for coverage prediction)")
+    /** Always-on observer (toolkit build only): tray setting and the Windows sign-in start. */
+    var observerLaunch = false
+    override val alwaysOn: meshsurvey.ui.AlwaysOnSupport? by lazy {
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) DesktopAlwaysOn(home) { observerLaunch } else null
+    }
+
+    override val firmware: meshsurvey.ui.FirmwareSupport? by lazy {
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) DesktopFirmware(home) else null
+    }
+
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 8)
 
     override fun pickMbtiles(done: (String?) -> Unit) {
@@ -222,6 +237,15 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun retainMbtiles(path: String?) = tiles.retainMbtiles(path)
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    override suspend fun saveOfflineTile(areaId: Long, url: String) = tiles.saveOffline(areaId, url)
+    override fun deleteOfflineArea(areaId: Long) = tiles.deleteOffline(areaId)
+    // Toolkit link cues: the system beep, once for a drop and twice for back.
+    override fun playCue(back: Boolean) {
+        Thread {
+            try { repeat(if (back) 2 else 1) { java.awt.Toolkit.getDefaultToolkit().beep(); Thread.sleep(250) } } catch (_: Exception) { }
+        }.apply { isDaemon = true }.start()
+    }
+
     override fun formatTime(ms: Long) = Formats.time(ms)
     override fun formatDateTime(ms: Long) = Formats.dateTime(ms)
     override fun formatDay(ms: Long) = Formats.day(ms)
@@ -236,6 +260,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     var closeForUpdate: (() -> Unit)? = null
 
     override val updateSupport: UpdateSupport get() {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked?.let { return UpdateSupport.Unavailable(it) }
         val build = System.getProperty("meshsurvey.build")?.toIntOrNull() ?: 0
         return when {
             !System.getProperty("os.name").orEmpty().startsWith("Windows") ->
@@ -249,6 +274,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     }
 
     override fun installUpdate(offer: UpdateOffer, progress: (Float) -> Unit): UpdateResult {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked?.let { return UpdateResult(it) }
         val msi = UpdateDownload.fetch(offer, File(home, "updates"), progress)
         // Same upgrade code and a higher version: the MSI replaces this install (per user, no administrator rights).
         ProcessBuilder("msiexec", "/i", msi.absolutePath).start()
@@ -338,4 +364,37 @@ class NmeaGps(private val portName: String, private val engine: SurveyEngine, pr
             null -> {}
         }
     }
+}
+
+
+/**
+ * Keep-in-tray is a one-line file in the app's own data folder. "Start with Windows" puts a small .cmd in the user's
+ * Startup folder that launches this same program with --observer; only on Windows, and only from the installed or portable
+ * app (never a bare java/javaw, which would start the wrong thing).
+ */
+internal class DesktopAlwaysOn(home: File, private val launched: () -> Boolean) : meshsurvey.ui.AlwaysOnSupport {
+    private val trayFile = File(home, "observer-tray.txt")
+    private val isWindows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
+    private val exe: String? = runCatching { ProcessHandle.current().info().command().orElse(null) }.getOrNull()
+        ?.takeUnless { File(it).name.lowercase().let { n -> n == "java" || n == "java.exe" || n == "javaw" || n == "javaw.exe" } }
+    private val startupFile: File? = System.getenv("APPDATA")?.let {
+        File(it, "Microsoft\\Windows\\Start Menu\\Programs\\Startup\\MeshSurvey Toolkit observer.cmd")
+    }
+
+    private val trayState = androidx.compose.runtime.mutableStateOf(runCatching { trayFile.readText().trim() == "on" }.getOrDefault(false))
+    override var keepInTray: Boolean
+        get() = trayState.value
+        set(v) { trayState.value = v; runCatching { trayFile.writeText(if (v) "on" else "off") } }
+    override val canStartWithComputer: Boolean get() = isWindows && exe != null && startupFile != null
+    override fun startsWithComputer(): Boolean = startupFile?.exists() == true
+    override fun setStartWithComputer(on: Boolean): String? {
+        val f = startupFile ?: return "Windows did not say where its Startup folder is."
+        if (!canStartWithComputer) return "Only the installed Windows app can start with Windows."
+        return runCatching {
+            if (on) { f.parentFile.mkdirs(); f.writeText("@echo off\r\nstart \"\" \"$exe\" --observer\r\n"); keepInTray = true }
+            else f.delete()
+            null
+        }.getOrElse { "Could not change the Startup folder: ${it.message}" }
+    }
+    override val launchedAsObserver: Boolean get() = launched()
 }

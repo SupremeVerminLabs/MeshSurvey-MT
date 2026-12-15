@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -135,7 +134,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
         }
         if (showEvents) {
-            LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = FontFamily.Monospace,
+            LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = MonoFamily,
                 modifier = if (phone) Modifier.padding(vertical = 4.dp) else Modifier) } }
         } else if (phone) {
             // Phone: one packet per row, scrolling vertically; tap for every field.
@@ -164,10 +163,10 @@ private fun PacketRow(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
-            Text(o.rssi?.let { "${minus(it.toString())} dBm" } ?: "RSSI ?", fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+            Text(o.rssi?.let { "${minus(it.toString())} dBm" } ?: "RSSI ?", fontSize = 14.sp, fontFamily = MonoFamily)
             Text(" · ", fontSize = 14.sp, color = Pal.muted)
             val snrBg = o.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
-            Text(o.snr?.let { snrSigned(it) + " dB" } ?: "SNR ?", fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = readableOn(snrBg),
+            Text(o.snr?.let { snrSigned(it) + " dB" } ?: "SNR ?", fontSize = 14.sp, fontFamily = MonoFamily, color = readableOn(snrBg),
                 modifier = Modifier.background(snrBg, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         }
         Text(listOfNotNull(packetTypeLabel(o.type) + if (o.status == RxStatus.QUEUED_LATE) " (late)" else "", model.platform.formatTime(o.rxMs),
@@ -216,7 +215,7 @@ private fun PacketDetails(model: UiModel, rx: meshsurvey.core.engine.SurveyEngin
 }
 
 @Composable
-private fun Cell(s: String, w: Int) = Text(s, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.width(w.dp))
+private fun Cell(s: String, w: Int) = Text(s, fontSize = 12.sp, fontFamily = MonoFamily, maxLines = 1, modifier = Modifier.width(w.dp))
 
 /** One label/value line of the status details. */
 @Composable
@@ -245,4 +244,28 @@ fun packetFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: mes
         (o.fixSource?.let { " · $it" } ?: "") else "none at reception",
     "Packet" to listOfNotNull("id " + o.packetId.toString(16), o.channel?.let { "channel $it" }, o.payloadLen?.let { "$it bytes" }).joinToString(" · "),
     o.summary?.let { "Summary" to it },
-)
+) + if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) inspectFields(model, rx, o, n) else emptyList()
+
+/**
+ * Field Edition packet inspector lines: who it was for, hops used, which known nodes the relay byte could be, other copies of the
+ * same packet heard here, time on the air and distance from the sender's last reported position. All from stored fields.
+ */
+private fun inspectFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: meshsurvey.core.model.Observation,
+                          n: meshsurvey.core.proto.NodeRecord?): List<Pair<String, String>> {
+    val nodes = rx.nodes.value
+    val pi = meshsurvey.core.toolkit.PacketInspect
+    val relays = pi.relayCandidates(o.relayByte, nodes.values, excluding = o.fromNode)
+    val copies = pi.copies(o, rx.recent.value)
+    return listOfNotNull(
+        "To" to pi.destination(o, nodes, MeshEnums::nodeId),
+        pi.hopsUsed(o)?.let { h -> "Hops used" to (if (h == 0) "none: heard straight from the sender" else "$h" +
+            (o.hopLimit?.let { l -> ", could go $l more" } ?: "")) },
+        o.relayByte?.let { "Relay could be" to (if (relays.isEmpty()) "no known node ends in ${it.toString(16).padStart(2, '0')}"
+            else relays.take(4).joinToString(", ") { r -> r.longName ?: r.shortName ?: MeshEnums.nodeId(r.num) } +
+                if (relays.size > 1) " (only the last byte is sent, so it can't say which)" else "") },
+        if (copies.size > 1) "Copies heard" to "${copies.size}: " + copies.joinToString(", ") { c ->
+            (if (c.afterMs == 0L) "first" else "+${c.afterMs} ms") + (c.o.snr?.let { " at ${snrSigned(it)} dB" } ?: "") } else null,
+        pi.airtimeMs(o)?.let { "On the air" to "about ${it.toInt()} ms" },
+        pi.distanceKm(o, n)?.let { "From the sender" to "${fmt(it, 1)} km in a straight line from its last reported position" },
+    )
+}

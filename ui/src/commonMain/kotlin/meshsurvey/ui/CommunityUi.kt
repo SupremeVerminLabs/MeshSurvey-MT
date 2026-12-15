@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -107,7 +104,7 @@ fun ContributionDialog(model: UiModel, sessionId: String, afterSession: Boolean,
                         "Not sent: times, exact positions, device or own radio IDs, names, message contents.", fontSize = 11.sp, color = Pal.muted)
                     s.rows.take(40).forEach { r ->
                         Text("${r.lat},${r.lon} ${r.day} ${r.preset} ${r.heardFrom} n=${r.n}(${r.nDirect}) ${r.snrMedian ?: "?"}/${r.snrBest ?: "?"} ${r.rssiMedian ?: "?"} ${r.flags.joinToString(";")}",
-                            fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                            fontSize = 10.sp, fontFamily = MonoFamily)
                     }
                     if (s.rows.size > 40) Text("… ${s.rows.size - 40} more", fontSize = 11.sp, color = Pal.muted)
                 }

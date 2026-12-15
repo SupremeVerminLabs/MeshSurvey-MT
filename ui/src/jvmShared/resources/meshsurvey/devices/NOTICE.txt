@@ -1,0 +1,7 @@
+Device pictures in this folder come from the Meshtastic Web Flasher
+(https://github.com/meshtastic/web-flasher, folder public/img/devices), copyright the Meshtastic
+contributors, licensed under the GNU General Public License version 3 (see LICENSE-GPL-3.0.txt).
+They were converted from SVG to PNG (440 px on the long side) on 14 Dec 2026 and are otherwise unchanged.
+Product names and logos shown on the boards belong to their makers (Heltec, RAK Wireless, LILYGO, B&Q
+Consulting, Seeed Studio). The pictures are kept as separate files; the rest of MeshSurvey stays under its
+own licence (MIT). The original SVG source is available from the project linked above.

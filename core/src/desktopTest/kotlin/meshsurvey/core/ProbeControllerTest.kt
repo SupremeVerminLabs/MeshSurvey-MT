@@ -89,6 +89,21 @@ class ProbeControllerTest {
         assertEquals(before, m.link.mc.size)
     }
 
+    /** Toolkit M1: a 2-byte key would go out as a 2-hop path of 1-byte hashes; it is refused, never shortened. */
+    @Test fun meshCoreTraceRefusesAWiderKeyAndSendsNothing() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        val before = m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_TRACE_PATH }
+        m.eng.probes.trace("a3f1").let { assertTrue(it.contains("not sent"), it) }
+        assertEquals(before, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_TRACE_PATH })
+        m.eng.probes.trace("a3").let { assertTrue(it.contains("Trace sent"), it) }
+        val sent = m.link.mc.last { frameCode(it) == MeshCoreTx.CMD_SEND_TRACE_PATH }
+        assertEquals(1, sent.size - 10)                       // cmd + tag + auth + flags, then exactly one hash byte
+        assertEquals(0xa3, sent.last().toInt() and 0xff)
+    }
+
     @Test fun wardrivingChannelIsAddedOnlyToAnEmptySlotAfterConfirmation() {
         val m = Mc()
         m.eng.probes.checkChannel()
@@ -420,4 +435,95 @@ class ProbeControllerTest {
         assertTrue(o.link.mc.none { frameCode(it) == MeshCoreTx.CMD_SET_CHANNEL })
         assertEquals(1, o.eng.probes.state.value.freeSlot)
     }
+    // ---- Field Edition: Active decisions log, recency window, and the preview matching the live rule
+
+    /** Drives Active once a second: [secondsStill] in place, then east at about 15 m/s. Returns (lat, lon, ms) per tick. */
+    private fun drive(m: Mc, secondsStill: Int, secondsMoving: Int): List<meshsurvey.core.probe.ActivePreview.Point> {
+        val out = ArrayList<meshsurvey.core.probe.ActivePreview.Point>()
+        var lon = -75.70
+        for (i in 0 until secondsStill + secondsMoving) {
+            if (i >= secondsStill) lon += 15.0 / (111_320.0 * kotlin.math.cos(45.40 * kotlin.math.PI / 180))
+            m.fix(45.40, lon)
+            out += meshsurvey.core.probe.ActivePreview.Point(m.clock.wallMs(), 45.40, lon)
+            m.eng.tick()
+            m.clock.advance(1_000)
+        }
+        return out
+    }
+
+    @Test fun deferralsAreLoggedAsTheirOwnEventsNeverAsFailedPings() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.eng.probes.setActiveProfile(ActiveProfile.CONSERVATIVE)
+        m.eng.probes.startActive()
+        drive(m, 90, 0)
+        val log = m.eng.probes.state.value.activeLog
+        val held = log.filter { it.type == meshsurvey.core.probe.ActivePreview.Type.DEFERRED }
+        assertEquals(1, held.size, log.toString())                       // one event for the whole hold, not one per second
+        assertTrue(held[0].lastMs - held[0].firstMs >= 80_000)
+        assertEquals(1, pingCount(m))                                     // only the manual ping went
+        assertTrue(m.store.probes().none { it.outcome == ProbeOutcome.FAILED })
+        m.eng.probes.stopActive()
+        assertEquals(meshsurvey.core.probe.ActivePreview.Type.STOPPED, m.eng.probes.state.value.activeLog.last().type)
+    }
+
+    @Test fun aDeferredFloodAlsoHoldsTheDiscoveryThatWouldFollow() {
+        // Verified behaviour, kept on purpose (no extra airtime): discovery takes its turn only after a flood ping goes out,
+        // so while the square stays covered neither is sent.
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.eng.probes.setActiveProfile(ActiveProfile.CONSERVATIVE)
+        m.eng.probes.startActive()
+        drive(m, 200, 0)
+        assertEquals(1, pingCount(m))
+        assertEquals(0, discCount(m))
+    }
+
+    @Test fun shorterRecencyWindowLetsAnOldHeardSquareBePingedAgain() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.setUpChannel()
+        m.fix()
+        heardPingHere(m)
+        m.eng.probes.setActiveProfile(ActiveProfile.CONSERVATIVE)
+        m.eng.probes.setSmartRecentH(6)
+        assertEquals(6, m.eng.probes.state.value.smartRecentH)
+        m.clock.advance(7 * 3600_000L); m.fix()
+        m.eng.probes.startActive(); m.eng.tick()
+        assertEquals(2, pingCount(m))
+        m.eng.probes.setSmartRecentH(5)                                   // not an offered value: ignored
+        assertEquals(6, m.eng.probes.state.value.smartRecentH)
+    }
+
+    @Test fun previewSendsWhatTheLiveRuleSendsOnTheSameDrive() {
+        for (conservative in listOf(true, false)) {
+            val m = Mc()
+            m.eng.shared.setExperimentalTx(true)
+            m.setUpChannel()
+            m.fix()
+            heardPingHere(m)
+            val coveredSq = meshsurvey.core.probe.ActivePreview.square(45.40, -75.70)
+            m.eng.probes.setActiveProfile(if (conservative) ActiveProfile.CONSERVATIVE else ActiveProfile.LIBERAL)
+            val pingsBefore = pingCount(m)
+            m.eng.probes.startActive()
+            val track = drive(m, 120, 300)
+            val st = m.eng.probes.state.value
+            val p = meshsurvey.core.probe.ActivePreview.run(
+                meshsurvey.core.probe.ActivePreview.Settings(MeshProtocol.MESHCORE, st.intervalS, st.minDistanceM, st.smartPinging,
+                    st.smartRecentH, assumeHeard = false),
+                track, setOf(coveredSq))
+            assertEquals(pingCount(m) - pingsBefore, p.sent[ProbeKind.MC_PING] ?: 0, "pings, conservative=$conservative")
+            assertEquals(discCount(m), p.sent[ProbeKind.MC_DISCOVER] ?: 0, "discoveries, conservative=$conservative")
+            val liveHeld = st.activeLog.count { it.type == meshsurvey.core.probe.ActivePreview.Type.DEFERRED }
+            val simHeld = p.events.count { it.type == meshsurvey.core.probe.ActivePreview.Type.DEFERRED }
+            assertEquals(liveHeld, simHeld, "deferral events, conservative=$conservative")
+        }
+    }
+
 }

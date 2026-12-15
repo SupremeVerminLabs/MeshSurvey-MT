@@ -56,6 +56,10 @@ data class ProbeState(
     val rssiFilter: Boolean = true,
     /** MeshCore: public key (hex) of the user's own vehicle repeater, or null. */
     val carpeater: String? = null,
+    /** Smart pinging's recency window in hours: a square counts as covered for this long after a heard probe. */
+    val smartRecentH: Int = (ProbeController.SMART_RECENT_MS / 3600_000).toInt(),
+    /** Active's decisions this run, newest last, in memory only: sends, skips, deferrals, waits and the stop. Never failed pings. */
+    val activeLog: List<ActivePreview.Event> = emptyList(),
 )
 
 /**
@@ -105,6 +109,10 @@ class ProbeController(
         const val SMART_KEY = "probe_smart_pinging"
         const val RSSI_FILTER_KEY = "probe_rssi_filter"
         const val CARPEATER_KEY = "probe_carpeater"
+        const val SMART_RECENT_KEY = "probe_smart_recent_h"
+        /** Recency windows offered for smart pinging (24 h is the long-standing default). */
+        val SMART_RECENT_OPTIONS_H = listOf(6, 12, 24, 48, 72, 168)
+        const val ACTIVE_LOG_MAX = 60
     }
 
     private val _state = MutableStateFlow(loadSettings(ProbeState(
@@ -112,6 +120,8 @@ class ProbeController(
         rssiFilter = store.getMeta(RSSI_FILTER_KEY) != "0",
         carpeater = store.getMeta(CARPEATER_KEY)?.ifEmpty { null },
         autoChannel = store.getMeta(AUTO_CHANNEL_KEY) != "0",
+        smartRecentH = store.getMeta(SMART_RECENT_KEY)?.toIntOrNull()?.takeIf { it in SMART_RECENT_OPTIONS_H }
+            ?: (SMART_RECENT_MS / 3600_000).toInt(),
     )))
 
     private fun loadSettings(s: ProbeState): ProbeState {
@@ -176,6 +186,8 @@ class ProbeController(
     fun setInterval(s: Int) { if (s !in INTERVALS_S) return; publish { it.copy(intervalS = s, profile = ActiveProfile.CUSTOM) }; saveCustom() }
     fun setMinDistance(m: Int) { if (m !in MIN_DISTANCES_M) return; publish { it.copy(minDistanceM = m, profile = ActiveProfile.CUSTOM) }; saveCustom() }
     fun setSmartPinging(on: Boolean) { publish { it.copy(smartPinging = on, profile = ActiveProfile.CUSTOM) }; saveCustom() }
+    /** How long a heard square stays covered for smart pinging. Not part of the pacing profiles. */
+    fun setSmartRecentH(h: Int) { if (h !in SMART_RECENT_OPTIONS_H) return; store.setMeta(SMART_RECENT_KEY, h.toString()); publish { it.copy(smartRecentH = h) } }
 
     fun setAutoChannel(on: Boolean) {
         store.setMeta(AUTO_CHANNEL_KEY, if (on) "1" else "0")
@@ -196,7 +208,7 @@ class ProbeController(
 
     private fun echoFilter() = _state.value.let { ProbeMatch.Filter(it.rssiFilter, it.carpeater) }
 
-    /** MeshCore: a repeater hash (hex, 1 byte = 2 digits); Meshtastic: a node as "!xxxxxxxx". */
+    /** MeshCore: a repeater hash (hex, exactly 1 byte = 2 digits); Meshtastic: a node as "!xxxxxxxx". Only stages it; nothing is sent. */
     fun setTraceTarget(t: String?) = publish { it.copy(traceTarget = t?.trim()?.ifEmpty { null }) }
 
     // ------------------------------------------------------------------ channel set-up
@@ -322,7 +334,11 @@ class ProbeController(
         val t = target?.trim()?.ifEmpty { null } ?: return say("Pick a trace target first")
         return when (radio.protocol) {
             MeshProtocol.MESHCORE -> {
-                val hash = parseHex(t.removePrefix("mc:")) ?: return say("Enter the repeater's hex ID (e.g. a3)")
+                // one byte only: a longer key would be sent as a path of 1-byte hops (toolkit M1); never shortened
+                val hash = when (val c = meshsurvey.core.map.TraceInput.meshCore(t)) {
+                    is meshsurvey.core.map.TraceInput.Check.Refused -> return say(c.reason)
+                    is meshsurvey.core.map.TraceInput.Check.Ok -> parseHex(c.hashHex)!!
+                }
                 blockReason()?.let { return say(it) }
                 val tag = random.nextLong(1, 0xffffffffL)
                 if (!radio.sendMcRadiating(MeshCoreTx.traceRequest(tag, hash), "trace")) return say("Trace refused")
@@ -475,7 +491,7 @@ class ProbeController(
         val now = clock.monotonicMs()
         activeStartMono = now; activeProbes = 0; lastActiveMono = Long.MIN_VALUE / 2; nextIsFlood = true
         idleAnchor = fix(); idleSinceMono = now; lastFixOfKind.clear()
-        publish { it.copy(active = true, activeNote = "starting") }
+        publish { it.copy(active = true, activeNote = "starting", activeLog = emptyList()) }
         val st = _state.value
         return say("Active on (${st.profile.label}): a probe every ${effectiveIntervalS(radio.protocol, st.intervalS)} s" +
             (if (st.minDistanceM > 0) " after moving ${st.minDistanceM} m" else "") + "; ends after 2 h or 30 min without moving")
@@ -483,11 +499,24 @@ class ProbeController(
 
     fun stopActive(reason: String = "Active stopped") {
         if (!_state.value.active) return
+        logActive(ActivePreview.Type.STOPPED, null, reason)
         publish { it.copy(active = false, activeNote = null) }
         say(reason)
     }
 
     private fun note(n: String) = publish { it.copy(activeNote = n) }
+
+    /** Adds one decision to [ProbeState.activeLog]; a hold that repeats every second while unchanged stays one event. */
+    private fun logActive(type: ActivePreview.Type, kind: ProbeKind?, detail: String) {
+        val now = clock.wallMs(); val f = fix()
+        publish { s ->
+            val last = s.activeLog.lastOrNull()
+            val log = if (type != ActivePreview.Type.SENT && last != null && last.type == type && last.detail == detail)
+                s.activeLog.dropLast(1) + last.copy(lastMs = now)
+            else (s.activeLog + ActivePreview.Event(type, kind, now, now, f?.lat, f?.lon, detail)).takeLast(ACTIVE_LOG_MAX)
+            s.copy(activeLog = log)
+        }
+    }
 
     private fun activeStep(now: Long) {
         val f = fix()
@@ -525,23 +554,27 @@ class ProbeController(
         val word = when (kind) { ProbeKind.MC_DISCOVER -> "disc"; ProbeKind.MT_TRACEROUTE -> "trace"; else -> "ping" }
         val wait = effectiveIntervalS(radio.protocol, st.intervalS) * 1000L - (now - lastActiveMono)
         if (wait > 0) { note("Next $word ${(wait + 999) / 1000} s · $activeProbes sent"); return }
-        if (f == null) { note("Waiting for a GPS fix"); return }
+        if (f == null) { note("Waiting for a GPS fix"); logActive(ActivePreview.Type.NO_FIX, kind, "Waiting for a GPS fix"); return }
         // minimum distance since the last probe of this kind (MeshMapper); 0 = also while standing still
         val last = lastFixOfKind[kind]
         if (st.minDistanceM > 0 && last != null && distanceM(last, f) < st.minDistanceM) {
-            note("Skipped: moved less than ${st.minDistanceM} m since the last $word"); return
+            val why = "Skipped: moved less than ${st.minDistanceM} m since the last $word"
+            note(why); logActive(ActivePreview.Type.SKIPPED, kind, why); return
         }
         // smart pinging holds flood pings in a square already heard (fails open)
         if (kind != ProbeKind.MT_TRACEROUTE && kind != ProbeKind.MC_DISCOVER && st.smartPinging &&
             runCatching { recentlyHeard(square(f.lat, f.lon), f.lat) }.getOrDefault(false)) {
-            note("Deferred: this square was heard in the last ${SMART_RECENT_MS / 3600_000} h"); return
+            val why = "Deferred: this square was heard in the last ${st.smartRecentH} h"
+            note(why); logActive(ActivePreview.Type.DEFERRED, kind, why); return
         }
         if (blockReason() != null) { note(blockReason()!!); return }
+        val before = activeProbes
         when (kind) {
             ProbeKind.MC_DISCOVER -> discover()
             ProbeKind.MT_TRACEROUTE -> trace()
             else -> ping()
         }
+        if (activeProbes > before) logActive(ActivePreview.Type.SENT, kind, kind.label)
         lastActiveMono = now
         nextIsFlood = !nextIsFlood
         if (!mc && st.traceTarget == null) nextIsFlood = true
@@ -562,17 +595,13 @@ class ProbeController(
             MeshProtocol.MESHTASTIC -> listOf(ProbeKind.MT_CHANNEL)
         }.map { it.name }
         // a slightly larger box, then the exact square test (the box edges and the square grid use the same formulas)
-        return store.heardProbePositions(kinds, clock.wallMs() - SMART_RECENT_MS,
+        return store.heardProbePositions(kinds, clock.wallMs() - _state.value.smartRecentH * 3600_000L,
             (sq.first - 1) * dLat, (sq.first + 2) * dLat, (sq.second - 1) * dLon, (sq.second + 2) * dLon)
             .any { (la, lo) -> square(la, lo) == sq }
     }
 
     /** About [SQUARE_M] metres on a side. */
-    internal fun square(lat: Double, lon: Double): Pair<Long, Long> {
-        val dLat = SQUARE_M / 111_320.0
-        val dLon = SQUARE_M / (111_320.0 * cos(lat * kotlin.math.PI / 180).coerceAtLeast(0.01))
-        return floor(lat / dLat).toLong() to floor(lon / dLon).toLong()
-    }
+    internal fun square(lat: Double, lon: Double): Pair<Long, Long> = ActivePreview.square(lat, lon)
 
     // ------------------------------------------------------------------ helpers
 

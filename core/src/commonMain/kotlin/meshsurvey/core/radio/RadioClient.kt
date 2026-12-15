@@ -316,7 +316,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         val l = link ?: return null
         if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
         require(to != BROADCAST && to != 0L && to != info.myNodeNum) { "remote admin goes to one other node" }
-        require(meshsurvey.core.proto.Wire.parse(adminPayload).all { it.num in MeshProto.REMOTE_ADMIN_FIELDS }) { "only read requests and reboot are allowed" }
+        require(MeshProto.remoteAdminAllowed(adminPayload)) { "only reads, a keyed device/position/LoRa settings change, and reboot are allowed" }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
         return if (l.send(MeshProto.sendAdminRemote(to, adminPayload, id), permit(id, "remote admin request"))) { appTransmissions++; id } else null
@@ -368,6 +368,72 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
         val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
         return if (l.send(MeshProto.sendPacket(BROADCAST, Port.PRIVATE, payload, id, wantAck = true, channel = ch), permit(id, "channel ping"))) { appTransmissions++; id } else null
+    }
+
+    /**
+     * Chat (Field Edition): a text message the user typed and pressed Send on, broadcast on channel slot [channel] or sent
+     * to one node [to], with want_ack so the radio reports a neighbour repeating it or the node acknowledging it. Only
+     * [meshsurvey.core.chat.ChatController] calls this. RX-only and Stop are honoured like every other send.
+     */
+    fun sendChatText(text: String, channel: Int, to: Long = BROADCAST): Long? {
+        val l = link ?: return null
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return null
+        val bytes = text.encodeToByteArray()
+        require(bytes.size in 1..200) { "chat messages are 1 to 200 bytes" }
+        require(channelSlots[channel]?.second?.let { it != 0 } == true) { "channel $channel is not set up" }
+        require(to != 0L && to != info.myNodeNum) { "not a node to message" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return null }
+        val id = (random.nextLong(1, 0xffffffffL)) and 0xffffffffL
+        return if (l.send(MeshProto.sendPacket(to, Port.TEXT, bytes, id, wantAck = true, channel = channel), permit(id, "chat message"))) { appTransmissions++; id } else null
+    }
+
+    /** Chat (Field Edition): a MeshCore channel message the user typed and pressed Send on. */
+    fun mcSendChatText(channel: Int, timestampS: Long, text: String): Boolean {
+        val l = link ?: return false
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        require(channel in 0 until mcMaxChannels) { "no such MeshCore channel" }
+        require(text.encodeToByteArray().size in 1..130) { "chat messages are 1 to 130 bytes" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
+        return if (l.sendMeshCore(MeshCoreTx.sendChannelText(channel, timestampS, text), permit(-1, "chat message"))) { appTransmissions++; true } else false
+    }
+
+    /**
+     * MeshCore direct message (Field Edition chat) to a contact the radio knows, by the first six bytes of its public key.
+     * Plain text only, from the user's own Send; RX-only and Stop are honoured.
+     */
+    fun mcSendDirectText(pubKeyPrefix: ByteArray, timestampS: Long, text: String): Boolean {
+        val l = link ?: return false
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        require(text.encodeToByteArray().size in 1..150) { "direct messages are 1 to 150 bytes" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
+        return if (l.sendMeshCore(MeshCoreAdminProto.directText(pubKeyPrefix, timestampS, text), permit(-1, "direct message"))) { appTransmissions++; true } else false
+    }
+
+    /**
+     * Field Edition: read messages the MeshCore radio queues (direct messages, channel messages, CLI replies from nodes this
+     * radio administers) when it says some are waiting. Off in stable builds, which only listen to the raw packet log.
+     */
+    var mcSyncMessages = false
+
+    /** MeshCore: this radio's own radio stats (noise floor, last RSSI/SNR, airtime). Local to the radio, nothing is sent over the air. */
+    fun mcReadRadioStats(): Boolean {
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        return sendMc(NoiseFloor.request())
+    }
+
+    /**
+     * MeshCore remote administration (Field Edition): log in to, read status or telemetry from, or send a CLI command to a
+     * repeater, room server or sensor. Only [meshsurvey.core.admin.MeshCoreAdmin] calls this, after the user chose the node
+     * (and confirmed any change by name). Plain text messages are not sent here; RX-only and Stop are honoured.
+     */
+    fun mcAdminSend(frame: ByteArray, what: String): Boolean {
+        val l = link ?: return false
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        val code = frame.firstOrNull()?.toInt()?.and(0xff) ?: return false
+        require(code in MeshCoreAdminProto.REMOTE_COMMANDS) { "MeshCore command $code is not an admin request" }
+        if (code == MeshCoreAdminProto.CMD_SEND_TXT_MSG) require(frame.size > 1 && frame[1].toInt() == MeshCoreAdminProto.TXT_CLI) { "only CLI commands" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
+        return if (l.sendMeshCore(frame, permit(-1, what))) { appTransmissions++; true } else false
     }
 
     /** Reads every MeshCore channel slot (answers arrive as RESP_CHANNEL_INFO through onMeshCoreResponse). */
@@ -581,7 +647,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         val code = frame.firstOrNull()?.toInt()?.and(0xff) ?: return false
         // Last line of defence: only local, non-transmitting requests go through here. Transmissions use [sendMcRadiating];
         // SET_CHANNEL only through [mcAddWardrivingChannel].
-        check(code in MeshCore.ALLOWED_COMMANDS || code == MeshCoreTx.CMD_GET_CHANNEL) { "MeshCore command $code is not permitted" }
+        check(code in MeshCore.ALLOWED_COMMANDS || code == MeshCoreTx.CMD_GET_CHANNEL || code == NoiseFloor.CMD_GET_STATS ||
+            code == MeshCoreAdminProto.CMD_SYNC_NEXT_MESSAGE) { "MeshCore command $code is not permitted" }
         return link?.sendMeshCore(frame) == true
     }
 
@@ -667,8 +734,17 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 rx.advert?.let { a -> listeners.forEach { it.onMeshCoreNode(a.keyHex, a.type, a.name, a.lat, a.lon, false) } }
                 listeners.forEach { it.onMeshCoreRx(rx, clock.wallMs(), state != RadioState.READY) }
             }
-            MeshCore.RESP_OK, MeshCoreTx.RESP_SENT, MeshCoreTx.RESP_CHANNEL_INFO, MeshCoreTx.PUSH_CONTROL_DATA, MeshCoreTx.PUSH_TRACE_DATA ->
+            MeshCore.RESP_OK, MeshCoreTx.RESP_SENT, MeshCoreTx.RESP_CHANNEL_INFO, MeshCoreTx.PUSH_CONTROL_DATA, MeshCoreTx.PUSH_TRACE_DATA,
+            NoiseFloor.RESP_STATS, MeshCoreAdminProto.PUSH_SEND_CONFIRMED, MeshCoreAdminProto.PUSH_LOGIN_SUCCESS, MeshCoreAdminProto.PUSH_LOGIN_FAIL,
+            MeshCoreAdminProto.PUSH_STATUS_RESPONSE, MeshCoreAdminProto.PUSH_TELEMETRY_RESPONSE ->
                 listeners.forEach { it.onMeshCoreResponse(f) }
+            MeshCore.PUSH_MSG_WAITING -> if (mcSyncMessages && state == RadioState.READY) sendMc(MeshCoreAdminProto.syncNext())
+            MeshCoreAdminProto.RESP_CONTACT_MSG_RECV, MeshCoreAdminProto.RESP_CONTACT_MSG_RECV_V3,
+            MeshCoreAdminProto.RESP_CHANNEL_MSG_RECV, MeshCoreAdminProto.RESP_CHANNEL_MSG_RECV_V3 -> {
+                listeners.forEach { it.onMeshCoreResponse(f) }
+                if (mcSyncMessages) sendMc(MeshCoreAdminProto.syncNext())   // keep reading until the radio says there are no more
+            }
+            MeshCoreAdminProto.RESP_NO_MORE_MESSAGES -> {}
             else -> {}   // adverts by key, message-waiting notices etc.: not needed for listening
         }
     }

@@ -344,8 +344,30 @@ object MeshProto {
     fun adminGetMetadata(): ByteArray = ProtoWriter().bool(12, true).toByteArray()
     /** AdminMessage { reboot_seconds (97), session_passkey (101) } — the passkey comes from the node's last get_*_response. */
     fun adminReboot(seconds: Int, passkey: ByteArray): ByteArray = ProtoWriter().varintAlways(97, seconds.toLong()).bytes(101, passkey).toByteArray()
-    /** The only AdminMessage fields this app ever sends to another node. */
-    val REMOTE_ADMIN_FIELDS = setOf(5, 12, 97, 101)
+    /**
+     * AdminMessage { set_config (34) : Config { <section> : <raw> }, session_passkey (101) } for another node. The section
+     * must be the node's own bytes with only the changed numbers patched (see meshsurvey.core.admin.RemoteConfig).
+     */
+    fun adminSetConfigRemote(section: Int, raw: ByteArray, passkey: ByteArray): ByteArray =
+        ProtoWriter().messageAlways(34, ProtoWriter().messageAlways(section, raw).toByteArray()).bytes(101, passkey).toByteArray()
+    /**
+     * The only AdminMessage fields this app ever sends to another node: config and metadata reads, set_config of the
+     * device, position or LoRa section, reboot, and the session key. On Dec 14 2026 the owner widened this from reads and
+     * reboot to include setting changes (each change shows the node's current values first and is confirmed by name).
+     */
+    val REMOTE_ADMIN_FIELDS = setOf(5, 12, 34, 97, 101)
+    val REMOTE_CONFIG_SECTIONS = setOf(CONFIG_DEVICE, CONFIG_POSITION, CONFIG_LORA)
+
+    /** True when [adminPayload] is something this app may send to another node (see [REMOTE_ADMIN_FIELDS]). */
+    fun remoteAdminAllowed(adminPayload: ByteArray): Boolean {
+        val f = Wire.parse(adminPayload)
+        if (f.isEmpty() || !f.all { it.num in REMOTE_ADMIN_FIELDS }) return false
+        val set = f.filter { it.num == 34 }
+        if (set.isEmpty()) return true
+        if (set.size != 1 || f.none { it.num == 101 } || f.any { it.num == 97 }) return false   // a change always carries the key, never with a reboot
+        val cfg = Wire.parse(set[0].bytes ?: return false)
+        return cfg.size == 1 && cfg[0].num in REMOTE_CONFIG_SECTIONS && cfg[0].bytes != null
+    }
 
     /** ToRadio { packet = MeshPacket { to, decoded { ADMIN_APP, payload, want_response }, id, want_ack, pki_encrypted (17) } } */
     fun sendAdminRemote(to: Long, adminPayload: ByteArray, id: Long): ByteArray {

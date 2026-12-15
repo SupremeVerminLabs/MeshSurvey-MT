@@ -18,13 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -78,8 +75,24 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 msg?.let { Text(it, color = Pal.warn, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
                 GroupHeader("General")
                 Fold("Appearance", model.theme.label, open, { open = it }) {
+                val toolkit = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                if (toolkit) Text("Field Edition", fontSize = 12.sp, color = Pal.muted)
+                if (toolkit) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ThemeMode.field.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+                }
+                if (toolkit) Text("Classic", fontSize = 12.sp, color = Pal.muted)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ThemeMode.entries.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }) }
+                    ThemeMode.classic.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
+                }
+                if (toolkit) Text("Map colours mean the same in every theme. The theme is kept on this device only.", fontSize = 11.sp, color = Pal.muted)
+                if (toolkit) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Colour-blind friendly signal colours")
+                        Text("Strong to weak runs yellow, green, teal, blue, indigo instead of green to red. Same bands.", fontSize = 11.sp, color = Pal.muted)
+                    }
+                    androidx.compose.material3.Switch(model.signalPalette == meshsurvey.core.map.SignalPalette.COLOUR_SAFE,
+                        { model.updateSignalPalette(if (it) meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD) })
                 }
                 if (model.platform.canKeepScreenOn) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -93,6 +106,15 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
                 ConnectionSection(model)
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.Switch(model.linkCues, { model.updateLinkCues(it) })
+                    Column(Modifier.weight(1f)) {
+                        Text("Sound when a radio drops or comes back")
+                        Text("After 5 seconds without the link, and again when it is back. Not when you disconnect it yourself. " +
+                            "Works while the app is open; the phone's volume and Do Not Disturb apply.", fontSize = 11.sp, color = Pal.muted)
+                    }
+                }
                 }
                 Fold("Radio settings", (if (engine.configEditor.savedFor(radio.info.myNodeNum) != null) "saved copy kept" else "no saved copy") +
                     " · edit preset, region, power, role", open, { open = it }) {
@@ -287,6 +309,10 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("Updates", updatesSummary(model), open, { open = it }) { UpdatesSection(model) }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +
+                    "experimental build with its own data, separate from the stable app. It does not update itself and does not share to the community map.",
+                    fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) TextButton(onClick = { model.settingsOpen = false; model.showWelcome = true }) { Text("Show the welcome again") }
                 Text("MeshSurvey ${engine.edition} ${engine.appVersion} on ${platform.platformName} · device id ${engine.deviceId} · database schema v${engine.store.schemaVersion()}", fontSize = 12.sp)
                 Text("Passive by default: this app only transmits when you start a controlled test to a device you registered. " +
                     "Map colours show measurements only; nothing is interpolated.", fontSize = 12.sp, color = Pal.muted)

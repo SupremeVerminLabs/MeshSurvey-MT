@@ -1,0 +1,85 @@
+package meshsurvey.core.topology
+
+import meshsurvey.core.model.KnownNode
+import meshsurvey.core.model.Observation
+import meshsurvey.core.model.PacketType
+import meshsurvey.core.model.RxStatus
+import meshsurvey.core.model.Source
+import meshsurvey.core.probe.ProbeHeard
+import meshsurvey.core.probe.ProbeKind
+import meshsurvey.core.probe.ProbeOutcome
+import meshsurvey.core.probe.ProbeResult
+import meshsurvey.core.topology.Topology.Kind
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TopologyTest {
+    private val me = 0x0d0000aaL
+    private fun obs(ms: Long, from: Long, heard: String?, snr: Double = 5.0, protocol: String = "meshtastic", summary: String? = null) = Observation(
+        sessionId = "s", receiverNode = me, rxMs = ms, nodeRxTime = null, lat = null, lon = null, accuracyM = null, fixAgeMs = null,
+        rssi = -90, snr = snr, packetId = ms, fromNode = from, toNode = 0xffffffffL, channel = 0, portnum = 1, type = PacketType.TEXT,
+        status = RxStatus.DECODED, hopStart = 3, hopLimit = 3, hopsAway = 0, relayByte = null, payloadLen = 10, preset = "LONG_FAST",
+        region = "US", frequencyMhz = null, summary = summary, source = Source.LOCAL_RF, protocol = protocol, heardId = heard)
+    private fun known(id: String, name: String, protocol: String = "meshtastic") = KnownNode(protocol, id, name, null, 38.9, -120.8, 0, "nodedb")
+
+    @Test fun directReceptionsAreObservedWithDirectionCountsAndTimes() {
+        val g = Topology.build(listOf(obs(1_000, 0x0d000003, "mt:!0d000003", 2.0), obs(5_000, 0x0d000003, "mt:!0d000003", 6.5)),
+            emptyList(), listOf(known("!0d000003", "Water Tower")))
+        val l = g.links.single()
+        assertEquals("mt:!0d000003" to Topology.mt(me), l.from to l.to)
+        assertEquals(Kind.OBSERVED, l.kind)
+        assertEquals(2, l.count); assertEquals(1_000L, l.firstMs); assertEquals(5_000L, l.lastMs); assertEquals(6.5, l.bestSnr)
+        assertEquals("Water Tower", g.node("mt:!0d000003")?.name)
+        assertTrue(g.node(Topology.mt(me))!!.isYours)
+        assertEquals(mapOf(Topology.mt(me) to 0, "mt:!0d000003" to 1), g.hops())
+    }
+
+    @Test fun relayBytesAreGuessedOnlyWhenOneNodeFits() {
+        val k = listOf(known("!0d000005", "Valley Relay"), known("!0e000077", "A"), known("!0f000077", "B"))
+        val g = Topology.build(listOf(obs(1, 0x0d000099, "mt:~05"), obs(2, 0x0d000099, "mt:~77"), obs(3, 0x0d000099, "mt:~42")), emptyList(), k)
+        val l = g.links.single()
+        assertEquals(Kind.INFERRED, l.kind)
+        assertEquals("mt:!0d000005", l.from)
+        assertEquals(1, g.ambiguousRelays); assertEquals(1, g.unresolvedRelays)
+    }
+
+    @Test fun tracerouteHopsAreReportedInOrderAwayFromYou() {
+        val p = ProbeResult("p", "s", me, ProbeKind.MT_TRACEROUTE, 10_000, null, null, null, "!0d000013", ProbeOutcome.HEARD, null,
+            listOf(ProbeHeard("mt:!0d000002", snr = -8.0, hops = 2), ProbeHeard("mt:!0d000003", snr = 4.0, hops = 1),
+                ProbeHeard("mt:!0d000013", snr = -2.0, hops = 3)), "1")
+        val g = Topology.build(emptyList(), listOf(p), emptyList())
+        val chain = g.links.map { it.from to it.to }.toSet()
+        assertEquals(setOf(Topology.mt(me) to "mt:!0d000003", "mt:!0d000003" to "mt:!0d000002", "mt:!0d000002" to "mt:!0d000013"), chain)
+        assertTrue(g.links.all { it.kind == Kind.REPORTED && "traceroute" in it.sources })
+        assertEquals(4.0, g.links.first { it.to == "mt:!0d000003" }.bestSnr)
+        assertEquals(3, g.hops()["mt:!0d000013"])
+        // a failed traceroute adds nothing
+        assertTrue(Topology.build(emptyList(), listOf(p.copy(outcome = ProbeOutcome.NONE)), emptyList()).links.isEmpty())
+    }
+
+    @Test fun meshcoreAnswersGiveBothDirectionsAndResolveUniquePrefixes() {
+        val k = listOf(known("a1b2c3d4e5f60718", "Hilltop", "meshcore"))
+        val p = ProbeResult("p", "s", null, ProbeKind.MC_DISCOVER, 10_000, null, null, null, null, ProbeOutcome.HEARD, null,
+            listOf(ProbeHeard("mc:a1b2", snr = 3.0, remoteSnr = -1.5), ProbeHeard("mc:ffee", snr = -9.0)), "7")
+        val g = Topology.build(listOf(obs(20_000, 1, "mc:a1b2", 2.0, protocol = "meshcore")), listOf(p), k)
+        val hill = "mc:a1b2c3d4e5f6"
+        assertNotNull(g.links.firstOrNull { it.from == hill && it.to == "radio:meshcore" && it.kind == Kind.OBSERVED && it.count == 2 })
+        assertEquals(-1.5, g.links.first { it.from == "radio:meshcore" && it.to == hill }.bestSnr)
+        assertEquals("Hilltop", g.node(hill)?.name)
+        // no remote SNR from the unknown repeater: only the direction you heard
+        assertNull(g.links.firstOrNull { it.from == "radio:meshcore" && it.to == "mc:ffee" })
+        assertEquals("Your radio", g.node("radio:meshcore")?.name)
+    }
+
+    @Test fun messageTextIsNeverUsedAndOldItemsAreLeftOut() {
+        val g = Topology.build(listOf(obs(1_000, 3, "mt:!00000003", summary = "secret words"), obs(9_000, 4, "mt:!00000004")), emptyList(), emptyList(), sinceMs = 5_000)
+        assertEquals(listOf("mt:!00000004"), g.links.map { it.from })
+        assertTrue(g.nodes.none { (it.name ?: "").contains("secret") })
+        val d = Topology.demo(1_000_000_000)
+        assertTrue(d.links.map { it.kind }.toSet() == Kind.values().toSet())
+        assertEquals(3, d.hops()["mt:!0d000013"])
+    }
+}

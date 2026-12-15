@@ -618,7 +618,32 @@ class SqlStore(private val db: SqlDriver) {
 
     fun probes(sinceMs: Long = 0, untilMs: Long = Long.MAX_VALUE, limit: Int = 5000): List<meshsurvey.core.probe.ProbeResult> = db.query(
         """SELECT id,session_id,radio_node,kind,sent_ms,lat,lon,accuracy_m,target,outcome,detail,heard_json,match_key FROM probe
-            WHERE sent_ms>=? AND sent_ms<=? ORDER BY sent_ms DESC LIMIT ?""", listOf(sinceMs, untilMs, limit)) { r ->
+            WHERE sent_ms>=? AND sent_ms<=? ORDER BY sent_ms DESC LIMIT ?""", listOf(sinceMs, untilMs, limit)) { r -> probeRow(r) }
+
+    /**
+     * Probes that are evidence under [scope], newest first, with the scope applied in SQL before the LIMIT (toolkit M1):
+     * a second radio's probes can't fill the cap or colour the chosen radio's squares. Each row is checked again with
+     * [meshsurvey.core.map.Evidence.matchesProbe], so the SQL and the shared rule can't quietly drift apart.
+     */
+    fun mapProbes(sinceMs: Long, untilMs: Long, limit: Int, scope: meshsurvey.core.map.EvidenceScope): meshsurvey.core.map.Scoped<meshsurvey.core.probe.ProbeResult> {
+        val kinds = meshsurvey.core.map.Evidence.probeKinds(scope.protocol).map { it.name }
+        if (kinds.isEmpty()) return meshsurvey.core.map.Scoped(emptyList(), false)
+        val rows = db.query(
+            """SELECT p.id,p.session_id,p.radio_node,p.kind,p.sent_ms,p.lat,p.lon,p.accuracy_m,p.target,p.outcome,p.detail,p.heard_json,p.match_key,
+                s.receiver_node FROM probe p LEFT JOIN survey_session s ON s.id = p.session_id
+                WHERE p.sent_ms>=? AND p.sent_ms<=? AND p.lat IS NOT NULL AND p.lon IS NOT NULL
+                AND p.kind IN (${kinds.joinToString(",") { "?" }})
+                AND NOT (p.radio_node IS NOT NULL AND s.receiver_node IS NOT NULL AND p.radio_node <> s.receiver_node)
+                AND (? IS NULL OR COALESCE(p.radio_node, s.receiver_node) = ?)
+                AND (? IS NULL OR (p.accuracy_m IS NOT NULL AND p.accuracy_m >= 0 AND p.accuracy_m <= ?))
+                ORDER BY p.sent_ms DESC LIMIT ?""",
+            listOf<Any?>(sinceMs, untilMs) + kinds + listOf(scope.receiverNode, scope.receiverNode, scope.maxAccuracyM, scope.maxAccuracyM, limit + 1),
+        ) { r -> probeRow(r) to r.long(13) }
+        val kept = rows.filter { (p, rx) -> meshsurvey.core.map.Evidence.matchesProbe(p, scope, rx) }.map { it.first }
+        return meshsurvey.core.map.Scoped(kept.take(limit), rows.size > limit)
+    }
+
+    private fun probeRow(r: SqlRow): meshsurvey.core.probe.ProbeResult =
         meshsurvey.core.probe.ProbeResult(
             id = r.string(0)!!, sessionId = r.string(1), radioNode = r.long(2),
             kind = meshsurvey.core.probe.ProbeKind.entries.firstOrNull { it.name == r.string(3) } ?: meshsurvey.core.probe.ProbeKind.MC_PING,
@@ -626,7 +651,6 @@ class SqlStore(private val db: SqlDriver) {
             outcome = meshsurvey.core.probe.ProbeOutcome.entries.firstOrNull { it.name == r.string(9) } ?: meshsurvey.core.probe.ProbeOutcome.FAILED,
             detail = r.string(10), heard = meshsurvey.core.probe.ProbeJson.decode(r.string(11)), matchKey = r.string(12) ?: "",
         )
-    }
 
     fun updateTestTx(id: Long, status: TxStatus, statusMs: Long, routingError: String?) {
         db.execute("UPDATE test_tx SET status=?, status_ms=?, routing_error=? WHERE id=?", listOf(status.name, statusMs, routingError, id))
@@ -639,10 +663,11 @@ class SqlStore(private val db: SqlDriver) {
     }
 
     /** Positioned tests in the time range, newest [limit], oldest first. Independent of the Map's receiver selector. */
-    fun mapTestTx(fromMs: Long?, toMs: Long?, maxAccuracyM: Double?, limit: Int): List<TestTx> =
+    /** A/B test sends on the map. [sender] (the chosen receiver radio) is applied before the LIMIT; an unknown sender is then left out. */
+    fun mapTestTx(fromMs: Long?, toMs: Long?, maxAccuracyM: Double?, limit: Int, sender: Long? = null): List<TestTx> =
         testTxWhere("""WHERE sent_ms >= ? AND sent_ms < ? AND lat IS NOT NULL AND lon IS NOT NULL
-            AND (? IS NULL OR COALESCE(accuracy_m, 1e9) <= ?)""",
-            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, maxAccuracyM, maxAccuracyM, limit),
+            AND (? IS NULL OR COALESCE(accuracy_m, 1e9) <= ?) AND (? IS NULL OR from_node = ?)""",
+            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, maxAccuracyM, maxAccuracyM, sender, sender, limit),
             "ORDER BY sent_ms DESC, id DESC LIMIT ?").asReversed()
 
     private fun testTxWhere(w: String, a: List<Any?>, order: String = "ORDER BY sent_ms"): List<TestTx> {
@@ -671,9 +696,10 @@ class SqlStore(private val db: SqlDriver) {
     }
 
     /** Pings with a sender square in the time range, newest [limit], oldest first. `to_node` is the packet's destination, not the logging radio, so it is not filtered. */
-    fun mapPingSenders(fromMs: Long?, toMs: Long?, limit: Int): List<TestRx> =
-        testRxWhere("""WHERE rx_ms >= ? AND rx_ms < ? AND sender_lat IS NOT NULL AND sender_lon IS NOT NULL""",
-            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, limit),
+    /** Where test senders were when this side heard them. [receiver] keeps only what that local radio heard, before the LIMIT. */
+    fun mapPingSenders(fromMs: Long?, toMs: Long?, limit: Int, receiver: Long? = null): List<TestRx> =
+        testRxWhere("""WHERE rx_ms >= ? AND rx_ms < ? AND sender_lat IS NOT NULL AND sender_lon IS NOT NULL AND (? IS NULL OR to_node = ?)""",
+            listOf(fromMs ?: Long.MIN_VALUE, toMs ?: Long.MAX_VALUE, receiver, receiver, limit),
             "ORDER BY rx_ms DESC, id DESC LIMIT ?").asReversed()
 
     private fun testRxWhere(w: String, a: List<Any?>, order: String): List<TestRx> {

@@ -42,6 +42,7 @@ class AppUpdater(private val platform: PlatformServices, private val store: SqlS
     }
 
     fun check() {
+        if (meshsurvey.core.toolkit.BuildVariant.updatesBlocked != null) return
         val support = platform.updateSupport as? UpdateSupport.Available ?: return
         if (busy) return
         val ch = channel
@@ -56,6 +57,7 @@ class AppUpdater(private val platform: PlatformServices, private val store: SqlS
     }
 
     fun install() {
+        if (meshsurvey.core.toolkit.BuildVariant.updatesBlocked != null) return
         val offer = (state as? State.Available)?.offer ?: return
         state = State.Downloading(offer, 0f)
         scope.launch {

@@ -4,6 +4,12 @@ package meshsurvey.ui
 import meshsurvey.core.quality.ConfidenceClass
 import meshsurvey.core.quality.ConfidenceRules
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,14 +24,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,12 +38,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
@@ -51,9 +60,12 @@ import meshsurvey.core.map.CellClass
 import meshsurvey.core.map.CellStats
 import meshsurvey.core.map.Coverage
 import meshsurvey.core.map.MapTime
+import meshsurvey.core.map.MapStyle
+import meshsurvey.core.map.MapStyles
 import meshsurvey.core.map.Grid
 import meshsurvey.core.map.Scales
 import meshsurvey.core.model.Observation
+import androidx.compose.animation.core.animateFloat
 import meshsurvey.core.model.TestRx
 import meshsurvey.core.model.TestTx
 import meshsurvey.core.model.TrackPoint
@@ -65,6 +77,7 @@ import meshsurvey.core.map.PredictionMap
 import meshsurvey.core.model.KnownNode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
@@ -81,6 +94,28 @@ typealias Metric = meshsurvey.core.map.Metric
 typealias TimeRange = meshsurvey.core.map.TimeRange
 typealias MapFilter = meshsurvey.core.map.MapFilter
 
+/** Field Edition M2: known nodes on screen, grouped when their markers would overlap. Shared by drawing and taps. */
+private class NodeSpot(val n: KnownNode, val p: Offset, val g: String?, val heard: Boolean)
+
+private fun nodeSpots(proj: Projector, d: MapData, f: MapFilter, margin: Float): List<NodeSpot> = d.known.mapNotNull { n ->
+    val lat = n.lat ?: return@mapNotNull null; val lon = n.lon ?: return@mapNotNull null
+    val g = Heard.groupOf(n)
+    if (f.heardGroups?.contains(g) == false) return@mapNotNull null
+    val p = proj.toOffset(lat, lon)
+    if (p.x < -margin || p.y < -margin || p.x > proj.size.width + margin || p.y > proj.size.height + margin) return@mapNotNull null
+    NodeSpot(n, p, g, g != null && (d.heardCounts[g] ?: 0) > 0)
+}
+
+private fun nodeGroups(spots: List<NodeSpot>, f: MapFilter, radius: Float): List<List<NodeSpot>> {
+    val single = f.heardGroups?.singleOrNull()
+    val pts = spots.mapIndexed { i, s -> meshsurvey.core.map.MarkerGroups.Pt(i, s.p.x, s.p.y,
+        priority = if (single != null && single == s.g) 3 else if (s.heard) 2 else 1) }
+    return meshsurvey.core.map.MarkerGroups.group(pts, radius).map { gr -> gr.ids.map { spots[it] } }
+}
+
+private const val GROUP_RADIUS_DP = 18f
+private const val STACK_ZOOM = 17.0
+
 private class MapData(
     val grid: Grid,
     val cells: Map<Long, CellStats>,
@@ -93,6 +128,8 @@ private class MapData(
     val pred: PredictionMap? = null,
     val predTarget: String? = null,
     val cmp: PredictionCompare.Summary? = null,
+    /** Toolkit 5 part 2: residual histogram and the withheld-visit test for the loaded prediction. */
+    val check: meshsurvey.core.map.PredictionCheck.Report? = null,
     /** Only the most recent [MAP_OBS_LIMIT] receptions were loaded (the time range holds more). */
     val truncated: Boolean = false,
     /** Test pings this device received that carried the sender's square. */
@@ -105,6 +142,8 @@ private class MapData(
     /** Both protocols shown: each protocol's own squares, so a square with both is drawn split (MeshCore / Meshtastic). */
     val cellsMc: Map<Long, CellStats> = emptyMap(),
     val cellsMt: Map<Long, CellStats> = emptyMap(),
+    /** More probes matched the filters than [MAP_PING_LIMIT]; only the newest are counted. */
+    val probesTruncated: Boolean = false,
 )
 
 const val MAP_OBS_LIMIT = 50_000
@@ -115,11 +154,33 @@ private const val MAP_PING_LIMIT = 5_000
 
 fun argb(v: Long) = Color(v.toInt())
 
+/** How long a heard packet stays on the map as a moving path. */
+internal const val PATH_SHOW_MS = 120_000L
+
+internal class PacketPath(val fromLat: Double, val fromLon: Double, val toLat: Double, val toLon: Double, val rxMs: Long)
+
+/** Heard packets that can be drawn as a line: the sender's position is known (Meshtastic node id) and so is where you heard it. */
+internal fun packetPaths(recent: List<meshsurvey.core.model.Observation>, known: List<KnownNode>): List<PacketPath> {
+    val where = HashMap<Long, Pair<Double, Double>>()
+    for (k in known) {
+        if (!k.nodeId.startsWith("!")) continue
+        val n = meshsurvey.core.proto.MeshEnums.parseNodeId(k.nodeId) ?: continue
+        val la = k.lat ?: continue; val lo = k.lon ?: continue
+        where[n] = la to lo
+    }
+    return recent.takeLast(60).mapNotNull { o ->
+        val (la, lo) = where[o.fromNode] ?: return@mapNotNull null
+        val tl = o.lat ?: return@mapNotNull null; val tn = o.lon ?: return@mapNotNull null
+        PacketPath(la, lo, tl, tn, o.rxMs)
+    }
+}
+
 @Composable
 fun MapScreen(model: UiModel) {
     val engine = model.engine
     val f = model.mapFilter
     var data by remember { mutableStateOf<MapData?>(null) }
+    LaunchedEffect(data) { model.mapCompared = data?.cmp?.let { c -> model.mapFilter.cellM to c.cells.mapValues { it.value.cls } } }
     var selected by remember { mutableStateOf<Pair<Long, Grid>?>(null) }
     val fix by engine.fix.collectAsState()
 
@@ -181,12 +242,42 @@ fun MapScreen(model: UiModel) {
     }
 
     val textMeasurer = rememberTextMeasurer()
+    // Field Edition: packets heard in the last two minutes, drawn as moving lines from the sender (when its position is known)
+    // to where you were when you heard it. Meshtastic only for now: MeshCore packets don't carry a full sender id to place.
+    val recentObs by engine.recent.collectAsState()
+    val pathColor = StageInk.rx
+    val packetPaths = if (Field.on && model.showPacketPaths) remember(recentObs, data) { packetPaths(recentObs, data?.known.orEmpty()) } else emptyList()
+    val pathPhase = if (packetPaths.isNotEmpty()) androidx.compose.animation.core.rememberInfiniteTransition().animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing)))
+        else null
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     // Phone: one sheet at a time over the map (Layers or Filters); the map stays where it is.
     var sheet by remember { mutableStateOf<String?>(null) }
     var pickNodes by remember { mutableStateOf(false) }
     var predDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openPrediction) { if (model.openPrediction) { predDialog = true; model.openPrediction = false } }
+    var siteDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openSiteFinder) { if (model.openSiteFinder) { siteDialog = true; model.openSiteFinder = false } }
+    var baDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openBeforeAfter) { if (model.openBeforeAfter) { baDialog = true; model.openBeforeAfter = false } }
+    var aimDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openAntennaAim) { if (model.openAntennaAim) { aimDialog = true; model.openAntennaAim = false } }
+    var distDialog by remember { mutableStateOf(false) }
+    var ovlDialog by remember { mutableStateOf(false) }
+    var revDialog by remember { mutableStateOf(false) }
+    var tripDialog by remember { mutableStateOf(false) }
+    var inspectNode by remember { mutableStateOf<KnownNode?>(null) }
+    var stackPick by remember { mutableStateOf<List<KnownNode>?>(null) }
+    LaunchedEffect(model.inspectSite) { model.inspectSite?.let { inspectNode = it; model.inspectSite = null } }
+    LaunchedEffect(model.openTripReview) { if (model.openTripReview) { tripDialog = true; model.openTripReview = false } }
+    LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
+    var linkDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
+    var readyDialog by remember { mutableStateOf(false) }
+    var swipeFrac by remember { mutableStateOf(0.5f) }
+    LaunchedEffect(model.openReadiness) { if (model.openReadiness) { readyDialog = true; model.openReadiness = false } }
+    LaunchedEffect(model.openOverlap) { if (model.openOverlap) { ovlDialog = true; model.openOverlap = false } }
+    LaunchedEffect(model.openSignalDistance) { if (model.openSignalDistance) { distDialog = true; model.openSignalDistance = false } }
     // Community squares: from the local cache first, refreshed off the UI thread (at most hourly per area, or on demand).
     var community by remember { mutableStateOf<List<meshsurvey.core.community.Community.CommunityCell>>(emptyList()) }
     val cLat = kotlin.math.round(Mercator.lat(model.map.cy) * 5) / 5; val cLon = kotlin.math.round(Mercator.lon(model.map.cx) * 5) / 5
@@ -203,29 +294,104 @@ fun MapScreen(model: UiModel) {
         community = r.cells
         model.communityMapInfo = (r.fetchedMs?.let { "updated ${model.platform.formatDateTime(it).substring(5, 16)}" } ?: "not downloaded yet") + (r.message?.let { " · $it" } ?: "")
     }
-    Column(Modifier.fillMaxSize()) {
+    // Windows toolkit: a tapped square opens in a resizable inspector on the right when there is room, else in the dialog (M2).
+    // Site finder overlay for the picked site, built once per result and pick, never in the draw pass (toolkit M2A).
+    val siteOverlay = remember(model.siteFinder, model.siteFinderPick) {
+        model.siteFinder?.let { sf -> sf.sites.getOrNull(model.siteFinderPick)?.let { siteOverlayBitmap(sf, it) } }
+    }
+    val savedSites = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
+    val revisit = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.revisitCache) { model.revisitList() } else emptyList()
+    val mapSpots = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.bookmarksCache, model.routesDemo, model.routesDemoAt) {
+        model.bookmarks() + (model.demoRoutesNow()?.second ?: emptyList())
+    } else emptyList()
+    val shownRoute = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) model.shownRoute else null
+    var docked by remember { mutableStateOf(false) }
+    // Phone toolkit (M2): a tapped square opens in a three-position sheet over the map instead of a dialog.
+    val sheetMode = phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    var cellLevel by remember { mutableStateOf(0) }
+    LaunchedEffect(selected) { if (selected == null) cellLevel = 0 }
+    LaunchedEffect(model.mapSelectAt, data) {
+        val at = model.mapSelectAt ?: return@LaunchedEffect
+        val d = data ?: return@LaunchedEffect
+        val kx = kotlin.math.cos(at.first * kotlin.math.PI / 180)
+        d.cells.keys.minByOrNull { k -> d.grid.bounds(k).let { b ->
+            val e = (b.centerLon - at.second) * kx; val n = b.centerLat - at.first; e * e + n * n } }?.let { selected = it to d.grid }
+        cellLevel = model.mapSelectLevel; model.mapSelectLevel = 0
+        model.mapSelectAt = null
+    }
+    val inspectorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(selected, docked) { if (selected != null && docked) runCatching { inspectorFocus.requestFocus() } }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    docked = !phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && maxWidth >= 900.dp
+    Row(Modifier.fillMaxSize().focusRequester(inspectorFocus).focusable().onPreviewKeyEvent { e ->
+        val sel = selected
+        if (!docked || sel == null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        val dir = when (e.key) {
+            androidx.compose.ui.input.key.Key.DirectionUp -> meshsurvey.core.toolkit.CellNav.Dir.UP
+            androidx.compose.ui.input.key.Key.DirectionDown -> meshsurvey.core.toolkit.CellNav.Dir.DOWN
+            androidx.compose.ui.input.key.Key.DirectionLeft -> meshsurvey.core.toolkit.CellNav.Dir.LEFT
+            androidx.compose.ui.input.key.Key.DirectionRight -> meshsurvey.core.toolkit.CellNav.Dir.RIGHT
+            androidx.compose.ui.input.key.Key.Escape -> { selected = null; return@onPreviewKeyEvent true }
+            else -> return@onPreviewKeyEvent false
+        }
+        val keys = data?.cells?.keys ?: return@onPreviewKeyEvent false
+        meshsurvey.core.toolkit.CellNav.next(sel.second, keys, sel.first, dir)?.let { selected = it to sel.second }
+        true
+    }) {
+    Column(Modifier.weight(1f).fillMaxHeight()) {
         // Desktop keeps the filter strip; phones get Layers, Filters and Prediction buttons on the map instead.
         if (!phone) FilterBar(model, data?.presets ?: emptyList(), { predDialog = true }) { pickNodes = true }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val mapHeight = maxHeight
+            val tapDensOuter = androidx.compose.ui.platform.LocalDensity.current.density
             val mapWpx = constraints.maxWidth.toFloat(); val mapHpx = constraints.maxHeight.toFloat()
+            LaunchedEffect(mapWpx, mapHpx) { model.mapViewPx = mapWpx to mapHpx }
+            // Phone in landscape (toolkit M2): the tapped square opens in a side panel instead of a bottom sheet.
+            val sidePanel = sheetMode && maxWidth > maxHeight
+            val sideW = minOf(maxWidth * 0.45f, 400.dp)
+            val sideWpx = sideW.value * tapDensOuter
             val d = data
+            val tapDens = androidx.compose.ui.platform.LocalDensity.current.density
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
                 locked = model.mapHold, onUserPan = { if (model.mapFollow) model.mapFollow = false },
+                relief = if (model.showRelief) model.reliefTiles else null, reliefStrength = if (Pal.dark) 0.7f else 0.55f,
                 onTap = { proj, off ->
                     if (d == null) return@SlippyMap
                     val (lat, lon) = proj.toLatLon(off)
+                    // Field Edition: a tap on a known node's marker opens the repeater inspector.
+                    // A tap on a numbered group zooms in, or lists the nodes when they sit on top of each other.
+                    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && f.showKnown) {
+                        val groups = nodeGroups(nodeSpots(proj, d, f, 20f * tapDens), f, GROUP_RADIUS_DP * tapDens)
+                        val hit = groups.map { it to (it.first().p - off).getDistance() }
+                            .filter { it.second <= 22f * tapDens }.minByOrNull { it.second }?.first
+                        if (hit != null) {
+                            if (hit.size == 1) inspectNode = hit.first().n
+                            else if (model.map.zoom < STACK_ZOOM) {
+                                val a = hit.first().n
+                                model.map.centerOn(a.lat!!, a.lon!!, (model.map.zoom + 2).coerceAtMost(STACK_ZOOM))
+                            } else stackPick = hit.map { it.n }
+                            return@SlippyMap
+                        }
+                    }
                     val k = d.grid.key(lat, lon)
-                    if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) selected = k to d.grid
+                    if (d.cells.containsKey(k) || d.cmp?.cells?.containsKey(k) == true) {
+                        selected = k to d.grid
+                        // keep the tapped square above the sheet: move it to about a third of the way down
+                        if (sidePanel) { val free = mapWpx - sideWpx - 76f * tapDens; if (off.x > free - 20f * tapDens) model.map.pan(free / 2f - off.x, 0f) }
+                        else if (sheetMode && off.y > mapHpx * 0.4f) model.map.pan(0f, mapHpx * 0.3f - off.y)
+                    }
                 },
                 overlay = { proj ->
+                    model.signalPalette // read so the squares redraw when the signal colours change
                     // Marker sizes and line widths are in dp (u = pixels per dp), so they look the same on every phone and on
                     // Windows; they were raw pixels, which came out 2.6–3.5× smaller on phones than on a 100 % Windows screen.
                     val u = density
                     if (d == null) return@SlippyMap
+                    val styleNowMs = model.engine.clock.wallMs()
                     val pr = d.pred
-                    if (pr != null && f.showBands) for (b in pr.bands.sortedBy { it.dbm }) {
+                    val swipeOn = model.predSwipe && pr != null && d.cmp != null && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                    fun drawBands(fillA: Float) { if (pr != null) for (b in pr.bands.sortedBy { it.dbm }) {
                         val col = argb(Scales.rssi(b.dbm.toInt()))
                         for (poly in b.polys) {
                             val tl = proj.toOffset(poly.maxLat, poly.minLon); val br = proj.toOffset(poly.minLat, poly.maxLon)
@@ -243,12 +409,35 @@ fun MapScreen(model: UiModel) {
                                 path.close()
                             }
                             path.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                            drawPath(path, col.copy(alpha = 0.10f))
+                            drawPath(path, col.copy(alpha = fillA))
                             drawPath(path, col.copy(alpha = 0.7f), style = Stroke(1.2f * u))
                         }
-                    }
+                    } }
                     val cmp = d.cmp
-                    if (f.showGrid && cmp != null && f.compare) for (c in cmp.cells.values) {
+                    if (swipeOn && cmp != null) {
+                        // Toolkit 5 part 2: predicted bands left of the divider, measured signal from the same transmitter right of
+                        // it, both on the same dBm colour scale, so the two can be compared by sliding the divider.
+                        val xd = proj.size.width * swipeFrac
+                        clipRect(right = xd) { drawBands(0.45f) }
+                        clipRect(left = xd) {
+                            for (c in cmp.cells.values) {
+                                val b = d.grid.bounds(c.key)
+                                val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
+                                if (br.x < xd || br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
+                                val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
+                                val m = c.medianRssi
+                                if (m != null) drawRect(argb(Scales.rssi(m.toInt())).copy(alpha = 0.75f), tl, sz)
+                                else { // passed through, heard nothing: a light square with a dark edge, readable on any basemap
+                                    drawRect(Color.White.copy(alpha = 0.22f), tl, sz)
+                                    drawRect(Color(0xFF303030).copy(alpha = 0.7f), tl, sz, style = Stroke(1.5f * u)) }
+                            }
+                        }
+                        drawLine(Color.White, Offset(xd, 0f), Offset(xd, proj.size.height), 2f * u)
+                        drawLine(Color.Black.copy(alpha = 0.5f), Offset(xd + 2f * u, 0f), Offset(xd + 2f * u, proj.size.height), 1f * u)
+                    }
+                    else if (pr != null && f.showBands) drawBands(0.10f)
+                    if (swipeOn) Unit
+                    else if (f.showGrid && cmp != null && f.compare) for (c in cmp.cells.values) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
@@ -263,24 +452,27 @@ fun MapScreen(model: UiModel) {
                         val b = d.grid.bounds(c.key)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
-                        val col = cellColor(c, f.metric)
+                        val col = cellColor(c, f, styleNowMs)
                         val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
-                        val mc = d.cellsMc[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
-                        val mt = d.cellsMt[c.key]?.takeIf { it.observations > 0 || it.txTwoWay + it.txAckFailed + it.txFailed > 0 }
+                        val mc = d.cellsMc[c.key]?.takeIf { it.observations > 0 || it.txTotal > 0 }
+                        val mt = d.cellsMt[c.key]?.takeIf { it.observations > 0 || it.txTotal > 0 }
                         if (mc != null && mt != null) {
                             // both protocols here: MeshCore top-left half, Meshtastic bottom-right half, each by its own signal
                             val upper = Path().apply { moveTo(tl.x, tl.y); lineTo(tl.x + sz.width, tl.y); lineTo(tl.x, tl.y + sz.height); close() }
                             val lower = Path().apply { moveTo(tl.x + sz.width, tl.y); lineTo(tl.x + sz.width, tl.y + sz.height); lineTo(tl.x, tl.y + sz.height); close() }
-                            drawPath(upper, cellColor(mc, f.metric).copy(alpha = 0.5f)); drawPath(lower, cellColor(mt, f.metric).copy(alpha = 0.5f))
+                            drawPath(upper, cellColor(mc, f, styleNowMs).copy(alpha = 0.5f)); drawPath(lower, cellColor(mt, f, styleNowMs).copy(alpha = 0.5f))
                             if (sz.width > 10 * u) drawLine(Color.White.copy(alpha = 0.8f), Offset(tl.x + sz.width, tl.y), Offset(tl.x, tl.y + sz.height), 1f * u)
                         } else drawRect(col.copy(alpha = 0.45f), tl, sz)
                         if (c.direct > 0 && sz.width > 10 * u) drawRect(Color(0xFF0B3D0B), tl, sz, style = Stroke(2f * u))
-                        // TX marks, one corner each: cyan two-way (top-left), orange ACK failed (top-right), purple failed (bottom-right)
+                        // TX marks, one corner each (toolkit M1): cyan = a named node answered or ACKed (top-left), pale teal = our
+                        // send was repeated nearby, delivery unknown (bottom-left), orange = nothing came back (top-right),
+                        // purple = not received at B or the send failed (bottom-right)
                         if (sz.width > 8 * u) {
                             val m = (sz.width / 3f).coerceIn(4f * u, 12f * u)
-                            if (c.txTwoWay > 0) drawRect(TX_TWO_WAY, tl, Size(m, m))
-                            if (c.txAckFailed > 0) drawRect(argb(Scales.TEST_NO_ACK), Offset(tl.x + sz.width - m, tl.y), Size(m, m))
-                            if (c.txFailed > 0) drawRect(argb(Scales.TEST_NOT_RECEIVED), Offset(tl.x + sz.width - m, tl.y + sz.height - m), Size(m, m))
+                            if (c.txDelivered + c.txAnswered > 0) drawRect(TX_TWO_WAY, tl, Size(m, m))
+                            if (c.txRepeated > 0) drawRect(argb(Scales.SEND_REPEATED), Offset(tl.x, tl.y + sz.height - m), Size(m, m))
+                            if (c.txNoReply > 0) drawRect(argb(Scales.TEST_NO_ACK), Offset(tl.x + sz.width - m, tl.y), Size(m, m))
+                            if (c.txNotReceived + c.txSendError > 0) drawRect(argb(Scales.TEST_NOT_RECEIVED), Offset(tl.x + sz.width - m, tl.y + sz.height - m), Size(m, m))
                         }
                     }
                     if (f.showCommunity) for (c in community) {
@@ -380,13 +572,24 @@ fun MapScreen(model: UiModel) {
                             drawCircle(col, 4.5f * u, p); drawCircle(Color.White, 4.5f * u, p, style = Stroke(1f * u))
                         }
                     }
-                    if (f.showKnown) for (n in d.known) {
-                        val lat = n.lat ?: continue; val lon = n.lon ?: continue
-                        val g = Heard.groupOf(n)
-                        if (f.heardGroups?.contains(g) == false) continue
-                        val p = proj.toOffset(lat, lon)
-                        if (p.x < -20 * u || p.y < -20 * u || p.x > proj.size.width + 20 * u || p.y > proj.size.height + 20 * u) continue
-                        val heard = g != null && (d.heardCounts[g] ?: 0) > 0
+                    // Field Edition: names are placed after all markers, avoiding each other and other markers (M2 label clutter).
+                    val tkLabels = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                    val labelCands = ArrayList<meshsurvey.core.map.LabelPlacer.Cand>()
+                    val labelLays = ArrayList<Pair<Offset, androidx.compose.ui.text.TextLayoutResult>>()
+                    val singleNode = f.heardGroups?.singleOrNull()
+                    val spots = if (f.showKnown) nodeSpots(proj, d, f, 20 * u) else emptyList()
+                    // Field Edition: overlapping markers become one numbered group (M2 clustering); the stable app draws each.
+                    val drawGroups = if (tkLabels) nodeGroups(spots, f, GROUP_RADIUS_DP * u) else spots.map { listOf(it) }
+                    for (grp in drawGroups) {
+                        if (grp.size > 1) {
+                            val p = grp.first().p
+                            val ring = grp.firstOrNull { it.heard && it.g != null }?.let { argb(Heard.color(it.g!!)) } ?: Color(0xFF9E9E9E)
+                            drawCircle(ring, 12f * u, p); drawCircle(Color(0xFF263238), 9f * u, p)
+                            val lay = textMeasurer.measure(if (grp.size > 99) "99+" else grp.size.toString(), TextStyle(fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold))
+                            rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
+                            continue
+                        }
+                        val sp = grp.single(); val n = sp.n; val p = sp.p; val g = sp.g; val heard = sp.heard
                         val col = if (heard && g != null) argb(Heard.color(g)) else Color(0xFF9E9E9E)
                         val repeater = n.kind == "repeater" || n.kind == "room server" || (n.kind?.startsWith("ROUTER") == true) || n.kind == "REPEATER"
                         if (repeater) {
@@ -398,11 +601,141 @@ fun MapScreen(model: UiModel) {
                         val nm = n.name
                         // Measure first, then draw the laid-out text: drawText(String) derives its width limit from the space
                         // left to the canvas edge, which is negative for a node near the right edge and crashed the app.
-                        if (model.map.zoom >= 12 && nm != null && p.x + 10 * u < proj.size.width && p.y > 0 && p.y < proj.size.height) {
+                        if (tkLabels && model.map.zoom >= 12 && nm != null && p.x > 0 && p.x < proj.size.width && p.y > 0 && p.y < proj.size.height) {
+                            val lay = textMeasurer.measure(nm.take(20), TextStyle(fontSize = 12.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
+                            val (sx, sy) = meshsurvey.core.map.LabelPlacer.toScreen(p.x, p.y, model.map.bearing)
+                            labelCands += meshsurvey.core.map.LabelPlacer.Cand(labelLays.size, sx, sy, lay.size.width.toFloat(), lay.size.height.toFloat(),
+                                priority = if (singleNode != null && singleNode == g) 3 else if (heard) 2 else 1, newestMs = n.updatedMs, markR = 10 * u)
+                            labelLays += p to lay
+                        } else if (!tkLabels && model.map.zoom >= 12 && nm != null && p.x + 10 * u < proj.size.width && p.y > 0 && p.y < proj.size.height) {
                             val lay = textMeasurer.measure(nm.take(20), TextStyle(fontSize = 12.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
                             // heading-up: names are turned back so they stay upright on the screen
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
+                    }
+                    pathPhase?.let { ph ->
+                        val t = ph.value; val nowP = model.engine.clock.wallMs()
+                        for (pp in packetPaths) {
+                            val age = nowP - pp.rxMs
+                            if (age > PATH_SHOW_MS || age < -5_000) continue
+                            val fade = (1f - age.toFloat() / PATH_SHOW_MS).coerceIn(0.15f, 1f)
+                            val a = proj.toOffset(pp.fromLat, pp.fromLon); val b = proj.toOffset(pp.toLat, pp.toLon)
+                            drawLine(Color.Black.copy(alpha = 0.45f * fade), a, b, 4f * u)
+                            drawLine(pathColor.copy(alpha = 0.85f * fade), a, b, 2f * u,
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f * u, 6f * u), -t * 13f * u))
+                            // the packet itself, travelling from the sender to you; newer packets are brighter
+                            val head = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+                            drawCircle(pathColor.copy(alpha = 0.3f * fade), 9f * u, head)
+                            drawCircle(pathColor.copy(alpha = fade), 4f * u, head)
+                            drawCircle(Color.White.copy(alpha = fade), 1.6f * u, head)
+                        }
+                    }
+                    if (labelCands.isNotEmpty()) for (pl in meshsurvey.core.map.LabelPlacer.place(labelCands, gap = 2 * u).placed) {
+                        val (p, lay) = labelLays[pl.id]
+                        // heading-up: the offset is in screen directions, so draw it inside the turn-back around the marker
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + pl.dx, p.y + pl.dy)) }
+                    }
+                    // The square open in the inspector or dialog: a white frame with a dark edge, readable on any style (toolkit M2).
+                    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) selected?.let { (k, g) ->
+                        val b = g.bounds(k)
+                        val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
+                        val sz = Size((br.x - tl.x).coerceAtLeast(6f * u), (br.y - tl.y).coerceAtLeast(6f * u))
+                        drawRect(Color.Black.copy(alpha = 0.7f), tl, sz, style = Stroke(5f * u))
+                        drawRect(Color.White, tl, sz, style = Stroke(2.5f * u))
+                    }
+                    model.siteFinder?.let { sf ->
+                        // Field Edition site finder: the study circle, your start point and the ranked sites (1 = most new area)
+                        val rq = sf.request
+                        siteOverlay?.let { img ->
+                            // The picked site's overlay, one pixel per study cell drawn into the study square (cached bitmap).
+                            val g = sf.grid; val h = g.half * rq.cellM
+                            val tl = proj.toOffset(g.lat(h), g.lon(-h)); val br = proj.toOffset(g.lat(-h), g.lon(h))
+                            drawImage(img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                                dstOffset = androidx.compose.ui.unit.IntOffset(tl.x.toInt(), tl.y.toInt()),
+                                dstSize = androidx.compose.ui.unit.IntSize((br.x - tl.x).toInt().coerceAtLeast(1), (br.y - tl.y).toInt().coerceAtLeast(1)),
+                                alpha = 0.5f, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                        }
+                        val o = proj.toOffset(rq.originLat, rq.originLon)
+                        drawCircle(Color(0xFF2E7BCF), (rq.studyRadiusM / proj.metersPerPx(rq.originLat)).toFloat(), o, style = Stroke(1.5f * u))
+                        drawCircle(Color.White, 6f * u, o); drawCircle(Color(0xFF2E7BCF), 4.5f * u, o)
+                        sf.sites.forEachIndexed { i, st ->
+                            val p = proj.toOffset(st.lat, st.lon)
+                            drawLine(Color(0xCCFFFFFF), o, p, 1f * u)
+                            val dia = Path().apply { moveTo(p.x, p.y - 11 * u); lineTo(p.x + 11 * u, p.y); lineTo(p.x, p.y + 11 * u); lineTo(p.x - 11 * u, p.y); close() }
+                            drawPath(dia, Color(0xFFF2B640)); drawPath(dia, Color.Black, style = Stroke(1.5f * u))
+                            val lay = textMeasurer.measure("${i + 1}", TextStyle(fontSize = 12.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                            rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x - lay.size.width / 2f, p.y - lay.size.height / 2f)) }
+                        }
+                    }
+                    // Observed overlap: squares that heard only A, both, only B (filled, with a letter when big enough), or neither (outline).
+                    model.overlap?.let { ov ->
+                        val g = ov.result.grid
+                        for ((k, kind) in ov.result.cells) {
+                            val b = g.bounds(k)
+                            val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
+                            if (br.x < 0 || tl.x > proj.size.width || br.y < 0 || tl.y > proj.size.height) continue
+                            val sz = Size((br.x - tl.x).coerceAtLeast(2f * u), (br.y - tl.y).coerceAtLeast(2f * u))
+                            val col = argb(overlapColor(kind))
+                            if (overlapOutlineOnly(kind)) drawRect(col.copy(alpha = 0.8f), tl, sz, style = Stroke(1.2f * u))
+                            else {
+                                drawRect(col.copy(alpha = 0.6f), tl, sz)
+                                if (sz.width > 22 * u) {
+                                    val lay = textMeasurer.measure(overlapMark(ov.result, k, kind), TextStyle(fontSize = 10.sp, color = Color.Black, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
+                                    val cp = Offset(tl.x + sz.width / 2, tl.y + sz.height / 2)
+                                    rotate(model.map.bearing.toFloat(), cp) { drawText(lay, topLeft = Offset(cp.x - lay.size.width / 2f, cp.y - lay.size.height / 2f)) }
+                                }
+                            }
+                        }
+                    }
+                    // Signal vs distance: the chosen distance band around its site, as a shaded ring.
+                    model.distanceBand?.let { db ->
+                        val c = proj.toOffset(db.lat, db.lon); val mpp = proj.metersPerPx(db.lat)
+                        val ro = (db.toM / mpp).toFloat(); val ri = (db.fromM / mpp).toFloat()
+                        val ring = Path().apply {
+                            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                            addOval(androidx.compose.ui.geometry.Rect(c, ro)); if (ri > 0f) addOval(androidx.compose.ui.geometry.Rect(c, ri))
+                        }
+                        drawPath(ring, Color(0x33F2B640))
+                        drawCircle(Color(0xFFF2B640), ro, c, style = Stroke(2f * u)); if (ri > 0f) drawCircle(Color(0xFFF2B640), ri, c, style = Stroke(2f * u))
+                        drawCircle(Color.White, 6f * u, c); drawCircle(Color(0xFFF2B640), 4.5f * u, c)
+                    }
+                    // Saved revisit list: hollow circles R1, R2… at the squares to go back to.
+                    revisit.forEachIndexed { i, (la, lo) ->
+                        val p = proj.toOffset(la, lo)
+                        drawCircle(Color.Black, 9f * u, p, style = Stroke(4f * u)); drawCircle(Color(0xFF4FC3F7), 9f * u, p, style = Stroke(2.5f * u))
+                        val lay = textMeasurer.measure("R${i + 1}", TextStyle(fontSize = 12.sp, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 11 * u, p.y - lay.size.height / 2f)) }
+                    }
+                    // Route shown from Routes and spots: a dark-edged purple line, its name at the end.
+                    shownRoute?.let { rt ->
+                        val path = Path()
+                        rt.points.forEachIndexed { i, p -> val o = proj.toOffset(p.lat, p.lon); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+                        drawPath(path, Color(0xCC000000), style = Stroke(7f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        drawPath(path, Color(0xFFB388FF), style = Stroke(4f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        // Name at the far end, below the line, so it doesn't sit on a spot pin at the start (a trailhead, say).
+                        val en = proj.toOffset(rt.points.last().lat, rt.points.last().lon)
+                        val lay = textMeasurer.measure(rt.name, TextStyle(fontSize = 12.sp, color = Color.White, background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), en) { drawText(lay, topLeft = Offset(en.x - lay.size.width / 2f, en.y + 8 * u)) }
+                    }
+                    // Map spots: small pins with their names.
+                    mapSpots.forEach { b ->
+                        val p = proj.toOffset(b.lat, b.lon)
+                        val pin = Path().apply { moveTo(p.x, p.y); lineTo(p.x - 6 * u, p.y - 12 * u); lineTo(p.x + 6 * u, p.y - 12 * u); close() }
+                        drawPath(pin, Color.Black, style = Stroke(3f * u)); drawPath(pin, Color(0xFFB388FF))
+                        drawCircle(Color.Black, 7f * u, Offset(p.x, p.y - 14 * u)); drawCircle(Color(0xFFB388FF), 5.5f * u, Offset(p.x, p.y - 14 * u))
+                        val lay = textMeasurer.measure(b.name, TextStyle(fontSize = 11.sp, color = Color.White, background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 9 * u, p.y - 14 * u - lay.size.height / 2f)) }
+                    }
+                    // Sites saved for a field check: hollow diamonds labelled S1, S2…; green once you marked them checked.
+                    savedSites.forEachIndexed { i, st ->
+                        val p = proj.toOffset(st.lat, st.lon)
+                        val dia = Path().apply { moveTo(p.x, p.y - 10 * u); lineTo(p.x + 10 * u, p.y); lineTo(p.x, p.y + 10 * u); lineTo(p.x - 10 * u, p.y); close() }
+                        drawPath(dia, Color.Black, style = Stroke(4f * u))
+                        drawPath(dia, if (st.checked) Color(0xFF3DDC97) else Color(0xFFF2B640), style = Stroke(2.5f * u))
+                        val lay = textMeasurer.measure("S${i + 1}", TextStyle(fontSize = 12.sp, color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            background = Color(0xAA000000)))
+                        rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 12 * u, p.y - lay.size.height / 2f)) }
                     }
                     fix?.let { fx ->
                         val p = proj.toOffset(fx.lat, fx.lon)
@@ -449,7 +782,7 @@ fun MapScreen(model: UiModel) {
             // Short screens (landscape): the rail scrolls rather than running under the bottom panel.
             if (phone) Column(Modifier.align(Alignment.TopEnd)
                 .padding(end = 12.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp, bottom = panelH + 12.dp)
-                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (Field.on) 4.dp else 10.dp)) {
                 // centre: tap centres; a second tap within 3 s, or a long press, turns Follow on (lit while following)
                 var lastCentre by remember { mutableStateOf(0L) }
                 fun follow() { model.mapFollow = !model.mapFollow; if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
@@ -469,7 +802,24 @@ fun MapScreen(model: UiModel) {
                 MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
                 MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
             }
-            if (!phone) Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 8.dp),
+            if (!phone && Field.on) Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.End) {
+                // Field Edition: a column of dark panel keys; lit (with an LED) when a mode is on
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FieldMapKey("+", "Zoom in") { model.map.zoom = (model.map.zoom + 1).coerceAtMost(19.0) }
+                    FieldMapKey("−", "Zoom out") { model.map.zoom = (model.map.zoom - 1).coerceAtLeast(2.0) }
+                }
+                FieldMapKey("Centre", "Centre on you", icon = MapIcon.CENTER, wide = true) { fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
+                FieldMapKey(if (model.mapFollow) "Following" else "Follow", "Follow your position", on = model.mapFollow, wide = true) {
+                    model.mapFollow = !model.mapFollow
+                    if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) }
+                }
+                FieldMapKey(if (model.mapHeadingUp) "Heading up" else "North up", headingName(), on = model.mapHeadingUp, icon = MapIcon.NORTH,
+                    iconRotation = -model.map.bearing.toFloat(), wide = true) { toggleHeading() }
+                FieldMapKey(if (model.mapHold) "Held" else "Hold", "Hold (lock map and panel)", on = model.mapHold, icon = MapIcon.LOCK, wide = true) { model.mapHold = !model.mapHold }
+                FieldMapKey("Fit", "Fit everything logged", icon = MapIcon.FIT, wide = true) { fitAll() }
+            }
+            else if (!phone) Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 4.dp)) {
                 val zp = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 val zm = Modifier.size(if (phone) Dimens.touch else 44.dp)
@@ -504,19 +854,52 @@ fun MapScreen(model: UiModel) {
                     Text("Fit", fontSize = 12.sp)
                 }
             }
+            if (model.predSwipe && data?.pred != null && data?.cmp != null && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+                // The divider's handle and its two labels: drag sideways to slide between predicted (left) and measured (right).
+                val dens = androidx.compose.ui.platform.LocalDensity.current.density
+                val xPx = mapWpx * swipeFrac
+                // Labels sit just above the handle, so they never cover the map's top bar or summary card.
+                Row(Modifier.align(Alignment.TopStart)
+                    .offset { androidx.compose.ui.unit.IntOffset((xPx - 92f * dens).toInt().coerceIn(0, (mapWpx - 184f * dens).toInt().coerceAtLeast(0)),
+                        (mapHpx / 2 - 56f * dens).toInt()) },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Predicted", fontSize = 12.sp, color = Pal.onOverlay, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(84.dp)
+                        .background(Pal.overlay, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text("Measured", fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.width(84.dp)
+                        .background(Pal.overlay, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                Box(Modifier.align(Alignment.TopStart)
+                    .offset { androidx.compose.ui.unit.IntOffset((xPx - 22f * dens).toInt(), (mapHpx / 2 - 22f * dens).toInt()) }
+                    .size(44.dp).background(Color.White, CircleShape)
+                    .semantics { contentDescription = "Divider between predicted and measured; drag sideways" }
+                    .pointerInput(mapWpx) { detectHorizontalDragGestures { ch, dx ->
+                        ch.consume(); swipeFrac = (swipeFrac + dx / mapWpx).coerceIn(0.05f, 0.95f) } },
+                    contentAlignment = Alignment.Center) { Text("◀▶", color = Color.Black, fontSize = 13.sp) }
+            }
+            if (model.showLastPing && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+                // Toolkit 4: last ping's top three. "Move" cycles left, right and bottom so it can sit clear of what you need.
+                val spot = when (model.lastPingSpot) {
+                    1 -> Modifier.align(Alignment.CenterEnd).padding(end = if (phone) 104.dp else 64.dp)
+                    2 -> Modifier.align(Alignment.BottomCenter).padding(bottom = if (phone) panelH + 56.dp else 72.dp)
+                    else -> Modifier.align(Alignment.CenterStart).padding(start = 8.dp)
+                }
+                LastPingCard(model, spot)
+            }
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
                 if (data?.testsTruncated == true) Text("Showing the newest 50,000 map tests. Narrow the time filter for older tests.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
+                if (data?.probesTruncated == true) Text("Showing the newest ${MAP_PING_LIMIT / 1000}k probes that match the filters. Narrow the time filter for older probes.",
+                    modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
                 MapModeBar(model, Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }.padding(bottom = 4.dp))
                 if (!phone) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
+                    FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         Text(if (legend) "Hide legend" else "Legend", fontSize = if (phone) 14.sp else 12.sp)
                     }
                     // the map has no top bar, so Settings gets its own button here
-                    androidx.compose.material3.FilledTonalButton(onClick = { model.settingsOpen = true },
+                    FilledTonalButton(onClick = { model.settingsOpen = true },
                         modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         val fg = androidx.compose.material3.LocalContentColor.current
@@ -542,7 +925,7 @@ fun MapScreen(model: UiModel) {
                     Box(Modifier.width(dp).height(3.dp).background(Color(0xFF222222)))
                 }
             }
-            Text(model.tiles.attribution, fontSize = 12.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
+            Text(model.tiles.attribution + if (model.showRelief) " · Relief: USGS" else "", fontSize = 12.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
                 .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp))
             // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.
             if (phone) when (sheet) {
@@ -559,12 +942,91 @@ fun MapScreen(model: UiModel) {
                         Text(pr.name, fontWeight = FontWeight.Bold); predSummary(d)?.let { Text(it, fontSize = 13.sp) }; PredictionDetails(model, d) } }
                 }
             }
+            // the tapped square's sheet (phone toolkit); a tool sheet on top of it wins
+            if (sheetMode && sheet == null) selected?.let { (key, grid) ->
+                if (sidePanel) CellSheet(model, grid, key, f, data, maxOf(cellLevel, 1), mapHeight, { cellLevel = it }, { selected = null },
+                    Modifier.align(Alignment.CenterEnd).padding(end = 76.dp, top = 64.dp, bottom = 8.dp).width(sideW).fillMaxHeight(), side = true)
+                else CellSheet(model, grid, key, f, data, cellLevel, mapHeight, { cellLevel = it }, { selected = null }, Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
-    selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
+    if (docked) selected?.let { (key, grid) ->
+        InspectorPanel(model, cellTitle(grid, key, f), "Arrow keys step to the next square with data · Esc closes", { selected = null }) {
+            CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), 360.dp)
+        }
+    }
+    }
+    }
+    if (!docked && !sheetMode) selected?.let { (key, grid) -> CellDialog(model, grid, key, f, data, data?.cmp?.cells?.get(key)) { selected = null } }
     if (pickNodes) data?.let { d -> NodePicker(model, d) { pickNodes = false } }
     if (predDialog) PredictionDialog(model) { predDialog = false }
+    if (siteDialog) SiteFinderDialog(model) { siteDialog = false }
+    if (baDialog) BeforeAfterDialog(model) { baDialog = false }
+    if (aimDialog) AntennaAimDialog(model) { aimDialog = false }
+    if (distDialog) SignalDistanceDialog(model) { distDialog = false }
+    if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
+    if (revDialog) RevisitDialog(model) { revDialog = false }
+    if (linkDialog) LinkPlanDialog(model) { linkDialog = false }
+    if (readyDialog) ReadinessDialog(model) { readyDialog = false }
+    if (tripDialog) TripReviewDialog(model) { tripDialog = false }
+    inspectNode?.let { n -> SiteInspectorDialog(model, n) { inspectNode = null } }
+    stackPick?.let { list ->
+        // Nodes whose markers sit on top of each other even close up: pick one to inspect.
+        AlertDialog(onDismissRequest = { stackPick = null },
+            title = { Text("${list.size} nodes here") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("These nodes advertise the same spot or nearly so. Pick one.", fontSize = 13.sp, color = Pal.muted)
+                    list.sortedWith(compareBy<KnownNode> { it.name ?: it.nodeId }).forEach { n ->
+                        TextButton(onClick = { stackPick = null; inspectNode = n }, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+                            Text(siteLabel(n) + (n.kind?.toString()?.lowercase()?.replaceFirstChar { it.uppercase() }?.let { " · $it" } ?: ""),
+                                modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { stackPick = null }) { Text("Close") } })
+    }
 }
+
+/** Overlay colours for the site finder: mint = the site adds this, blue = you already reach it, grey checks = terrain unknown. */
+internal const val SITE_ADDED = 0xFF3DDC97L
+internal const val SITE_SHARED = 0xFF2E7BCFL
+internal const val SITE_UNKNOWN = 0xFF9E9E9EL
+
+private fun siteOverlayBitmap(sf: meshsurvey.core.plan.SiteFinder.Result, site: meshsurvey.core.plan.SiteFinder.Site): androidx.compose.ui.graphics.ImageBitmap {
+    val n = sf.grid.n
+    val gains = meshsurvey.core.plan.SiteFinder.gains(sf, site)
+    val img = androidx.compose.ui.graphics.ImageBitmap(n, n)
+    val canvas = androidx.compose.ui.graphics.Canvas(img)
+    val paints = mapOf(
+        meshsurvey.core.plan.SiteFinder.Gain.ADDED to androidx.compose.ui.graphics.Paint().apply { color = argb(SITE_ADDED) },
+        meshsurvey.core.plan.SiteFinder.Gain.SHARED to androidx.compose.ui.graphics.Paint().apply { color = argb(SITE_SHARED) },
+        meshsurvey.core.plan.SiteFinder.Gain.UNKNOWN to androidx.compose.ui.graphics.Paint().apply { color = argb(SITE_UNKNOWN) },
+    )
+    for (i in gains.indices) {
+        val gain = gains[i]
+        val row = i / n; val col = i % n
+        // unknown is a checkerboard, so it reads as "no data" rather than as a colour band
+        if (gain == meshsurvey.core.plan.SiteFinder.Gain.UNKNOWN && (row + col) % 2 == 1) continue
+        val p = paints[gain] ?: continue
+        canvas.drawRect(col.toFloat(), row.toFloat(), col + 1f, row + 1f, p)
+    }
+    return img
+}
+
+/** Toolkit map style selector: the plain styles, plus "Prediction error" while a prediction is loaded (its compare view). */
+private fun predictionErrorOn(f: MapFilter) = f.predictionId != null && f.compare
+private fun styleLabel(f: MapFilter) = if (predictionErrorOn(f)) "Prediction error" else f.style.label
+private fun styleQuestion(f: MapFilter) =
+    if (predictionErrorOn(f)) "Where did the real signal beat or miss the prediction?" else f.style.question
+private fun styleUsesMetric(f: MapFilter) = f.style == MapStyle.SIGNAL && !predictionErrorOn(f)
+private fun styleChoices(f: MapFilter): List<Pair<String, MapFilter>> =
+    MapStyle.entries.map { it.label to f.copy(style = it, compare = false) } +
+        (if (f.predictionId != null) listOf("Prediction error" to f.copy(compare = true)) else emptyList())
+
+private fun cellColor(c: CellStats, f: MapFilter, nowMs: Long): Color =
+    MapStyles.color(c, f.style, nowMs)?.let { argb(it) } ?: cellColor(c, f.metric)
 
 private fun cellColor(c: CellStats, m: Metric): Color = when (c.cls) {
     CellClass.MEASURED -> when (m) {
@@ -574,6 +1036,8 @@ private fun cellColor(c: CellStats, m: Metric): Color = when (c.cls) {
     CellClass.TEST_NOT_RECEIVED -> argb(Scales.TEST_NOT_RECEIVED)
     CellClass.TEST_NO_ACK -> argb(Scales.TEST_NO_ACK)
     CellClass.TEST_REACHED_B -> argb(Scales.TEST_OK)
+    CellClass.SEND_ANSWERED -> argb(Scales.SEND_ANSWERED)
+    CellClass.SEND_REPEATED -> argb(Scales.SEND_REPEATED)
     CellClass.SURVEYED_NOTHING_HEARD -> argb(Scales.NOTHING_HEARD)
 }
 
@@ -604,7 +1068,9 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val track = store.track(fromMs = from, toMs = to)
         .filter { t -> (f.maxAccuracyM == null || (t.accuracyM != null && t.accuracyM!! <= f.maxAccuracyM!!)) && (trackSessions == null || t.sessionId in trackSessions) }
         .distinctBy { it.ms / 1000 }
-    val newestTests = store.mapTestTx(from, to, f.maxAccuracyM, MAP_TEST_LIMIT + 1)
+    // One evidence scope for every layer (toolkit M1): receiver, protocol and accuracy apply in the query, before each cap.
+    val scope = meshsurvey.core.map.EvidenceScope(receiverNode = f.receiverNode, protocol = f.protocol, maxAccuracyM = f.maxAccuracyM)
+    val newestTests = if (f.protocol == "meshcore") emptyList() else store.mapTestTx(from, to, f.maxAccuracyM, MAP_TEST_LIMIT + 1, sender = f.receiverNode)
     val testsTruncated = newestTests.size > MAP_TEST_LIMIT
     val tests = if (testsTruncated) newestTests.drop(1) else newestTests
     val grid = Grid(f.cellM.toDouble())
@@ -612,8 +1078,8 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val trackForCells = if (f.minSnr != null || f.onlyMyDevices || f.preset != null || f.heardGroups != null) emptyList() else track
     val outcomes = meshsurvey.core.abtest.SessionCompare.forTests(store, tests, model.engine.ab.config.ackTimeoutS * 1000L).byTxId()
     // TX outcomes in the squares come from every probe in range (the Probes layer only adds the dots and lines)
-    val allProbes = store.probes(from ?: 0L, to ?: Long.MAX_VALUE, MAP_PING_LIMIT)
-        .filter { it.lat != null && (f.protocol == null || it.kind.protocol.tag == f.protocol) && (f.maxAccuracyM == null || (it.accuracyM ?: Double.MAX_VALUE) <= f.maxAccuracyM!!) }
+    val scopedProbes = store.mapProbes(from ?: 0L, to ?: Long.MAX_VALUE, MAP_PING_LIMIT, scope)
+    val allProbes = scopedProbes.items
     val testsForCells = if (f.heardGroups != null || f.protocol == "meshcore") emptyList() else tests
     val cells = Coverage.addProbes(Coverage.aggregate(grid, obs, trackForCells, testsForCells) { outcomes[it.id] }, grid,
         if (f.heardGroups != null) emptyList() else allProbes)
@@ -623,17 +1089,22 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
-    val ps = if (f.showPingSenders) store.mapPingSenders(from, to, MAP_PING_LIMIT) else emptyList()
+    val ps = if (f.showPingSenders && f.protocol != "meshcore") store.mapPingSenders(from, to, MAP_PING_LIMIT, receiver = f.receiverNode) else emptyList()
     val probes = if (f.showProbes) allProbes else emptyList()
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt)
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
             protocol = null, receiverNode = f.receiverNode)
-        PredictionCompare.compare(pred, grid, store.observations(tf), track.filter { it.radioReady }, f.toleranceDb)
+        val tobs = store.observations(tf)
+        PredictionCompare.compare(pred, grid, tobs, track.filter { it.radioReady }, f.toleranceDb) to
+            (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+                meshsurvey.core.map.PredictionCheck.run(pred, grid, tobs, { o -> model.localDay(o.rxMs) }, f.toleranceDb) else null)
     }
-    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp, truncated, ps, testsTruncated, outcomes, probes)
+    // The MeshCore / Meshtastic split stays when a prediction is loaded (toolkit M1).
+    return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp?.first, cmp?.second, truncated, ps, testsTruncated, outcomes, probes,
+        cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
 }
 
 @Composable
@@ -643,8 +1114,13 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
     var filters by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
-        FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+            Menu("Colour: " + styleLabel(f), styleChoices(f).map { (label, n) -> label to { set(n) } })
+        }
+        if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha || styleUsesMetric(f)) {
+            FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
+            FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
+        }
         CheckMenu("Layers", layerItems(model))
         Menu("Map: " + (model.tiles.baseMap?.label ?: "custom"), BaseMap.entries.map { b -> b.label to { model.useBaseMap(b) } })
         val active = activeFilters(f)
@@ -681,7 +1157,8 @@ private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>
         Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
         Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
         Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
-    )
+    ) + listOf(Triple("Terrain shading", model.showRelief) { model.updateRelief(!model.showRelief) }) +
+        (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) listOf(Triple("Moving packet paths", model.showPacketPaths) { model.showPacketPaths = !model.showPacketPaths }) else emptyList())
 }
 
 /** Number of filters that hide receptions (shown on the Filters button). */
@@ -762,6 +1239,10 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             val groups = (f.heardGroups?.toList() ?: d.heardCounts.keys.toList()).take(8)
             groups.forEach { g -> LegendRow(argb(Heard.color(g)), Heard.label(g, d.known) + " · ${d.heardCounts[g] ?: 0}") }
             if ((f.heardGroups?.size ?: d.heardCounts.size) > 8) Text("…", fontSize = 12.sp)
+            // toolkit M1: receptions from a first byte several known nodes share are not tied to one site
+            val shared = d.heardCounts.filterKeys { Heard.candidates(it, d.known).size > 1 }.values.sum()
+            if (shared > 0) Text("$shared receptions came from IDs several known nodes share, so they aren't counted for any one site.",
+                fontSize = 12.sp, color = Pal.muted)
         }
         if (f.showCommunity) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Community (trusted median SNR; orange outline = more awaiting review) · ${model.communityMapInfo}", fontSize = 12.sp, color = Pal.muted,
@@ -769,6 +1250,33 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             TextButton(onClick = { model.communityRefresh++ }) { Text("Refresh", fontSize = 12.sp) }
         }
         if (f.showKnown) Text("▲ repeater  ■ other node, at its advertised position (grey = not heard directly yet)", fontSize = 12.sp, color = Pal.muted)
+        model.siteFinder?.takeIf { it.sites.isNotEmpty() }?.let { sf ->
+            Text("Site ${model.siteFinderPick + 1} of ${sf.sites.size}: what it would reach", fontSize = 12.sp)
+            LegendRow(argb(SITE_ADDED), "New area (you don't reach it now)")
+            LegendRow(argb(SITE_SHARED), "You already reach it")
+            LegendRow(argb(SITE_UNKNOWN), "Checkered: terrain unknown, not counted")
+        }
+        val revisitSaved = remember(model.revisitCache) { model.revisitList() }
+        if (revisitSaved.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Blue rings R1–R${revisitSaved.size}: your saved revisit list", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+            TextButton(onClick = { model.setRevisitList(emptyList()) }) { Text("Clear", fontSize = 12.sp) }
+        }
+        model.overlap?.let { ov ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Observed overlap, ${ov.result.preset ?: "?"}", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+                TextButton(onClick = { model.overlap = null }) { Text("Hide", fontSize = 12.sp) }
+            }
+            ov.result.kinds.forEach { k ->
+                LegendRow(argb(overlapColor(k)), (if (ov.names.isEmpty()) k.label.replace(" A", " ${ov.nameA} (A)").replace(" B", " ${ov.nameB} (B)") else k.label) + " · ${ov.result.count(k)}")
+            }
+            if (ov.names.isNotEmpty()) Text(ov.names.mapIndexed { i, n -> "${i + 1} $n" }.joinToString(" · "), fontSize = 11.sp, color = Pal.muted)
+        }
+        model.distanceBand?.let { db ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Gold ring: ${db.label} (distance band from Signal vs distance)", fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+                TextButton(onClick = { model.distanceBand = null }) { Text("Hide", fontSize = 12.sp) }
+            }
+        }
         if (!f.showGrid) return@Column
         if (d?.cmp != null && f.compare) {
             Text("Measured vs predicted (cells)", fontSize = 12.sp)
@@ -776,26 +1284,35 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             Text("Outlined: SNR below −5 dB, RSSI reads high there", fontSize = 12.sp, color = Pal.muted)
             return@Column
         }
+        if (f.style != MapStyle.SIGNAL) {
+            Text("${f.style.label}: ${f.style.question}", fontSize = 12.sp)
+            MapStyles.bands(f.style).forEach { LegendRow(argb(it.color), it.label) }
+        } else {
+        model.signalPalette // the legend follows the signal colours
         val entries = if (f.metric == Metric.SNR)
             listOf(5.0 to "≥ 5 dB", 0.0 to "≥ 0", -7.0 to "≥ −7", -12.0 to "≥ −12", -99.0 to "< −12").map { argb(Scales.snr(it.first)) to it.second }
         else listOf(-80 to "≥ −90 dBm", -100 to "≥ −105", -110 to "≥ −115", -120 to "≥ −122", -130 to "< −122").map { argb(Scales.rssi(it.first)) to it.second }
         Text("Best ${f.metric.name} in cell (measured)", fontSize = 12.sp)
         entries.forEach { (c, l) -> LegendRow(c, l) }
+        }
         LegendRow(argb(Scales.NOTHING_HEARD), "Surveyed, nothing heard")
-        LegendRow(argb(Scales.TEST_OK), "Test reached B (ACK / NAK / B's log)")
+        LegendRow(argb(Scales.TEST_OK), "Test reached B (B's own ACK / NAK / log)")
+        LegendRow(argb(Scales.SEND_ANSWERED), "A node answered a discovery or trace")
+        LegendRow(argb(Scales.SEND_REPEATED), "Your send was repeated nearby (echo), delivery unknown")
         LegendRow(argb(Scales.TEST_NOT_RECEIVED), "Test not received (B was logging)")
         LegendRow(argb(Scales.TEST_NO_ACK), "No ACK after retries (delivery unknown)")
         Text("Corner marks: what your sends got there", fontSize = 12.sp)
-        LegendRow(TX_TWO_WAY, "top-left: TX heard back (two-way)")
-        LegendRow(argb(Scales.TEST_NO_ACK), "top-right: TX sent, ACK failed")
-        LegendRow(argb(Scales.TEST_NOT_RECEIVED), "bottom-right: TX failed (nothing back)")
+        LegendRow(TX_TWO_WAY, "top-left: a named node answered or ACKed")
+        LegendRow(argb(Scales.SEND_REPEATED), "bottom-left: repeated nearby, delivery unknown")
+        LegendRow(argb(Scales.TEST_NO_ACK), "top-right: nothing came back (not proof of a dead zone)")
+        LegendRow(argb(Scales.TEST_NOT_RECEIVED), "bottom-right: not received at B, or the send failed")
         if (f.protocol == null) Text("Split squares: MeshCore top-left half, Meshtastic bottom-right half", fontSize = 12.sp, color = Pal.muted)
         Text("No colour = no data collected", fontSize = 12.sp, color = Pal.muted)
     }
 }
 
 @Composable
-private fun LegendRow(c: Color, label: String) {
+internal fun LegendRow(c: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.padding(end = 4.dp).background(c, RoundedCornerShape(2.dp)).padding(6.dp))
         Text(label, fontSize = 12.sp)
@@ -804,17 +1321,64 @@ private fun LegendRow(c: Color, label: String) {
 
 @Composable
 private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cmp: PredictionCompare.Cell?, onClose: () -> Unit) {
+    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        title = { Text(cellTitle(grid, key, f)) },
+        text = { CellDetails(model, grid, key, f, data, cmp, 420.dp) })
+}
+
+/**
+ * Phone toolkit (M2): the tapped square in a three-position sheet. 0 = one-line summary that leaves the map usable,
+ * 1 = half height with the figures, 2 = nearly full with the receptions list. Back steps down one level, then closes.
+ */
+@Composable
+private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, level: Int,
+                      mapHeight: androidx.compose.ui.unit.Dp, setLevel: (Int) -> Unit, onClose: () -> Unit, modifier: Modifier, side: Boolean = false) {
+    // A side panel (landscape) has no levels: Back closes it.
+    PlatformBackHandler(enabled = true) { if (level > 0 && !side) setLevel(level - 1) else onClose() }
+    val cell = data?.cells?.get(key)
+    val maxH = when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
+    androidx.compose.material3.Surface(if (side) modifier else modifier.fillMaxWidth().heightIn(max = maxH),
+        shape = if (side) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        tonalElevation = 3.dp, shadowElevation = 8.dp) {
+        Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
+            // handle: tap to step up a level (wraps back to the summary)
+            if (!side) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clickable { setLevel((level + 1) % 3) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(cellTitle(grid, key, f), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                    Text(cell?.let { c ->
+                        listOfNotNull("${c.observations} heard (${c.direct} direct)",
+                            c.snrs.maxOrNull()?.let { "best SNR ${fmt(it, 1)} dB" },
+                            c.newestMs?.let { "newest ${model.platform.formatDateTime(it).substring(5, 16)}" }).joinToString(" · ")
+                    } ?: "Nothing heard here in this view", fontSize = 13.sp, color = Pal.muted)
+                }
+                if (!side) TextButton(onClick = { setLevel(if (level < 2) level + 1 else 1) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                    Text(if (level < 2) "More" else "Less") }
+                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close") }
+            }
+            if (level > 0) Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+                CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), if (side) 400.dp else if (level == 1) 160.dp else 600.dp)
+            }
+        }
+    }
+}
+
+private fun cellTitle(grid: Grid, key: Long, f: MapFilter): String =
+    grid.bounds(key).let { b -> "Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}" }
+
+/** A square's figures and receptions: the same content in the phone dialog and the Windows inspector (toolkit M2). */
+@Composable
+private fun CellDetails(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cmp: PredictionCompare.Cell?,
+                        listMax: androidx.compose.ui.unit.Dp) {
     val engine = model.engine
-    val b = grid.bounds(key)
     val names = remember { engine.store.nodeNames() }
     val known = remember { engine.store.knownNodes() }
     // Review GUI-05: the figures are the map's own cell (same filters, time range, receiver, track and test rules), and the list is
     // drawn from the receptions the map loaded, so this dialog cannot count differently from the colour the cell has on the map.
     val cell = data?.cells?.get(key)
     val obs = remember(key, data) { data?.let { Coverage.cellObservations(it.obs, grid, key) } ?: emptyList() }
-    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        title = { Text("Cell ${f.cellM} m · ${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}") },
-        text = {
             Column {
                 if (data?.truncated == true) Text("The map loaded only the newest $MAP_OBS_LIMIT receptions in this range, so older ones are not counted here either.", fontSize = 12.sp, color = Pal.muted)
                 if (cmp != null) {
@@ -834,8 +1398,13 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                         "${cell.testsNotReceived} not received (B logging), ${cell.testsNoAck} no ACK, ${cell.testsUnknown} unknown")
                     Text("GPS accuracy ${cell.bestAccuracyM?.let { fmt(it, 0) } ?: "?"}–${cell.worstAccuracyM?.let { fmt(it, 0) } ?: "?"} m", fontSize = 12.sp)
                 }
-                cell?.let { c -> if (c.txTwoWay + c.txAckFailed + c.txFailed > 0)
-                    Text("Sends here: ${c.txTwoWay} heard back · ${c.txAckFailed} ACK failed · ${c.txFailed} failed", fontWeight = FontWeight.Bold) }
+                cell?.let { c -> if (c.txTotal > 0) {
+                    Text("Sends here: ${c.txTotal}", fontWeight = FontWeight.Bold)
+                    Text(listOf(c.txDelivered to "reached B (B's own ACK or log)", c.txAnswered to "answered (discovery / trace reply)",
+                        c.txRepeated to "repeated nearby, delivery unknown", c.txNoReply to "nothing came back",
+                        c.txNotReceived to "not received at B (B was logging)", c.txSendError to "send failed")
+                        .filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }, fontSize = 13.sp)
+                } }
                 val cellProbes = remember(key, data) { data?.probes?.filter { p -> p.lat != null && p.lon != null && grid.key(p.lat!!, p.lon!!) == key } ?: emptyList() }
                 if (cellProbes.isNotEmpty()) {
                     val top = remember(cellProbes) { meshsurvey.core.probe.ProbeMatch.strongest(cellProbes) }
@@ -851,14 +1420,14 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                     "it alone does not identify a node.",
                     fontSize = 12.sp, color = Pal.muted)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(Modifier.heightIn(max = listMax)) {
                     items(obs) { o ->
                         Column(Modifier.padding(vertical = 3.dp)) {
                             Text("${model.platform.formatDateTime(o.rxMs)}  ${o.type}  ${o.status}", fontSize = 12.sp)
                             Text("from ${names[o.fromNode]?.label ?: MeshEnums.nodeId(o.fromNode)} · RSSI ${o.rssi ?: "?"} · SNR ${o.snr?.let { fmt(it, 2) } ?: "?"} · " +
                                 "hops ${o.hopsAway ?: "?"} (${o.hopLimit ?: "?"}/${o.hopStart ?: "?"}) · relay ${o.relayByte?.let { "0x" + it.toString(16).padStart(2, '0') } ?: "?"}" +
                                     (if (o.protocol == "meshcore") " · MeshCore" else "") + (o.heardId?.let { " · heard from ${Heard.label(Heard.group(it), known)}" } ?: ""),
-                                fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                                fontSize = 12.sp, fontFamily = MonoFamily)
                             val conf = ConfidenceRules.classify(o)
                             Text(conf.cls.label + (if (conf.reasons.isEmpty()) "" else ": " + conf.reasons.joinToString("; ")), fontSize = 12.sp,
                                 color = when (conf.cls) { ConfidenceClass.VALID -> Pal.ok; ConfidenceClass.LIMITED -> Pal.warn; else -> Pal.bad })
@@ -870,7 +1439,6 @@ private fun CellDialog(model: UiModel, grid: Grid, key: Long, f: MapFilter, data
                     }
                 }
             }
-        })
 }
 
 /** Label for a transmitter key: "mt:!xxxxxxxx" (Meshtastic node) or "mc:xx" (MeshCore key-prefix group). */
@@ -918,6 +1486,13 @@ private fun PredictionDetails(model: UiModel, d: MapData) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(f.compare, { model.mapFilter = f.copy(compare = !f.compare) }, { Text("Colour tiles by comparison", fontSize = 12.sp) })
             FilterChip(f.showBands, { model.mapFilter = f.copy(showBands = !f.showBands) }, { Text("Bands", fontSize = 12.sp) })
+            d.check?.let { rep ->
+                var open by remember { mutableStateOf(false) }
+                LaunchedEffect(model.openPredCheck) { if (model.openPredCheck) { open = true; model.openPredCheck = false } }
+                FilterChip(false, { open = true }, { Text("How far off is it?", fontSize = 12.sp) })
+                FilterChip(model.predSwipe, { model.predSwipe = !model.predSwipe }, { Text("Side by side", fontSize = 12.sp) })
+                if (open) PredictionCheckDialog(rep, d.pred?.name ?: "prediction") { open = false }
+            }
         }
         d.cmp?.lines()?.forEach { Text("• $it", fontSize = 12.sp) }
         Text("RSSI measured by your radio vs the planner's predicted received signal. The planner's settings (antenna heights, gains, " +
@@ -951,7 +1526,7 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
                 Text("Import a prediction from the Meshtastic Site Planner (site.meshtastic.org): run your site, then Export → GeoJSON. " +
                     "PNG and KML exports hold colours only and cannot be compared.", fontSize = 12.sp)
                 val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                androidx.compose.material3.OutlinedButton(onClick = { try { uri.openUri("https://site.meshtastic.org/") } catch (e: Exception) { msg = "Could not open the browser: ${e.message}" } }) {
+                OutlinedButton(onClick = { try { uri.openUri("https://site.meshtastic.org/") } catch (e: Exception) { msg = "Could not open the browser: ${e.message}" } }) {
                     Text("Open Site Planner (site.meshtastic.org)")
                 }
                 Button(onClick = {
@@ -1047,6 +1622,18 @@ private fun MapStatusPill(model: UiModel, modifier: Modifier = Modifier) {
     val sv = stationView(model)
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     val text = sv.label + " · " + gpsShort(model)
+    if (Field.on) {
+        // a lit status lamp on a dark plate, in the activity's colour
+        val c = activityColor(sv.activity)
+        Row(modifier.widthIn(max = if (phone) 320.dp else 260.dp).background(Color.Black.copy(alpha = 0.72f)).border(1.dp, c.copy(alpha = 0.8f))
+            .clickable { model.tabRequest = Tab.SETUP }.padding(horizontal = 10.dp, vertical = if (phone) 8.dp else 5.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Led(c, 8.dp)
+            Text(text.uppercase(), fontFamily = MonoFamily, fontSize = if (phone) 12.sp else 11.sp, letterSpacing = 0.6.sp, color = Color.White,
+                maxLines = if (phone) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        return
+    }
     Text(text, color = Color.White, fontSize = if (phone) 13.sp else 11.sp, maxLines = if (phone) 2 else 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier.widthIn(max = if (phone) 300.dp else 220.dp).background(activityColor(sv.activity), RoundedCornerShape(10.dp))
@@ -1074,17 +1661,65 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             val pred = d?.pred
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
             Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
-                .background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+                .then(if (Field.on) Modifier.background(if (open == "prediction") cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.66f), CutCornerShape(topStart = 8.dp))
+                    .border(1.dp, cs.primary.copy(alpha = if (open == "prediction") 1f else 0.35f), CutCornerShape(topStart = 8.dp))
+                    else Modifier.background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp)))
                 .clickable { if (pred != null) onSheet("prediction") else onPrediction() }.padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.Center) {
-                val fg = if (open == "prediction") cs.onPrimary else cs.onSecondaryContainer
-                Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val fg = if (open == "prediction") cs.onPrimary else if (Field.on) cs.primary else cs.onSecondaryContainer
+                if (Field.on && pred == null) Text("PREDICTION", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = fg, maxLines = 1)
+                else Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (pred != null) Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
             }
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) { FieldTopLineRow(model); FilterChipRow(model) }
         if (status) MapStatusPill(model)
+    }
+}
+
+/**
+ * Field Edition (toolkit pre-alpha): the map's always-visible status line, in words with a matching colour. Tap: Radios.
+ * See [meshsurvey.core.toolkit.FieldTopLine] for what each part means.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier) {
+    val sv = stationView(model)
+    val all by model.station.receivers.collectAsState()
+    val expTx by model.station.shared.experimentalTx.collectAsState()
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    val fix by model.engine.fix.collectAsState()
+    val g = gpsState(fix, model.engine)
+    val gpsOk = g == meshsurvey.core.status.StatusText.Gps.FRESH || g == meshsurvey.core.status.StatusText.Gps.FIXED
+    val live = all.filter { it.connectionWanted.collectAsState().value && !model.station.isSimulated(it) }
+    val f = model.mapFilter
+    val view = f.receiverNode?.let { n -> all.firstOrNull { it.radio.info.myNodeNum == n }?.radioLabel() ?: "radio !${n.toString(16)}" }
+    val listening = sv.radios.any { it.kind == meshsurvey.core.status.StatusText.RadioView.Kind.READY }
+    val input = meshsurvey.core.toolkit.FieldTopLine.Input(
+        viewRadio = view, liveRadios = live.size, protocol = f.protocol, gps = gpsTiny(fix, model.engine), gpsUsable = gpsOk,
+        logging = listening && gpsOk,
+        tx = when { sv.sending -> meshsurvey.core.toolkit.FieldTopLine.Tx.SENDING; expTx && !rxOnly -> meshsurvey.core.toolkit.FieldTopLine.Tx.ARMED
+            else -> meshsurvey.core.toolkit.FieldTopLine.Tx.RX_ONLY },
+        sendingOn = sv.sendingOn.map { it.radioLabel() })
+    val parts = meshsurvey.core.toolkit.FieldTopLine.parts(input)
+    androidx.compose.foundation.layout.FlowRow(modifier.background(Pal.overlay, RoundedCornerShape(4.dp))
+        .clickable(onClickLabel = "Open Radios") { model.tabRequest = Tab.SETUP }
+        .semantics(mergeDescendants = true) { contentDescription = meshsurvey.core.toolkit.FieldTopLine.text(input) }
+        .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        parts.forEach { p ->
+            val c = when (p.tone) {
+                meshsurvey.core.toolkit.FieldTopLine.Tone.NORMAL -> Pal.onOverlay
+                meshsurvey.core.toolkit.FieldTopLine.Tone.GOOD -> Pal.ok
+                meshsurvey.core.toolkit.FieldTopLine.Tone.WARN -> Pal.warn
+                meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT -> Pal.bad
+            }
+            val mark = when (p.tone) { meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT -> "■ "; meshsurvey.core.toolkit.FieldTopLine.Tone.WARN -> "▲ "; else -> "" }
+            Text(mark + p.text, color = c, fontSize = 12.sp, maxLines = 1,
+                fontWeight = if (p.tone == meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT) FontWeight.Bold else FontWeight.Normal)
+        }
     }
 }
 
@@ -1142,7 +1777,15 @@ private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
     }
     if (model.tiles.baseMap != BaseMap.STREETS) Text(BASE_MAP_NOTE, fontSize = 12.sp, color = Pal.muted)
     Text("Colour squares by", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            styleChoices(f).forEach { (label, n) ->
+                FilterChip(styleLabel(f) == label, { set(n) }, { Text(label) }, Modifier.heightIn(min = Dimens.touch))
+            }
+        }
+        Text(styleQuestion(f), fontSize = 12.sp, color = Pal.muted)
+    }
+    if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha || styleUsesMetric(f)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
         FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
     }
@@ -1203,14 +1846,16 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
             .background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
         // STOP gets its own full-width row while this app is sending: in the panel row it came last and was squeezed to a
         // sliver on narrow phones (360 dp) or with large system text. Hold never locks it.
-        if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
+        if (sending) Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
             modifier = Modifier.padding(bottom = 4.dp).widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
             Text("■ STOP sending", fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
         }
         // One panel: the protocol shown (one button that cycles) and what this app sends. Hold locks it, except STOP.
-        Row(Modifier.background(Pal.overlay, RoundedCornerShape(16.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+        Row(Modifier.then(if (Field.on) Modifier.background(Color.Black.copy(alpha = 0.7f), CutCornerShape(topStart = 10.dp))
+                .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CutCornerShape(topStart = 10.dp))
+                else Modifier.background(Pal.overlay, RoundedCornerShape(16.dp))).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val pf = model.mapFilter.protocol
             val (short, next) = when (pf) {
@@ -1219,20 +1864,22 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
                 else -> "MT" to null
             }
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
-            androidx.compose.material3.FilledTonalButton(onClick = {
+            FilledTonalButton(onClick = {
                 model.mapFilter = model.mapFilter.copy(protocol = next, heardGroups = null, preset = null)
                 msg = "Map shows " + when (next) { null -> "both protocols"; "meshcore" -> "MeshCore only"; else -> "Meshtastic only" }
             }, enabled = !held, modifier = Modifier.heightIn(min = Dimens.touch),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
                 Text(short, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-            Row(Modifier.background(cs.surface.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val segShape = if (Field.on) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(10.dp)
+            Row(Modifier.background(cs.surface.copy(alpha = 0.35f), if (Field.on) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(12.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 @Composable fun Seg(label: String, on: Boolean, enabled: Boolean, click: () -> Unit) =
-                    androidx.compose.material3.TextButton(onClick = click, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.touch)
-                        .background(if (on) cs.primary else Color.Transparent, RoundedCornerShape(10.dp)),
+                    TextButton(onClick = click, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.touch)
+                        .background(if (on) cs.primary else Color.Transparent, segShape),
+                        shape = segShape,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = if (on) cs.onPrimary else Pal.onOverlay)) {
-                        Text(label, fontSize = 13.sp)
+                        if (Field.on) Text(label.uppercase(), style = Condensed, fontSize = 15.sp, letterSpacing = 1.sp) else Text(label, fontSize = 13.sp)
                     }
                 Seg("Passive", !sending, !held) { stopAll(model); msg = if (sending) "Stopped: listening only" else null }
                 Seg("Ping", false, !held && !rxOnly) { msg = ready() ?: model.engine.probes.ping() }
@@ -1282,3 +1929,33 @@ private fun LastProbeCard(model: UiModel, p: meshsurvey.core.probe.ProbeResult, 
 
 /** Stops everything this app transmits on every radio (automated tests, adaptive pings, beacon, DM answers). Logging continues. */
 fun stopAll(model: UiModel) = model.station.stopAllTransmissions()
+
+/**
+ * Field Edition: each active map filter as a chip that removes only itself, and Reset when there are two or more.
+ * Nothing shows when no filter is set. Layers and display choices are not filters and never show here.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FilterChipRow(model: UiModel, modifier: Modifier = Modifier) {
+    val all by model.station.receivers.collectAsState()
+    val chips = meshsurvey.core.toolkit.FilterChips.chips(model.mapFilter) { n ->
+        all.firstOrNull { it.radio.info.myNodeNum == n }?.radioLabel() ?: meshsurvey.core.proto.MeshEnums.nodeId(n) }
+    if (chips.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        chips.forEach { c ->
+            Row(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
+                .clickable(onClickLabel = "Remove the filter ${c.label}") {
+                    model.mapFilter = meshsurvey.core.toolkit.FilterChips.remove(model.mapFilter, c.key) }
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(c.label, color = Pal.onOverlay, fontSize = 13.sp, maxLines = 1)
+                Text("  ✕", color = Pal.onOverlay, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (chips.size >= 2) Row(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
+            .clickable(onClickLabel = "Clear every map filter") { model.mapFilter = model.mapFilter.withFiltersCleared() }
+            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Reset", color = Pal.warn, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}

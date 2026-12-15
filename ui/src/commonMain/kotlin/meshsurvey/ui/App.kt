@@ -1,5 +1,7 @@
 package meshsurvey.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
 import meshsurvey.core.radio.MeshProtocol
 
 import androidx.compose.foundation.background
@@ -22,7 +24,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -59,23 +60,49 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Network links"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records"), DIAGNOSTICS("Diagnostics report"), OFFLINE_MAPS("Offline maps"), NETSIM("Network simulator"), FIRMWARE("Firmware updates") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
-val Tab.isChild: Boolean get() = this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB
+/** Name shown for a tab: the Field Edition calls the Dual page Compare. */
+val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) label else when (this) {
+    Tab.DUAL -> "Compare"; Tab.CHAT -> "Comms"; Tab.SETUP -> "Radios"; Tab.MONITOR -> "Live packets"; else -> label
+}
+/**
+ * Child screens: Back returns to where they were opened from. In the Field Edition, Comms (chat) is one of the six main
+ * destinations and Live packets moves into Tools.
+ */
+val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE
+else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE
+
+/** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
+val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Tab.HOME else Tab.MAP
 
 /**
  * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
  * shortcuts still name [Tab]s); each maps onto a phone tab, and Tools holds Compare radios, Link test and Lab.
  */
 enum class PhoneTab(val label: String, val target: Tab?) {
-    MAP("Map", Tab.MAP), LIVE("Live", Tab.MONITOR), HISTORY("History", Tab.HISTORY), RADIOS("Radios", Tab.SETUP), TOOLS("Tools", null)
+    MAP("Map", Tab.MAP), LIVE("Live", Tab.MONITOR), HISTORY("History", Tab.HISTORY), RADIOS("Radios", Tab.SETUP), TOOLS("Tools", null),
+    HOME("Home", Tab.HOME), COMMS("Comms", Tab.CHAT);
+
+    companion object {
+        /** The bar in use: the Field Edition has six (Home, Map, Comms, Radios, Tools, History); the stable app keeps five. */
+        fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) listOf(HOME, MAP, COMMS, RADIOS, TOOLS, HISTORY)
+            else listOf(MAP, LIVE, HISTORY, RADIOS, TOOLS)
+    }
 }
 
 /** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
-fun Tab.phoneParent(): PhoneTab = when (this) {
-    Tab.MAP -> PhoneTab.MAP; Tab.MONITOR -> PhoneTab.LIVE; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
-    Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB -> PhoneTab.TOOLS
+fun Tab.phoneParent(): PhoneTab {
+    val fe = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    return when (this) {
+        Tab.HOME -> PhoneTab.HOME
+        Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
+        Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
+        Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
+        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS, Tab.DIAGNOSTICS, Tab.OFFLINE_MAPS, Tab.NETSIM, Tab.FIRMWARE -> PhoneTab.TOOLS
+    }
 }
 
 /** Which layout family is in use (set once at the top of the app). */
@@ -112,6 +139,79 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var connectRequest by mutableStateOf(false)
     /** Set by the test wizard: open the map's prediction import. */
     var openPrediction by mutableStateOf(false)
+    /** Field Edition: open the repeater site finder over the map; its last result stays here for the map and for reopening. */
+    var openSiteFinder by mutableStateOf(false)
+    /** Field Edition route planning: saved routes and map spots (read lazily), the route drawn on the map, and the made-up demo. */
+    var routesCache by mutableStateOf<List<meshsurvey.core.plan.Route>?>(null)
+    var bookmarksCache by mutableStateOf<List<meshsurvey.core.plan.Bookmark>?>(null)
+    var shownRoute by mutableStateOf<meshsurvey.core.plan.Route?>(null)
+    var routesDemo by mutableStateOf(false)
+    var topologyDemo by mutableStateOf(false)
+    var activePreviewDemo by mutableStateOf(false)
+    var deploymentsDemo by mutableStateOf(false)
+    var diagnosticsDemo by mutableStateOf(false)
+    /** Where the demo routes were placed (the map centre when the demo opened). */
+    var routesDemoAt by mutableStateOf<Pair<Double, Double>?>(null)
+    /** The route the site finder should focus on next time it opens ("Plan repeater sites along it"). */
+    var planRoute by mutableStateOf<meshsurvey.core.plan.Route?>(null)
+    /** Open the Field Edition Tools list (used by the screenshot renders). */
+    var openTools by mutableStateOf(false)
+    /** Open Link test with its More options shown (Tools > Remote admin). */
+    var testMoreOpen by mutableStateOf(false)
+    /** Open the Field Edition before-and-after test (over the map). */
+    var openBeforeAfter by mutableStateOf(false)
+    var openAntennaAim by mutableStateOf(false)
+    /** Toolkit: select the square with data nearest this point on the map (linked selection; also used by the screenshot build). */
+    var mapSelectAt by mutableStateOf<Pair<Double, Double>?>(null)
+    var siteFinder by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
+    /** Which site finder result's added/shared/unknown overlay the map shows (index into its sites; 0 = the best). */
+    var siteFinderPick by mutableStateOf(0)
+    /** The scan at the planned mast height, kept while the map shows a taller-mast what-if (toolkit pre-alpha). */
+    var siteFinderPlanned by mutableStateOf<meshsurvey.core.plan.SiteFinder.Result?>(null)
+    /** Toolkit Signal vs distance: open request, last site, and a distance band shown as a ring on the map. */
+    var openSignalDistance by mutableStateOf(false)
+    var signalDistanceSite by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
+    var distanceBand by mutableStateOf<DistanceBand?>(null)
+    /** Toolkit observed overlap: open request and the result shown on the map (A, B, both, neither). */
+    var openOverlap by mutableStateOf(false)
+    var overlap by mutableStateOf<OverlapShown?>(null)
+    /** Site A to start the overlap with (from the repeater inspector). */
+    var overlapA by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
+    /** Request to open the repeater inspector for this node (map tap or screenshot). */
+    var inspectSite by mutableStateOf<meshsurvey.core.model.KnownNode?>(null)
+    /** Sheet level (0-2) for the square that [mapSelectAt] selects on a phone (screenshots). */
+    var mapSelectLevel by mutableStateOf(0)
+    /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
+    var openRevisit by mutableStateOf(false)
+    /** Open the go-back list already set to "Along a trip" (screenshots). */
+    var revisitAlongTrip = false
+    var openLinkPlan by mutableStateOf(false)
+    var openReadiness by mutableStateOf(false)
+    /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */
+    var openPredCheck by mutableStateOf(false)
+    /** Toolkit: the map's loaded prediction comparison (square size in metres, square key to class), for "Where should I go back?". */
+    /** Toolkit: the map view's size in pixels, so a tool can use "the area on screen". */
+    var mapViewPx by mutableStateOf<Pair<Float, Float>?>(null)
+    var mapCompared by mutableStateOf<Pair<Int, Map<Long, meshsurvey.core.map.PredictionCompare.CellClass>>?>(null)
+    /** Toolkit: predicted bands and measured squares side by side on the map, split by a draggable divider. */
+    var predSwipe by mutableStateOf(false)
+    /** Toolkit 4: the last ping's top three on the map, where it sits (0 left, 1 right, 2 bottom) and your local names for nodes. */
+    var showLastPing by mutableStateOf(station.store.getMeta("toolkit.lastping") != "0")
+    fun updateShowLastPing(on: Boolean) { showLastPing = on; station.store.setMeta("toolkit.lastping", if (on) "1" else "0") }
+    var lastPingSpot by mutableStateOf(station.store.getMeta("toolkit.lastping.spot")?.toIntOrNull()?.coerceIn(0, 2) ?: 0)
+    fun moveLastPing() { lastPingSpot = (lastPingSpot + 1) % 3; station.store.setMeta("toolkit.lastping.spot", lastPingSpot.toString()) }
+    var aliases by mutableStateOf(meshsurvey.core.toolkit.LastPing.decode(station.store.getMeta(meshsurvey.core.toolkit.LastPing.META_ALIASES)))
+    /** Screenshots only: probe results and the time to show on the last-ping card in place of the radio's. */
+    var lastPingDemo by mutableStateOf<List<meshsurvey.core.probe.ProbeResult>?>(null)
+    var lastPingDemoNow: Long? = null
+    /** Last "Plan a link" result (toolkit section 5): the screen reopens on it. */
+    var linkPlan by mutableStateOf<meshsurvey.core.plan.LinkPlan.Result?>(null)
+    var openTripReview by mutableStateOf(false)
+    /** Open Trip review straight on the newest trip (after Finish, and for screenshots). */
+    var tripReviewFirst by mutableStateOf(false)
+    var revisitCache by mutableStateOf<List<Pair<Double, Double>>?>(null)
+    /** Sites saved for a field check, read from the local database on first use (toolkit M2A); null until read. */
+    var savedSitesCache by mutableStateOf<List<meshsurvey.core.plan.SavedSite>?>(null)
     /** Opens Predictions straight into "Predict on this device" (screens render, deep links). */
     var openDevicePrediction by mutableStateOf(false)
     /** Set by the test wizard: which automated session type the Device A controls show first. */
@@ -121,6 +221,20 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** The current dual-radio run of each protocol pair, by protocol tag (score counts from its start). */
     val dualRuns = androidx.compose.runtime.mutableStateMapOf<String, DualRun>()
     var dualChecklistOpen by mutableStateOf(true)
+    /** Field Edition: the Compare demo (made-up radios) is open on the Compare page. */
+    var compareDemo by mutableStateOf(false)
+    /** Screenshots only: open radio A's details on the Compare demo. */
+    var compareDetailsOpen = false
+    /** Field Edition: the chat screen shows its made-up demo conversation. */
+    var chatDemo by mutableStateOf(false)
+    var adminDemo by mutableStateOf(false)
+    /** Field Edition: Fleet health with made-up nodes and backups (demo and screenshots). */
+    var fleetDemo by mutableStateOf(false)
+    var observerDemo by mutableStateOf(false)
+    /** Field Edition: this device as an always-on observer (uptime, packets per hour), sampled every 30 s. */
+    val observerWatch = meshsurvey.core.toolkit.ObserverWatch(station.clock.wallMs())
+    /** Bumped when favourite tools change, so the dashboard and sidebar redraw. */
+    var favouritesVersion by mutableStateOf(0)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
     var pinRequest by mutableStateOf<PinRequest?>(null)
     /** The Settings dialog is open. Opened from the top bar (every tab but the map), the map's own button, or Radios. */
@@ -129,9 +243,18 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var settingsFold: String? = null
     /** Lab experiment runs (A / B segments) of this app session. */
     val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
-    /** Dark by default; stored with the app's settings. */
-    var theme by mutableStateOf(station.store.getMeta("theme")?.let { t -> ThemeMode.entries.firstOrNull { it.name == t } } ?: ThemeMode.DARK)
+    /** Dark by default (Ranger in the pre-alpha toolkit build); stored with the app's settings on this device. */
+    var theme by mutableStateOf(ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha))
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
+    /** Signal colours (toolkit): kept on this device; [meshsurvey.core.map.Scales] draws with it. Read in the map overlay so it redraws. */
+    var signalPalette by mutableStateOf(
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && station.store.getMeta("toolkit.palette") == "safe")
+            meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD
+    ).also { meshsurvey.core.map.Scales.palette = it.value }
+    fun updateSignalPalette(p: meshsurvey.core.map.SignalPalette) {
+        signalPalette = p; meshsurvey.core.map.Scales.palette = p
+        station.store.setMeta("toolkit.palette", if (p == meshsurvey.core.map.SignalPalette.COLOUR_SAFE) "safe" else "standard")
+    }
     /** Keep the screen on while the app is in front (Android; for drives). Off by default; stored with the app's settings. */
     /** Windows sidebar: null = automatic (collapsed in narrow windows), otherwise the user's last choice (remembered). */
     var sidebarCollapsed by mutableStateOf(station.store.getMeta("sidebar")?.let { it == "collapsed" })
@@ -139,8 +262,27 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Windows: Map and live receptions side by side (remembered; used only when the window is wide enough). */
     var splitView by mutableStateOf(station.store.getMeta("split_view") == "1")
     fun updateSplitView(on: Boolean) { splitView = on; station.store.setMeta("split_view", if (on) "1" else "0") }
+    /** Windows named workspaces (toolkit M2): your own, the last one applied, and a counter that re-reads the split share. */
+    fun ownWorkspaces() = meshsurvey.core.toolkit.Workspaces.decode(station.store.getMeta("workspaces"))
+    fun setOwnWorkspaces(l: List<meshsurvey.core.toolkit.Workspaces.Workspace>) = station.store.setMeta("workspaces", meshsurvey.core.toolkit.Workspaces.encode(l))
+    var workspaceName by mutableStateOf(station.store.getMeta("workspace_current"))
+    var workspaceRev by mutableStateOf(0)
+    /** Sets where you look only: never starts or stops a radio, recording or test. */
+    fun applyWorkspace(w: meshsurvey.core.toolkit.Workspaces.Workspace) {
+        updateSplitView(w.split)
+        station.store.setMeta("split_frac", w.splitFrac.toString())
+        mapFilter = mapFilter.copy(style = w.style, showKnown = w.showKnown)
+        Tab.entries.firstOrNull { it.name == w.tab }?.let { tabRequest = it }
+        workspaceName = w.name; station.store.setMeta("workspace_current", w.name)
+        workspaceRev++
+    }
     /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
     var monitorSelectRow: Int? = null
+    /** Field Edition first-run welcome: shown until finished or skipped once on this device. */
+    var showWelcome by mutableStateOf(meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && station.store.getMeta("toolkit.welcome") != "seen")
+    /** Toolkit 4: sound and vibration when a radio's link drops or comes back (off unless turned on). */
+    var linkCues by mutableStateOf(station.store.getMeta("toolkit.linkcues") == "1")
+    fun updateLinkCues(on: Boolean) { linkCues = on; station.store.setMeta("toolkit.linkcues", if (on) "1" else "0") }
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
@@ -181,13 +323,25 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     fun updateOfflineMode(on: Boolean) {
         offlineMode = on; contributions.offline = on
         tiles.offlineOnly = on; tiles.clearMemory()
+        reliefTiles.offlineOnly = on; reliefTiles.clearMemory()
     }
+    /** Field Edition: map areas saved for use with no signal, and the one download running at a time. */
+    val firmwareUpdates by lazy { FirmwareManager(platform, { station.clock.wallMs() }, scope) }
+    val netSim by lazy { NetSimManager(platform, { station.store.getMeta(it) }, { k, v -> station.store.setMeta(k, v) }, { station.store.knownNodes() }, scope) }
+    val offlineMaps by lazy { OfflineMapManager(platform, { station.store.getMeta(it) }, { k, v -> station.store.setMeta(k, v) }, scope) }
+    /** Hill shading over the map (Field Edition layer), remembered between launches. */
+    val reliefTiles by lazy { TileLoader(platform, scope).also { it.urlTemplate = RELIEF_URL; it.attribution = "Relief: USGS The National Map"; it.offlineOnly = offlineMode } }
+    var showRelief by mutableStateOf(false); private set
+    fun updateRelief(on: Boolean) { showRelief = on; station.store.setMeta("map_relief", if (on) "1" else "0") }
+    /** Field Edition: recent packets drawn as moving lines from the node that sent them to where you heard them. */
+    var showPacketPaths by mutableStateOf(true)
     /** Streets or satellite: remembered between launches. */
     fun useBaseMap(b: BaseMap) { tiles.use(b); station.store.setMeta("base_map", b.name) }
     init {
         offlineMode = contributions.offline
         tiles.offlineOnly = offlineMode
         station.store.getMeta("base_map")?.let { n -> BaseMap.entries.firstOrNull { it.name == n } }?.let { tiles.use(it) }
+        showRelief = station.store.getMeta("map_relief")?.let { it == "1" } ?: meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
         // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
         // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
         val cs = contributions.settings
@@ -249,14 +403,17 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                   allowAutoUpload: Boolean = true,
                   initialSettings: Boolean = false,
                   /** Overrides the platform's layout family (screen renders draw the Android layout on desktop). */
-                  uiVariant: UiVariant? = null, onModel: (UiModel) -> Unit = {}) {
+                  uiVariant: UiVariant? = null,
+                  /** Screen renders: draw the Field Edition start-up at this point (0..1) instead of running it. */
+                  introAt: Float? = null,
+                  onModel: (UiModel) -> Unit = {}) {
     val variant = uiVariant ?: platform.uiVariant
     val phone = variant == UiVariant.ANDROID
     val scope = rememberCoroutineScope()
     val model = remember { UiModel(station, platform, scope).also(onModel) }
     val engine = model.engine
     // First screen: Setup until a radio is connected, then the map.
-    var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) Tab.MAP else Tab.SETUP) }
+    var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) homeTab else Tab.SETUP) }
     // Where a child screen (Compare radios, Link test, Lab) was opened from, so Back returns there.
     var childFrom by remember { mutableStateOf<Tab?>(null) }
     fun openTab(t: Tab) {
@@ -278,6 +435,17 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     }
 
     // 1 Hz engine tick (heartbeats, test scheduling, ACK timeouts, simulator) on the UI thread.
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) ObserverAutoConnect(model)
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) LaunchedEffect(model) {
+        while (true) {
+            runCatching {
+                val rs = station.receivers.value
+                model.observerWatch.sample(station.clock.wallMs(), rs.any { it.radioStatus.value.state == meshsurvey.core.radio.RadioState.READY },
+                    rs.sumOf { it.stats.value.logged })
+            }
+            delay(30_000)
+        }
+    }
     if (runTickLoop) LaunchedEffect(Unit) {
         while (true) { delay(1000); try { station.tick() } catch (e: Exception) { /* Station.tick isolates each radio; this is the last backstop so the loop never ends */ } }
     }
@@ -321,22 +489,25 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     // use the radio's own position automatically. Android keeps the phone GPS, which suits driving.
 
     val systemDark = isSystemInDarkTheme()
-    val appDark = when (model.theme) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
+    val appDark = model.theme.isDark(systemDark)
     LaunchedEffect(appDark) { platform.setDarkSystemBars(appDark) }
     LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.linkCues) LinkCueWatcher(model)
     MeshSurveyTheme(model.theme, systemDark) {
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
-        Surface(Modifier.fillMaxSize().pointerInput(Unit) {
-            detectTapGestures(onTap = { focus.clearFocus() }) }) {
+        Surface(Modifier.fillMaxSize().fieldBackdrop().pointerInput(Unit) {
+            detectTapGestures(onTap = { focus.clearFocus() }) }, color = if (Field.on) Color.Transparent else MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface) {
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
            CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant) {
+            if (model.showWelcome) WelcomeDialog(model)
             // Android Back: sheets and dialogs close themselves first (their own handlers are innermost); then a child screen
             // returns to where it was opened from, another tab returns to the Map, and Back on the Map leaves the app.
-            PlatformBackHandler(enabled = phone && tab != Tab.MAP) {
-                if (tab.isChild) { tab = childFrom ?: Tab.MAP; childFrom = null } else tab = Tab.MAP
+            PlatformBackHandler(enabled = phone && tab != homeTab) {
+                if (tab.isChild) { tab = childFrom ?: homeTab; childFrom = null } else tab = homeTab
             }
             // Windows: a collapsible sidebar on the left (it replaced the bottom tab row) and, when wide enough, the optional
             // Map + live split view. Android keeps its bottom bar and layouts unchanged.
@@ -350,6 +521,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             // the content area decides phone-width layouts on Windows (the sidebar takes part of the window)
             CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {
+                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) PrealphaRibbon()
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
                 if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
@@ -360,6 +532,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (split) SplitMapLive(model) else when (tab) {
+                        Tab.HOME -> DashboardScreen(model)
                         Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
@@ -371,9 +544,23 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.PINGS -> PingsScreen(model)
                         Tab.LAB -> LabScreen(model)
                         Tab.DUAL -> DualScreen(model)
+                        Tab.CHAT -> ChatScreen(model)
+                        Tab.ADMIN -> NodeAdminScreen(model)
+                        Tab.RF -> RfCalcScreen(model)
+                        Tab.FLEET -> FleetScreen(model)
+                        Tab.OBSERVER -> ObserverScreen(model)
+                        Tab.ROUTES -> RoutesScreen(model)
+                        Tab.TOPOLOGY -> TopologyScreen(model)
+                        Tab.ACTIVE_PREVIEW -> ActivePreviewScreen(model)
+                        Tab.SOLAR -> SolarScreen(model)
+                        Tab.DEPLOYMENTS -> DeploymentsScreen(model)
+                        Tab.DIAGNOSTICS -> DiagnosticsScreen(model)
+                        Tab.OFFLINE_MAPS -> OfflineMapsScreen(model)
+                        Tab.NETSIM -> NetSimScreen(model)
+                        Tab.FIRMWARE -> FirmwareScreen(model)
                     }
                 }
-                if (phone) PhoneNavBar(tab) { openTab(it) }
+                if (phone) PhoneNavBar(model, tab) { openTab(it) }
             }
             }
             }
@@ -381,9 +568,38 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
+            // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)
+            // (process-wide flag: turning an Android phone rebuilds the screen and must not replay it)
+            var introOn by remember { mutableStateOf(introAt != null || (allowAutoUpload && !IntroOnce.shown)) }
+            if (Field.on && introOn) StartupIntro("${engine.edition} ${engine.appVersion}", introAt) { introOn = false; IntroOnce.shown = true }
            }
           }
         }
+    }
+}
+
+private object IntroOnce { var shown = false }
+
+/**
+ * Always-visible mark of the pre-alpha toolkit build (its own data, no uploads, no updates), so a screenshot or a glance can
+ * never be mistaken for the stable app.
+ */
+@Composable
+fun PrealphaRibbon() {
+    val ink = Color(0xFF141812)
+    Row(Modifier.fillMaxWidth().background(Color(0xFFFFC26A)).drawBehind {
+            // hazard stripes at the left end, like the tape on test equipment
+            val w = 26.dp.toPx(); val step = 7.dp.toPx()
+            clipRect(0f, 0f, w, size.height) {
+                var x = -size.height
+                while (x < w) { drawLine(ink, androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), 3.dp.toPx()); x += step }
+            }
+        }.padding(start = 34.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            fontFamily = MonoFamily, letterSpacing = 0.6.sp, maxLines = 1, softWrap = false)
+        Text("  ·  experimental · separate data · no uploads", color = ink, fontSize = 11.sp, maxLines = 1, fontFamily = MonoFamily,
+            softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -392,10 +608,15 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
  * open child screen highlights Tools.
  */
 @Composable
-private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
+private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     var tools by remember { mutableStateOf(false) }
+    // Field Edition: Tools opens the searchable, grouped list instead of the short menu.
+    val fieldTools = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    LaunchedEffect(model.openTools) { if (model.openTools) { tools = fieldTools; model.openTools = false } }
+    if (fieldTools && tools) ToolsSheet(model) { tools = false }
+    if (Field.on) { FieldNavBar(tab, onPick = { p -> val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } }); return }
     NavigationBar {
-        PhoneTab.entries.forEach { p ->
+        PhoneTab.shown().forEach { p ->
             NavigationBarItem(selected = tab.phoneParent() == p,
                 onClick = { val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } },
                 icon = {
@@ -403,8 +624,9 @@ private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
                         when (p) {
                             PhoneTab.MAP -> TabIcon(Tab.MAP); PhoneTab.LIVE -> TabIcon(Tab.MONITOR); PhoneTab.HISTORY -> TabIcon(Tab.HISTORY)
                             PhoneTab.RADIOS -> TabIcon(Tab.SETUP); PhoneTab.TOOLS -> ToolsIcon()
+                            PhoneTab.HOME -> TabIcon(Tab.HOME); PhoneTab.COMMS -> TabIcon(Tab.CHAT)
                         }
-                        if (p == PhoneTab.TOOLS) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
+                        if (p == PhoneTab.TOOLS && !fieldTools) androidx.compose.material3.DropdownMenu(tools, onDismissRequest = { tools = false }) {
                             listOf(Triple(Tab.DUAL, "Compare radios", "Two radios side by side"),
                                 Triple(Tab.TEST, "Link test", "Short tests to one radio you choose"),
                                 Triple(Tab.PINGS, "Pings", "TX pings, discovery and traceroutes (MeshCore and Meshtastic)"),
@@ -425,7 +647,7 @@ private fun PhoneNavBar(tab: Tab, onOpen: (Tab) -> Unit) {
 
 /** Tools: four small squares. */
 @Composable
-private fun ToolsIcon() {
+internal fun ToolsIcon() {
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
         val s = size.width * 0.36f; val g = size.width * 0.14f; val sw = size.width * 0.09f
@@ -444,12 +666,19 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
     val simulated = engine.source() == Source.SIMULATED || fix?.source == FixSource.SIMULATED
     val pal = LocalPalette.current
     val compact = LocalCompact.current
-    Row(Modifier.fillMaxWidth().background(pal.bar).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val field = Field.on
+    val hair = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    Row(Modifier.fillMaxWidth().then(if (field) Modifier.drawBehind {
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.bar, pal.bar.copy(alpha = 0.92f))))
+            drawLine(hair, androidx.compose.ui.geometry.Offset(0f, size.height - 1), androidx.compose.ui.geometry.Offset(size.width, size.height - 1), 1.dp.toPx())
+        } else Modifier.background(pal.bar)).padding(horizontal = 10.dp, vertical = if (field) 8.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // the side bar carries the wordmark on wide windows; the top bar carries it when there is no side bar
+        if (field && onSettings != null) SvlWordmark(Modifier.padding(end = 14.dp), mark = if (compact) 30.dp else 34.dp, small = compact)
         // Status chips wrap onto a second line in narrow windows instead of running off the screen.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // First in the bar (and in the chip row on narrow screens), from every tab, only while something can be stopped.
             TopStop(model, Modifier.align(Alignment.CenterVertically))
-            if (!compact) Text("MeshSurvey ${engine.edition.name.lowercase().replaceFirstChar { it.uppercase() }}", color = pal.onBar,
+            if (!compact && !field) Text("MeshSurvey ${engine.edition.name.lowercase().replaceFirstChar { it.uppercase() }}", color = pal.onBar,
                 fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterVertically))
             val receivers = activeReceivers(model)
             val pm1 by engine.radioMetrics.collectAsState()
@@ -472,7 +701,11 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             val expTx by model.station.shared.experimentalTx.collectAsState()
             var confirmTx by remember { mutableStateOf(false) }
             // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
-            Text((if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else ""), color = Color.White,
+            val txLabel = (if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else "")
+            if (Field.on) FieldChip(txLabel, if (rxOnly) ChipColors.good else ChipColors.busy, null,
+                Modifier.align(Alignment.CenterVertically).then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier)
+                    .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) })
+            else Text(txLabel, color = Color.White,
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier).background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
                     .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) }.padding(horizontal = 8.dp, vertical = 2.dp))
@@ -487,7 +720,7 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
         }
         // compact, so the bar is only as tall as its chips
         // A real button, not plain text: easy to spot and at least 48 dp to tap
-        if (onSettings != null) androidx.compose.material3.FilledTonalButton(onClick = onSettings,
+        if (onSettings != null) FilledTonalButton(onClick = onSettings,
             modifier = Modifier.heightIn(min = if (compact) 48.dp else 36.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (compact) 12.dp else 14.dp, vertical = 2.dp)) {
             // drawn gear, not the ⚙ character: some Windows and Android fonts show that as an empty box or a colour emoji
@@ -514,6 +747,7 @@ fun TopStop(model: UiModel, modifier: Modifier = Modifier) {
 @Composable
 fun Chip(text: String, color: Color, battery: meshsurvey.core.radio.RadioMetrics? = null) {
     val c = LocalCompact.current
+    if (Field.on) { FieldChip(text, color, battery); return }
     Row(Modifier.background(color, RoundedCornerShape(10.dp)).padding(horizontal = if (c) 6.dp else 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = Color.White, fontSize = if (c) 11.sp else 12.sp, maxLines = 1)
@@ -695,6 +929,12 @@ internal fun TabIcon(t: Tab) {
             androidx.compose.ui.geometry.Offset(x1 * w, y1 * h), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = sw)
         when (t) {
+            Tab.HOME -> { // gauge: an arc with a needle
+                drawArc(c, 180f, 180f, false, androidx.compose.ui.geometry.Offset(0.1f * w, 0.22f * h),
+                    androidx.compose.ui.geometry.Size(0.8f * w, 0.8f * h), style = stroke)
+                line(0.5f, 0.62f, 0.72f, 0.38f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(0.5f * w, 0.62f * h))
+                line(0.1f, 0.82f, 0.9f, 0.82f)
+            }
             Tab.SETUP -> { // three sliders
                 listOf(0.25f, 0.5f, 0.75f).forEachIndexed { i, y ->
                     line(0.1f, y, 0.9f, y)
@@ -720,6 +960,83 @@ internal fun TabIcon(t: Tab) {
             Tab.DUAL -> { // two masts
                 for (x in listOf(0.28f, 0.72f)) { line(x, 0.9f, x, 0.25f); drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(x * w, 0.2f * h)) }
                 line(0.12f, 0.9f, 0.88f, 0.9f)
+            }
+            Tab.OBSERVER -> { // a fixed mast and a moving dot linked by dashes
+                line(0.22f, 0.9f, 0.22f, 0.2f); line(0.1f, 0.9f, 0.34f, 0.9f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.22f * w, 0.16f * h))
+                drawCircle(c, w * 0.12f, androidx.compose.ui.geometry.Offset(0.76f * w, 0.66f * h), style = stroke)
+                for (i in 0..2) { val a = 0.32f + i * 0.13f; line(a, 0.24f + i * 0.13f, a + 0.07f, 0.24f + i * 0.13f + 0.07f) }
+            }
+            Tab.FIRMWARE -> { // a chip with an up arrow
+                drawRect(c, androidx.compose.ui.geometry.Offset(0.24f * w, 0.34f * h), androidx.compose.ui.geometry.Size(0.52f * w, 0.52f * h), style = stroke)
+                for (i in 0..2) { val y = 0.46f + i * 0.14f; line(0.1f, y, 0.24f, y); line(0.76f, y, 0.9f, y) }
+                line(0.5f, 0.74f, 0.5f, 0.08f); line(0.38f, 0.2f, 0.5f, 0.08f); line(0.62f, 0.2f, 0.5f, 0.08f)
+            }
+            Tab.NETSIM -> { // a diamond repeater joined to three nodes, one crossed out
+                line(0.5f, 0.12f, 0.62f, 0.3f); line(0.62f, 0.3f, 0.5f, 0.48f); line(0.5f, 0.48f, 0.38f, 0.3f); line(0.38f, 0.3f, 0.5f, 0.12f)
+                line(0.44f, 0.42f, 0.18f, 0.8f); line(0.56f, 0.42f, 0.82f, 0.8f); line(0.5f, 0.48f, 0.5f, 0.8f)
+                drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(0.18f * w, 0.84f * h), style = stroke)
+                drawCircle(c, w * 0.07f, androidx.compose.ui.geometry.Offset(0.5f * w, 0.86f * h), style = stroke)
+                line(0.74f, 0.76f, 0.9f, 0.92f); line(0.9f, 0.76f, 0.74f, 0.92f)
+            }
+            Tab.OFFLINE_MAPS -> { // a folded map with a down arrow
+                line(0.12f, 0.24f, 0.36f, 0.14f); line(0.36f, 0.14f, 0.64f, 0.24f); line(0.64f, 0.24f, 0.88f, 0.14f)
+                line(0.12f, 0.24f, 0.12f, 0.86f); line(0.88f, 0.14f, 0.88f, 0.5f); line(0.12f, 0.86f, 0.36f, 0.76f); line(0.36f, 0.14f, 0.36f, 0.76f)
+                line(0.64f, 0.24f, 0.64f, 0.46f); line(0.36f, 0.76f, 0.5f, 0.82f)
+                line(0.74f, 0.56f, 0.74f, 0.92f); line(0.62f, 0.8f, 0.74f, 0.92f); line(0.86f, 0.8f, 0.74f, 0.92f)
+            }
+            Tab.DIAGNOSTICS -> { // a page with a pulse line
+                drawRect(c, androidx.compose.ui.geometry.Offset(0.18f * w, 0.1f * h), androidx.compose.ui.geometry.Size(0.64f * w, 0.8f * h), style = stroke)
+                line(0.26f, 0.52f, 0.38f, 0.52f); line(0.38f, 0.52f, 0.46f, 0.32f); line(0.46f, 0.32f, 0.56f, 0.7f); line(0.56f, 0.7f, 0.62f, 0.52f); line(0.62f, 0.52f, 0.74f, 0.52f)
+            }
+            Tab.DEPLOYMENTS -> { // a mast with a clipboard tick
+                line(0.3f, 0.92f, 0.3f, 0.12f); line(0.14f, 0.92f, 0.46f, 0.92f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.3f * w, 0.1f * h))
+                drawRect(c, androidx.compose.ui.geometry.Offset(0.52f * w, 0.36f * h), androidx.compose.ui.geometry.Size(0.36f * w, 0.48f * h), style = stroke)
+                line(0.6f, 0.6f, 0.68f, 0.7f); line(0.68f, 0.7f, 0.82f, 0.48f)
+            }
+            Tab.SOLAR -> { // a sun over a battery
+                drawCircle(c, w * 0.16f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.34f), style = stroke)
+                for (k in 0 until 8) { val a = k * kotlin.math.PI / 4; val cx = 0.5f; val cy = 0.34f
+                    line((cx + 0.24f * kotlin.math.cos(a)).toFloat(), (cy + 0.24f * kotlin.math.sin(a)).toFloat(),
+                        (cx + 0.32f * kotlin.math.cos(a)).toFloat(), (cy + 0.32f * kotlin.math.sin(a)).toFloat()) }
+                line(0.24f, 0.86f, 0.76f, 0.86f); line(0.3f, 0.78f, 0.3f, 0.94f); line(0.42f, 0.8f, 0.42f, 0.92f)
+            }
+            Tab.ACTIVE_PREVIEW -> { // a clock face with a dotted path
+                drawCircle(c, w * 0.34f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.08f))
+                line(0.5f, 0.5f, 0.5f, 0.28f); line(0.5f, 0.5f, 0.66f, 0.58f)
+            }
+            Tab.TOPOLOGY -> { // three nodes joined by arrows
+                val pts = listOf(0.2f to 0.75f, 0.5f to 0.22f, 0.82f to 0.72f)
+                line(0.24f, 0.68f, 0.46f, 0.3f); line(0.55f, 0.3f, 0.78f, 0.64f); line(0.3f, 0.75f, 0.72f, 0.72f)
+                pts.forEach { (x, y) -> drawCircle(c, w * 0.09f, androidx.compose.ui.geometry.Offset(x * w, y * h)) }
+            }
+            Tab.ROUTES -> { // a winding route between two pins
+                val p = androidx.compose.ui.graphics.Path(); p.moveTo(0.2f * w, 0.82f * h)
+                p.cubicTo(0.75f * w, 0.82f * h, 0.25f * w, 0.32f * h, 0.8f * w, 0.3f * h)
+                drawPath(p, c, style = stroke)
+                drawCircle(c, w * 0.08f, androidx.compose.ui.geometry.Offset(0.2f * w, 0.82f * h))
+                drawCircle(c, w * 0.11f, androidx.compose.ui.geometry.Offset(0.8f * w, 0.22f * h), style = stroke)
+                line(0.8f, 0.33f, 0.8f, 0.42f)
+            }
+            Tab.FLEET -> { // three masts with a heart-beat line
+                for (x in listOf(0.2f, 0.5f, 0.8f)) { line(x, 0.92f, x, 0.5f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(x * w, 0.44f * h)) }
+                line(0.06f, 0.22f, 0.3f, 0.22f); line(0.3f, 0.22f, 0.4f, 0.06f); line(0.4f, 0.06f, 0.52f, 0.34f); line(0.52f, 0.34f, 0.6f, 0.22f); line(0.6f, 0.22f, 0.94f, 0.22f)
+            }
+            Tab.RF -> { // a sine wave over a ruler
+                val p = androidx.compose.ui.graphics.Path(); p.moveTo(0.1f * w, 0.42f * h)
+                for (i in 1..20) { val x = 0.1f + 0.8f * i / 20f; p.lineTo(x * w, (0.42f - 0.22f * kotlin.math.sin(i / 20f * 2 * kotlin.math.PI.toFloat() * 2)) * h) }
+                drawPath(p, c, style = stroke); line(0.1f, 0.8f, 0.9f, 0.8f)
+                for (x in listOf(0.1f, 0.3f, 0.5f, 0.7f, 0.9f)) line(x, 0.8f, x, 0.7f)
+            }
+            Tab.ADMIN -> { // a mast with a key
+                line(0.36f, 0.9f, 0.36f, 0.18f); line(0.2f, 0.9f, 0.52f, 0.9f)
+                drawCircle(c, w * 0.11f, androidx.compose.ui.geometry.Offset(0.68f * w, 0.34f * h), style = stroke)
+                line(0.68f, 0.45f, 0.68f, 0.82f); line(0.68f, 0.62f, 0.8f, 0.62f); line(0.68f, 0.74f, 0.78f, 0.74f)
+            }
+            Tab.CHAT -> { // speech bubble with a tail
+                drawRoundRect(c, androidx.compose.ui.geometry.Offset(0.1f * w, 0.14f * h), androidx.compose.ui.geometry.Size(0.8f * w, 0.56f * h),
+                    androidx.compose.ui.geometry.CornerRadius(0.12f * w), style = stroke)
+                line(0.3f, 0.7f, 0.24f, 0.9f); line(0.24f, 0.9f, 0.46f, 0.7f)
+                line(0.28f, 0.36f, 0.72f, 0.36f); line(0.28f, 0.5f, 0.58f, 0.5f)
             }
             Tab.PINGS -> { // a ping going up from a radio, with echoes
                 line(0.5f, 0.9f, 0.5f, 0.55f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.5f * w, 0.5f * h))
@@ -793,8 +1110,8 @@ private fun PinDialog(req: PinRequest, close: () -> Unit) {
                 Text("Pairing waits about a minute for this.", fontSize = 11.sp, color = Pal.muted)
             }
         },
-        confirmButton = { androidx.compose.material3.Button(enabled = pin.length >= 4, onClick = { answer(pin) }) { Text("Pair") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { answer(null) }) { Text("Cancel") } })
+        confirmButton = { Button(enabled = pin.length >= 4, onClick = { answer(pin) }) { Text("Pair") } },
+        dismissButton = { TextButton(onClick = { answer(null) }) { Text("Cancel") } })
 }
 
 /**
@@ -835,5 +1152,25 @@ private fun BackgroundNotice(platform: PlatformServices) {
         Text(st.summary + (msg?.let { " · $it" } ?: ""), fontSize = 12.sp, color = pal.onBanner, modifier = Modifier.weight(1f))
         if (st is meshsurvey.core.background.BackgroundStatus.Failed) TextButton(onClick = { msg = null; platform.retryBackground() }) { Text("Retry") }
         TextButton(onClick = { if (!platform.openAppSettings()) msg = "Open the app's settings from Android Settings → Apps" }) { Text("App settings") }
+    }
+}
+
+/** Toolkit 4: checks the radios once a second while the app is open and plays a cue when one drops or comes back. */
+@Composable
+fun LinkCueWatcher(model: UiModel) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(model) {
+        val w = meshsurvey.core.toolkit.LinkCues.Watcher()
+        while (true) {
+            val rs = model.station.receivers.value.map { e ->
+                meshsurvey.core.toolkit.LinkCues.Radio(e.hashCode().toString(), e.radioLabel(),
+                    e.radioStatus.value.state == RadioState.READY, e.connectionWanted.value)
+            }
+            for (c in w.update(model.station.clock.wallMs(), rs)) {
+                model.platform.playCue(c.kind == meshsurvey.core.toolkit.LinkCues.Kind.BACK)
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            }
+            kotlinx.coroutines.delay(1000)
+        }
     }
 }
