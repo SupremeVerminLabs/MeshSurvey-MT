@@ -241,6 +241,14 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 - 166a4f1 diagnostics report (`toolkit/Diagnostics.kt`, 5 tests): positions and keys scrubbed; IDs only when switched on.
 - 725 core tests pass.
 
+### 2026-12-15 · redesign and the rest of Astra's list
+- Redesign: caadcc6 to 35adcd4 (themes, Compare, dashboard, Setup cards, chat identity, diagnostics graphs, map terrain/topo
+  and packet paths, startup), 9ae70b9, 2163256, e9b6b83 (screenshot fixes).
+- 107c26c offline map manager. b4b2323 + deabeeb network simulator (`toolkit/NetSim.kt`, 5 tests). 8a6f950 chat across radios
+  and MeshCore direct messages (`ChatMerge`, 3 tests). e2a25dd always-on observer (`toolkit/ObserverWatch.kt`, 3 tests).
+  afc9102 firmware updates (`toolkit/Firmware.kt`, 5 tests: versions, release list, zip entry, UF2 blocks and chip, names).
+- Hardware-only checks are listed in HANDOFF.md under the Dec 15 checkpoint.
+
 ## Rollback
 
 Nothing outside this branch changes. To drop the experiment: delete branch `experimental/toolkit-prealpha`, uninstall

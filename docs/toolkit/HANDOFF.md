@@ -12,6 +12,22 @@ in `PRE_ALPHA.md`; design choices are in `DECISIONS.md`.
 Never merge this branch, tag it, publish a release, or change `tools/community/worker.js`. The `meshsurvey.toolkitPrealpha=true`
 line in `gradle.properties` must never reach main.
 
+### Checkpoint (Dec 15)
+
+Dec 15, owner asked for a full visual redesign (rugged field gear look) and then "all the pending features too". Done since the
+Dec 14 checkpoint, all on this branch: Ranger, Night and Coyote each with their own fonts, textures and panels; square field
+controls; startup animation and SVL branding; Compare rebuilt (big board pictures, live waves, LEDs, meters, history); dashboard
+gauges; device cards on Radios; diagnostics graphs; map terrain shading, topo layer, packet paths and compact field keys;
+offline map manager; network simulator; chat across several radios (one timeline, "heard on" badges, send from any radio,
+MeshCore direct messages with delivery confirmation); Windows always-on observer (tray, start with Windows, reconnect the last
+USB radio); firmware updates (version check, file checks, install over USB after a confirm).
+
+**Next:** keep polishing from the screenshots; the owner tries the builds; then field testing when the owner decides.
+
+**Needs a real radio, added Dec 15:** MeshCore direct message and delivery confirmation bytes; the 1200-baud restart and the
+board's USB drive appearing (RAK4631, T-Echo, Pico) and the board names matching real release zips; the tray icon and Startup
+folder on a real Windows PC; reconnecting the last USB radio after sign-in.
+
 ### Checkpoint (Dec 14, evening UTC)
 
 Since Dec 14 morning the owner has lifted the original hand-off's hardware gates: this is a pre-alpha playground, priorities
@@ -97,6 +113,11 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | Deployment records | your installs kept on this device: site, height, antenna, power, position, notes, visits, retired; linked to a radio it has heard; reminders for silent, low battery, visit due and never heard; save as text | log your real installs |
 | Packet inspector (in Live packets) | for a selected packet: who it was for, hops used, which radios could have relayed it (a guess from one byte), copies heard, time on the air, distance from the sender | a busy real mesh |
 | Diagnostics report | a check-up of radio settings, logging, GPS, noise and nearby nodes with a verdict on each; written up as text to copy or save; positions and keys never in it, names and IDs only when switched on | one real radio connected |
+| Offline maps | save the area on the map (topo, USGS imagery and topo, terrain shading) for use without signal; pause, resume, delete; OpenStreetMap is never bulk-downloaded | a drive with mobile data off |
+| Network simulator | place made-up repeaters beside nodes you've heard; mast, power, antenna and role; links over saved terrain (smooth ground where none is saved, and it says so); animated test message; what breaks if one node goes down | plan one repeater you then install, and compare |
+| Chat across radios | "All radios" joins every connected radio's channels into one timeline; each message shows which radios heard it and how well; pick which radio sends; MeshCore direct messages with a delivered mark when the other radio confirms | two radios, one Meshtastic and one MeshCore |
+| Always-on observer (Windows) | "Keep running when closed" puts it in the tray and keeps listening; "Start with Windows" opens it hidden at sign-in and reconnects the USB radio you last connected; running time, radio up time, packets per hour for 24 hours, quiet warnings | leave a radio on a PC overnight |
+| Firmware updates | the radio's version, board and chip; newest stable (and alpha if you ask) from the Meshtastic release list; a downloaded release or a .uf2 you pick is checked block by block for the right chip before anything happens; on Windows the install (restart into the board's USB drive and copy) runs only after you confirm it by the radio's name; ESP32 boards and MeshCore get a link to their own flasher | a RAK4631 or T-Echo you don't mind re-flashing |
 
 Not built yet: see "Next" in the checkpoint above.
 
@@ -187,6 +208,10 @@ RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, L
 - Chat messages live in memory only and vanish when the app closes (on purpose, for privacy).
 - The drop and back sounds, the colour-blind colours and the welcome have only been seen in simulated screenshots, not
   heard on a phone or checked with a colour-vision simulator or outdoors.
+- Firmware installs copy a file to the board's own USB drive; a wrong file is stopped by the chip check, but a file for a similar
+  board with the same chip would still be accepted. The confirm step shows the exact file name.
+- The network simulator is a model: smooth ground where no terrain is saved, rough ground clutter, no buildings.
+- The always-on observer keeps the computer listening only; it never sends. Closing to the tray stops any automated test.
 - Aim an antenna and before-and-after depend on how often other nodes transmit; quiet meshes give slow, uncertain answers, and
   the screens say so.
 
