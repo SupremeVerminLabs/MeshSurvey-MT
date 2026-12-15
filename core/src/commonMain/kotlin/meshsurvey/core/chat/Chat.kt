@@ -213,13 +213,12 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
             val name = m.text.substringBefore(": ", "").ifBlank { null }
             val body = m.text.substringAfter(": ", m.text)
             if (body.startsWith(MeshCoreTx.PING_PREFIX)) return
-            // the same message may already have come in from the raw packet log
-            if (log.any { !it.mine && it.channel == m.channel && it.peer == null && it.text == body && now - it.ms < 120_000 }) return
-            add(ChatMessage(nextId++, now, m.channel, null, null, name, body, false, null, m.snr, null, m.pathLen.takeIf { it != 0xff }, null))
+            if (ownEchoOrRepeat(m.channel, name, body, now)) return
+            add(ChatMessage(nextId++, now, m.channel, null, null, name, body, false, null, m.snr, null, mcHops(m.pathLen), null))
         } else {
             val prefix = m.prefixHex ?: return
             val peer = meshsurvey.core.radio.MeshCoreIds.fromPrefix(prefix.take(8).hexToBytes() ?: return)
-            add(ChatMessage(nextId++, now, 0, peer, peer, mcNames[prefix], m.text, false, null, m.snr, null, m.pathLen.takeIf { it != 0xff }, null))
+            add(ChatMessage(nextId++, now, 0, peer, peer, mcNames[prefix], m.text, false, null, m.snr, null, mcHops(m.pathLen), null))
         }
     }
 
@@ -230,11 +229,31 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
             val text = MeshCoreTx.decryptGroupText(rx.payload, c.secret, channelHash(c.secret)) ?: continue
             if (text.substringAfter(": ", text).startsWith(MeshCoreTx.PING_PREFIX)) return   // this app's survey pings
             val name = text.substringBefore(": ", "").ifBlank { null }
-            add(ChatMessage(nextId++, phoneTimeMs, c.index, null, null, name, text.substringAfter(": ", text), false, null,
-                rx.snr, rx.rssi, rx.path.size, null))
+            val body = text.substringAfter(": ", text)
+            if (ownEchoOrRepeat(c.index, name, body, phoneTimeMs)) return
+            add(ChatMessage(nextId++, phoneTimeMs, c.index, null, null, name, body, false, null, rx.snr, rx.rssi, rx.path.size, null))
             return
         }
     }
+
+    /**
+     * MeshCore floods a channel message through every repeater, and the radio logs each copy it hears: our own message coming
+     * back, and someone else's arriving again along another path. Our own echo is not a new message; it shows that a
+     * neighbour repeated ours (marked HEARD). A copy of a message already shown (same channel, sender and text within two
+     * minutes) is dropped.
+     */
+    private fun ownEchoOrRepeat(channel: Int, name: String?, body: String, now: Long): Boolean {
+        val mine = log.indexOfLast { it.mine && it.peer == null && it.channel == channel && it.text == body && now - it.ms in -5_000..ECHO_WINDOW_MS }
+        if (mine >= 0) {
+            val m = log[mine]
+            if (m.status == ChatStatus.SENDING || m.status == ChatStatus.SENT) { log[mine] = m.copy(status = ChatStatus.HEARD); publish() }
+            return true
+        }
+        return log.any { !it.mine && it.peer == null && it.channel == channel && it.fromName == name && it.text == body && now - it.ms < ECHO_WINDOW_MS }
+    }
+
+    /** MeshCore path length byte: low 6 bits = hops, high 2 bits = hash size − 1; 0xFF = sent direct (no path recorded). */
+    private fun mcHops(pathLen: Int): Int? = pathLen.takeIf { it != 0xff }?.and(0x3f)
 
     private fun add(m: ChatMessage) {
         log += m
@@ -253,6 +272,8 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
         /** MeshCore direct messages have no "name: " prefix, so a little more room. */
         const val MESHCORE_DM_MAX_BYTES = 150
         const val MAX_LOG = 500
+        /** How long a copy of a channel message still counts as the same message (repeats arrive within seconds). */
+        const val ECHO_WINDOW_MS = 120_000L
 
         /** MeshCore's channel hash: the first byte of SHA-256 of the channel secret. */
         fun channelHash(secret: ByteArray): Int = Sha256.digest(secret)[0].toInt() and 0xff

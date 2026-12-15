@@ -153,5 +153,15 @@ class ChatTest {
         l.onMeshCoreFrame(byteArrayOf(6, 0, 0, 0, 0, 0, 0, 0, 0, 0))   // RESP_SENT
         assertEquals(ChatStatus.SENT, chat.state.value.messages.last().status)
         assertNotNull(chat.send(1, "direct", to = 5L))
+
+        // repeaters echo our own message back, and the same message from Ridge arrives again along another path
+        fun hear(text: String, path: List<Int>) = l.onMeshCoreFrame(MeshCoreTest.rx(5, path,
+            groupPayload(hikers, ChatController.channelHash(hikers), byteArrayOf(0x11, 0x20, 0x30, 0x40, 0) + text.toByteArray()), snr = 3.0))
+        hear("SupremeVermin: on my way", listOf(0x31))
+        hear("SupremeVermin: on my way", listOf(0x31, 0x44, 0x52))
+        hear("Ridge: trail is clear", listOf(0x44, 0x31))
+        val msgs = chat.state.value.messages
+        assertEquals(listOf("trail is clear", "on my way"), msgs.map { it.text })      // no copies shown as new messages
+        assertEquals(ChatStatus.HEARD, msgs.last().status)                            // the echo shows a neighbour repeated it
     }
 }

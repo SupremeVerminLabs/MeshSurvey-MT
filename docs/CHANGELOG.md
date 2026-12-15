@@ -3,6 +3,14 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: MeshCore chat no longer shows repeated copies (branch mc-chat-echo)
+
+* **MeshCore chat:** repeaters echo every channel message, and the radio logs each copy. Your own message coming back was
+  shown as a new message from you (seen on hardware, 2026-12-15), and a message from someone else arriving along a second
+  path showed twice. Now your echo marks your message "a neighbour repeated it", and later copies are dropped. Hop counts
+  read from the radio's sync were the raw path byte (for example "70 hops" for 6 hops with 2-byte hashes); now decoded.
+  **Test reproduces the hardware case and passes; not yet re-checked on the radio.**
+
 ## Unreleased: terrain downloads itself when a tool needs it (branch terrain-auto)
 
 * **Terrain on demand:** prediction, site finder, link plan and check, route plan, network simulator and the other terrain
