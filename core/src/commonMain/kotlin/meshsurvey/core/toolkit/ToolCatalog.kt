@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -98,6 +98,10 @@ object ToolCatalog {
             "Will a node left on a hill keep going through winter? Daily use, panel harvest by month, cloudy runs, and what would be enough.",
             Target.SOLAR, keywords = listOf("solar", "battery", "panel", "power", "winter", "mah", "watts", "charger", "mppt",
                 "autonomy", "repeater power", "off grid")),
+        Tool("deployments", "Deployment records", Group.DIAGNOSE, Air.OFFLINE,
+            "Where each node went up, on what mast, antenna and power, and every visit since; which installs are silent or due a visit.",
+            Target.DEPLOYMENTS, keywords = listOf("deployment", "install", "site log", "maintenance", "visit", "records", "inventory",
+                "mast", "where is", "logbook")),
         Tool("topology", "Network links", Group.DIAGNOSE, Air.OFFLINE,
             "Which radios hear which: links heard directly, reported by traceroutes and repeaters, or guessed, with direction and times.",
             Target.TOPOLOGY, keywords = listOf("topology", "network", "links", "neighbours", "neighbors", "traceroute", "hops", "graph",
