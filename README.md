@@ -1,6 +1,15 @@
 # MeshSurvey Lite — LoRa mesh coverage validation and hardware comparison
 
 <p align="center">
+  <a href="../../releases/tag/alpha"><b>⬇ Download for Android (.apk)</b></a>
+  &nbsp;·&nbsp;
+  <a href="../../releases/tag/alpha"><b>⬇ Download for Windows (.msi)</b></a>
+  <br>
+  <sub>Latest alpha build, updated on every change. Open the page, then pick the file under <b>Assets</b>.
+  Install help: <a href="docs/GET_THE_APP.md">GET_THE_APP.md</a></sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/app/windows-map-and-live.png" alt="MeshSurvey on Windows: the coverage map with SNR squares and the live receptions list side by side" width="100%">
   <br>
   <em>Windows: coverage map and live receptions side by side (Map + live view)</em>
@@ -83,8 +92,9 @@ Screenshots from real hardware are in [docs/screenshots](docs/screenshots/README
 * Current state, decisions and pending work: [PROJECT_STATUS.md](PROJECT_STATUS.md). Changes: [CHANGELOG](docs/CHANGELOG.md).
 
 ## Get it
-Download the latest **Windows MSI** or **Android APK** from the newest green run under
-[Actions](../../actions) (Artifacts) — see [GET_THE_APP.md](docs/GET_THE_APP.md). No build tools needed.
+**[Download the latest alpha](../../releases/tag/alpha)** — under **Assets** pick the Android `.apk` or the Windows `.msi`
+(plus `SHA256SUMS.txt` to check them). No build tools and no GitHub sign-in needed. Install steps:
+[GET_THE_APP.md](docs/GET_THE_APP.md). Alpha builds are not yet hardware-validated (see Status).
 
 Build yourself:
 ```bash
