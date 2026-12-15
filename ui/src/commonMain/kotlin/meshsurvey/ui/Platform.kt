@@ -60,6 +60,8 @@ interface PlatformServices {
     fun compassHeadings(): kotlinx.coroutines.flow.Flow<Float>? = null
     /** Desktop: keep running in the tray and start with the computer, for an always-on observer; null where not offered. */
     val alwaysOn: AlwaysOnSupport? get() = null
+    /** Firmware installs by UF2 drive (toolkit build, computers only). */
+    val firmware: FirmwareSupport? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */
@@ -190,4 +192,21 @@ interface AlwaysOnSupport {
     fun setStartWithComputer(on: Boolean): String?
     /** Started by the computer at sign-in (or with --observer): open hidden in the tray and reconnect the last USB radio. */
     val launchedAsObserver: Boolean
+}
+
+
+/** A release zip in memory: its file names and a way to read one. */
+class FirmwareZip(val names: List<String>, val read: (String) -> ByteArray)
+/** A board's bootloader drive: its folder, volume name and the Board-ID line of INFO_UF2.TXT. */
+data class Uf2Drive(val path: String, val label: String, val boardId: String?)
+
+/** Blocking calls: run them off the UI thread. Every method returns or throws a message meant for the user. */
+interface FirmwareSupport {
+    /** Downloads [asset] (checking its SHA-256 when the release lists one) and opens it as a zip. */
+    fun download(asset: meshsurvey.core.toolkit.Firmware.Asset, progress: (Float) -> Unit): FirmwareZip
+    /** Opens and closes the USB port at 1200 baud, which restarts nRF52 and RP2040 boards into their USB drive. */
+    fun resetToBootloader(portName: String): String?
+    fun uf2Drives(): List<Uf2Drive>
+    /** Copies the file to the drive. The board restarts as soon as the last block lands, so the drive can vanish at the end. */
+    fun copyToDrive(drive: Uf2Drive, fileName: String, bytes: ByteArray, progress: (Float) -> Unit): String?
 }

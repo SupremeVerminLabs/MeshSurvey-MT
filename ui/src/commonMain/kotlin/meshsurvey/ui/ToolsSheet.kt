@@ -148,6 +148,7 @@ internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
         ToolCatalog.Target.DIAGNOSTICS -> model.tabRequest = Tab.DIAGNOSTICS
         ToolCatalog.Target.OFFLINE_MAPS -> model.tabRequest = Tab.OFFLINE_MAPS
         ToolCatalog.Target.NETSIM -> model.tabRequest = Tab.NETSIM
+        ToolCatalog.Target.FIRMWARE -> model.tabRequest = Tab.FIRMWARE
         ToolCatalog.Target.LAB -> model.tabRequest = Tab.LAB
         ToolCatalog.Target.HISTORY -> model.tabRequest = Tab.HISTORY
         ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }
