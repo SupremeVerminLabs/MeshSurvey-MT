@@ -46,6 +46,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import meshsurvey.core.chat.ChatInbox
 import meshsurvey.core.chat.ChatController
 import meshsurvey.core.chat.ChatDemo
 import meshsurvey.core.chat.ChatMessage
@@ -57,214 +65,229 @@ import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioState
 
 /**
- * Field Edition chat room: pick one of the connected radios, then read and send on the channels that radio has set up,
- * or (Meshtastic) send a direct message to one node. Messages live in memory only, as long as the app is open.
+ * Chat, laid out like the Meshtastic and MeshCore apps: a list of conversations (the radio's channels, then direct
+ * messages), and a full-screen conversation when one is opened, so several messages fit on a phone. The radio you talk on
+ * is a small menu in the header. On wide windows the list and the conversation sit side by side. Messages live in memory
+ * only, as long as the app is open.
  */
 @Composable
 fun ChatScreen(model: UiModel) {
     val all by model.station.receivers.collectAsState()
     val ready = all.filter { it.radioStatus.collectAsState().value.state == RadioState.READY }
-    // -1: every radio in one timeline (shown when more than one radio is connected)
+    // -1: every radio in one timeline (offered when more than one radio is connected)
     var pick by remember { mutableStateOf(0) }
     val engine = ready.getOrNull(pick) ?: ready.firstOrNull()
-    val demo = model.chatDemo
-
-    Column(Modifier.fillMaxSize().padding(horizontal = Dimens.gutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (engine == null && !model.chatDemo) {
-            ChatTitle("NO RADIO", demo = false)
-            Text("Connect a radio in Radios to chat on its channels. Every radio you connect gets its own chat, and you pick which one to talk on here.",
-                fontSize = 14.sp)
+    if (model.chatDemo) { DemoChat(model); return }
+    if (engine == null) {
+        Column(Modifier.fillMaxSize().padding(Dimens.gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChatHeader("Chat", null, onBack = null) {}
+            Text("Connect a radio in Radios to chat on its channels.", fontSize = 15.sp)
             OutlinedButton(onClick = { model.chatDemo = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show a demo conversation") }
-            return@Column
         }
-        if (demo) {
-            DemoChat(model)
-            return@Column
-        }
-        val e = engine!!
-        val all = pick == -1 && ready.size > 1
-        if (Field.on) RadioStrip(model, ready, if (all) -1 else ready.indexOf(e)) { pick = it }
-        else if (ready.size > 1) RadioPicker(ready, if (all) -1 else ready.indexOf(e)) { pick = it }
-        if (all) {
-            val states = ready.map { it.chat.state.collectAsState().value }
-            AllRadiosChat(model, states, ready.map { r -> { ch: Int, t: String -> r.chat.send(ch, t) } }, demo = false)
-        } else {
-            val st by e.chat.state.collectAsState()
-            LiveChat(model, e, st)
+        return
+    }
+    val menu: @Composable () -> Unit = {
+        RadioMenu(ready.map { e -> e.radioStatus.collectAsState().value.info.let { radioName(it.protocol, it.myNodeNum ?: 0, null) } },
+            ready.map { it.chat.state.collectAsState().value.unread.values.sum() }, if (pick == -1 && ready.size > 1) -1 else ready.indexOf(engine)) {
+            pick = it; model.chatRoom = null
         }
     }
-}
-
-@Composable
-private fun ChatTitle(source: String, demo: Boolean) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text("04 / $source", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("CHAT ROOM", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        }
-        if (demo) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.border(1.dp, StageInk.tx, RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Box(Modifier.size(8.dp).background(StageInk.tx, CircleShape))
-            Text("SIMULATED", style = Condensed, fontSize = 13.sp, color = StageInk.tx)
-        }
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    if (pick == -1 && ready.size > 1) {
+        val states = ready.map { it.chat.state.collectAsState().value }
+        AllRadiosChat(model, states, ready.map { r -> { ch: Int, t: String -> r.chat.send(ch, t) } }, menu, banner = {})
+        return
     }
-}
-
-@Composable
-private fun RadioPicker(ready: List<SurveyEngine>, selected: Int, onPick: (Int) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (ready.size > 1) Chip("All radios", selected == -1) { onPick(-1) }
-        ready.forEachIndexed { i, e ->
-            val info = e.radioStatus.collectAsState().value.info
-            val unread = e.chat.state.collectAsState().value.unread.values.sum()
-            Chip(radioName(info.protocol, info.myNodeNum ?: 0, null) + if (unread > 0) "  ($unread)" else "", i == selected) { onPick(i) }
-        }
-    }
-}
-
-/** Field look: every connected radio as a small device tile, so it is always clear which radio you are talking on. */
-@Composable
-private fun RadioStrip(model: UiModel, ready: List<SurveyEngine>, selected: Int, onPick: (Int) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ready.size > 1) AllTile(ready.size, ready.sumOf { it.chat.state.collectAsState().value.unread.values.sum() }, selected == -1) { onPick(-1) }
-        ready.forEachIndexed { i, e ->
-            val info = e.radioStatus.collectAsState().value.info
-            val unread = e.chat.state.collectAsState().value.unread.values.sum()
-            val (pic, art) = radioPicture(model, info)
-            RadioTile(('A' + i).toString(), radioName(info.protocol, info.myNodeNum ?: 0, null),
-                (DualSetup.modelName(info) ?: art.label) + " · " + info.protocol.tag.uppercase(), pic, art, unread, i == selected) { onPick(i) }
-        }
-    }
-}
-
-@Composable
-private fun RadioTile(letter: String, name: String, sub: String, pic: androidx.compose.ui.graphics.ImageBitmap?, art: DeviceArt,
-                      unread: Int, selected: Boolean, onClick: () -> Unit) {
-    val tone = if (selected) StageInk.rx else Pal.muted
-    Row(Modifier.widthIn(min = 210.dp, max = 300.dp).fieldPanel(if (selected) StageInk.rx else null)
-        .then(if (selected) Modifier.border(1.dp, StageInk.rx) else Modifier)
-        .clickable(onClick = onClick).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(width = 40.dp, height = 58.dp).fieldWell(), contentAlignment = Alignment.Center) {
-            if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = art.label,
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.padding(3.dp).matchParentSize())
-            else Text(letter, style = Condensed, fontSize = 18.sp, color = tone)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Led(if (selected) Pal.ok else Pal.ok.copy(alpha = 0.6f), 8.dp, if (selected) 1f else 0.5f)
-                Text("RADIO $letter", fontFamily = MonoFamily, fontSize = 11.sp, color = tone)
-                if (selected) Text("TALKING", style = Condensed, fontSize = 11.sp, color = StageInk.rx)
-            }
-            Text(name.uppercase(), style = Condensed, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (unread > 0) Box(Modifier.background(StageInk.tx).padding(horizontal = 6.dp, vertical = 2.dp)) {
-            Text("$unread", fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-        }
-    }
-}
-
-/** A channel or radio selector pill, at least 40 dp tall. */
-@Composable
-private fun Chip(label: String, on: Boolean, badge: Int = 0, code: String? = null, onClick: () -> Unit) {
-    val accent = StageInk.rx
-    val shape = if (Field.on) CutCornerShape(topEnd = 9.dp) else RoundedCornerShape(4.dp)
-    Row(Modifier.heightIn(min = 40.dp).clip(shape)
-        .background(if (on) accent.copy(alpha = 0.16f) else if (Field.on) (Field.style?.inset ?: Color.Transparent).copy(alpha = 0.6f) else Color.Transparent)
-        .border(1.dp, if (on) accent else Pal.divider, shape)
-        .clickable(onClick = onClick).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (Field.on && code != null) Text(code, fontFamily = MonoFamily, fontSize = 11.sp, color = if (on) accent else Pal.muted)
-        Text(label.uppercase(), style = Condensed, fontSize = 15.sp, color = if (on) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        if (badge > 0) Box(Modifier.background(StageInk.tx, CircleShape).padding(horizontal = 6.dp, vertical = 1.dp)) {
-            Text("$badge", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-        }
-    }
-}
-
-/** Which conversation is open: a channel, or the direct messages with one node. */
-private data class Room(val channel: Int, val peer: Long? = null, val direct: Boolean = false)
-
-@Composable
-private fun ColumnScope.LiveChat(model: UiModel, e: SurveyEngine, st: ChatState) {
+    val e = engine
+    val st by e.chat.state.collectAsState()
     val info = e.radioStatus.collectAsState().value.info
     val nodes by e.nodes.collectAsState()
-    var room by remember(e) { mutableStateOf(Room(st.channels.firstOrNull()?.index ?: 0)) }
-    LaunchedEffect(e, room) { e.chat.opened(if (room.direct) null else room.channel) }
-    val rxOnly by model.station.shared.rxOnly.collectAsState()
-    val proto = if (info.protocol == MeshProtocol.MESHCORE) "MESHCORE" else "MESHTASTIC"
-    ChatTitle("$proto · ${radioName(info.protocol, info.myNodeNum ?: 0, info.preset)}", demo = false)
-    if (st.channels.isEmpty()) {
-        Text(if (info.protocol == MeshProtocol.MESHCORE) "Reading this radio's channels…" else "This radio has no channels set up.", color = Pal.muted)
-    }
     val mc = info.protocol == MeshProtocol.MESHCORE
     val mcPeers = if (mc) remember(st) { e.chat.directPeers() } else emptyList()
     val names = { n: Long -> nodes[n]?.let { it.longName ?: it.shortName } ?: mcPeers.firstOrNull { it.first == n }?.second ?: MeshEnums.nodeId(n) }
-    Rooms(st, room, dms = true) { room = it }
-    Messages(model, st.messages.filter { inRoom(it, room) }, names, Modifier.weight(1f))
-    if (rxOnly) Text("Receive only is on in Settings, so sending is paused.", fontSize = 12.sp, color = Pal.warn)
-    Composer(
-        room = room, names = names,
-        peers = if (!room.direct) emptyList() else if (mc) mcPeers.map { it.first }.sortedBy { names(it).lowercase() }
-            else nodes.keys.filter { it != info.myNodeNum }.sortedBy { names(it).lowercase() },
-        max = if (mc && room.direct) ChatController.MESHCORE_DM_MAX_BYTES else if (mc) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES,
-        onPeer = { room = room.copy(peer = it) },
-        send = { text -> e.chat.send(room.channel, text, room.peer.takeIf { room.direct }) },
-    )
+    val peers = if (mc) mcPeers.map { it.first } else nodes.keys.filter { it != info.myNodeNum }.toList()
+    ChatPane(model, st, names, peers.sortedBy { names(it).lowercase() },
+        subtitle = (if (mc) "MeshCore" else "Meshtastic") + " · " + radioName(info.protocol, info.myNodeNum ?: 0, info.preset),
+        max = { en -> if (mc && en.direct) ChatController.MESHCORE_DM_MAX_BYTES else if (mc) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES },
+        notice = if (rxOnly) "Receive only is on in Settings, so sending is paused." else null,
+        onOpen = { en -> e.chat.opened(if (en == null || en.direct) null else en.channel) },
+        menu = menu, banner = {},
+        send = { en, t -> e.chat.send(en.channel, t, en.peer) })
 }
 
-private fun inRoom(m: ChatMessage, r: Room) = if (r.direct) m.peer != null && (r.peer == null || m.peer == r.peer) else m.peer == null && m.channel == r.channel
-
+/**
+ * One radio's chat: the conversation list, or the open conversation (phones), or both side by side (wide windows).
+ * [onOpen] tells the radio which channel is on screen, so its unread count clears.
+ */
 @Composable
-private fun Rooms(st: ChatState, room: Room, dms: Boolean, onRoom: (Room) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        st.channels.forEach { c -> Chip(c.label, !room.direct && room.channel == c.index, st.unread[c.index] ?: 0, code = "CH${c.index}") { onRoom(Room(c.index)) } }
-        if (dms) {
-            Chip("Direct", room.direct, 0, code = "DM") { onRoom(Room(0, room.peer, direct = true)) }
+private fun ChatPane(model: UiModel, st: ChatState, names: (Long) -> String, peers: List<Long>, subtitle: String, max: (ChatInbox.Entry) -> Int,
+                     notice: String?, onOpen: (ChatInbox.Entry?) -> Unit, menu: @Composable () -> Unit, banner: @Composable () -> Unit,
+                     send: (ChatInbox.Entry, String) -> String?) {
+    val open = ChatInbox.find(st, model.chatRoom)
+    LaunchedEffect(open?.key) { onOpen(open) }
+    fun title(en: ChatInbox.Entry) = en.label ?: en.peer?.let(names) ?: "Direct"
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 720.dp
+        val list: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                ChatHeader("Chat", subtitle, onBack = null, menu)
+                banner()
+                Inbox(model, st, names, peers, selected = open?.key) { model.chatRoom = it }
+            }
+        }
+        val convo: @Composable (Modifier, ChatInbox.Entry) -> Unit = { m, en ->
+            Column(m) {
+                ChatHeader(title(en), if (en.direct) "Direct message" else "Channel ${en.channel} · everyone on it",
+                    onBack = if (wide) null else ({ model.chatRoom = null }), if (wide) ({}) else menu)
+                banner()
+                Messages(model, ChatInbox.messages(st, en), names, direct = en.direct, modifier = Modifier.weight(1f))
+                notice?.let { Text(it, fontSize = 12.sp, color = Pal.warn, modifier = Modifier.padding(horizontal = 12.dp)) }
+                Composer(max(en), if (en.direct) "Message ${title(en)}" else "Message ${title(en)}") { t -> send(en, t) }
+            }
+        }
+        when {
+            wide -> Row(Modifier.fillMaxSize()) {
+                list(Modifier.width(320.dp).fillMaxHeight())
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Pal.divider))
+                if (open != null) convo(Modifier.weight(1f).fillMaxHeight(), open)
+                else Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { Text("Pick a conversation", color = Pal.muted) }
+            }
+            open != null -> convo(Modifier.fillMaxSize(), open)
+            else -> list(Modifier.fillMaxSize())
         }
     }
 }
 
+/** A slim header: back arrow (phones, in a conversation), title and subtitle, and the radio menu on the right. */
 @Composable
-private fun Messages(model: UiModel, list: List<ChatMessage>, names: (Long) -> String, modifier: Modifier) {
+private fun ChatHeader(title: String, subtitle: String?, onBack: (() -> Unit)?, menu: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = if (onBack == null) Dimens.gutter else 2.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (onBack != null) TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Dimens.touch)) {
+            Text("‹", fontSize = 26.sp, color = StageInk.rx)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            subtitle?.let { Text(it, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        menu()
+    }
+    HorizontalDivider(color = Pal.divider)
+}
+
+/** Which radio you talk on: a small "A ▾" button with the radio's name in its menu, and "All radios" when there are two or more. */
+@Composable
+private fun RadioMenu(names: List<String>, unread: List<Int>, selected: Int, onPick: (Int) -> Unit) {
+    if (names.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        val label = if (selected == -1) "All" else "${'A' + selected}"
+        val others = unread.filterIndexed { i, _ -> i != selected }.sum()
+        Row(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Pal.divider, RoundedCornerShape(18.dp))
+            .clickable(enabled = names.size > 1) { open = true }.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Radio $label", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (names.size > 1) Text("▾", fontSize = 12.sp, color = Pal.muted)
+            if (others > 0) Box(Modifier.background(StageInk.tx, CircleShape).padding(horizontal = 6.dp)) {
+                Text("$others", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+            }
+        }
+        DropdownMenu(open, { open = false }) {
+            if (names.size > 1) DropdownMenuItem(text = { Text("All radios · one timeline") }, onClick = { onPick(-1); open = false })
+            names.forEachIndexed { i, n ->
+                DropdownMenuItem(text = { Text("${'A' + i} · $n" + if (unread[i] > 0) "  (${unread[i]} new)" else "") }, onClick = { onPick(i); open = false })
+            }
+        }
+    }
+}
+
+/** The conversation list: channels, then direct messages, then "New direct message". */
+@Composable
+private fun Inbox(model: UiModel, st: ChatState, names: (Long) -> String, peers: List<Long>, selected: String?, onOpen: (String) -> Unit) {
+    val entries = ChatInbox.entries(st)
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (st.channels.isEmpty()) item {
+            Text(if (st.protocol == MeshProtocol.MESHCORE) "Reading this radio's channels…" else "This radio has no channels set up.",
+                color = Pal.muted, modifier = Modifier.padding(Dimens.gutter))
+        }
+        items(entries, key = { it.key }) { en ->
+            val title = en.label ?: en.peer?.let(names) ?: "Direct"
+            InboxRow(if (en.direct) initials(title) else "#${en.channel}", title,
+                en.last?.let { (if (it.mine) "You: " else if (!en.direct) (it.fromName ?: it.fromNode?.let(names) ?: "?") + ": " else "") + it.text }
+                    ?: if (en.direct) "" else "No messages yet",
+                en.last?.let { model.platform.formatTime(it.ms) }, en.unread, en.direct, en.key == selected) { onOpen(en.key) }
+        }
+        if (peers.isNotEmpty()) item {
+            var pickPeer by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { pickPeer = true }, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = Dimens.touch)) {
+                    Text("+ New direct message", color = StageInk.rx)
+                }
+                DropdownMenu(pickPeer, { pickPeer = false }) {
+                    peers.take(80).forEach { p -> DropdownMenuItem(text = { Text(names(p)) }, onClick = { pickPeer = false; onOpen(ChatInbox.directKey(p)) }) }
+                }
+            }
+        }
+    }
+}
+
+private fun initials(name: String): String =
+    name.split(' ', '-', '_').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifEmpty { "?" }
+
+@Composable
+private fun InboxRow(badge: String, title: String, preview: String, time: String?, unread: Int, direct: Boolean, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().background(if (selected) StageInk.rx.copy(alpha = 0.10f) else Color.Transparent).clickable(onClick = onClick)
+        .heightIn(min = 64.dp).padding(horizontal = Dimens.gutter, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(42.dp).background((if (direct) StageInk.tx else StageInk.rx).copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+            Text(badge, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (direct) StageInk.tx else StageInk.rx, maxLines = 1)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 16.sp, fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                time?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(preview, fontSize = 14.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (unread > 0) Box(Modifier.background(StageInk.tx, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp)) {
+                    Text("$unread", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+            }
+        }
+    }
+    HorizontalDivider(color = Pal.divider.copy(alpha = 0.5f), modifier = Modifier.padding(start = 70.dp))
+}
+
+@Composable
+private fun Messages(model: UiModel, list: List<ChatMessage>, names: (Long) -> String, direct: Boolean, modifier: Modifier) {
     val state = rememberLazyListState()
     LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1) }
-    Box(modifier.fillMaxWidth().then(if (Field.on) Modifier.fieldWell() else Modifier.background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-        .border(1.dp, Pal.divider, RoundedCornerShape(4.dp)))) {
+    Box(modifier.fillMaxWidth()) {
         if (list.isEmpty()) Text("No messages here yet. New ones appear as your radio hears them.",
             color = Pal.muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list, key = { it.id }) { Bubble(model, it, names) }
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(list, key = { it.id }) { Bubble(model, it, names, showSender = !direct) }
         }
     }
 }
 
+/** A message bubble: yours on the right in the send colour, others on the left with the sender's name (in channels). */
 @Composable
-private fun Bubble(model: UiModel, m: ChatMessage, names: (Long) -> String) {
+private fun Bubble(model: UiModel, m: ChatMessage, names: (Long) -> String, showSender: Boolean) {
     val accent = if (m.mine) StageInk.tx else StageInk.rx
-    val shape = if (!Field.on) RoundedCornerShape(4.dp) else if (m.mine) CutCornerShape(topStart = 10.dp) else CutCornerShape(topEnd = 10.dp)
+    val shape = if (m.mine) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
-        Column(Modifier.widthIn(max = 520.dp).background(accent.copy(alpha = if (m.mine) 0.14f else 0.08f), shape)
-            .border(1.dp, accent.copy(alpha = 0.55f), shape)
-            .then(if (Field.on) Modifier.drawBehind {
-                // a lit edge on the speaker's side, like a panel light
-                val x = if (m.mine) size.width - 3.dp.toPx() else 0f
-                drawRect(accent, androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 12.dp.toPx()))
-            } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val who = when {
-                m.mine && m.peer != null -> "YOU → ${names(m.peer!!).uppercase()}"
-                m.mine -> "YOU"
-                else -> (m.fromName ?: m.fromNode?.let(names) ?: "UNKNOWN").uppercase()
-            }
-            Text(who, style = Condensed, fontSize = 13.sp, color = accent, maxLines = 1)
+        Column(Modifier.widthIn(max = 320.dp).background(if (m.mine) accent.copy(alpha = 0.22f) else Pal.overlay.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 12.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!m.mine && showSender) Text(m.fromName ?: m.fromNode?.let(names) ?: "Unknown", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(m.text, fontSize = 15.sp)
             val metaColor = when (m.status) { ChatStatus.FAILED -> Pal.bad; ChatStatus.DELIVERED, ChatStatus.HEARD -> Pal.ok; else -> Pal.muted }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(meta(model, m), fontSize = 10.sp, color = metaColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (m.mine && m.status != null) DeliveryMark(m.status!!)
-                Text(meta(model, m), fontFamily = MonoFamily, fontSize = 11.sp, color = metaColor)
             }
         }
     }
@@ -315,153 +338,136 @@ private fun meta(model: UiModel, m: ChatMessage): String = buildList {
     m.note?.let { add(it) }
 }.filter { it.isNotBlank() }.joinToString(" · ")
 
+/** The message box: a rounded field and a round send button; the byte count shows once the message is getting long. */
 @Composable
-private fun Composer(room: Room, names: (Long) -> String, peers: List<Long>, max: Int, onPeer: (Long) -> Unit, send: (String) -> String?) {
+private fun Composer(max: Int, placeholder: String, leading: (@Composable () -> Unit)? = null, send: (String) -> String?) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val bytes = text.trim().encodeToByteArray().size
-    if (room.direct) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        var open by remember { mutableStateOf(false) }
-        Text("To", fontSize = 13.sp, color = Pal.muted)
-        Box {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 40.dp)) {
-                Text(room.peer?.let(names) ?: "Choose a node", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            DropdownMenu(open, { open = false }) {
-                if (peers.isEmpty()) DropdownMenuItem(text = { Text("No nodes heard yet") }, onClick = { open = false }, enabled = false)
-                peers.take(60).forEach { p -> DropdownMenuItem(text = { Text(names(p)) }, onClick = { onPeer(p); open = false }) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        if (bytes > max * 7 / 10) Text("$bytes / $max bytes", fontSize = 11.sp, color = if (bytes > max) Pal.bad else Pal.muted,
+            modifier = Modifier.align(Alignment.End).padding(end = 60.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            leading?.invoke()
+            TextField(text, { text = it; error = null }, modifier = Modifier.weight(1f), placeholder = { Text(placeholder, maxLines = 1) },
+                maxLines = 4, shape = RoundedCornerShape(22.dp),
+                colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent))
+            val canSend = bytes in 1..max
+            Box(Modifier.size(Dimens.touch).clip(CircleShape).background(if (canSend) StageInk.tx else Pal.divider)
+                .clickable(enabled = canSend, onClickLabel = "Send") { error = send(text); if (error == null) text = "" },
+                contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {   // an up arrow
+                    val c = if (canSend) Color.Black else Pal.muted
+                    val w = 2.4.dp.toPx(); val cx = size.width / 2
+                    drawLine(c, androidx.compose.ui.geometry.Offset(cx, size.height * 0.88f), androidx.compose.ui.geometry.Offset(cx, size.height * 0.14f), w,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(c, androidx.compose.ui.geometry.Offset(cx, size.height * 0.12f), androidx.compose.ui.geometry.Offset(size.width * 0.2f, size.height * 0.45f), w,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(c, androidx.compose.ui.geometry.Offset(cx, size.height * 0.12f), androidx.compose.ui.geometry.Offset(size.width * 0.8f, size.height * 0.45f), w,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
             }
         }
+        error?.let { Text(it, color = Pal.bad, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 2.dp)) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(text, { text = it; error = null }, modifier = Modifier.weight(1f),
-            placeholder = { Text(if (room.direct) "Message to one node" else "Message to everyone on this channel") },
-            supportingText = { Text("$bytes / $max bytes", color = if (bytes > max) Pal.bad else Pal.muted, fontSize = 11.sp) },
-            maxLines = 4)
-        val canSend = bytes in 1..max && (!room.direct || room.peer != null)
-        Button(onClick = { error = send(text); if (error == null) text = "" }, enabled = canSend, modifier = Modifier.heightIn(min = Dimens.touch)) {
-            Text("SEND", style = Condensed, fontSize = 16.sp)
-        }
-    }
-    error?.let { Text(it, color = Pal.bad, fontSize = 13.sp) }
 }
 
 /** The demo conversation: everything works on screen, nothing reaches a radio. */
 @Composable
-private fun ColumnScope.DemoChat(model: UiModel) {
+private fun DemoChat(model: UiModel) {
     var extra by remember { mutableStateOf(listOf<ChatMessage>()) }
+    var extraB by remember { mutableStateOf(listOf<ChatMessage>()) }
     val now = remember { model.engine.clock.wallMs() }
     val st = remember(extra) { ChatDemo.state(now, extra) }
-    var extraB by remember { mutableStateOf(listOf<ChatMessage>()) }
     val stB = remember(extraB) { ChatDemo.stateB(now).let { b -> ChatState(b.protocol, b.channels, (b.messages + extraB).sortedBy { it.ms }, b.unread) } }
-    var room by remember { mutableStateOf(Room(0)) }
-    var pick by remember { mutableStateOf(-1) }
-    ChatTitle(if (pick == -1) "ALL RADIOS · DEMO" else if (pick == 0) "MESHTASTIC · DEMO RADIO A" else "MESHCORE · DEMO RADIO B", demo = true)
-    if (Field.on) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AllTile(2, 0, pick == -1) { pick = -1 }
-        val art = DeviceArt.FIELD_RADIO
-        RadioTile("A", "Demo radio", art.label + " · MESHTASTIC", rememberDeviceArt(art), art, 0, selected = pick == 0) { pick = 0 }
-        RadioTile("B", "Hill radio", art.label + " · MESHCORE", rememberDeviceArt(art), art, 0, selected = pick == 1) { pick = 1 }
-    } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Chip("All radios", pick == -1) { pick = -1 }; Chip("Radio A", pick == 0) { pick = 0 }; Chip("Radio B", pick == 1) { pick = 1 }
+    var pick by remember { mutableStateOf(0) }
+    val banner: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().background(StageInk.tx.copy(alpha = 0.12f)).padding(start = Dimens.gutter),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Demo · made-up conversation, nothing is sent", fontSize = 12.sp, color = StageInk.tx, modifier = Modifier.weight(1f))
+            TextButton(onClick = { model.chatDemo = false; model.chatRoom = null }) { Text("Leave", fontSize = 13.sp) }
+        }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Made-up conversation. Nothing you type here is sent.", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.weight(1f))
-        TextButton(onClick = { model.chatDemo = false }) { Text("Leave demo") }
-    }
-    fun demoSend(r: Int, ch: Int, t: String): String? {
-        val m = ChatMessage(10_000L + extra.size + extraB.size, model.engine.clock.wallMs(), ch, null, null, null, t.trim(), true, ChatStatus.SENT,
-            null, null, null, null, "demo, not sent")
-        if (r == 0) extra = extra + m else extraB = extraB + m
-        return null
-    }
-    if (pick == -1) { AllRadiosChat(model, listOf(st, stB), listOf({ ch, t -> demoSend(0, ch, t) }, { ch, t -> demoSend(1, ch, t) }), demo = true); return }
-    if (pick == 1) {
-        val namesB = { n: Long -> stB.messages.firstOrNull { it.fromNode == n }?.fromName ?: MeshEnums.nodeId(n) }
-        Rooms(stB, room, dms = false) { room = it }
-        Messages(model, stB.messages.filter { inRoom(it, room) }, namesB, Modifier.weight(1f))
-        Composer(room, namesB, emptyList(), ChatController.MESHCORE_MAX_BYTES, {}, { t -> demoSend(1, room.channel, t) })
-        return
-    }
-    val names = { n: Long -> st.messages.firstOrNull { it.fromNode == n }?.fromName ?: MeshEnums.nodeId(n) }
-    Rooms(st, room, dms = true) { room = it }
-    Messages(model, st.messages.filter { inRoom(it, room) }, names, Modifier.weight(1f))
-    Composer(room, names, peers = st.messages.mapNotNull { it.peer }.distinct(), max = ChatController.MESHTASTIC_MAX_BYTES,
-        onPeer = { room = room.copy(peer = it) },
-        send = { t ->
-            extra = extra + ChatMessage(10_000L + extra.size, model.engine.clock.wallMs(), room.channel, room.peer.takeIf { room.direct }, null, null,
-                t.trim(), true, ChatStatus.SENT, null, null, null, null, "demo, not sent")
-            null
-        })
-}
-
-
-/** The tile that puts every connected radio's messages into one timeline. */
-@Composable
-private fun AllTile(radios: Int, unread: Int, selected: Boolean, onClick: () -> Unit) {
-    val tone = if (selected) StageInk.rx else Pal.muted
-    Row(Modifier.widthIn(min = 150.dp).fieldPanel(if (selected) StageInk.rx else null)
-        .then(if (selected) Modifier.border(1.dp, StageInk.rx) else Modifier)
-        .clickable(onClick = onClick).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(width = 40.dp, height = 58.dp).fieldWell(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(radios.coerceAtMost(4)) { i -> Box(Modifier.size(width = 22.dp, height = 6.dp).background(tone.copy(alpha = 1f - i * 0.18f))) }
+    val menu: @Composable () -> Unit = { RadioMenu(listOf("Demo radio (Meshtastic)", "Hill radio (MeshCore)"), listOf(0, 0), pick) { pick = it; model.chatRoom = null } }
+    fun msg(id: Long, ch: Int, peer: Long?, t: String) = ChatMessage(id, model.engine.clock.wallMs(), ch, peer, null, null, t.trim(), true,
+        ChatStatus.SENT, null, null, null, null, "demo, not sent")
+    when (pick) {
+        -1 -> AllRadiosChat(model, listOf(st, stB), listOf({ ch, t -> extra = extra + msg(10_000L + extra.size + extraB.size, ch, null, t); null },
+            { ch, t -> extraB = extraB + msg(20_000L + extra.size + extraB.size, ch, null, t); null }), menu, banner)
+        1 -> {
+            val namesB = { n: Long -> stB.messages.firstOrNull { it.fromNode == n }?.fromName ?: MeshEnums.nodeId(n) }
+            ChatPane(model, stB, namesB, emptyList(), "MeshCore · demo radio B", { ChatController.MESHCORE_MAX_BYTES }, null, {}, menu, banner) { en, t ->
+                extraB = extraB + msg(20_000L + extraB.size, en.channel, null, t); null
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("$radios RADIOS", fontFamily = MonoFamily, fontSize = 11.sp, color = tone)
-            Text("ALL RADIOS", style = Condensed, fontSize = 16.sp, maxLines = 1)
-            Text("ONE TIMELINE", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, maxLines = 1)
-        }
-        if (unread > 0) Box(Modifier.background(StageInk.tx).padding(horizontal = 6.dp, vertical = 2.dp)) {
-            Text("$unread", fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+        else -> {
+            val names = { n: Long -> st.messages.firstOrNull { it.fromNode == n }?.fromName ?: MeshEnums.nodeId(n) }
+            ChatPane(model, st, names, st.messages.mapNotNull { it.peer }.distinct(), "Meshtastic · demo radio A", { ChatController.MESHTASTIC_MAX_BYTES },
+                null, {}, menu, banner) { en, t -> extra = extra + msg(10_000L + extra.size, en.channel, en.peer, t); null }
         }
     }
 }
 
 /**
- * Every connected radio's messages in one timeline. A message two radios heard shows once, with each radio's signal (the
- * best marked), and you pick which radio sends your reply. Channels are matched by name.
+ * Every connected radio's messages in one timeline, one conversation per channel name. A message two radios heard shows
+ * once, with each radio's signal (the best marked), and you pick which radio sends your reply.
  */
 @Composable
-private fun ColumnScope.AllRadiosChat(model: UiModel, states: List<ChatState>, senders: List<(Int, String) -> String?>, demo: Boolean) {
+private fun AllRadiosChat(model: UiModel, states: List<ChatState>, senders: List<(Int, String) -> String?>, menu: @Composable () -> Unit,
+                          banner: @Composable () -> Unit) {
     val merged = remember(states) { meshsurvey.core.chat.ChatMerge.merge(states) }
     val labels = remember(states) { states.flatMap { st -> st.channels.map { it.label } }.distinct() }
-    var label by remember { mutableStateOf(labels.firstOrNull() ?: "Primary") }
+    val open = model.chatRoom?.removePrefix("all:")?.takeIf { model.chatRoom?.startsWith("all:") == true && it in labels }
     var from by remember { mutableStateOf(0) }
-    if (!demo) ChatTitle("ALL RADIOS · ${states.size} CONNECTED", demo = false)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        labels.forEach { l -> Chip(l, l == label, 0, code = "CH") { label = l } }
-    }
-    val list = merged.filter { it.channelLabel == label }
-    val state = rememberLazyListState()
-    LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1) }
-    Box(Modifier.weight(1f).fillMaxWidth().then(if (Field.on) Modifier.fieldWell() else Modifier.background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp)))) {
-        if (list.isEmpty()) Text("No messages on this channel yet on any radio.", color = Pal.muted, fontSize = 13.sp,
-            modifier = Modifier.align(Alignment.Center).padding(24.dp))
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list.size) { i ->
-                val g = list[i]
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Bubble(model, g.first) { n -> MeshEnums.nodeId(n) }
-                    HeardBy(g, mine = g.first.mine)
+    if (open == null) Column(Modifier.fillMaxSize()) {
+        ChatHeader("Chat", "All radios · ${states.size} connected", onBack = null, menu)
+        banner()
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(labels) { l ->
+                val last = merged.lastOrNull { it.channelLabel == l }?.first
+                InboxRow("#", l, last?.let { (if (it.mine) "You: " else (it.fromName ?: "?") + ": ") + it.text } ?: "No messages yet",
+                    last?.let { model.platform.formatTime(it.ms) }, 0, direct = false, selected = false) { model.chatRoom = "all:$l" }
+            }
+        }
+    } else Column(Modifier.fillMaxSize()) {
+        ChatHeader(open, "All radios · one timeline", onBack = { model.chatRoom = null }, menu)
+        banner()
+        val list = merged.filter { it.channelLabel == open }
+        val state = rememberLazyListState()
+        LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1) }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (list.isEmpty()) Text("No messages on this channel yet on any radio.", color = Pal.muted, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.Center).padding(24.dp))
+            LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(list.size) { i ->
+                    val g = list[i]
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Bubble(model, g.first, { n -> MeshEnums.nodeId(n) }, showSender = true)
+                        HeardBy(g, mine = g.first.mine)
+                    }
                 }
             }
         }
+        // reply: from a radio that has this channel
+        val able = states.indices.filter { r -> states[r].channels.any { it.label == open } }
+        if (from !in able) able.firstOrNull()?.let { from = it }
+        val st = states.getOrNull(from)
+        val ch = st?.channels?.firstOrNull { it.label == open }?.index ?: 0
+        Composer(if (st?.protocol == MeshProtocol.MESHCORE) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES, "Message $open",
+            leading = {
+                var pickFrom by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { pickFrom = true }, enabled = able.size > 1, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                        Text("${'A' + from}" + if (able.size > 1) " ▾" else "", fontWeight = FontWeight.Bold)
+                    }
+                    DropdownMenu(pickFrom, { pickFrom = false }) {
+                        able.forEach { r -> DropdownMenuItem(text = { Text("Send from radio ${'A' + r}") }, onClick = { from = r; pickFrom = false }) }
+                    }
+                }
+            }) { t -> senders.getOrNull(from)?.invoke(ch, t) ?: "That radio is no longer connected." }
     }
-    // reply: from a radio that has this channel
-    val able = states.indices.filter { r -> states[r].channels.any { it.label == label } }
-    if (from !in able) able.firstOrNull()?.let { from = it }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("SEND FROM", style = Condensed, fontSize = 13.sp, letterSpacing = 1.sp, color = Pal.muted)
-        able.forEach { r -> Chip("Radio ${'A' + r}", from == r) { from = r } }
-    }
-    val st = states.getOrNull(from)
-    val ch = st?.channels?.firstOrNull { it.label == label }?.index ?: 0
-    Composer(Room(ch), { n -> MeshEnums.nodeId(n) }, emptyList(),
-        if (st?.protocol == MeshProtocol.MESHCORE) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES, {},
-        { t -> senders.getOrNull(from)?.invoke(ch, t) ?: "That radio is no longer connected." })
 }
 
 /** Which radios heard a message and how well: "A +6.5 dB · B −4 dB", the best one lit. */

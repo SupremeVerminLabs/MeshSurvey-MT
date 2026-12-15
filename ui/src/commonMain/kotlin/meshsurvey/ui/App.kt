@@ -227,6 +227,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var compareDetailsOpen = false
     /** Field Edition: the chat screen shows its made-up demo conversation. */
     var chatDemo by mutableStateOf(false)
+    /** The open chat conversation (ChatInbox key, or "all:<channel>"), or null for the list. */
+    var chatRoom by mutableStateOf<String?>(null)
     var adminDemo by mutableStateOf(false)
     /** Field Edition: Fleet health with made-up nodes and backups (demo and screenshots). */
     var fleetDemo by mutableStateOf(false)
