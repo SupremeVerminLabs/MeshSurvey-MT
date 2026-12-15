@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -116,9 +117,9 @@ class RadioFace(
 )
 
 @Composable
-private fun Stencil(text: String, color: Color = Rugged.stencil, size: Int = 11, bold: Boolean = true, modifier: Modifier = Modifier) =
+private fun Stencil(text: String, color: Color = Rugged.stencil, size: Int = 11, bold: Boolean = true, modifier: Modifier = Modifier, lines: Int = 1) =
     Text(text, color = color, fontSize = size.sp, fontFamily = Rugged.mono, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-        letterSpacing = 1.2.sp, maxLines = 1, modifier = modifier)
+        letterSpacing = 1.2.sp, maxLines = lines, modifier = modifier)
 
 /**
  * A radio's picture choice: the stored choice ("AUTO", "PHOTO" or a [DeviceArt] name), the model it reports, the user's own
@@ -523,7 +524,13 @@ private fun ModeButtons(mode: CompareFeed.Mode, onPick: (CompareFeed.Mode) -> Un
                         .border(1.dp, if (sel) bg else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), shape)
                         .clickable { onPick(m) }.semantics { contentDescription = "Show: ${m.label}" + if (sel) ", selected" else "" },
                         contentAlignment = Alignment.Center) {
-                        Text((if (m == CompareFeed.Mode.AUTO) "▶ " else "") + m.label, style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp, color = fg, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // a drawn play mark (a text arrow can turn into a coloured emoji on some systems)
+                            if (m == CompareFeed.Mode.AUTO) Canvas(Modifier.size(10.dp, 12.dp)) {
+                                drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, size.height / 2); lineTo(0f, size.height); close() }, fg)
+                            }
+                            Text(m.label, style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp, color = fg, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -773,7 +780,7 @@ private fun HistoryPanel(live: CompareFeed.Live?, a: RadioFace, b: RadioFace, mo
         Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = "Signal history: SNR of both radios on the latest packets" }) {
             drawScope(live?.events.orEmpty(), a.color, b.color, slide.value, tm, bg, grid)
         }
-        Stencil("A MISSED PACKET DROPS TO THE FLOOR IN THE COLOUR OF THE RADIO THAT MISSED IT", color = Pal.muted, size = 8, bold = false)
+        Stencil("A MISSED PACKET DROPS TO THE FLOOR IN THE COLOUR OF THE RADIO THAT MISSED IT", color = Pal.muted, size = 8, bold = false, lines = 3)
     }
 }
 
@@ -792,7 +799,7 @@ private fun ActivityPanel(recent: List<CompareFeed.Event>, count: Int, a: RadioF
             drawTicker(recent, a.color, b.color, tx, slide.value)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Stencil("TOP ROW ${a.tag} · BOTTOM ROW ${b.tag}", color = Pal.muted, size = 9, bold = false, modifier = Modifier.weight(1f))
+            Stencil("TOP ${a.tag} · BOTTOM ${b.tag}", color = Pal.muted, size = 9, bold = false, modifier = Modifier.weight(1f), lines = 2)
             val both = recent.count { it.counted && it.a && it.b }
             Stencil("BOTH $both · ONLY ${a.tag} ${recent.count { it.counted && it.a && !it.b }} · ONLY ${b.tag} ${recent.count { it.counted && !it.a && it.b }}",
                 color = Pal.muted, size = 9, bold = false)
@@ -878,6 +885,11 @@ private fun DrawScope.drawScope(ev: List<CompareFeed.Event>, ca: Color, cb: Colo
 private fun DrawScope.drawTicker(ev: List<CompareFeed.Event>, ca: Color, cb: Color, tx: Color, slide: Float) {
     val w = size.width; val h = size.height
     drawRect(Color.Black.copy(alpha = 0.55f))
+    clipRect { drawTickerCells(ev, ca, cb, tx, slide) }
+}
+
+private fun DrawScope.drawTickerCells(ev: List<CompareFeed.Event>, ca: Color, cb: Color, tx: Color, slide: Float) {
+    val w = size.width; val h = size.height
     val n = 40; val step = w / n; val gap = step * 0.2f
     val shift = slide * step
     ev.forEachIndexed { i, e ->
