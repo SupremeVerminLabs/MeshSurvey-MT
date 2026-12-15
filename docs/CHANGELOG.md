@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: terrain downloads itself when a tool needs it (branch terrain-auto)
+
+* **Terrain on demand:** prediction, site finder, link plan and check, route plan, network simulator and the other terrain
+  tools now fetch a missing 1° tile from the public AWS terrain tiles the moment they need it (any land area, all of the USA
+  included; about 11 MB to download, kept at 90 m, about 1.5 MB). A one-line note shows while it downloads; ocean tiles are
+  remembered, and a tile that fails is not retried until the app restarts (the note says which and why). Settings → Map
+  tiles has the switch; offline mode turns it off. The download and file-import buttons stay for preparing an area before
+  going out of signal. **Tested offline (download once, ocean and failure not retried, switch off); app built by CI.**
+
+## Unreleased: chat like the Meshtastic and MeshCore apps; slim phone top bar (branch chat-conversations, merged)
+
+* **Chat:** a conversation list (channels, then direct messages, then "+ New direct message") and a full-screen
+  conversation with a slim header, compact bubbles and a round send button; 5 to 6 messages fit on a phone. The radio is a
+  small menu in the header; "All radios" keeps the one timeline. Wide windows show list and conversation side by side.
+* **Phone top bar:** one slim row (mark, lamps for each radio, GPS, transmit and simulated, Stop, gear); tap the lamps for
+  the full status, to switch radio or change transmit. Numbered kicker lines are hidden on phones.
+
 ## Unreleased: status, comparison safety and the Windows layout (GUI pass, branch gui-status-dual-windows)
 
 * **Active/Passive status:** the map's Passive/Active panel and its STOP left Active pings out of "this app is sending", so

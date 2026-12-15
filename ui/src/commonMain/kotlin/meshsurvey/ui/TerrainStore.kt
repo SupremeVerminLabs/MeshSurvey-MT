@@ -4,7 +4,8 @@ import meshsurvey.core.predict.TerrainTile
 
 /**
  * Terrain tiles kept on this device for on-device coverage predictions: 3 arc-second (≈90 m) SRTM tiles, about 1–1.5 MB each.
- * Downloads happen only when the user asks (never in the background, never in bulk without a confirmation).
+ * A tile a tool needs is downloaded then (see AutoFetchTerrainStore; Settings switch, never in offline mode); area
+ * downloads for use without signal still ask first. Nothing is fetched in the background on its own.
  */
 interface TerrainStore {
     class Entry(val name: String, val latS: Int, val lonW: Int, val bytes: Long)
