@@ -20,11 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,7 +53,7 @@ fun DashboardScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("00 / FIELD EDITION · OVERVIEW", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted, maxLines = 1)
+                Text("00 / FIELD EDITION · OVERVIEW", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1)
                 Text("DASHBOARD", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
             }
             if (all.any { model.station.isSimulated(it) }) GearLamp("SIMULATED", StageInk.tx)
@@ -129,7 +126,7 @@ private fun RadioCard(model: UiModel, e: SurveyEngine) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(lamp, style = Condensed, fontSize = 12.sp, color = tone)
         }
-        info.preset?.let { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted) }
+        info.preset?.let { Text(it, fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val batt = m?.batteryLevel?.let { if (it > 100) "USB" else "$it %" } ?: m?.voltage?.takeIf { it > 0 }?.let { "${kotlin.math.round(it * 100) / 100} V" }
             GearReadout("Battery", batt ?: "--", width = 72.dp)

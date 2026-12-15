@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -135,7 +134,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
         }
         if (showEvents) {
-            LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = FontFamily.Monospace,
+            LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = MonoFamily,
                 modifier = if (phone) Modifier.padding(vertical = 4.dp) else Modifier) } }
         } else if (phone) {
             // Phone: one packet per row, scrolling vertically; tap for every field.
@@ -164,10 +163,10 @@ private fun PacketRow(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
-            Text(o.rssi?.let { "${minus(it.toString())} dBm" } ?: "RSSI ?", fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+            Text(o.rssi?.let { "${minus(it.toString())} dBm" } ?: "RSSI ?", fontSize = 14.sp, fontFamily = MonoFamily)
             Text(" · ", fontSize = 14.sp, color = Pal.muted)
             val snrBg = o.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
-            Text(o.snr?.let { snrSigned(it) + " dB" } ?: "SNR ?", fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = readableOn(snrBg),
+            Text(o.snr?.let { snrSigned(it) + " dB" } ?: "SNR ?", fontSize = 14.sp, fontFamily = MonoFamily, color = readableOn(snrBg),
                 modifier = Modifier.background(snrBg, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
         }
         Text(listOfNotNull(packetTypeLabel(o.type) + if (o.status == RxStatus.QUEUED_LATE) " (late)" else "", model.platform.formatTime(o.rxMs),
@@ -216,7 +215,7 @@ private fun PacketDetails(model: UiModel, rx: meshsurvey.core.engine.SurveyEngin
 }
 
 @Composable
-private fun Cell(s: String, w: Int) = Text(s, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.width(w.dp))
+private fun Cell(s: String, w: Int) = Text(s, fontSize = 12.sp, fontFamily = MonoFamily, maxLines = 1, modifier = Modifier.width(w.dp))
 
 /** One label/value line of the status details. */
 @Composable

@@ -20,12 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,7 +69,7 @@ fun DeploymentsScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("13 / " + (if (demo) "DEMO · MADE-UP INSTALLS" else "YOUR INSTALLS · KEPT ON THIS DEVICE"), fontFamily = FontFamily.Monospace,
+                Text("13 / " + (if (demo) "DEMO · MADE-UP INSTALLS" else "YOUR INSTALLS · KEPT ON THIS DEVICE"), fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("DEPLOYMENT RECORDS", style = Condensed, fontSize = 28.sp, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
             }
@@ -147,7 +144,7 @@ private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem
         if (d.site.isNotBlank()) Text(d.site, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text("Up ${ageText(nowMs - d.installedMs)} · last visit ${ageText(nowMs - d.lastSeenInPersonMs)} ago" +
             (d.nodeNum?.let { n -> " · ${MeshEnums.nodeId(n)}" + (node?.lastHeard?.let { " heard ${ageText(nowMs - it * 1000)} ago" } ?: "") } ?: ""),
-            fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         rem.forEach { r -> Text("• ${r.label}", fontSize = 12.sp, color = if (r.bad) Pal.bad else Pal.warn) }
         if (open) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -156,7 +153,7 @@ private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem
                 node?.metrics?.batteryLevel?.let { GearReadout("Battery", if (it > 100) "POWER" else "$it %", width = 80.dp) }
             }
             val la = d.lat; val lo = d.lon
-            if (la != null && lo != null) Text("Position ${fmt5(la)}, ${fmt5(lo)}", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            if (la != null && lo != null) Text("Position ${fmt5(la)}, ${fmt5(lo)}", fontFamily = MonoFamily, fontSize = 12.sp)
             if (d.antenna.isNotBlank()) Text("Antenna: ${d.antenna}", fontSize = 13.sp)
             if (d.power.isNotBlank()) Text("Power: ${d.power}", fontSize = 13.sp)
             if (d.notes.isNotBlank()) Text("Notes: ${d.notes}", fontSize = 13.sp)

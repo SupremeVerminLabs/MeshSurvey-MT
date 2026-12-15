@@ -17,9 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -87,7 +85,7 @@ fun DiagnosticsScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("14 / " + (if (demo) "DEMO · MADE-UP RADIO" else "A CHECK-UP YOU CAN SHARE · NOTHING SENT"), fontFamily = FontFamily.Monospace,
+                Text("14 / " + (if (demo) "DEMO · MADE-UP RADIO" else "A CHECK-UP YOU CAN SHARE · NOTHING SENT"), fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("DIAGNOSTICS REPORT", style = Condensed, fontSize = 28.sp, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
             }
@@ -128,7 +126,7 @@ fun DiagnosticsScreen(model: UiModel) {
             }
             msg?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
             SelectionContainer {
-                Text(report, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.fillMaxWidth()
+                Text(report, fontFamily = MonoFamily, fontSize = 11.sp, modifier = Modifier.fillMaxWidth()
                     .background(Pal.overlay.copy(alpha = 0.4f), RoundedCornerShape(4.dp)).padding(10.dp))
             }
         }

@@ -1,5 +1,6 @@
 package meshsurvey.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
@@ -77,7 +78,13 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY).filter { it in l } + l.filter { it !in setOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY) } }
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
-    Column(Modifier.width(width).fillMaxHeight().background(NavigationBarDefaults.containerColor).padding(vertical = 8.dp)) {
+    val fieldRail = Field.on
+    val railOutline = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val railColor = if (fieldRail) LocalPalette.current.bar else NavigationBarDefaults.containerColor
+    Column(Modifier.width(width).fillMaxHeight().background(railColor).then(if (fieldRail) Modifier.drawBehind {
+            drawLine(railOutline, Offset(size.width - 1, 0f), Offset(size.width - 1, size.height), 1.dp.toPx())
+        } else Modifier).padding(vertical = 8.dp)) {
+        if (fieldRail) SvlWordmark(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 12.dp), mark = 32.dp, small = collapsed)
         // Keep the open screen's entry in view: the Field Edition list is taller than a laptop window.
         val navScroll = rememberScrollState()
         val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.toPx() }
@@ -125,7 +132,33 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
 @Composable
 private fun SideItem(label: String, selected: Boolean, collapsed: Boolean, enabled: Boolean = true, onClick: () -> Unit, icon: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val fg = (if (selected) cs.onSecondaryContainer else cs.onSurfaceVariant).let { if (enabled) it else it.copy(alpha = 0.38f) }
+    val field = Field.on
+    val acc = StageInk.rx
+    val fg = (if (selected) (if (field) acc else cs.onSecondaryContainer) else cs.onSurfaceVariant).let { if (enabled) it else it.copy(alpha = 0.38f) }
+    if (field) {
+        val row: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                .drawBehind {
+                    if (selected) {
+                        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(acc.copy(alpha = 0.18f), Color.Transparent)))
+                        drawRect(acc, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                    }
+                }
+                .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label }
+                .padding(start = if (collapsed) 0.dp else 20.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(12.dp)) {
+                CompositionLocalProvider(LocalContentColor provides fg) {
+                    icon()
+                    if (!collapsed) Text(label.uppercase(), style = Condensed, color = fg, fontSize = 15.sp, letterSpacing = 0.9.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (collapsed) TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(), tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState()) { row() } else row()
+        return
+    }
     val row: @Composable () -> Unit = {
         Row(Modifier.padding(horizontal = 10.dp).fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
             .background(if (selected) cs.secondaryContainer else Color.Transparent)
@@ -239,7 +272,7 @@ private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
                         if (w.note.isNotEmpty()) Text(w.note, fontSize = 12.sp, color = Pal.muted) } },
                     onClick = { open = false; model.applyWorkspace(w) },
                     trailingIcon = if (w.builtIn) null else ({
-                        androidx.compose.material3.TextButton(onClick = {
+                        TextButton(onClick = {
                             own = own.filterNot { it.id == w.id }; model.setOwnWorkspaces(own)
                             if (model.workspaceName == w.name) model.workspaceName = null
                         }) { Text("Delete") }
@@ -257,14 +290,14 @@ private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
                 Text("Keeps the open tab, Map + live and its divider, map colours and known nodes. Up to ${meshsurvey.core.toolkit.Workspaces.MAX_OWN} of your own.", fontSize = 13.sp)
                 androidx.compose.material3.OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
             } },
-            confirmButton = { androidx.compose.material3.TextButton(enabled = name.isNotBlank(), onClick = {
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = {
                 val w = meshsurvey.core.toolkit.Workspaces.Workspace(meshsurvey.core.toolkit.Workspaces.nextId(own), name, tab.name, model.splitView,
                     splitFraction(model), model.mapFilter.style, model.mapFilter.showKnown)
                 own = meshsurvey.core.toolkit.Workspaces.save(own, w); model.setOwnWorkspaces(own)
                 model.workspaceName = meshsurvey.core.toolkit.Workspaces.clean(name); model.station.store.setMeta("workspace_current", model.workspaceName!!)
                 naming = false
             }) { Text("Save") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { naming = false }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } })
     }
 }
 

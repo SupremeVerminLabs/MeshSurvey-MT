@@ -19,9 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,7 +62,7 @@ fun ObserverScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("08 / " + if (demo) "DEMO · MADE-UP RECORDINGS" else "RECORDINGS ONLY · NOTHING SENT", fontFamily = FontFamily.Monospace,
+                Text("08 / " + if (demo) "DEMO · MADE-UP RECORDINGS" else "RECORDINGS ONLY · NOTHING SENT", fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("OBSERVER AND ROVER", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             }
@@ -138,7 +136,7 @@ private fun ResultPanels(r: ObserverRover.Result, track: List<Pair<Double, Doubl
     if (r.misses.isNotEmpty()) GearPanel("O5", "MISSED, NEWEST FIRST") {
         r.misses.sortedByDescending { it.refRxMs }.take(12).forEach { m ->
             Text("${MeshEnums.nodeId(m.fromNode)} · packet ${m.packetId} · time known to ±${secs(m.timeUncertaintyMs)}" +
-                (m.refSnr?.let { " · observer SNR ${(it * 10).toInt() / 10.0}" } ?: ""), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                (m.refSnr?.let { " · observer SNR ${(it * 10).toInt() / 10.0}" } ?: ""), fontFamily = MonoFamily, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

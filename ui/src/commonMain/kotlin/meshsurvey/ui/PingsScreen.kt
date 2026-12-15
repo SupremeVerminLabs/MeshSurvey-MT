@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -287,7 +285,7 @@ internal fun ProbeDetailDialog(model: UiModel, p: ProbeResult, onClose: () -> Un
     val known = remember(p.id) { model.engine.store.knownNodes(p.kind.protocol.tag) }
     val heard = remember(p) { meshsurvey.core.probe.ProbeMatch.strongest(listOf(p), Int.MAX_VALUE) }
     androidx.compose.material3.AlertDialog(onDismissRequest = onClose,
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("${p.kind.label} · ${model.platform.formatDateTime(p.sentMs)}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
