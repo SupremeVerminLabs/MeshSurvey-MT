@@ -100,10 +100,11 @@ private fun Instruments(all: List<SurveyEngine>) {
     val buckets = newest?.let { n -> (29 downTo 0).map { k -> obs.count { it.rxMs <= n - k * 10_000L && it.rxMs > n - (k + 1) * 10_000L } } }.orEmpty()
     GearPanel("D0", "INSTRUMENTS · ${all.size} RADIO" + if (all.size == 1) "" else "S") {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val perRow = when { maxWidth >= 900.dp -> 5; maxWidth >= 560.dp -> 4; maxWidth >= 300.dp -> 3; else -> 2 }
-            val w = (maxWidth - 12.dp * (perRow - 1)) / perRow
+            // phones: two big dials a row; wider screens: a row of four or five (a little slack so rounding never wraps a dial)
+            val perRow = when { maxWidth >= 900.dp -> 5; maxWidth >= 560.dp -> 4; else -> 2 }
+            val w = (maxWidth - 12.dp * (perRow - 1) - 2.dp) / perRow
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                InstrumentGauge("Packets · last min", perMin?.toFloat(), 0f, 30f, perMin?.toString(), "PKT", modifier = Modifier.width(w), majors = 6)
+                InstrumentGauge("Packets / min", perMin?.toFloat(), 0f, 30f, perMin?.toString(), "PKT", modifier = Modifier.width(w), majors = 6)
                 InstrumentGauge("Best SNR", bestSnr?.toFloat(), -20f, 12f, bestSnr?.let { (if (it > 0) "+" else "") + ((it * 10).roundToInt() / 10.0) }, "dB",
                     listOf(GaugeZone(-20f, -10f, Pal.bad), GaugeZone(-10f, -2f, Pal.warn), GaugeZone(-2f, 12f, Pal.ok)), Modifier.width(w), majors = 8)
                 InstrumentGauge("Channel use", chan?.toFloat(), 0f, 100f, chan?.toInt()?.toString(), "%",

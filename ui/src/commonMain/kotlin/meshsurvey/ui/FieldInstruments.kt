@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,12 +55,15 @@ fun InstrumentGauge(
     val zoneColor = value?.let { v -> zones.firstOrNull { v >= it.from && v <= it.to }?.color } ?: accent
     Column(modifier.semantics { contentDescription = "$label: " + (text?.let { "$it $unit" } ?: "no reading") },
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             Canvas(Modifier.matchParentSize()) {
                 drawDial(needle, min, max, zones, majors, accent, if (value == null) muted else zoneColor, outline, inset, value != null)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 18.dp)) {
-                Text(text ?: "--", fontFamily = MonoFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
+            val dialW = maxWidth
+            // the reading sits in the open part of the dial below the hub, so the needle never crosses it
+            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.align(Alignment.Center).offset(y = dialW * 0.27f)) {
+                Text(text ?: "--", fontFamily = MonoFamily, fontWeight = FontWeight.SemiBold, fontSize = (dialW.value * 0.115f).coerceIn(14f, 24f).sp,
                     color = if (value == null) muted else ink, maxLines = 1)
                 Text(unit, fontFamily = MonoFamily, fontSize = 10.sp, color = muted, maxLines = 1)
             }
