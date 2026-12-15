@@ -806,11 +806,11 @@ fun MapScreen(model: UiModel) {
                 horizontalAlignment = Alignment.End) {
                 // Field Edition: a column of dark panel keys; lit (with an LED) when a mode is on
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FieldMapKey("+", "Zoom in") { model.map.zoom = (model.map.zoom + 1).coerceAtMost(19.0) }
-                    FieldMapKey("−", "Zoom out") { model.map.zoom = (model.map.zoom - 1).coerceAtLeast(2.0) }
+                    FieldMapKey("", "Zoom in", fieldIcon = "zoom-in") { model.map.zoom = (model.map.zoom + 1).coerceAtMost(19.0) }
+                    FieldMapKey("", "Zoom out", fieldIcon = "zoom-out") { model.map.zoom = (model.map.zoom - 1).coerceAtLeast(2.0) }
                 }
                 FieldMapKey("Centre", "Centre on you", icon = MapIcon.CENTER, wide = true) { fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
-                FieldMapKey(if (model.mapFollow) "Following" else "Follow", "Follow your position", on = model.mapFollow, wide = true) {
+                FieldMapKey(if (model.mapFollow) "Following" else "Follow", "Follow your position", on = model.mapFollow, wide = true, fieldIcon = "map-follow") {
                     model.mapFollow = !model.mapFollow
                     if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) }
                 }
@@ -874,7 +874,8 @@ fun MapScreen(model: UiModel) {
                     .semantics { contentDescription = "Divider between predicted and measured; drag sideways" }
                     .pointerInput(mapWpx) { detectHorizontalDragGestures { ch, dx ->
                         ch.consume(); swipeFrac = (swipeFrac + dx / mapWpx).coerceIn(0.05f, 0.95f) } },
-                    contentAlignment = Alignment.Center) { Text("◀▶", color = Color.Black, fontSize = 13.sp) }
+                    contentAlignment = Alignment.Center) {
+                        if (Field.on) FieldIcon("divider", size = 26.dp, tint = Color.Black) else Text("◀▶", color = Color.Black, fontSize = 13.sp) }
             }
             if (model.showLastPing && meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
                 // Toolkit 4: last ping's top three. "Move" cycles left, right and bottom so it can sit clear of what you need.

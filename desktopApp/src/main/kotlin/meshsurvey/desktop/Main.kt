@@ -103,6 +103,10 @@ private fun runApp(home: File, observer: Boolean) {
             }
             exitApplication()
         }
+        // Field Edition: Vermin's small app logo (green on the Ranger panel colour) for the window, taskbar and tray.
+        val icon = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) androidx.compose.ui.graphics.vector.rememberVectorPainter(
+            meshsurvey.ui.FieldIcons.logoTile(androidx.compose.ui.graphics.Color(0xFF1B2016), androidx.compose.ui.graphics.Color(0xFFB6E36E)))
+            else appIcon
         val closeApp = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); closing = true }
         // After Settings → Updates starts the Windows installer, close the same way as the window's close button.
         LaunchedEffect(Unit) { platform.closeForUpdate = closeApp }
@@ -112,7 +116,7 @@ private fun runApp(home: File, observer: Boolean) {
         val inTray = ao?.keepInTray == true
         var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!(observer && inTray)) }
         if (inTray) {
-            val trayIcon = appIcon ?: androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF6B8E23))
+            val trayIcon = icon ?: androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF6B8E23))
             Tray(icon = trayIcon, tooltip = "MeshSurvey Toolkit observer", onAction = { visible = true }, menu = {
                 Item("Open MeshSurvey Toolkit", onClick = { visible = true })
                 Separator()
@@ -122,7 +126,7 @@ private fun runApp(home: File, observer: Boolean) {
         LaunchedEffect(visible) { if (!visible) station.onAppBackground() else station.onAppForeground() }
         Window(onCloseRequest = { if (ao?.keepInTray == true && !closing) visible = false else closeApp() }, visible = visible,
             title = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "${meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL} — experimental build, separate data"
-                else "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
+                else "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = icon) {
             // Below about 640 × 520 the top bar and the map panel overlap; Windows otherwise lets the window shrink to a sliver.
             LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(640, 520) }
             // No unattended transmission: a minimised window stops any automated test session.

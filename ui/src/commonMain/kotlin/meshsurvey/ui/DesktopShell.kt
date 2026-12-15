@@ -40,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -114,7 +115,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             val on = !model.splitView
             model.updateSplitView(on)
             if (on && tab != Tab.MAP && tab != Tab.MONITOR) onOpen(Tab.MONITOR)
-        }) { SplitGlyph() }
+        }) { if (fieldRail) FieldIcon("map-live") else SplitGlyph() }
         if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
             // Field Edition: the grouped, searchable Tools list (on the phone it is the Tools tab).
             var tools by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -124,7 +125,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             WorkspaceItem(model, tab, collapsed)
         }
         SideItem("Settings", model.settingsOpen, collapsed, onClick = { model.settingsOpen = true }) {
-            MapIconGlyph(MapIcon.GEAR, LocalContentColor.current, Modifier.size(22.dp))
+            if (fieldRail) FieldIcon("settings") else MapIconGlyph(MapIcon.GEAR, LocalContentColor.current, Modifier.size(22.dp))
         }
         SideItem(if (collapsed) "Expand" else "Collapse", false, collapsed, onClick = { model.updateSidebar(!collapsed) }) {
             ChevronGlyph(pointsLeft = !collapsed)
@@ -197,6 +198,8 @@ private fun SplitGlyph() {
 
 @Composable
 private fun ChevronGlyph(pointsLeft: Boolean) {
+    // Field Edition: the chevron points right; flipped when the bar can collapse (it then points left)
+    if (Field.on) { FieldIcon("chevron", Modifier.rotate(if (pointsLeft) 180f else 0f)); return }
     val c = LocalContentColor.current
     Canvas(Modifier.size(22.dp)) {
         val sw = size.width * 0.09f
@@ -226,9 +229,11 @@ fun SplitMapLive(model: UiModel) {
         val totalPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         Row(Modifier.fillMaxSize()) {
             Pane(Modifier.weight(frac)) { MapScreen(model) }
-            Box(Modifier.fillMaxHeight().width(8.dp).background(Pal.muted.copy(alpha = 0.25f))
+            Box(Modifier.fillMaxHeight().width(if (Field.on) 16.dp else 8.dp).background(Pal.muted.copy(alpha = 0.25f))
+                .semantics { contentDescription = "Divider between the map and the receptions; drag sideways" }
                 .splitDrag { dx -> frac = (frac + dx / totalPx).coerceIn(SPLIT_MIN_FRAC, SPLIT_MAX_FRAC) },
-                contentAlignment = Alignment.Center) { Text("⋮", color = Pal.muted, fontSize = 14.sp) }
+                contentAlignment = Alignment.Center) {
+                    if (Field.on) FieldIcon("divider", size = 16.dp, tint = Pal.muted) else Text("⋮", color = Pal.muted, fontSize = 14.sp) }
             Pane(Modifier.weight(1f - frac)) { MonitorScreen(model, embedded = true) }
         }
     }
@@ -266,7 +271,7 @@ private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
     var own by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(model.ownWorkspaces()) }
     Box {
         SideItem("Workspace: " + (model.workspaceName ?: "none"), false, collapsed, onClick = { own = model.ownWorkspaces(); open = true }) {
-            Text("▦", fontSize = 18.sp, color = LocalContentColor.current)
+            if (Field.on) FieldIcon("workspace") else Text("▦", fontSize = 18.sp, color = LocalContentColor.current)
         }
         androidx.compose.material3.DropdownMenu(open, { open = false }) {
             Text("Sets the screen layout only. Radios and recordings carry on.", fontSize = 12.sp, color = Pal.muted,
@@ -314,5 +319,6 @@ private fun SidebarFavourites(model: UiModel, collapsed: Boolean) {
         meshsurvey.core.toolkit.ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")), limit = 5)
     if (collapsed || favs.isEmpty()) return
     Text("FAVOURITES", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 2.dp))
-    favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) { Text("★", fontSize = 16.sp, color = StageInk.rx) } }
+    favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) {
+        if (t.id in FieldIcons.ids) FieldIcon(t.id, tint = StageInk.rx) else Text("★", fontSize = 16.sp, color = StageInk.rx) } }
 }

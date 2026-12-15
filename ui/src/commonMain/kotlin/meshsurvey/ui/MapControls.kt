@@ -44,6 +44,14 @@ enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR, NORTH }
 
 @Composable
 fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    // Field Edition: Vermin's vector for this control. The caller's modifier (size, bearing rotation) is used as given.
+    if (Field.on) {
+        val id = when (icon) {
+            MapIcon.LAYERS -> "map-layers"; MapIcon.FILTER -> "map-filter"; MapIcon.CENTER -> "map-center"; MapIcon.LOCK -> "map-hold"
+            MapIcon.FIT -> "map-fit"; MapIcon.INFO -> "map-legend"; MapIcon.GEAR -> "settings"; MapIcon.NORTH -> "map-north"
+        }
+        FieldIcons.vector(id)?.let { androidx.compose.material3.Icon(it, null, modifier, tint = color); return }
+    }
     Canvas(modifier) {
         val w = size.width; val h = size.height; val sw = w * 0.09f
         val stroke = Stroke(width = sw, cap = StrokeCap.Round)
@@ -133,7 +141,7 @@ fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int =
  */
 @Composable
 fun FieldMapKey(label: String, name: String, on: Boolean = false, icon: MapIcon? = null, iconRotation: Float = 0f, wide: Boolean = false,
-                onClick: () -> Unit) {
+                fieldIcon: String? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val shape = androidx.compose.foundation.shape.CutCornerShape(topStart = 8.dp)
     val fg = if (on) cs.primary else cs.onSurface
@@ -143,6 +151,8 @@ fun FieldMapKey(label: String, name: String, on: Boolean = false, icon: MapIcon?
         .clickable(onClick = onClick).semantics { contentDescription = name }.padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, if (wide) Alignment.Start else Alignment.CenterHorizontally)) {
         if (icon != null) MapIconGlyph(icon, fg, Modifier.size(18.dp).rotate(iconRotation))
+        else if (fieldIcon != null) FieldIcon(fieldIcon, size = if (wide) 18.dp else 22.dp, tint = fg)
+        if (!wide && fieldIcon != null && label.isBlank()) return@Row
         Text(label.uppercase(), style = Condensed, fontSize = if (wide) 14.sp else 22.sp, letterSpacing = 1.sp, color = fg, maxLines = 1,
             modifier = if (wide) Modifier.weight(1f) else Modifier)
         if (wide && on) Led(cs.primary, 8.dp)

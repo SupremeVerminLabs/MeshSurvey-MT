@@ -25,6 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +64,10 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(query, { query = it }, label = { Text("Search tools") }, singleLine = true,
+                        leadingIcon = if (Field.on) ({ FieldIcon("search", size = 20.dp, tint = Pal.muted) }) else null,
+                        trailingIcon = if (Field.on && query.isNotEmpty()) ({
+                            androidx.compose.material3.IconButton(onClick = { query = "" }, Modifier.semantics { contentDescription = "Clear search" }) {
+                                FieldIcon("close", size = 18.dp) } }) else null,
                         keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
                     Text("Offline tools never use the radio. RX only tools listen. Tools marked Sends transmit, and only when you start them.",
                         fontSize = 12.sp, color = Pal.muted)
@@ -87,26 +94,30 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
 private fun ToolHeader(text: String) =
     Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boolean, onOpen: () -> Unit, onPin: () -> Unit) {
     val missing = ToolCatalog.missing(t, ctx)
     Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
         .clickable(onClickLabel = "Open ${t.name}", onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
+        val narrow = Dimens.gutter <= 16.dp
+        if (Field.on) FieldIcon(t.id, Modifier.padding(end = if (narrow) 10.dp else 12.dp), size = if (narrow) 22.dp else 26.dp, tint = StageInk.rx)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the air label wraps under a long name instead of being squeezed into a column of letters
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(t.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                val (mark, color) = when (t.air) {
-                    ToolCatalog.Air.OFFLINE -> "○" to Pal.muted
-                    ToolCatalog.Air.RX_ONLY -> "◐" to Pal.ok
-                    ToolCatalog.Air.SENDS -> "▲" to Pal.warn
-                }
-                Text("$mark ${t.air.label}", fontSize = 12.sp, color = color)
+                AirBadge(t.air, 12.sp, Modifier.align(Alignment.CenterVertically))
             }
             Text(t.summary, fontSize = 12.sp, color = Pal.muted)
             Text(missing?.let { "Needs: " + radiosWhere(it) } ?: "Ready", fontSize = 12.sp, color = if (missing == null) Pal.ok else Pal.warn)
         }
-        TextButton(onClick = onPin, modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (pinned) "★ Favourite" else "☆ Favourite", fontSize = 12.sp) }
+        TextButton(onClick = onPin, modifier = Modifier.heightIn(min = Dimens.touch).semantics {
+            selected = pinned; contentDescription = if (pinned) "Remove favourite: ${t.name}" else "Add favourite: ${t.name}" }) {
+            if (Field.on) { FieldIcon("favorite", Modifier.padding(end = 4.dp), size = 18.dp, tint = if (pinned) StageInk.rx else Pal.muted)
+                Text("Favourite", fontSize = 12.sp, fontWeight = if (pinned) FontWeight.Bold else FontWeight.Normal) }
+            else Text(if (pinned) "★ Favourite" else "☆ Favourite", fontSize = 12.sp) }
     }
 }
 
