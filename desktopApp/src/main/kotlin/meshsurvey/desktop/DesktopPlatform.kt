@@ -41,7 +41,7 @@ private val post: (Runnable) -> Unit = { SwingUtilities.invokeLater(it) }
 
 class DesktopPlatform(private val home: File, private val engine: SurveyEngine) : PlatformServices {
     override val platformName = "Desktop (${System.getProperty("os.name")})"
-    private val tiles = TileDiskCache(File(home, "tiles"), "MeshSurvey/$APP_VERSION (Meshtastic RF survey tool)") { openMbtiles(it) }
+    private val tiles = TileDiskCache(File(home, "tiles"), "MeshSurvey/$APP_VERSION (Meshtastic RF survey tool)", File(home, "offline-maps")) { openMbtiles(it) }
     private val simGps = SimGps(engine.clock, post)
     private var nmea: NmeaGps? = null
 
@@ -227,6 +227,8 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun retainMbtiles(path: String?) = tiles.retainMbtiles(path)
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    override suspend fun saveOfflineTile(areaId: Long, url: String) = tiles.saveOffline(areaId, url)
+    override fun deleteOfflineArea(areaId: Long) = tiles.deleteOffline(areaId)
     // Toolkit link cues: the system beep, once for a drop and twice for back.
     override fun playCue(back: Boolean) {
         Thread {

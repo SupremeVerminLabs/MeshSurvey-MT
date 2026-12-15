@@ -55,7 +55,7 @@ object Screens {
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
-                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false,
+                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -175,6 +175,8 @@ object Screens {
             Shot("fe-desktop-deployments-demo-ranger", 1280, 900, 1f, Tab.DEPLOYMENTS, ThemeMode.RANGER, deploymentsDemo = true),
             Shot("fe-phone-diagnostics-demo-coyote", 412, 892, 2f, Tab.DIAGNOSTICS, ThemeMode.COYOTE, diagnosticsDemo = true),
             Shot("fe-desktop-diagnostics-demo-night", 1280, 900, 1f, Tab.DIAGNOSTICS, ThemeMode.NIGHT, diagnosticsDemo = true),
+            Shot("fe-phone-offline-maps-demo-ranger", 412, 1700, 2f, Tab.OFFLINE_MAPS, ThemeMode.RANGER, offlineDemo = true),
+            Shot("fe-desktop-offline-maps-demo-coyote", 1280, 1100, 1f, Tab.OFFLINE_MAPS, ThemeMode.COYOTE, offlineDemo = true),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
@@ -244,6 +246,10 @@ object Screens {
                         m.activePreviewDemo = s.activePreviewDemo
                         m.deploymentsDemo = s.deploymentsDemo
                         m.diagnosticsDemo = s.diagnosticsDemo
+                        if (s.offlineDemo) {
+                            m.offlineMaps.demo = meshsurvey.ui.demoOfflineAreas(world.centerLat, world.centerLon, clock.wallMs())
+                            m.mapViewPx = (s.wDp * s.density * 0.8f) to (s.hDp * s.density * 0.35f)
+                        }
                         if (s.routesDemo) {
                             m.routesDemo = true; m.routesDemoAt = world.centerLat to world.centerLon
                             if (s.routeOnMap) m.shownRoute = meshsurvey.ui.demoRoutes(world.centerLat, world.centerLon).first.first()
