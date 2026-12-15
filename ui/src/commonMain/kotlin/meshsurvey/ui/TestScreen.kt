@@ -444,10 +444,12 @@ private fun CompareCard(model: UiModel) {
             result?.let { r ->
                 Text("Transmitted ${r.sent} · measured delivery ratio ${r.measuredDeliveryRatio?.let { fmt(it * 100, 0) + " %" } ?: "n/a (no B log coverage)"}",
                     fontWeight = FontWeight.Bold)
+                r.directRatio?.let { Text("Heard straight from A: ${fmt(it * 100, 0)} % (copies that came through a repeater count as misses here)", fontSize = 12.sp) }
                 Outcome.entries.forEach { o -> if (r.count(o) > 0) Text("${o.label}: ${r.count(o)}", fontSize = 12.sp) }
                 r.rows.forEach { row ->
                     Text("#${row.tx.seq} ${model.platform.formatTime(row.tx.sentMs)} ${row.tx.preset ?: ""} A:${row.tx.status} → ${row.outcome.name}" +
-                        (row.rx?.let { " · at B RSSI ${it.rssi ?: "?"} SNR ${it.snr?.let { s -> fmt(s, 1) } ?: "?"}" } ?: ""),
+                        (row.rx?.let { " · at B RSSI ${it.rssi ?: "?"} SNR ${it.snr?.let { s -> fmt(s, 1) } ?: "?"}" +
+                            (if (row.outcome == Outcome.RELAYED_TO_B) " via repeater ~${it.relayByte?.toString(16)?.padStart(2, '0') ?: "?"}" else "") } ?: ""),
                         fontSize = 12.sp, fontFamily = MonoFamily)
                 }
             }
