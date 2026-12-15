@@ -155,6 +155,16 @@ private fun FavouriteTile(t: ToolCatalog.Tool, onClick: () -> Unit) {
  * A radio as a device card: its picture (the one picked on Compare, else from its model) on a small lit stage, a status
  * light, model and protocol, preset, live readouts, and [extra] at the foot (used by Radios for its buttons).
  */
+/** A radio's picture: the one picked on Compare (or the user's own photo), else the one for its model. */
+@Composable
+internal fun radioPicture(model: UiModel, info: meshsurvey.core.radio.RadioInfo): Pair<androidx.compose.ui.graphics.ImageBitmap?, DeviceArt> {
+    val node = info.myNodeNum
+    val choice = node?.let { model.station.store.getMeta("compareArt:" + it.toString(16)) }
+    val photo = node?.let { model.station.store.getMeta("comparePhoto:" + it.toString(16)) }
+    val art = DeviceArt.resolve(choice, info.hwModel)
+    return (rememberPhoto(if (choice == ArtPick.PHOTO) photo else null) ?: rememberDeviceArt(art)) to art
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean = false, extra: @Composable () -> Unit = {}) {
@@ -169,11 +179,7 @@ internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean =
         RadioState.DISCONNECTED -> "OFF" to Pal.muted
         else -> st.state.name.replace('_', ' ') to Pal.warn
     }
-    val node = info.myNodeNum
-    val choice = node?.let { model.station.store.getMeta("compareArt:" + it.toString(16)) }
-    val photo = node?.let { model.station.store.getMeta("comparePhoto:" + it.toString(16)) }
-    val art = DeviceArt.resolve(choice, info.hwModel)
-    val pic = rememberPhoto(if (choice == ArtPick.PHOTO) photo else null) ?: rememberDeviceArt(art)
+    val (pic, art) = radioPicture(model, info)
     val shell = if (Field.on) Modifier.fieldPanel(tone) else Modifier.background(Pal.overlay.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).border(1.dp, Pal.divider, RoundedCornerShape(4.dp))
     Row(Modifier.widthIn(min = 280.dp, max = 400.dp).then(shell).then(if (selected) Modifier.border(2.dp, StageInk.rx) else Modifier).clickable { model.engine = e }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     // the radio itself: its picture (the one picked on Compare, else from its model) on a small lit stage
