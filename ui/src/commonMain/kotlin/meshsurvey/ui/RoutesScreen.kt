@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +87,7 @@ fun RoutesScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("09 / " + if (demo) "DEMO · MADE-UP ROUTES" else "ON THIS DEVICE · NOTHING SENT", fontFamily = FontFamily.Monospace,
+                Text("09 / " + if (demo) "DEMO · MADE-UP ROUTES" else "ON THIS DEVICE · NOTHING SENT", fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("ROUTES AND SPOTS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             }
@@ -110,7 +108,7 @@ fun RoutesScreen(model: UiModel) {
             notes.forEach { Text(it, fontSize = 12.sp, color = if ("left out" in it || "couldn't" in it || "doesn't look" in it) Pal.warn else Pal.muted) }
         }
 
-        GearPanel("R2", "ROUTES", right = { Text("${routes.size}", fontFamily = FontFamily.Monospace, color = Pal.muted) }) {
+        GearPanel("R2", "ROUTES", right = { Text("${routes.size}", fontFamily = MonoFamily, color = Pal.muted) }) {
             if (routes.isEmpty()) Text("No routes yet. Import a GPX or KML file, or look at the demo.", fontSize = 14.sp)
             routes.forEachIndexed { i, r ->
                 if (i > 0) androidx.compose.material3.HorizontalDivider(color = Pal.divider)
@@ -120,7 +118,7 @@ fun RoutesScreen(model: UiModel) {
                         Text(r.name, style = Condensed, fontSize = 17.sp, modifier = Modifier.weight(1f), maxLines = 2)
                         if (shown) GearLamp("ON MAP", StageInk.rx)
                     }
-                    Text("${lengthText(r.lengthM)} · ${r.points.size} points", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
+                    Text("${lengthText(r.lengthM)} · ${r.points.size} points", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { model.showRoute(r) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
                         if (shown) TextButton(onClick = { model.shownRoute = null }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Hide from map") }
@@ -135,7 +133,7 @@ fun RoutesScreen(model: UiModel) {
             }
         }
 
-        GearPanel("R3", "SPOTS", right = { Text("${spots.size}", fontFamily = FontFamily.Monospace, color = Pal.muted) }) {
+        GearPanel("R3", "SPOTS", right = { Text("${spots.size}", fontFamily = MonoFamily, color = Pal.muted) }) {
             Text("Spots are places to jump back to on the map: a trailhead, a lookout, a possible repeater site.", fontSize = 13.sp, color = Pal.muted)
             if (!demo) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(spotName, { spotName = it.take(60) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -148,7 +146,7 @@ fun RoutesScreen(model: UiModel) {
             spots.forEach { b ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                     Text(b.name, style = Condensed, fontSize = 16.sp)
-                    Text("${fmt(b.lat, 5)}, ${fmt(b.lon, 5)}", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
+                    Text("${fmt(b.lat, 5)}, ${fmt(b.lon, 5)}", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { model.map.centerOn(b.lat, b.lon, b.zoom ?: 15.0); model.tabRequest = Tab.MAP },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Go there") }

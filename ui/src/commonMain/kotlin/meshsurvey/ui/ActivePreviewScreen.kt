@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -123,7 +122,7 @@ fun ActivePreviewScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("11 / " + if (demo) "DEMO · MADE-UP DRIVE" else "WORKED OUT HERE · NOTHING SENT", fontFamily = FontFamily.Monospace,
+                Text("11 / " + if (demo) "DEMO · MADE-UP DRIVE" else "WORKED OUT HERE · NOTHING SENT", fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("ACTIVE PREVIEW", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             }
@@ -233,7 +232,7 @@ fun ActivePreviewScreen(model: UiModel) {
                     Text("These are the real squares Active uses (about ${ProbeController.SQUARE_M.toInt()} m, separate from the map's " +
                         "grid). Crossing into a new one is what releases a held ping.", fontSize = 12.sp, color = Pal.muted)
                 }
-                GearPanel("A5", "DECISIONS IN ORDER", right = { Text("${r.events.size}", fontFamily = FontFamily.Monospace, color = Pal.muted) }) {
+                GearPanel("A5", "DECISIONS IN ORDER", right = { Text("${r.events.size}", fontFamily = MonoFamily, color = Pal.muted) }) {
                     val t0 = track.first().ms
                     r.events.take(40).forEach { e -> EventRow(e, t0) }
                     if (r.events.size > 40) Text("${r.events.size - 40} more not listed.", fontSize = 12.sp, color = Pal.muted)
@@ -263,7 +262,7 @@ private fun EventRow(e: ActivePreview.Event, t0: Long) {
         else -> Pal.muted
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        Text(clock(e.firstMs) + if (e.lastMs - e.firstMs >= 2000) "–" + clock(e.lastMs) else "", fontFamily = FontFamily.Monospace,
+        Text(clock(e.firstMs) + if (e.lastMs - e.firstMs >= 2000) "–" + clock(e.lastMs) else "", fontFamily = MonoFamily,
             fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 2.dp))
         Text(if (e.type == ActivePreview.Type.SENT) "Sent ${e.detail}" else e.detail, fontSize = 13.sp, color = color)
     }
@@ -278,7 +277,7 @@ private fun LiveLog(model: UiModel, live: meshsurvey.core.probe.ProbeState) {
         if (list.isEmpty()) Text("Nothing decided yet.", fontSize = 13.sp, color = Pal.muted)
         list.forEach { e ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(model.platform.formatTime(e.firstMs), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
+                Text(model.platform.formatTime(e.firstMs), fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
                 Text((if (e.type == ActivePreview.Type.SENT) "Sent ${e.detail}" else e.detail) +
                     if (e.lastMs - e.firstMs >= 2000) " (for ${(e.lastMs - e.firstMs) / 1000} s)" else "", fontSize = 13.sp)
             }

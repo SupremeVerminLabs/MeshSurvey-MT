@@ -14,3 +14,10 @@ Licence note: the board pictures are GPL-3.0 while the app's own code is MIT. Th
 their notice and licence text, the usual way to ship them alongside differently licensed code. If MeshSurvey ever needs to
 be entirely MIT (or is sold), replace them with drawn pictures; the Compare screen falls back to the drawn field radio
 whenever a picture file is missing. Maker names and logos on the boards belong to their makers.
+
+## Fonts (Field Edition only)
+
+- Barlow Condensed (Medium, SemiBold, Bold) by Jeremy Tribby, SIL Open Font License 1.1, from the Google Fonts repository.
+- IBM Plex Mono (Regular, Medium, SemiBold) by IBM, SIL Open Font License 1.1, from the Google Fonts repository.
+
+The font files and their licences are in `ui/src/jvmShared/resources/meshsurvey/fonts/`.

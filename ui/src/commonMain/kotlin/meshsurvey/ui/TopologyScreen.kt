@@ -19,9 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +77,7 @@ fun TopologyScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("10 / " + if (demo) "DEMO · MADE-UP LINKS" else "PACKET HEADERS AND PROBES · NOTHING SENT", fontFamily = FontFamily.Monospace,
+                Text("10 / " + if (demo) "DEMO · MADE-UP LINKS" else "PACKET HEADERS AND PROBES · NOTHING SENT", fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("NETWORK LINKS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             }
@@ -109,7 +107,7 @@ fun TopologyScreen(model: UiModel) {
         }
 
         GearPanel("N2", if (picked != null) "LINKS OF ${g.node(picked!!)?.label?.uppercase() ?: "?"}" else "LINKS, NEWEST FIRST",
-            right = { Text("${links.size}", fontFamily = FontFamily.Monospace, color = Pal.muted) }) {
+            right = { Text("${links.size}", fontFamily = MonoFamily, color = Pal.muted) }) {
             if (picked != null) TextButton(onClick = { picked = null }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show every link") }
             val shown = links.filter { picked == null || it.from == picked || it.to == picked }
             shown.take(60).forEach { l ->

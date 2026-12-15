@@ -221,7 +221,9 @@ object Screens {
             println("rendered export-dual-run")
         } catch (e: Throwable) { System.err.println("FAILED export-dual-run: ${e.stackTraceToString()}"); return 1 }
         var failures = 0
-        for (s in shots) {
+        // SCREENS_ONLY=a,b renders only the shots whose names contain one of those words (for a quick local look)
+        val only = System.getenv("SCREENS_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        for (s in shots.filter { sh -> only == null || only.any { it in sh.name } }) {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {
                     val st = if ((s.tab == Tab.DUAL && !s.compareDemo) || s.twoRadios) dual.first else station

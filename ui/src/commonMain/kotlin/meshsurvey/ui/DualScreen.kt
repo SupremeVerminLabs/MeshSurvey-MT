@@ -18,9 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -144,7 +142,7 @@ fun dualRunLive(model: UiModel): Boolean {
 /** Large, red Stop for the Dual page and the top bar. */
 @Composable
 fun StopButton(label: String, modifier: Modifier = Modifier, compact: Boolean = false, onClick: () -> Unit) {
-    androidx.compose.material3.Button(onClick = onClick, modifier = modifier,
+    Button(onClick = onClick, modifier = modifier,
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
         contentPadding = if (compact) androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
             else androidx.compose.material3.ButtonDefaults.ContentPadding) {
@@ -176,7 +174,7 @@ fun DualScreen(model: UiModel) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Demo: two made-up radios, A on the better antenna. Nothing is sent, received or saved.",
                     fontSize = if (phone) 13.sp else 12.sp, color = Pal.warn, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = { model.compareDemo = false }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close demo") }
+                TextButton(onClick = { model.compareDemo = false }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close demo") }
             }
             CompareDemoConsole()
             return@Column
@@ -189,7 +187,7 @@ fun DualScreen(model: UiModel) {
                         "antennas live." + if (phone) "" else " This tab appears on its own while two radios are connected.",
                         fontSize = if (phone) 14.sp else 12.sp, color = Pal.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        androidx.compose.material3.Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
+                        Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (live.isEmpty()) "Connect a radio" else "Connect another radio") }
                         if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) OutlinedButton(onClick = { model.compareDemo = !model.compareDemo },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (model.compareDemo) "Close the demo" else "Watch a demo comparison") }

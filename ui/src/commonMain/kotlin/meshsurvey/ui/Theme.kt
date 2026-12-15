@@ -112,6 +112,15 @@ val FieldTypography = AppTypography.let { t ->
         labelLarge = t.labelLarge.tab(), labelMedium = t.labelMedium.tab(), labelSmall = t.labelSmall.tab())
 }
 
+/** [FieldTypography] with the bundled condensed face on titles and button labels, and the mono face on small labels. */
+val fieldTypographyWithFonts by lazy {
+    val h = HeadingFamily ?: return@lazy FieldTypography
+    val t = FieldTypography
+    fun TextStyle.head(size: Float, ls: Float = 0.5f) = copy(fontFamily = h, fontWeight = FontWeight.SemiBold, fontSize = size.sp, letterSpacing = ls.sp)
+    t.copy(titleLarge = t.titleLarge.head(24f), titleMedium = t.titleMedium.head(19f), titleSmall = t.titleSmall.head(16f),
+        labelLarge = t.labelLarge.head(16f, 0.8f))
+}
+
 /**
  * Semantic colours for text and panels that Material's scheme does not cover. Every text colour here keeps at least
  * 4.5:1 contrast (WCAG AA) against the surface it is used on in its theme.
@@ -195,8 +204,8 @@ fun MeshSurveyTheme(mode: ThemeMode, systemDark: Boolean, content: @Composable (
             primaryContainer = c.selection.copy(alpha = 0.28f).compositeOver(c.panel), onPrimaryContainer = c.text,
             secondaryContainer = c.selection.copy(alpha = 0.28f).compositeOver(c.panel), onSecondaryContainer = c.text,
         )
-        CompositionLocalProvider(LocalPalette provides fieldPalette(c)) {
-            MaterialTheme(colorScheme = scheme, typography = FieldTypography, shapes = FieldShapes, content = content)
+        CompositionLocalProvider(LocalPalette provides fieldPalette(c), LocalFieldColors provides c) {
+            MaterialTheme(colorScheme = scheme, typography = fieldTypographyWithFonts, shapes = FieldShapes, content = content)
         }
         return
     }

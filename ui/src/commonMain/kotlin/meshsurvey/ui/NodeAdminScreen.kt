@@ -1,5 +1,8 @@
 package meshsurvey.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,12 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -123,7 +123,7 @@ fun NodeAdminScreen(model: UiModel) {
 private fun AdminTitle(source: String, demo: Boolean) {
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("05 / $source", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("05 / $source", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("NODE ADMIN", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
         }
         if (demo) GearLamp("SIMULATED", StageInk.tx)
@@ -132,6 +132,15 @@ private fun AdminTitle(source: String, demo: Boolean) {
 
 @Composable
 internal fun GearLamp(label: String, color: Color) {
+    if (Field.on) {
+        // a lit indicator: a glowing LED beside a stencilled label in a hairline frame
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.background(color.copy(alpha = 0.08f)).border(1.dp, color.copy(alpha = 0.75f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+            Led(color, 8.dp)
+            Text(label, style = Condensed, fontSize = 14.sp, letterSpacing = 1.2.sp, color = color, maxLines = 1)
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.border(1.dp, color, RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
@@ -139,9 +148,33 @@ internal fun GearLamp(label: String, color: Color) {
     }
 }
 
+/** An LED: a bright core with a soft halo of its own colour. */
+@Composable
+internal fun Led(color: Color, size: Dp = 8.dp, lit: Float = 1f) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val r = this.size.minDimension / 2
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(color.copy(alpha = 0.55f * lit), Color.Transparent), center, r * 1.9f), r * 1.9f)
+        drawCircle(color.copy(alpha = 0.35f + 0.65f * lit), r * 0.78f)
+        drawCircle(Color.White.copy(alpha = 0.55f * lit), r * 0.28f, center = center + androidx.compose.ui.geometry.Offset(-r * 0.22f, -r * 0.22f))
+    }
+}
+
 @Composable
 internal fun GearPill(label: String, on: Boolean, onClick: () -> Unit) {
     val a = StageInk.rx
+    if (Field.on) {
+        // a latching panel key: lit bar along its foot when on
+        Box(Modifier.heightIn(min = 40.dp).background(if (on) a.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.18f))
+            .border(1.dp, if (on) a.copy(alpha = 0.9f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            .drawBehind { if (on) drawRect(a, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 3.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx())) }
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center) {
+            Text(label.uppercase(), style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp,
+                color = if (on) a else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+        }
+        return
+    }
     Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(4.dp)).background(if (on) a.copy(alpha = 0.16f) else Color.Transparent)
         .border(1.dp, if (on) a else Pal.divider, RoundedCornerShape(4.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center) {
@@ -149,14 +182,29 @@ internal fun GearPill(label: String, on: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A titled equipment panel: a thin frame with a stencil-style header strip. */
+/** A titled equipment panel: in the Field Edition a recessed instrument panel with an accent rail and corner marks. */
 @Composable
 internal fun GearPanel(code: String, title: String, right: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) {
+    if (Field.on) {
+        Column(Modifier.fillMaxWidth().fieldPanel()) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(code, fontFamily = MonoFamily, fontSize = 11.sp, color = StageInk.rx.copy(alpha = 0.85f),
+                    modifier = Modifier.border(1.dp, StageInk.rx.copy(alpha = 0.45f)).padding(horizontal = 4.dp, vertical = 1.dp))
+                Text(title, style = Condensed, fontSize = 19.sp, letterSpacing = 1.1.sp, modifier = Modifier.weight(1f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                right?.invoke()
+            }
+            Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)))
+            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
         .border(1.dp, Pal.divider, RoundedCornerShape(4.dp))) {
         Row(Modifier.fillMaxWidth().background(Pal.divider.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(code, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Pal.muted)
+            Text(code, fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted)
             Text(title, style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             right?.invoke()
         }
@@ -164,12 +212,20 @@ internal fun GearPanel(code: String, title: String, right: (@Composable () -> Un
     }
 }
 
-/** One readout: a small label over a large monospace value. */
+/** One readout: a small label over a large monospace value (in the Field Edition, on a recessed display). */
 @Composable
 internal fun GearReadout(label: String, value: String, color: Color = MaterialTheme.colorScheme.onSurface, width: Dp = 108.dp) {
+    if (Field.on) {
+        Column(Modifier.width(width)) {
+            Text(label.uppercase(), style = Condensed, fontSize = 12.sp, letterSpacing = 1.2.sp, color = Pal.muted, maxLines = 1)
+            Text(value, fontFamily = MonoFamily, fontWeight = FontWeight.Medium, fontSize = 20.sp, color = color, maxLines = 1,
+                modifier = Modifier.padding(top = 2.dp).fillMaxWidth().fieldWell().padding(horizontal = 6.dp, vertical = 2.dp))
+        }
+        return
+    }
     Column(Modifier.width(width)) {
         Text(label.uppercase(), style = Condensed, fontSize = 11.sp, color = Pal.muted, maxLines = 1)
-        Text(value, fontFamily = FontFamily.Monospace, fontSize = 18.sp, color = color, maxLines = 1)
+        Text(value, fontFamily = MonoFamily, fontSize = 18.sp, color = color, maxLines = 1)
     }
 }
 
@@ -232,8 +288,8 @@ private fun NoiseChart(samples: List<NoiseFloor.Sample>, quiet: Double?, modifie
             drawPath(p, line, style = Stroke(width = 3f))
             drawCircle(line, 5f, Offset(x(v.last().ms), y(v.last().noiseDbm!!.toFloat())))
         }
-        Text("${hi.toInt()}", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
-        Text("${lo.toInt()} dBm", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp))
+        Text("${hi.toInt()}", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
+        Text("${lo.toInt()} dBm", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp))
     }
 }
 
@@ -255,7 +311,7 @@ private fun AdminPanel(st: McAdminState, demo: Boolean, onSelect: (String) -> Un
         }
         val t = st.target
         if (t == null) { Text("Pick one of your own nodes to log in to it.", fontSize = 13.sp, color = Pal.muted); return@GearPanel }
-        Text("Key ${t.keyHex.take(16)}…", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
+        Text("Key ${t.keyHex.take(16)}…", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
         if (st.login != McLogin.ADMIN && st.login != McLogin.GUEST) {
             var pw by remember(t.keyHex) { mutableStateOf("") }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -324,20 +380,20 @@ private fun Console(st: McAdminState, demo: Boolean, onCli: (String, String?) ->
     Text("COMMANDS", style = Condensed, fontSize = 11.sp, color = Pal.muted)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("ver", "clock", "get radio", "get tx", "get repeat", "get advert.interval", "neighbors").forEach { c ->
-            OutlinedButton(enabled = st.waiting == null, onClick = { onCli(c, null) }) { Text(c, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
+            OutlinedButton(enabled = st.waiting == null, onClick = { onCli(c, null) }) { Text(c, fontFamily = MonoFamily, fontSize = 12.sp) }
         }
     }
     Column(Modifier.fillMaxWidth().heightIn(min = 120.dp).background(Color.Black.copy(alpha = if (Pal.dark) 0.45f else 0.06f), RoundedCornerShape(3.dp))
         .border(1.dp, Pal.divider, RoundedCornerShape(3.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (st.console.isEmpty()) Text("Answers from the node show here.", fontSize = 12.sp, color = Pal.muted)
         st.console.takeLast(40).forEach { l ->
-            Text((if (l.mine) "> " else "") + l.text, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
+            Text((if (l.mine) "> " else "") + l.text, fontFamily = MonoFamily, fontSize = 13.sp,
                 color = if (l.mine) StageInk.tx else StageInk.rx)
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(cmd, { cmd = it.take(120) }, label = { Text("Command") }, singleLine = true, modifier = Modifier.weight(1f),
-            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace))
+            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = MonoFamily))
         Button(enabled = cmd.isNotBlank() && st.waiting == null, modifier = Modifier.heightIn(min = Dimens.touch), onClick = {
             when (MeshCoreAdmin.kind(cmd)) {
                 "change" -> confirm = cmd.trim()

@@ -17,15 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -285,7 +282,7 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                 txs.forEach { t ->
                     Text("#${t.seq} ${model.platform.formatTime(t.sentMs)} ${t.preset ?: ""} ${t.status}${t.routingError?.let { " ($it)" } ?: ""} · " +
                         (if (t.lat != null) "GPS ±${t.accuracyM?.let { fmt(it, 0) } ?: "?"} m" else "no fresh GPS fix"),
-                        fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                        fontSize = 12.sp, fontFamily = MonoFamily)
                 }
             }
         }
@@ -375,7 +372,7 @@ private fun ReferenceRole(model: UiModel) {
                 }
             } else {
                 Text("Participation code", fontSize = 12.sp)
-                Text(s.refCode.toString().chunked(3).joinToString(" "), fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                Text(s.refCode.toString().chunked(3).joinToString(" "), fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFamily)
                 Text("Tell Device A's operator this code and your node ID ${engine.radio.info.myNodeNum?.let { MeshEnums.nodeId(it) } ?: "?"}. " +
                     "Ends in ${ref.remainingS?.let { "${it / 3600}:${((it % 3600) / 60).toString().padStart(2, '0')}" } ?: "?"}. " +
                     "Same preset and channel as Device A required (now ${engine.radio.info.preset ?: "?"}).", fontSize = 12.sp)
@@ -402,7 +399,7 @@ private fun ReferenceRole(model: UiModel) {
             rx.take(20).forEach { r ->
                 Text("${model.platform.formatTime(r.rxMs)} from ${MeshEnums.nodeId(r.fromNode)} #${r.seq} · ${r.preset ?: "?"} · " +
                     "RSSI ${r.rssi ?: "?"} · SNR ${r.snr?.let { fmt(it, 1) } ?: "?"} · hops ${r.hopStart?.let { hs -> r.hopLimit?.let { hs - it } } ?: "?"}",
-                    fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    fontSize = 12.sp, fontFamily = MonoFamily)
             }
         }
     }
@@ -451,7 +448,7 @@ private fun CompareCard(model: UiModel) {
                 r.rows.forEach { row ->
                     Text("#${row.tx.seq} ${model.platform.formatTime(row.tx.sentMs)} ${row.tx.preset ?: ""} A:${row.tx.status} → ${row.outcome.name}" +
                         (row.rx?.let { " · at B RSSI ${it.rssi ?: "?"} SNR ${it.snr?.let { s -> fmt(s, 1) } ?: "?"}" } ?: ""),
-                        fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                        fontSize = 12.sp, fontFamily = MonoFamily)
                 }
             }
         }

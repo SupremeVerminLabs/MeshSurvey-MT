@@ -96,7 +96,7 @@ object Rugged {
     val red = Color(0xFFE5533D)
     val amber = Color(0xFFFFB020)
     val green = Color(0xFF3CC47C)
-    val mono = FontFamily.Monospace
+    val mono = MonoFamily
 }
 
 /** What one radio shows on the console. */
@@ -123,12 +123,15 @@ class ArtPick(val choice: String?, val hw: Int?, val onPick: (String) -> Unit) {
 
 /** Colours of the Compare stage: amber for a radio sending, teal for one receiving (darker on a light theme). */
 internal object StageInk {
-    val tx @Composable get() = if (Pal.dark) Color(0xFFFFB347) else Color(0xFFA65400)
-    val rx @Composable get() = if (Pal.dark) Color(0xFF5FD3B0) else Color(0xFF007A5C)
+    val tx @Composable get() = Field.style?.tx ?: if (Pal.dark) Color(0xFFFFB347) else Color(0xFFA65400)
+    val rx @Composable get() = Field.style?.rx ?: if (Pal.dark) Color(0xFF5FD3B0) else Color(0xFF007A5C)
 }
 
 /** Bold condensed titles, as on stencilled equipment. */
-internal val Condensed = TextStyle(fontWeight = FontWeight.Black, textGeometricTransform = TextGeometricTransform(scaleX = 0.84f), letterSpacing = 0.6.sp)
+internal val Condensed: TextStyle by lazy {
+    HeadingFamily?.let { TextStyle(fontFamily = it, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp) }
+        ?: TextStyle(fontWeight = FontWeight.Black, textGeometricTransform = TextGeometricTransform(scaleX = 0.84f), letterSpacing = 0.6.sp)
+}
 
 /**
  * The whole Compare console. Top: two radio cards (picture, waves, latest RSSI and SNR), a plain sentence about the packet

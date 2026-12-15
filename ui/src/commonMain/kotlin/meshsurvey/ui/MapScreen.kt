@@ -24,14 +24,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -831,12 +828,12 @@ fun MapScreen(model: UiModel) {
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
                 MapModeBar(model, Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }.padding(bottom = 4.dp))
                 if (!phone) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
+                    FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         Text(if (legend) "Hide legend" else "Legend", fontSize = if (phone) 14.sp else 12.sp)
                     }
                     // the map has no top bar, so Settings gets its own button here
-                    androidx.compose.material3.FilledTonalButton(onClick = { model.settingsOpen = true },
+                    FilledTonalButton(onClick = { model.settingsOpen = true },
                         modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
                         val fg = androidx.compose.material3.LocalContentColor.current
@@ -1363,7 +1360,7 @@ private fun CellDetails(model: UiModel, grid: Grid, key: Long, f: MapFilter, dat
                             Text("from ${names[o.fromNode]?.label ?: MeshEnums.nodeId(o.fromNode)} · RSSI ${o.rssi ?: "?"} · SNR ${o.snr?.let { fmt(it, 2) } ?: "?"} · " +
                                 "hops ${o.hopsAway ?: "?"} (${o.hopLimit ?: "?"}/${o.hopStart ?: "?"}) · relay ${o.relayByte?.let { "0x" + it.toString(16).padStart(2, '0') } ?: "?"}" +
                                     (if (o.protocol == "meshcore") " · MeshCore" else "") + (o.heardId?.let { " · heard from ${Heard.label(Heard.group(it), known)}" } ?: ""),
-                                fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                                fontSize = 12.sp, fontFamily = MonoFamily)
                             val conf = ConfidenceRules.classify(o)
                             Text(conf.cls.label + (if (conf.reasons.isEmpty()) "" else ": " + conf.reasons.joinToString("; ")), fontSize = 12.sp,
                                 color = when (conf.cls) { ConfidenceClass.VALID -> Pal.ok; ConfidenceClass.LIMITED -> Pal.warn; else -> Pal.bad })
@@ -1462,7 +1459,7 @@ private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
                 Text("Import a prediction from the Meshtastic Site Planner (site.meshtastic.org): run your site, then Export → GeoJSON. " +
                     "PNG and KML exports hold colours only and cannot be compared.", fontSize = 12.sp)
                 val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                androidx.compose.material3.OutlinedButton(onClick = { try { uri.openUri("https://site.meshtastic.org/") } catch (e: Exception) { msg = "Could not open the browser: ${e.message}" } }) {
+                OutlinedButton(onClick = { try { uri.openUri("https://site.meshtastic.org/") } catch (e: Exception) { msg = "Could not open the browser: ${e.message}" } }) {
                     Text("Open Site Planner (site.meshtastic.org)")
                 }
                 Button(onClick = {
@@ -1767,7 +1764,7 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
             .background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
         // STOP gets its own full-width row while this app is sending: in the panel row it came last and was squeezed to a
         // sliver on narrow phones (360 dp) or with large system text. Hold never locks it.
-        if (sending) androidx.compose.material3.Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
+        if (sending) Button(onClick = { stopAll(model); msg = "Stopped: listening only" },
             modifier = Modifier.padding(bottom = 4.dp).widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ChipColors.alarm, contentColor = Color.White),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
@@ -1783,7 +1780,7 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
                 else -> "MT" to null
             }
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
-            androidx.compose.material3.FilledTonalButton(onClick = {
+            FilledTonalButton(onClick = {
                 model.mapFilter = model.mapFilter.copy(protocol = next, heardGroups = null, preset = null)
                 msg = "Map shows " + when (next) { null -> "both protocols"; "meshcore" -> "MeshCore only"; else -> "Meshtastic only" }
             }, enabled = !held, modifier = Modifier.heightIn(min = Dimens.touch),
@@ -1792,7 +1789,7 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
             }
             Row(Modifier.background(cs.surface.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 @Composable fun Seg(label: String, on: Boolean, enabled: Boolean, click: () -> Unit) =
-                    androidx.compose.material3.TextButton(onClick = click, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.touch)
+                    TextButton(onClick = click, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.touch)
                         .background(if (on) cs.primary else Color.Transparent, RoundedCornerShape(10.dp)),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = if (on) cs.onPrimary else Pal.onOverlay)) {

@@ -1,5 +1,7 @@
 package meshsurvey.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
 import meshsurvey.core.radio.MeshProtocol
 
 import androidx.compose.foundation.background
@@ -22,7 +24,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -465,8 +466,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     MeshSurveyTheme(model.theme, systemDark) {
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
-        Surface(Modifier.fillMaxSize().pointerInput(Unit) {
-            detectTapGestures(onTap = { focus.clearFocus() }) }) {
+        Surface(Modifier.fillMaxSize().fieldBackdrop().pointerInput(Unit) {
+            detectTapGestures(onTap = { focus.clearFocus() }) }, color = if (Field.on) Color.Transparent else MaterialTheme.colorScheme.surface) {
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
@@ -545,11 +546,19 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
  */
 @Composable
 fun PrealphaRibbon() {
-    Row(Modifier.fillMaxWidth().background(Color(0xFFFFC26A)).padding(horizontal = 10.dp, vertical = 2.dp),
+    val ink = Color(0xFF141812)
+    Row(Modifier.fillMaxWidth().background(Color(0xFFFFC26A)).drawBehind {
+            // hazard stripes at the left end, like the tape on test equipment
+            val w = 26.dp.toPx(); val step = 7.dp.toPx()
+            clipRect(0f, 0f, w, size.height) {
+                var x = -size.height
+                while (x < w) { drawLine(ink, androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x + size.height, 0f), 3.dp.toPx()); x += step }
+            }
+        }.padding(start = 34.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL, color = Color(0xFF141812), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, softWrap = false)
-        Text("  ·  experimental · separate data · no uploads", color = Color(0xFF141812), fontSize = 11.sp, maxLines = 1,
+        Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            fontFamily = MonoFamily, letterSpacing = 0.6.sp, maxLines = 1, softWrap = false)
+        Text("  ·  experimental · separate data · no uploads", color = ink, fontSize = 11.sp, maxLines = 1, fontFamily = MonoFamily,
             softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -565,6 +574,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     val fieldTools = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
     LaunchedEffect(model.openTools) { if (model.openTools) { tools = fieldTools; model.openTools = false } }
     if (fieldTools && tools) ToolsSheet(model) { tools = false }
+    if (Field.on) { FieldNavBar(tab, onPick = { p -> val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } }); return }
     NavigationBar {
         PhoneTab.shown().forEach { p ->
             NavigationBarItem(selected = tab.phoneParent() == p,
@@ -616,12 +626,18 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
     val simulated = engine.source() == Source.SIMULATED || fix?.source == FixSource.SIMULATED
     val pal = LocalPalette.current
     val compact = LocalCompact.current
-    Row(Modifier.fillMaxWidth().background(pal.bar).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val field = Field.on
+    val hair = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    Row(Modifier.fillMaxWidth().then(if (field) Modifier.drawBehind {
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.bar, pal.bar.copy(alpha = 0.92f))))
+            drawLine(hair, androidx.compose.ui.geometry.Offset(0f, size.height - 1), androidx.compose.ui.geometry.Offset(size.width, size.height - 1), 1.dp.toPx())
+        } else Modifier.background(pal.bar)).padding(horizontal = 10.dp, vertical = if (field) 8.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (field) SvlWordmark(Modifier.padding(end = 14.dp), mark = if (compact) 30.dp else 34.dp, small = compact)
         // Status chips wrap onto a second line in narrow windows instead of running off the screen.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // First in the bar (and in the chip row on narrow screens), from every tab, only while something can be stopped.
             TopStop(model, Modifier.align(Alignment.CenterVertically))
-            if (!compact) Text("MeshSurvey ${engine.edition.name.lowercase().replaceFirstChar { it.uppercase() }}", color = pal.onBar,
+            if (!compact && !field) Text("MeshSurvey ${engine.edition.name.lowercase().replaceFirstChar { it.uppercase() }}", color = pal.onBar,
                 fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.align(Alignment.CenterVertically))
             val receivers = activeReceivers(model)
             val pm1 by engine.radioMetrics.collectAsState()
@@ -644,7 +660,11 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             val expTx by model.station.shared.experimentalTx.collectAsState()
             var confirmTx by remember { mutableStateOf(false) }
             // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
-            Text((if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else ""), color = Color.White,
+            val txLabel = (if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else "")
+            if (Field.on) FieldChip(txLabel, if (rxOnly) ChipColors.good else ChipColors.busy, null,
+                Modifier.align(Alignment.CenterVertically).then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier)
+                    .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) })
+            else Text(txLabel, color = Color.White,
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 modifier = Modifier.then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier).background(if (rxOnly) ChipColors.good else ChipColors.busy, RoundedCornerShape(10.dp))
                     .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) }.padding(horizontal = 8.dp, vertical = 2.dp))
@@ -659,7 +679,7 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
         }
         // compact, so the bar is only as tall as its chips
         // A real button, not plain text: easy to spot and at least 48 dp to tap
-        if (onSettings != null) androidx.compose.material3.FilledTonalButton(onClick = onSettings,
+        if (onSettings != null) FilledTonalButton(onClick = onSettings,
             modifier = Modifier.heightIn(min = if (compact) 48.dp else 36.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (compact) 12.dp else 14.dp, vertical = 2.dp)) {
             // drawn gear, not the ⚙ character: some Windows and Android fonts show that as an empty box or a colour emoji
@@ -686,6 +706,7 @@ fun TopStop(model: UiModel, modifier: Modifier = Modifier) {
 @Composable
 fun Chip(text: String, color: Color, battery: meshsurvey.core.radio.RadioMetrics? = null) {
     val c = LocalCompact.current
+    if (Field.on) { FieldChip(text, color, battery); return }
     Row(Modifier.background(color, RoundedCornerShape(10.dp)).padding(horizontal = if (c) 6.dp else 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = Color.White, fontSize = if (c) 11.sp else 12.sp, maxLines = 1)
@@ -1030,8 +1051,8 @@ private fun PinDialog(req: PinRequest, close: () -> Unit) {
                 Text("Pairing waits about a minute for this.", fontSize = 11.sp, color = Pal.muted)
             }
         },
-        confirmButton = { androidx.compose.material3.Button(enabled = pin.length >= 4, onClick = { answer(pin) }) { Text("Pair") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { answer(null) }) { Text("Cancel") } })
+        confirmButton = { Button(enabled = pin.length >= 4, onClick = { answer(pin) }) { Text("Pair") } },
+        dismissButton = { TextButton(onClick = { answer(null) }) { Text("Cancel") } })
 }
 
 /**

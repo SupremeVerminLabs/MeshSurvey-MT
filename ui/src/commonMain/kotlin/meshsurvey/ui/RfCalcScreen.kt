@@ -46,7 +46,7 @@ fun RfCalcScreen(model: UiModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("06 / OFFLINE · NO RADIO NEEDED", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
+            Text("06 / OFFLINE · NO RADIO NEEDED", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
             Text("RF CALCULATORS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         @OptIn(ExperimentalLayoutApi::class)
@@ -62,7 +62,7 @@ fun RfCalcScreen(model: UiModel) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Presets.selectable.forEach { n -> GearPill(Presets.displayName(n, true), preset == n) { preset = n } }
             }
-            Text(p.label, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Pal.muted)
+            Text(p.label, fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
         }
         if (f == null) { Text("Type a frequency between 100 and 6000 MHz.", color = Pal.bad); return@Column }
         when (page) {
@@ -177,7 +177,7 @@ private fun CablePage(f: Double) {
             val kept = 100 * RfCalc.mw(-loss)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(k.label, style = Condensed, fontSize = 15.sp, modifier = Modifier.width(130.dp))
-                Text("${loss.r1()} dB", fontFamily = FontFamily.Monospace, fontSize = 15.sp, modifier = Modifier.width(90.dp),
+                Text("${loss.r1()} dB", fontFamily = MonoFamily, fontSize = 15.sp, modifier = Modifier.width(90.dp),
                     color = if (loss > 3) Pal.bad else if (loss > 1.5) Pal.warn else Pal.ok)
                 Text("keeps ${kept.roundToInt()}% of the power", fontSize = 12.sp, color = Pal.muted)
             }

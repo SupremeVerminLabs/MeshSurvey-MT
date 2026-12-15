@@ -20,12 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,7 +69,7 @@ fun FleetScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("07 / " + (if (demo) "DEMO · MADE-UP NODES" else "FROM YOUR RADIO'S NODE LIST · NOTHING SENT"), fontFamily = FontFamily.Monospace,
+                Text("07 / " + (if (demo) "DEMO · MADE-UP NODES" else "FROM YOUR RADIO'S NODE LIST · NOTHING SENT"), fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("FLEET HEALTH", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
             }
@@ -121,7 +118,7 @@ private fun FleetRow(r: Fleet.Row, open: Boolean, onClick: () -> Unit) {
             Text(r.name.uppercase(), style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(r.health.label.uppercase(), style = Condensed, fontSize = 12.sp, color = tone, maxLines = 1)
         }
-        Text(listOfNotNull(MeshEnums.nodeId(r.num), r.role, "heard ${r.ageText}").joinToString(" · "), fontFamily = FontFamily.Monospace,
+        Text(listOfNotNull(MeshEnums.nodeId(r.num), r.role, "heard ${r.ageText}").joinToString(" · "), fontFamily = MonoFamily,
             fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             GearReadout("Battery", r.battery?.let { if (it > 100) "POWER" else "$it %" } ?: "--", width = 68.dp)

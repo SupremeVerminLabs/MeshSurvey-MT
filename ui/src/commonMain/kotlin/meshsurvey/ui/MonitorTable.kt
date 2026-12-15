@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -129,7 +128,7 @@ fun DesktopPacketTable(model: UiModel, merged: List<Pair<SurveyEngine, Observati
 @Composable
 private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, o: Observation, n: NodeRecord?, color: Color) {
     val w = Modifier.width(p.widthDp.dp)
-    @Composable fun cell(s: String) = Text(s, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    @Composable fun cell(s: String) = Text(s, fontSize = 12.sp, fontFamily = MonoFamily, maxLines = 1, overflow = TextOverflow.Ellipsis,
         color = color, modifier = w.padding(end = 4.dp))
     when (p.key) {
         "time" -> cell(model.platform.formatTime(o.rxMs))
@@ -142,7 +141,7 @@ private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, 
         "RSSI" -> cell(o.rssi?.toString() ?: "?")
         "SNR" -> Box(w) {
             val snrBg = o.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
-            Text(o.snr?.let { fmt(it, 1) } ?: "?", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = readableOn(snrBg), maxLines = 1,
+            Text(o.snr?.let { fmt(it, 1) } ?: "?", fontSize = 12.sp, fontFamily = MonoFamily, color = readableOn(snrBg), maxLines = 1,
                 modifier = Modifier.width((p.widthDp - 8).dp).background(snrBg, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
         }
         "hops" -> cell(o.hopsAway?.toString() ?: "?")
@@ -234,7 +233,7 @@ fun LiveStatsStrip(model: UiModel, recent: List<Observation>, stats: LoggerStats
 private fun StatTile(label: String, value: String) {
     Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFamily, maxLines = 1)
         Text(" $label", fontSize = 11.sp, color = Pal.muted, maxLines = 1)
     }
 }
