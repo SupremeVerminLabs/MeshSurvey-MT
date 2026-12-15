@@ -57,7 +57,7 @@ private val post: (Runnable) -> Unit = { mainHandler.post(it) }
 class AndroidPlatform(private val app: Context, private val engine: SurveyEngine) : PlatformServices {
     override val platformName = "Android ${android.os.Build.VERSION.RELEASE}"
     override val uiVariant = meshsurvey.ui.UiVariant.ANDROID
-    private val tiles = TileDiskCache(File(app.cacheDir, "tiles"), "MeshSurvey/0.1.0 (Android; Meshtastic RF survey tool)") { openMbtiles(it) }
+    private val tiles = TileDiskCache(File(app.cacheDir, "tiles"), "MeshSurvey/0.1.0 (Android; Meshtastic RF survey tool)", File(app.filesDir, "offline-maps")) { openMbtiles(it) }
     private val simGps = SimGps(engine.clock, post)
     private var locListener: LocationListener? = null
     /** Callbacks of the selected phone GPS, so updates can start once location permission is granted later. */
@@ -249,6 +249,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    override suspend fun saveOfflineTile(areaId: Long, url: String) = tiles.saveOffline(areaId, url)
+    override fun deleteOfflineArea(areaId: Long) = tiles.deleteOffline(areaId)
     override fun formatTime(ms: Long) = Formats.time(ms)
     override fun formatDateTime(ms: Long) = Formats.dateTime(ms)
     override fun formatDay(ms: Long) = Formats.day(ms)

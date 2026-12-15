@@ -87,6 +87,10 @@ interface PlatformServices {
      * URLs of the form "mbtiles:<path>#z/x/y" are served from a local MBTiles file.
      */
     suspend fun tileBytes(url: String, offlineOnly: Boolean): ByteArray?
+    /** Saves one tile into a saved offline area; its size in bytes, or -1 if it couldn't be fetched (or saving isn't supported). */
+    suspend fun saveOfflineTile(areaId: Long, url: String): Long = -1L
+    /** Deletes a saved offline area's tiles; the bytes freed. */
+    fun deleteOfflineArea(areaId: Long): Long = 0L
     fun formatTime(ms: Long): String
     fun formatDateTime(ms: Long): String
     /**
