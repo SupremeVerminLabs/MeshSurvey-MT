@@ -52,7 +52,7 @@ class SessionDeleteTest {
 
     @Test fun deletingASessionAlsoRemovesItsTestPingsAndKeepsOnlyWhatAWithdrawalNeeds() {
         val st = SqlStore(testDriver())
-        st.insertSession(session("old", SessionStatus.ENDED))                 // 1000..2000
+        st.insertSession(session("old", SessionStatus.ENDED).copy(receiverNode = 0xA))   // 1000..2000, radio 0xA
         st.insertTestSession(tts("in", 1_200)); st.insertTestTx(ttx("in", 1_300)); st.insertTestRx(trx("in", 1_400))
         st.insertTestSession(tts("out", 9_000)); st.insertTestTx(ttx("out", 9_100)); st.insertTestRx(trx("out", 9_200))
         st.saveContribution(contrib("old", "secret"))
@@ -63,6 +63,19 @@ class SessionDeleteTest {
         assertEquals("secret", kept.deleteToken); assertEquals(ContributionStatus.UPLOADED, kept.status)
         assertNull(kept.partsJson)                                            // the squares that were sent are not kept
         assertEquals(listOf("old"), st.orphanContributions("server").map { it.sessionId })
+    }
+
+    @Test fun deletingOneRadiosSessionKeepsTheOtherRadiosTestsFromTheSameHours() {
+        val st = SqlStore(testDriver())
+        st.insertSession(session("a", SessionStatus.ENDED).copy(receiverNode = 0xA))   // both radios logged 1000..2000
+        st.insertSession(session("c", SessionStatus.ENDED).copy(receiverNode = 0xC))
+        st.insertTestSession(tts("fromA", 1_200)); st.insertTestTx(ttx("fromA", 1_300)); st.insertTestRx(trx("fromA", 1_400))
+        st.insertTestSession(tts("fromC", 1_200).copy(localNode = 0xC))
+        st.insertTestTx(ttx("fromC", 1_300).copy(fromNode = 0xC)); st.insertTestRx(trx("fromC", 1_400).copy(toNode = 0xC))
+        assertTrue(st.deleteSession("c"))
+        assertEquals(listOf("fromA"), st.testTx(null).map { it.testSessionId })
+        assertEquals(listOf("fromA"), st.testRx(null).map { it.testSessionId })
+        assertEquals(listOf("fromA"), st.testSessions().map { it.id })
     }
 
     @Test fun anUploadRecordWithoutATokenGoesWithTheSession() {
