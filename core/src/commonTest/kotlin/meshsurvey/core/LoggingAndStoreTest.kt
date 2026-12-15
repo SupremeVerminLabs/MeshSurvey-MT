@@ -84,6 +84,18 @@ class LoggingAndStoreTest {
         assertEquals("Hill", h.store.nodeNames()[0x0b0b0b0bL]?.longName)
     }
 
+    @Test fun malformedPositionOrAdminBytesFromAnotherNodeAreLoggedAndNeverThrow() {
+        val h = Harness(); h.fix()
+        var heard = 0
+        h.engine.onPositionHeard = { _, _ -> heard++ }        // set by Station for every receiver
+        h.engine.remoteAdmin.setTarget(7)
+        // a cut-off varint and a length running past the end: Wire.parse throws on both
+        h.rx(FromRadioEncoder.packet(7, BROADCAST, 100, Port.POSITION, byteArrayOf(0x08), snr = 2f, rssi = -100, rxTime = h.liveTime()))
+        h.rx(FromRadioEncoder.packet(7, 0x0a0a0a0a, 101, Port.ADMIN, byteArrayOf(0x12, 0x05, 0x61, 0x62), snr = 2f, rssi = -100, rxTime = h.liveTime()))
+        assertEquals(0, heard)
+        assertEquals(2, h.store.observations().size)          // both packets still reach the log
+    }
+
     @Test fun passiveLoggingAttachesFreshFixOnly() {
         val h = Harness()
         assertEquals(RadioState.READY, h.engine.radio.state)
