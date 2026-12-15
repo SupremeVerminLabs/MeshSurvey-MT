@@ -187,6 +187,8 @@ object Screens {
             Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-desktop-tools-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, tools = true),
+            Shot("fe-phone-tools-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, tools = true),
+            Shot("fe-desktop-tools-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, tools = true),
             Shot("fe-phone-welcome-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, welcome = true),
             Shot("fe-phone-safecolours-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, safeColours = true),
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
