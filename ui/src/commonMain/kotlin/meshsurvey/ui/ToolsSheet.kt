@@ -87,22 +87,27 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
 private fun ToolHeader(text: String) =
     Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boolean, onOpen: () -> Unit, onPin: () -> Unit) {
     val missing = ToolCatalog.missing(t, ctx)
     Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
         .clickable(onClickLabel = "Open ${t.name}", onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (Field.on) FieldIcon(t.id, Modifier.padding(end = 12.dp), size = 26.dp, tint = StageInk.rx)
+        val narrow = Dimens.gutter <= 16.dp
+        if (Field.on) FieldIcon(t.id, Modifier.padding(end = if (narrow) 10.dp else 12.dp), size = if (narrow) 22.dp else 26.dp, tint = StageInk.rx)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the air label wraps under a long name instead of being squeezed into a column of letters
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(t.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 val (mark, color) = when (t.air) {
                     ToolCatalog.Air.OFFLINE -> "○" to Pal.muted
                     ToolCatalog.Air.RX_ONLY -> "◐" to Pal.ok
                     ToolCatalog.Air.SENDS -> "▲" to Pal.warn
                 }
-                Text("$mark ${t.air.label}", fontSize = 12.sp, color = color)
+                Text("$mark ${t.air.label}", fontSize = 12.sp, color = color, modifier = Modifier.align(Alignment.CenterVertically),
+                    softWrap = false)
             }
             Text(t.summary, fontSize = 12.sp, color = Pal.muted)
             Text(missing?.let { "Needs: " + radiosWhere(it) } ?: "Ready", fontSize = 12.sp, color = if (missing == null) Pal.ok else Pal.warn)
