@@ -3,12 +3,14 @@ package meshsurvey.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -40,6 +42,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var pinned by remember { mutableStateOf(ToolCatalog.parseIds(store.getMeta("tools_pinned"))) }
     var recent by remember { mutableStateOf(ToolCatalog.parseIds(store.getMeta("tools_recent"))) }
+    var info by remember { mutableStateOf<String?>(null) }   // the one row whose details are open
     val ctx = toolContext(model)
 
     fun open(t: ToolCatalog.Tool) {
@@ -69,19 +72,23 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                             androidx.compose.material3.IconButton(onClick = { query = "" }, Modifier.semantics { contentDescription = "Clear search" }) {
                                 FieldIcon("close", size = 18.dp) } }) else null,
                         keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
-                    Text("Offline tools never use the radio. RX only tools listen. Tools marked Sends transmit, and only when you start them.",
-                        fontSize = 12.sp, color = Pal.muted)
+                    // legend for the small glyphs on each row
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ToolCatalog.Air.entries.forEach { AirBadge(it, 12.sp) }
+                        Text("tap ⓘ for details", fontSize = 12.sp, color = Pal.muted)
+                    }
                     val found = ToolCatalog.search(query)
                     val quick = if (query.isBlank()) ToolCatalog.quick(pinned, recent) else emptyList()
                     if (quick.isNotEmpty()) {
                         ToolHeader("Favourites and recent")
-                        quick.forEach { ToolRow(it, ctx, it.id in pinned, { open(it) }, { togglePin(it) }) }
+                        ToolList(quick, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
                     }
                     ToolCatalog.Group.entries.forEach { g ->
                         val inGroup = found.filter { it.group == g }
                         if (inGroup.isEmpty()) return@forEach
                         ToolHeader(g.label)
-                        inGroup.forEach { ToolRow(it, ctx, it.id in pinned, { open(it) }, { togglePin(it) }) }
+                        ToolList(inGroup, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
                     }
                     if (found.isEmpty()) Text("No tool matches \"$query\".", color = Pal.warn)
                 }
@@ -94,30 +101,54 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
 private fun ToolHeader(text: String) =
     Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Rows one under another on phones; two side by side when the window is wide, so more tools fit without scrolling. */
 @Composable
-private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boolean, onOpen: () -> Unit, onPin: () -> Unit) {
-    val missing = ToolCatalog.missing(t, ctx)
-    Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
-        .clickable(onClickLabel = "Open ${t.name}", onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        val narrow = Dimens.gutter <= 16.dp
-        if (Field.on) FieldIcon(t.id, Modifier.padding(end = if (narrow) 10.dp else 12.dp), size = if (narrow) 22.dp else 26.dp, tint = StageInk.rx)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // the air label wraps under a long name instead of being squeezed into a column of letters
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(t.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                AirBadge(t.air, 12.sp, Modifier.align(Alignment.CenterVertically))
+private fun ToolList(tools: List<ToolCatalog.Tool>, ctx: ToolCatalog.Context, pinned: List<String>, info: String?, onInfo: (String?) -> Unit,
+                     onOpen: (ToolCatalog.Tool) -> Unit, onPin: (ToolCatalog.Tool) -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val cols = if (maxWidth >= 720.dp) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            tools.chunked(cols).forEach { rowTools ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowTools.forEach { t ->
+                        Box(Modifier.weight(1f)) {
+                            ToolRow(t, ctx, t.id in pinned, info == t.id, { onInfo(if (info == t.id) null else t.id) }, { onOpen(t) }, { onPin(t) })
+                        }
+                    }
+                    if (rowTools.size < cols) Box(Modifier.weight((cols - rowTools.size).toFloat()))
+                }
             }
-            Text(t.summary, fontSize = 12.sp, color = Pal.muted)
+        }
+    }
+}
+
+/** One compact line: icon, name, capability glyph, details (i) and favourite. Tap the line to open; (i) shows what it does and what it needs. */
+@Composable
+private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boolean, showInfo: Boolean, onInfo: () -> Unit,
+                    onOpen: () -> Unit, onPin: () -> Unit) {
+    val missing = ToolCatalog.missing(t, ctx)
+    Column(Modifier.fillMaxWidth().background(Pal.overlay, RoundedCornerShape(4.dp))) {
+        Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).clickable(onClickLabel = "Open ${t.name}", onClick = onOpen)
+            .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (Field.on) FieldIcon(t.id, Modifier.padding(end = 10.dp), size = 22.dp, tint = if (missing == null) StageInk.rx else Pal.muted)
+            Text(t.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                color = if (missing == null) androidx.compose.material3.LocalContentColor.current else Pal.muted, modifier = Modifier.weight(1f))
+            AirBadge(t.air, 12.sp, Modifier.padding(horizontal = 4.dp), iconOnly = true)
+            androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(Dimens.touch).semantics {
+                contentDescription = if (showInfo) "Hide details: ${t.name}" else "Details: ${t.name}"; selected = showInfo }) {
+                Text("ⓘ", fontSize = 18.sp, color = if (showInfo) StageInk.rx else Pal.muted)
+            }
+            androidx.compose.material3.IconButton(onClick = onPin, modifier = Modifier.size(Dimens.touch).semantics {
+                selected = pinned; contentDescription = if (pinned) "Remove favourite: ${t.name}" else "Add favourite: ${t.name}" }) {
+                if (Field.on) FieldIcon("favorite", size = 20.dp, tint = if (pinned) StageInk.rx else Pal.muted)
+                else Text(if (pinned) "★" else "☆", fontSize = 18.sp)
+            }
+        }
+        if (showInfo) Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(t.summary, fontSize = 13.sp)
+            AirBadge(t.air, 12.sp)
             Text(missing?.let { "Needs: " + radiosWhere(it) } ?: "Ready", fontSize = 12.sp, color = if (missing == null) Pal.ok else Pal.warn)
         }
-        TextButton(onClick = onPin, modifier = Modifier.heightIn(min = Dimens.touch).semantics {
-            selected = pinned; contentDescription = if (pinned) "Remove favourite: ${t.name}" else "Add favourite: ${t.name}" }) {
-            if (Field.on) { FieldIcon("favorite", Modifier.padding(end = 4.dp), size = 18.dp, tint = if (pinned) StageInk.rx else Pal.muted)
-                Text("Favourite", fontSize = 12.sp, fontWeight = if (pinned) FontWeight.Bold else FontWeight.Normal) }
-            else Text(if (pinned) "★ Favourite" else "☆ Favourite", fontSize = 12.sp) }
     }
 }
 
