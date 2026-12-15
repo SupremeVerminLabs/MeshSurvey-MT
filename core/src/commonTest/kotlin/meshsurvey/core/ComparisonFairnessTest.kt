@@ -100,16 +100,28 @@ class ComparisonFairnessTest {
 
     @Test fun sideBySideSignalDifferenceNeedsBothCopiesDirect() {
         val a = (0 until 30).map { o(1, it.toLong(), it, snr = 0.0) }
-        val b = (0 until 30).map { o(2, it.toLong(), it, snr = -4.0, hopLimit = 2) }       // B heard a relay's copy
+        // B's copies carry no hop information: they stay counted, but their signal is not compared
+        val b = (0 until 30).map { o(2, it.toLong(), it, snr = -4.0, hopLimit = null, hopStart = null).copy(hopsAway = null) }
         val r = PairCompare.compare(data(1, a), data(2, b))
         assertEquals(30, r.stats.both)                                                     // counts stay
+        assertEquals(30, r.stats.pathUnknown)
         assertNull(r.stats.snrDiff)
         assertEquals(30, r.stats.signalExcludedNotDirect)
         assertTrue(LiveCompare.deltaSeries(r).isEmpty())
         val card = Results.pair(r, confirmedTogether = true)
         assertEquals(Verdict.INCONCLUSIVE, card.verdict)
-        assertTrue(card.text().contains("direct"), card.text())
+        assertTrue(card.text().contains("hop information"), card.text())
         assertTrue(card.facts.contains("Heard by both" to "30"))
+    }
+
+    @Test fun sideBySideRelayedCopyIsNotAHit() {
+        val a = (0 until 30).map { o(1, it.toLong(), it, snr = 0.0) }
+        val b = (0 until 30).map { o(2, it.toLong(), it, snr = -4.0, hopLimit = 2) }       // B heard only a repeater's copy
+        val r = PairCompare.compare(data(1, a), data(2, b))
+        assertEquals(0, r.stats.both); assertEquals(30, r.stats.mobileOnly)
+        assertEquals(30, r.stats.otherHeardRelayed)
+        assertNull(r.stats.snrDiff)
+        assertTrue(Results.pair(r, confirmedTogether = true).facts.contains("Heard by both" to "0"))
     }
 
     // ---------------- MET-09 ----------------
