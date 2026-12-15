@@ -221,8 +221,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
 
     override fun openText(done: (String?) -> Unit) = fileUi?.open(done) ?: done(null)
     override fun openFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) = fileUi?.openMany(done) ?: done(emptyList())
-    override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
-        "MeshSurvey (Android; terrain for coverage prediction)")
+    override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
+        "MeshSurvey (Android; terrain for coverage prediction)"))
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 6)
 
     override fun pickMbtiles(done: (String?) -> Unit) {

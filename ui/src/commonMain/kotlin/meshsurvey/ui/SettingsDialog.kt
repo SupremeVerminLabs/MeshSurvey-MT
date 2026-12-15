@@ -201,6 +201,12 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         "(no community map download, upload, withdrawal or report). Saved community squares and your own data stay on the map. " +
                         "Radio connections, including TCP, are not affected.", fontSize = 12.sp)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(model.terrainAuto, { model.updateTerrainAuto(it) })
+                    Text("  Download terrain automatically: when a tool needs height data for an area (prediction, site finder, link " +
+                        "plan, network simulator), the missing 1° tiles are fetched from the public AWS terrain tiles (anywhere on land, " +
+                        "about 11 MB each, kept at 90 m, about 1.5 MB). Not in offline mode.", fontSize = 12.sp)
+                }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(enabled = !pickingMap, onClick = {
                         pickingMap = true

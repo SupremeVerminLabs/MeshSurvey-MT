@@ -326,6 +326,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var offlineMode by mutableStateOf(false); private set
     fun updateOfflineMode(on: Boolean) {
         offlineMode = on; contributions.offline = on
+        TerrainFetch.enabled = terrainAuto && !on
         tiles.offlineOnly = on; tiles.clearMemory()
         reliefTiles.offlineOnly = on; reliefTiles.clearMemory()
     }
@@ -341,8 +342,15 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var showPacketPaths by mutableStateOf(true)
     /** Streets or satellite: remembered between launches. */
     fun useBaseMap(b: BaseMap) { tiles.use(b); station.store.setMeta("base_map", b.name) }
+    /** Download a missing terrain tile when a tool needs it (on unless switched off; never in offline mode). */
+    var terrainAuto by mutableStateOf(true); private set
+    fun updateTerrainAuto(on: Boolean) {
+        terrainAuto = on; station.store.setMeta("terrain_auto", if (on) "1" else "0"); TerrainFetch.enabled = on && !offlineMode
+    }
     init {
         offlineMode = contributions.offline
+        terrainAuto = station.store.getMeta("terrain_auto") != "0"
+        TerrainFetch.enabled = terrainAuto && !offlineMode
         tiles.offlineOnly = offlineMode
         station.store.getMeta("base_map")?.let { n -> BaseMap.entries.firstOrNull { it.name == n } }?.let { tiles.use(it) }
         showRelief = station.store.getMeta("map_relief")?.let { it == "1" } ?: meshsurvey.core.toolkit.BuildVariant.fieldEdition
@@ -529,6 +537,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
                 if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
+                TerrainFetchNote()
                 // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
                 else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 PresetBanner(model)
@@ -808,6 +817,19 @@ private fun CompactTopBar(model: UiModel, onSettings: () -> Unit) {
             "Passive logging never transmits.") },
         confirmButton = { TextButton(onClick = { model.station.setRxOnly(false); confirmTx = false }) { Text("Allow") } },
         dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
+}
+
+/** While a terrain tile downloads for a tool, a one-line note; a download that failed stays until dismissed. */
+@Composable
+private fun TerrainFetchNote() {
+    val status by TerrainFetch.status.collectAsState()
+    val problem by TerrainFetch.problem.collectAsState()
+    val text = status ?: problem ?: return
+    Row(Modifier.fillMaxWidth().background((if (status != null) Pal.ok else Pal.warn).copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(text, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 2)
+        if (status == null) TextButton(onClick = { TerrainFetch.problem.value = null }) { Text("OK", fontSize = 12.sp) }
+    }
 }
 
 /** A small lit dot with a few capital letters, for the phone status row. */
