@@ -134,7 +134,12 @@ class RemoteAdmin(private val radio: RadioClient, private val clock: Clock, priv
         return null
     }
 
+    /** Replies come over the air from another node: a malformed one is ignored, never thrown into the radio callback. */
     fun onPacket(rx: ReceivedPacket) {
+        try { handle(rx) } catch (_: Exception) {}
+    }
+
+    private fun handle(rx: ReceivedPacket) {
         val p = rx.packet
         val me = radio.info.myNodeNum ?: return
         val t = state.target ?: return

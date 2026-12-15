@@ -570,7 +570,7 @@ class SurveyEngine(
         if (p.from == radio.info.myNodeNum && p.portnum == meshsurvey.core.proto.Port.TELEMETRY)
             p.payload?.let { pl -> runCatching { meshsurvey.core.proto.MeshProto.decodeTelemetryDeviceMetrics(pl) }.getOrNull()?.let { updateMetrics(it) } }
         if (p.portnum == meshsurvey.core.proto.Port.POSITION && p.from != radio.info.myNodeNum)
-            onPositionHeard?.let { cb -> p.payload?.let { pl -> meshsurvey.core.proto.MeshProto.decodePositionInfo(pl)?.let { cb(p.from, it) } } }
+            onPositionHeard?.let { cb -> p.payload?.let { pl -> runCatching { meshsurvey.core.proto.MeshProto.decodePositionInfo(pl) }.getOrNull()?.let { cb(p.from, it) } } }
         logger.onPacket(rx, radio.info)
         ab.onPacket(rx)
         probes.onPacket(rx)
