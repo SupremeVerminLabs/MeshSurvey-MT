@@ -20,7 +20,9 @@ enum class DualLeader { NONE, A, B }
 /**
  * The game-style score of a two-radio run. Only packets that at least one radio heard can be counted (a packet neither
  * heard leaves no trace). A packet only one radio heard is +1 for that radio and −1 for the other, so the score is
- * zero-sum: radio B's score is always −[scoreA]. Packets heard while the other radio's link was down or silent, on
+ * zero-sum: radio B's score is always −[scoreA]. Only a copy heard straight from the sender is a hit: when one radio heard
+ * only a repeated copy (for example the other radio's own rebroadcast), the packet counts for the direct radio alone, and a
+ * packet neither heard directly is left out ([PairClass.RELAYED]). Packets heard while the other radio's link was down or silent, on
  * different or unverified settings (preset and frequency must be known and equal), or with an ambiguous packet id are
  * excluded, not scored. A leader is only named when the radios are known to be together.
  */
@@ -44,6 +46,8 @@ data class DualScore(
      * user confirms it for this run. The counts and signal readings stay as they are.
      */
     val needsCoLocation: Boolean = false,
+    /** Left out because neither radio heard the sender itself, only repeated copies. */
+    val excludedRelayed: Int = 0,
 ) {
     val scoreA get() = aOnly - bOnly
     val scoreB get() = bOnly - aOnly
@@ -95,7 +99,8 @@ object DualScoring {
         val verdict = when {
             comparable < MIN_COMPARABLE -> "Too early to call: $comparable of $MIN_COMPARABLE packets so far" +
                 (if (unknownCfg > 0) " · $unknownCfg left out: settings not known" else "") +
-                (if (r.stats.excludedIncompatible > 0) " · ${r.stats.excludedIncompatible} left out: different settings" else "")
+                (if (r.stats.excludedIncompatible > 0) " · ${r.stats.excludedIncompatible} left out: different settings" else "") +
+                (if (r.stats.relayedNotCounted > 0) " · ${r.stats.relayedNotCounted} left out: heard only through a repeater" else "")
             significant && oneSender == null && r.stats.coLocated == false -> "No equipment verdict: the radios were over 100 m apart ($more)"
             significant && oneSender == null && !together -> "No equipment verdict yet: confirm the radios are side by side ($more)"
             n1 == 0 -> "Even: both radios heard every one of $comparable packets"
@@ -109,7 +114,8 @@ object DualScoring {
             excludedLinkGaps = r.stats.excludedUnavailable, excludedOther = r.stats.excludedIncompatible + r.stats.ambiguous,
             points = points, pValue = p, leader = if (called) lead else DualLeader.NONE,
             dependsOnOneSender = oneSender.takeIf { significant }, verdict = verdict, excludedUnknownSettings = unknownCfg,
-            needsCoLocation = significant && oneSender == null && r.stats.coLocated == null && !confirmedTogether)
+            needsCoLocation = significant && oneSender == null && r.stats.coLocated == null && !confirmedTogether,
+            excludedRelayed = r.stats.relayedNotCounted)
     }
 
     private fun fmtP(p: Double) = if (p < 0.001) "< 0.001" else ((p * 1000).toInt() / 1000.0).toString()

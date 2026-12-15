@@ -129,7 +129,12 @@ object Results {
         val sentIds = sent.map { it.id }.toSet()
         val rows = cmp?.rows?.filter { it.tx.id in sentIds }.orEmpty()
         fun n(o: meshsurvey.core.abtest.Outcome) = rows.count { it.outcome == o }
-        val received = n(meshsurvey.core.abtest.Outcome.RECEIVED_AT_B) + n(meshsurvey.core.abtest.Outcome.ACK_BUT_NOT_LOGGED)
+        // direct-only tests can't be relayed (hop limit 0), so a copy with no hop information is still a direct hit there
+        val received = n(meshsurvey.core.abtest.Outcome.RECEIVED_AT_B) + n(meshsurvey.core.abtest.Outcome.ACK_BUT_NOT_LOGGED) +
+            (if (acked) 0 else n(meshsurvey.core.abtest.Outcome.RECEIVED_PATH_UNKNOWN))
+        val heardDirect = n(meshsurvey.core.abtest.Outcome.RECEIVED_AT_B)
+        val heardRelayed = n(meshsurvey.core.abtest.Outcome.RELAYED_TO_B)
+        val heardUnknownPath = n(meshsurvey.core.abtest.Outcome.RECEIVED_PATH_UNKNOWN)
         val eligible = received + n(meshsurvey.core.abtest.Outcome.NOT_RECEIVED)
         val delivered = if (acked) sent.count { it.status == TxStatus.DELIVERED } else received
         val denominator = if (acked) sent.size else eligible
@@ -151,6 +156,9 @@ object Results {
                 else if (!acked && loggedAtB > 0) "unknown ($loggedAtB found in Device B's log, but B's logging coverage is not known)" else "unknown",
             leftOut.takeIf { it > 0 }?.let { "Not covered by B's log" to "$it (sent while Device B was not logging; left out of the rate)" },
             unknown.takeIf { it > 0 }?.let { "No ACK" to "$it (may still have arrived — not counted as lost)" },
+            (heardDirect + heardRelayed).takeIf { acked && heardRelayed > 0 }?.let { "Heard directly at B" to
+                "$heardDirect of $it that B logged with a known path; $heardRelayed reached B only through a repeater" },
+            heardUnknownPath.takeIf { acked && it > 0 }?.let { "Path not reported" to "$it of B's copies (older firmware): a relay can't be ruled out" },
             snrB?.let { "At Device B" to "SNR median ${f1(it.median)} dB (${it.n} tests)" },
             tx.count { it.status == TxStatus.NOT_TRANSMITTED }.takeIf { it > 0 }?.let { "Not transmitted" to "$it (refused by the radio)" },
         )
@@ -213,8 +221,16 @@ object Results {
                 (if (s.sharedPositionSamples > 0) " (one position was logged for both radios, which does not show it)" else " (no positions recorded by each radio's own device)") +
                 ": confirm that they are side by side for this run to get an equipment verdict.")
             if (s.coLocated == null && confirmedTogether) add("You confirmed the radios were side by side; the app did not measure it.")
-            if (s.signalExcludedNotDirect > 0) add("${s.signalExcludedNotDirect} shared packets left out of the signal difference: one radio heard a relayed copy " +
-                "(or the path is unknown), so the readings are not of the same transmitter.")
+            if (s.signalExcludedNotDirect > 0) add("${s.signalExcludedNotDirect} shared packets left out of the signal difference: the path of one copy " +
+                "is not reported, so the readings may not be of the same transmitter.")
+            if (s.otherHeardRelayed > 0) add("${s.otherHeardRelayed} packets counted for one radio only: the other radio heard just a repeated copy, " +
+                "not the sender itself" + (if (s.echoedByOtherRadio > 0) " (${s.echoedByOtherRadio} of them likely the other test radio's own " +
+                "rebroadcast, going by the repeater's ID byte)" else "") + ".")
+            if (s.relayedNotCounted > 0) add("${s.relayedNotCounted} packets left out: neither radio heard the sender itself, only repeated copies" +
+                listOfNotNull(s.differentRepeaters.takeIf { it > 0 }?.let { "$it the same packet from different repeaters" },
+                    s.sameRepeater.takeIf { it > 0 }?.let { "$it through the same repeater" }).joinToString("; ").let { if (it.isEmpty()) "" else " ($it)" } +
+                ". Meshtastic names a repeater by one ID byte only, so \"same\" and \"different\" are likely, not certain.")
+            if (s.pathUnknown > 0) add("${s.pathUnknown} counted packets carry no hop information (older firmware), so a relay cannot be ruled out for them.")
             if (s.excludedIncompatible > 0) add("${s.excludedIncompatible} packets left out: the radios were on different settings.")
             if (s.excludedUnknownConfig > 0) add("${s.excludedUnknownConfig} packets left out: preset or frequency was not known for one radio, so it cannot be shown both could hear them.")
             add("Swap antennas or positions between radios and repeat to separate the radio from the antenna.")
