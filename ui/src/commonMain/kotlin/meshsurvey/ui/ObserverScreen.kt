@@ -68,6 +68,7 @@ fun ObserverScreen(model: UiModel) {
             }
             if (demo) GearLamp("SIMULATED", StageInk.tx)
         }
+        if (Field.on) AlwaysOnPanel(model, demo)
         if (!demo) {
             Text("The observer is a radio that stayed put (for example a PC on a roof; import its recording in History). The rover is the one " +
                 "you drove or walked with. Both must be the same kind of radio.", fontSize = 13.sp, color = Pal.muted)

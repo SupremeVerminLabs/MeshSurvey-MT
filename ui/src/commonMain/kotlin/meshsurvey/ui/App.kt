@@ -231,6 +231,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Field Edition: Fleet health with made-up nodes and backups (demo and screenshots). */
     var fleetDemo by mutableStateOf(false)
     var observerDemo by mutableStateOf(false)
+    /** Field Edition: this device as an always-on observer (uptime, packets per hour), sampled every 30 s. */
+    val observerWatch = meshsurvey.core.toolkit.ObserverWatch(station.clock.wallMs())
     /** Bumped when favourite tools change, so the dashboard and sidebar redraw. */
     var favouritesVersion by mutableStateOf(0)
     /** A radio asking for its Bluetooth PIN during pairing (Windows). */
@@ -432,6 +434,17 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     }
 
     // 1 Hz engine tick (heartbeats, test scheduling, ACK timeouts, simulator) on the UI thread.
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) ObserverAutoConnect(model)
+    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) LaunchedEffect(model) {
+        while (true) {
+            runCatching {
+                val rs = station.receivers.value
+                model.observerWatch.sample(station.clock.wallMs(), rs.any { it.radioStatus.value.state == meshsurvey.core.radio.RadioState.READY },
+                    rs.sumOf { it.stats.value.logged })
+            }
+            delay(30_000)
+        }
+    }
     if (runTickLoop) LaunchedEffect(Unit) {
         while (true) { delay(1000); try { station.tick() } catch (e: Exception) { /* Station.tick isolates each radio; this is the last backstop so the loop never ends */ } }
     }
