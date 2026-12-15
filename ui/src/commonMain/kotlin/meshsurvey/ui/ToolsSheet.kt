@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import meshsurvey.core.toolkit.ToolCatalog
 
 /** Field Edition Tools: searchable, pinned and recent first, then Survey / Compare / Plan / Diagnose. Full screen on phones. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
     val store = model.station.store
