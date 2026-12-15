@@ -220,6 +220,10 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) DesktopAlwaysOn(home) { observerLaunch } else null
     }
 
+    override val firmware: meshsurvey.ui.FirmwareSupport? by lazy {
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) DesktopFirmware(home) else null
+    }
+
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 8)
 
     override fun pickMbtiles(done: (String?) -> Unit) {
