@@ -435,16 +435,20 @@ class SqlStore(private val db: SqlDriver) {
         db.execute("DELETE FROM track_point WHERE session_id=?", listOf(id))
         db.execute("DELETE FROM clock_event WHERE session_id=?", listOf(id))
         db.execute("DELETE FROM probe WHERE session_id=?", listOf(id))
-        db.execute("DELETE FROM test_rx WHERE ref_session_id=?", listOf(id))
         if (span != null) {
             val (from, to, origin, rx) = span
-            // test pings sent and heard on this device during the session carry exact positions too
-            db.execute("DELETE FROM test_tx WHERE origin_device=? AND sent_ms BETWEEN ? AND ?", listOf(origin, from, to))
-            db.execute("DELETE FROM test_rx WHERE origin_device=? AND rx_ms BETWEEN ? AND ?", listOf(origin, from, to))
+            // test pings sent and heard by this session's radio carry exact positions too. Only that radio's: with two radios
+            // in one app, the other radio's tests in the same hours belong to its own session. Rows with no radio recorded
+            // (older data) go with any session that spans them, as before.
+            fun radio(col: String) = if (rx == null) "" else " AND ($col IS NULL OR $col=?)"
+            val radioArg = listOfNotNull(rx)
+            db.execute("DELETE FROM test_tx WHERE origin_device=? AND sent_ms BETWEEN ? AND ?" + radio("from_node"), listOf(origin, from, to) + radioArg)
+            db.execute("DELETE FROM test_rx WHERE origin_device=? AND rx_ms BETWEEN ? AND ?" + radio("to_node"), listOf(origin, from, to) + radioArg)
             db.execute("""DELETE FROM test_session WHERE origin_device=? AND started_ms BETWEEN ? AND ?
+                ${radio("local_node")}
                 AND NOT EXISTS (SELECT 1 FROM test_tx t WHERE t.test_session_id=test_session.id AND t.origin_device=test_session.origin_device)
                 AND NOT EXISTS (SELECT 1 FROM test_rx r WHERE r.test_session_id=test_session.id AND r.origin_device=test_session.origin_device)""",
-                listOf(origin, from, to))
+                listOf(origin, from, to) + radioArg)
             if (rx != null) db.execute("DELETE FROM logging_window WHERE origin_device=? AND receiver_node=? AND start_ms>=? AND end_ms<=?",
                 listOf(origin, rx, from, to))
         }
