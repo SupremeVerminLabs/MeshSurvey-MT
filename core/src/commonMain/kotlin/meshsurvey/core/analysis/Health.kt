@@ -189,7 +189,8 @@ object Health {
         val m = r.mobile.label; val ref = r.reference.label
         val counts = listOf("both: ${s.both}", "$ref only: ${s.referenceOnly}", "$m only: ${s.mobileOnly}",
             "excluded, other receiver not logging: ${s.excludedUnavailable}", "excluded, different settings: ${s.excludedIncompatible}", "excluded, settings not known: ${s.excludedUnknownConfig}",
-            "ambiguous: ${s.ambiguous}", "excluded, late from radio queue: ${s.excludedLateQueued}")
+            "ambiguous: ${s.ambiguous}", "excluded, late from radio queue: ${s.excludedLateQueued}",
+            "excluded, heard only through a repeater: ${s.relayedNotCounted}")
         s.clockSkewMs?.takeIf { abs(it) > SKEW_NOTICE_MS }?.let { out += Finding("PAIR-SKEW", HealthScope.PAIRED, Severity.NOTICE,
             "Device clocks differ by ${abs(it) / 1000} s", "Matched packets show the two devices' clocks disagree. Matching by packet id still works, " +
                 "but time-based steps (availability, replay) are less precise.", listOf("median clock difference over ${s.both} matched packets"),

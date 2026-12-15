@@ -1,5 +1,6 @@
 package meshsurvey.core.abtest
 
+import meshsurvey.core.analysis.PairCompare
 import meshsurvey.core.model.DeliveryMode
 import meshsurvey.core.model.Fix
 import meshsurvey.core.model.LoggingWindow
@@ -823,7 +824,11 @@ class ReferenceController(
 }
 
 enum class Outcome(val label: String) {
-    RECEIVED_AT_B("Received at B (measured by B)"),
+    RECEIVED_AT_B("Received at B straight from A (measured by B)"),
+    /** B's first copy came through a repeater, so B missed A's own transmission. Proves delivery, not the direct link. */
+    RELAYED_TO_B("Reached B only through a repeater (B missed A's own transmission)"),
+    /** B logged it, but the packet carries no hop information (older firmware): a relay cannot be ruled out. */
+    RECEIVED_PATH_UNKNOWN("Received at B, path not reported (a relay can't be ruled out)"),
     DELIVERED_ACK_ONLY("Destination ACK; B's log does not cover that time"),
     ACK_BUT_NOT_LOGGED("Destination ACK, but B's app did not log it"),
     REJECTED_BY_B("B's radio received it but could not decode it (NAK)"),
@@ -839,12 +844,21 @@ data class CompareRow(val tx: TestTx, val rx: TestRx?, val outcome: Outcome)
 data class CompareResult(val rows: List<CompareRow>) {
     fun count(o: Outcome) = rows.count { it.outcome == o }
     val sent get() = rows.count { it.outcome != Outcome.NOT_TRANSMITTED }
-    /** Ratio over transmitted tests whose fate is established by B's log. Null if none. */
+    /** Ratio over transmitted tests whose fate is established by B's log, delivered by any path (relays included). Null if none. */
     val measuredDeliveryRatio: Double? get() {
         // a destination ACK proves delivery even when B's app missed logging it (review MI-06): numerator and denominator
-        val rec = count(Outcome.RECEIVED_AT_B) + count(Outcome.ACK_BUT_NOT_LOGGED)
+        val rec = count(Outcome.RECEIVED_AT_B) + count(Outcome.RELAYED_TO_B) + count(Outcome.RECEIVED_PATH_UNKNOWN) + count(Outcome.ACK_BUT_NOT_LOGGED)
         val known = rec + count(Outcome.NOT_RECEIVED)
         return if (known == 0) null else rec.toDouble() / known
+    }
+    /**
+     * Share of tests B heard straight from A, over the tests whose path B's log establishes: heard direct, heard only through a
+     * repeater (a direct miss) or not received. A relayed copy is never a direct hit. Null if none.
+     */
+    val directRatio: Double? get() {
+        val direct = count(Outcome.RECEIVED_AT_B)
+        val known = direct + count(Outcome.RELAYED_TO_B) + count(Outcome.NOT_RECEIVED)
+        return if (known == 0) null else direct.toDouble() / known
     }
     /** Outcome per sender row id, for the Map (GUI-02): the same per-send evidence as Results and Compare. */
     fun byTxId(): Map<Long, Outcome> = rows.associate { it.tx.id to it.outcome }
@@ -889,7 +903,11 @@ object SessionCompare {
             }
             val bLogging = connected && inSession
             val o = when {
-                r != null -> Outcome.RECEIVED_AT_B
+                r != null -> when (path(t, r)) {
+                    PairCompare.CopyPath.DIRECT -> Outcome.RECEIVED_AT_B
+                    PairCompare.CopyPath.RELAYED -> Outcome.RELAYED_TO_B
+                    PairCompare.CopyPath.UNKNOWN -> Outcome.RECEIVED_PATH_UNKNOWN
+                }
                 t.status == TxStatus.NOT_TRANSMITTED -> Outcome.NOT_TRANSMITTED
                 t.status == TxStatus.REJECTED -> Outcome.REJECTED_BY_B
                 t.status == TxStatus.DELIVERED && bLogging -> Outcome.ACK_BUT_NOT_LOGGED
@@ -902,5 +920,14 @@ object SessionCompare {
             CompareRow(t, r, o)
         }
         return CompareResult(rows)
+    }
+
+    /**
+     * How B's logged copy reached it. A direct-only test is sent with hop limit 0, so no radio can relay it. Otherwise the copy
+     * is direct when hop_start equals hop_limit; firmware that does not report hop_start leaves the path unknown.
+     */
+    fun path(t: TestTx, r: TestRx): PairCompare.CopyPath = when {
+        t.deliveryMode == DeliveryMode.DIRECT_ONLY || t.hopLimit == 0 -> PairCompare.CopyPath.DIRECT
+        else -> PairCompare.path(r.hopStart, r.hopLimit, null)
     }
 }
