@@ -240,8 +240,10 @@ fun NetSimScreen(model: UiModel) {
                 }, overlay = { p ->
                     drawNetwork(p, nodes, rep, sim.settings.solidDb, sim.sourceId, sim.selectedId, phase, ok, warn, bad, rx, tx)
                 })
-                SimKey(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                // On a phone the key would cover the network, so it sits under the map instead
+                if (Dimens.gutter > 16.dp) SimKey(Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
+            if (Dimens.gutter <= 16.dp) SimKey(Modifier.fillMaxWidth(), row = true)
         }
 
         val upCount = nodes.count { !it.down }
@@ -396,15 +398,21 @@ private fun DrawScope.drawNetwork(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SimKey(modifier: Modifier) {
-    Column(modifier.background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        @Composable fun line(c: Color, t: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.width(14.dp).height(3.dp).background(c)); Text(t, fontFamily = MonoFamily, fontSize = 10.sp, color = Color.White)
-        }
-        line(Pal.ok, "SOLID LINK"); line(Pal.warn, "WEAK / ONE WAY")
-        line(StageInk.rx, "REACHED"); line(Pal.bad, "NOT REACHED")
-        Text("◆ REPEATER  ● CLIENT  ■ NO RELAY", fontFamily = MonoFamily, fontSize = 10.sp, color = Color.White)
+private fun SimKey(modifier: Modifier, row: Boolean = false) {
+    val ink = if (row) Pal.muted else Color.White
+    @Composable fun line(c: Color, t: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.width(14.dp).height(3.dp).background(c)); Text(t, fontFamily = MonoFamily, fontSize = 10.sp, color = ink)
+    }
+    val ok = Pal.ok; val warn = Pal.warn; val rx = StageInk.rx; val bad = Pal.bad
+    if (row) FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        line(ok, "SOLID"); line(warn, "WEAK / ONE WAY"); line(rx, "REACHED"); line(bad, "NOT REACHED")
+        Text("◆ REPEATER  ● CLIENT  ■ NO RELAY", fontFamily = MonoFamily, fontSize = 10.sp, color = ink)
+    } else Column(modifier.background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        line(ok, "SOLID LINK"); line(warn, "WEAK / ONE WAY")
+        line(rx, "REACHED"); line(bad, "NOT REACHED")
+        Text("◆ REPEATER  ● CLIENT  ■ NO RELAY", fontFamily = MonoFamily, fontSize = 10.sp, color = ink)
     }
 }
 
