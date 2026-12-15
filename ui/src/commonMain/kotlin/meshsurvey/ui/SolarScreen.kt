@@ -76,7 +76,7 @@ fun SolarScreen(model: UiModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("12 / OFFLINE · NO RADIO NEEDED", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
+            if (!LocalCompact.current) Text("12 / OFFLINE · NO RADIO NEEDED", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
             Text("SOLAR AND BATTERY", style = Condensed, fontSize = 28.sp, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
         }
         Text("Will a node left on a hill keep going through winter on its own? Pick the board, how busy it is, the battery and the panel.",

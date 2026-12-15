@@ -57,7 +57,7 @@ fun DashboardScreen(model: UiModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("00 / FIELD EDITION · OVERVIEW", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1)
+                if (!LocalCompact.current) Text("00 / FIELD EDITION · OVERVIEW", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1)
                 Text("DASHBOARD", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
             }
             if (all.any { model.station.isSimulated(it) }) GearLamp("SIMULATED", StageInk.tx)

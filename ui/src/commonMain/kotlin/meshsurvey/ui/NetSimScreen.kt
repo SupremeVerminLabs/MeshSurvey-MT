@@ -199,7 +199,7 @@ fun NetSimScreen(model: UiModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("16 / TRY A NETWORK BEFORE YOU BUILD IT", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
+            if (!LocalCompact.current) Text("16 / TRY A NETWORK BEFORE YOU BUILD IT", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
             Text("NETWORK SIMULATOR", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         Text("Place made-up repeaters on the map, alongside the real nodes your radios have heard, and see who can reach whom " +

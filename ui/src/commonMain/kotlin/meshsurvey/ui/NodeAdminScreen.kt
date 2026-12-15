@@ -123,7 +123,7 @@ fun NodeAdminScreen(model: UiModel) {
 private fun AdminTitle(source: String, demo: Boolean) {
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("05 / $source", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!LocalCompact.current) Text("05 / $source", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("NODE ADMIN", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
         }
         if (demo) GearLamp("SIMULATED", StageInk.tx)
