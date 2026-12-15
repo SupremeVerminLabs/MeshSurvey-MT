@@ -55,7 +55,7 @@ object Screens {
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
-                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false,
+                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -166,6 +166,8 @@ object Screens {
             Shot("fe-desktop-activepreview-demo-night", 1280, 900, 1f, Tab.ACTIVE_PREVIEW, ThemeMode.NIGHT, activePreviewDemo = true),
             Shot("fe-phone-solar-ranger", 412, 892, 2f, Tab.SOLAR, ThemeMode.RANGER),
             Shot("fe-desktop-solar-coyote", 1280, 900, 1f, Tab.SOLAR, ThemeMode.COYOTE),
+            Shot("fe-phone-deployments-demo-night", 412, 892, 2f, Tab.DEPLOYMENTS, ThemeMode.NIGHT, deploymentsDemo = true),
+            Shot("fe-desktop-deployments-demo-ranger", 1280, 900, 1f, Tab.DEPLOYMENTS, ThemeMode.RANGER, deploymentsDemo = true),
             Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
             Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
             Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
@@ -230,6 +232,7 @@ object Screens {
                         m.observerDemo = s.observerDemo
                         m.topologyDemo = s.topologyDemo
                         m.activePreviewDemo = s.activePreviewDemo
+                        m.deploymentsDemo = s.deploymentsDemo
                         if (s.routesDemo) {
                             m.routesDemo = true; m.routesDemoAt = world.centerLat to world.centerLon
                             if (s.routeOnMap) m.shownRoute = meshsurvey.ui.demoRoutes(world.centerLat, world.centerLon).first.first()
