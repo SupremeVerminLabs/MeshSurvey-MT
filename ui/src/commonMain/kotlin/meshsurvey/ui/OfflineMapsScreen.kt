@@ -136,7 +136,7 @@ internal fun viewBounds(model: UiModel): Bounds? {
 }
 
 /** Zoom that fits [b] into a view of [w] × [h] pixels. */
-private fun fitZoom(b: Bounds, w: Float, h: Float): Double {
+internal fun fitZoom(b: Bounds, w: Float, h: Float): Double {
     val dx = Mercator.x(b.east) - Mercator.x(b.west); val dy = Mercator.y(b.south) - Mercator.y(b.north)
     val zx = ln(w / (256.0 * dx.coerceAtLeast(1e-9))) / ln(2.0); val zy = ln(h / (256.0 * dy.coerceAtLeast(1e-9))) / ln(2.0)
     return (minOf(zx, zy) - 0.15).coerceIn(2.0, 18.0)
