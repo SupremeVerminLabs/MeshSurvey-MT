@@ -30,6 +30,8 @@ android {
         versionCode = appVersionCode
         versionName = if (toolkitPrealpha) "$appVersion-toolkit-prealpha" else appVersion
         buildConfigField("boolean", "TOOLKIT_PREALPHA", toolkitPrealpha.toString())
+        // Field Edition launcher icon for the toolkit install only; the stable app keeps its own icon.
+        manifestPlaceholders["meshSurveyAppIcon"] = if (toolkitPrealpha) "@mipmap/ic_meshsurvey_field" else "@mipmap/ic_launcher"
         resValue("string", "app_name", if (toolkitPrealpha) "MeshSurvey Toolkit PRE-ALPHA" else "MeshSurvey Lite")
     }
     signingConfigs {

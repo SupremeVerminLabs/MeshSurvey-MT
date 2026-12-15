@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -44,18 +46,21 @@ internal fun inspectorWidth(model: UiModel): Float =
 internal fun InspectorPanel(model: UiModel, title: String, hint: String?, onClose: () -> Unit, content: @Composable () -> Unit) {
     var w by remember { mutableStateOf(inspectorWidth(model)) }
     val density = LocalDensity.current.density
-    Row(Modifier.fillMaxHeight().width(w.dp + 8.dp)) {
+    val handleW = if (Field.on) 16.dp else 8.dp
+    Row(Modifier.fillMaxHeight().width(w.dp + handleW)) {
         // Resize handle: drag left to widen, right to narrow.
-        Box(Modifier.fillMaxHeight().width(8.dp).background(Pal.muted.copy(alpha = 0.25f))
+        Box(Modifier.fillMaxHeight().width(handleW).background(Pal.muted.copy(alpha = 0.25f))
+            .semantics { contentDescription = "Resize the panel; drag sideways" }
             .draggable(rememberDraggableState { delta -> w = (w - delta / density).coerceIn(INSPECTOR_MIN_DP, INSPECTOR_MAX_DP) },
                 Orientation.Horizontal, onDragStopped = { model.station.store.setMeta(INSPECTOR_META, w.toInt().toString()) }),
             contentAlignment = Alignment.Center) {
-            Text("⋮", color = Pal.muted, fontSize = 14.sp)
+            if (Field.on) FieldIcon("divider", size = 16.dp, tint = Pal.muted) else Text("⋮", color = Pal.muted, fontSize = 14.sp)
         }
         Column(Modifier.fillMaxHeight().fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text("Close ✕") }
+                TextButton(onClick = onClose) {
+                    if (Field.on) { Text("Close"); FieldIcon("close", Modifier.padding(start = 6.dp), size = 16.dp) } else Text("Close ✕") }
             }
             hint?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

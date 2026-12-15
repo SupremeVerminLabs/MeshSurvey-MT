@@ -4,7 +4,7 @@ package meshsurvey.ui
 // (2 px, round ends) plus any small filled dots. Regenerate rather than hand-edit.
 
 internal object FieldIconData {
-    /** id to (stroked outline, filled dots or ""). Ids match the Tools list ids, plus app-logo-small. */
+    /** id to (stroked outline, filled dots or ""). Ids match the Tools list ids, plus navigation and app-logo-small. */
     val paths: Map<String, Pair<String, String>> = mapOf(
         "active-preview" to ("M 2 12 Q 6 4 12 4 t 10 8 Q 18 20 12 20 T 2 12 Z M 10 8.5 l 5 3.5 l -5 3.5 Z" to ""),
         "antenna-aim" to ("M 4 4 a 9.2 9.2 0 0 0 13 13 Z M 10.5 10.5 L 14 7 M 6.5 15.5 L 4 22 h 9 M 14 2 a 8 8 0 0 1 8 8" to ""),
@@ -40,5 +40,10 @@ internal object FieldIconData {
         "survey-map" to ("M 2 6 L 8 3 l 8 3 l 6 -3 v 15 l -6 3 l -8 -3 l -6 3 Z M 8 3 v 15 M 16 6 v 15" to ""),
         "topology" to ("M 9 5 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 2 18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 16 18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 10.5 7.7 l -4 7.6 M 13.5 7.7 l 4 7.6 M 8 18 h 8" to ""),
         "trip-review" to ("M 2.5 10 a 7.5 7.5 0 1 0 15 0 a 7.5 7.5 0 1 0 -15 0 Z M 15.5 15.5 L 22 22 M 6 11 l 3 -3 l 2 3 l 3 -3" to ""),
+        "dashboard" to ("M 3 3 H 10 V 13 H 3 Z M 14 3 H 21 V 9 H 14 Z M 3 17 H 10 V 21 H 3 Z M 14 13 H 21 V 21 H 14 Z" to ""),
+        "radios" to ("M 5 7 H 15 Q 17 7 17 9 V 20 Q 17 22 15 22 H 5 Q 3 22 3 20 V 9 Q 3 7 5 7 Z M 6 7 V 2 M 7 11 H 13 M 7 15 H 13 M 7 18.5 H 10 M 14 2 Q 21 2 21 9" to ""),
+        "map-live" to ("M 2 6 L 8 3 L 14 6 L 21 3 V 7 M 2 6 V 21 L 8 18 L 14 21 L 21 18 M 8 3 V 18 M 11 13 H 13 L 15 9 L 17 16 L 19 12 H 22" to ""),
+        "tools" to ("M 21.5 7.5 A 6.5 6.5 0 0 1 13 15 L 7 21 A 3 3 0 0 1 3 17 L 9 11 A 6.5 6.5 0 0 1 16.5 2.5 L 12.5 6.5 L 17.5 11.5 Z" to ""),
+        "settings" to ("M 10 2 H 14 L 14.6 4.7 L 17 6.1 L 19.6 5.2 L 21.6 8.7 L 19.5 10.6 V 13.4 L 21.6 15.3 L 19.6 18.8 L 17 17.9 L 14.6 19.3 L 14 22 H 10 L 9.4 19.3 L 7 17.9 L 4.4 18.8 L 2.4 15.3 L 4.5 13.4 V 10.6 L 2.4 8.7 L 4.4 5.2 L 7 6.1 L 9.4 4.7 Z M 15.3 12 A 3.3 3.3 0 1 1 8.7 12 A 3.3 3.3 0 1 1 15.3 12 Z" to ""),
     )
 }
