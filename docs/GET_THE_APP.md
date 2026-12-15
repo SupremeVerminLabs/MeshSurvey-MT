@@ -3,8 +3,8 @@
 GitHub builds the Android app and the Windows installer for you. You don't need Android Studio,
 Gradle or Java.
 
-## Option A: download a release (easiest)
-1. Open the project's GitHub page → **Releases** (right-hand side).
+## Option A: download the latest alpha (easiest)
+1. Open the project's GitHub page → **Releases** → **alpha** (the newest build from the main branch; no sign-in needed).
 2. Download:
    * **Android:** `MeshSurvey-Lite-x.y.z.apk`
    * **Windows:** `MeshSurvey-Lite-x.y.z.msi`
