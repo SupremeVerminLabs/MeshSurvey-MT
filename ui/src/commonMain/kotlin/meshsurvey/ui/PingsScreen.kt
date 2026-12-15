@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -65,6 +63,14 @@ fun PingsScreen(model: UiModel) {
             else "Meshtastic radio ${engine.radioLabel()}: a channel ping goes out on this app's own private channel, and the radio " +
             "reports whether a neighbour repeated it (not which one). Traceroute shows the route and SNR to a node you pick.",
             fontSize = 13.sp)
+        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Switch(model.showLastPing, { model.updateShowLastPing(it) })
+            Column {
+                Text("Show the last ping on the map")
+                Text("The three strongest answers to your newest ping or discovery, how long ago, and your own names for nodes.",
+                    fontSize = 12.sp, color = Pal.muted)
+            }
+        }
         if (!ready) { Text("Connect a radio (Radios tab) to send pings.", color = Pal.warn); return@Column }
         if (rxOnly) Text("RX-only is on: nothing is sent. Turn it off in Settings to use pings.", color = Pal.warn)
         // Big Stop while Active is sending: reachable with one thumb while driving (same Stop as the top bar)
@@ -141,26 +147,49 @@ private fun TraceTarget(model: UiModel, mc: Boolean, current: String?, enabled: 
     var text by remember(engine, current) { mutableStateOf(current ?: "") }
     val dataVersion by engine.dataVersion.collectAsState()
     val nodes by engine.nodes.collectAsState()
-    val choices: List<Pair<String, String>> = remember(engine, mc, dataVersion, nodes) {
-        if (mc) engine.store.knownNodes("meshcore").filter { it.kind == "repeater" || it.kind == "room server" }
-            .map { it.nodeId.take(2) to "${it.name ?: "?"} (${it.nodeId.take(2)})" }.distinctBy { it.first }.take(12)
-        else nodes.values.filter { it.num != engine.radio.info.myNodeNum && it.num in 1..0xfffffffeL }
-            .sortedBy { it.longName ?: it.shortName ?: "" }
-            .map { n -> val id = "!" + n.num.toString(16).padStart(8, '0'); id to "${n.longName ?: n.shortName ?: id} ($id)" }.take(12)
+    // Search every known node by name or ID (toolkit M1): nothing is dropped for sharing a first byte, and no 12-item cut.
+    var query by remember(engine, mc) { mutableStateOf("") }
+    val known = remember(engine, mc, dataVersion, nodes) {
+        if (mc) engine.store.knownNodes("meshcore").filter { meshsurvey.core.map.NodeIdentity.isRepeater(it) }
+        else nodes.values.filter { it.num != engine.radio.info.myNodeNum && it.num in 1..0xfffffffeL }.map { n ->
+            meshsurvey.core.model.KnownNode("meshtastic", "!" + n.num.toString(16).padStart(8, '0'), n.longName ?: n.shortName, null, null, null, 0, "nodedb")
+        }
     }
+    val found = remember(known, query) { meshsurvey.core.map.NodeIdentity.search(query, known) }
+    // MeshCore: the trace sends one byte, so say when other repeaters share it
+    val firstByteCount = remember(known) { known.groupingBy { meshsurvey.core.map.NodeIdentity.keyHex(it).take(2) }.eachCount() }
+    fun idOf(n: meshsurvey.core.model.KnownNode) = if (mc) meshsurvey.core.map.NodeIdentity.keyHex(n).take(2) else n.nodeId
+    val check = if (mc && text.isNotBlank()) meshsurvey.core.map.TraceInput.meshCore(text, known) else null
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (mc) "Trace one repeater" else "Traceroute to a node", fontWeight = FontWeight.Bold)
-            if (choices.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                choices.forEach { (id, label) ->
+            if (known.size > 6) OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search ${known.size} by name or ID") })
+            if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                found.take(40).forEach { n ->
+                    val id = idOf(n)
+                    val shared = if (mc) (firstByteCount[id] ?: 1) - 1 else 0
+                    val label = "${n.name ?: "?"} (${if (mc) id else n.nodeId})" + if (shared > 0) " · shares $id with $shared more" else ""
+                    // Picking only stages the target; the Trace button sends.
                     FilterChip(current == id, { text = id; engine.probes.setTraceTarget(id) }, { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
                 }
-            } else Text(if (mc) "No repeaters known yet: they appear after the radio hears their adverts, or type the hex ID."
+            } else if (known.isNotEmpty()) Text("Nothing matches \"$query\".", fontSize = 12.sp, color = Pal.muted)
+            else Text(if (mc) "No repeaters known yet: they appear after the radio hears their adverts, or type the hex ID."
                 else "No nodes known yet: type the node ID as !xxxxxxxx.", fontSize = 12.sp, color = Pal.muted)
+            if (found.size > 40) Text("${found.size - 40} more: search to narrow the list.", fontSize = 12.sp, color = Pal.muted)
+            when (check) {
+                is meshsurvey.core.map.TraceInput.Check.Refused -> Text(check.reason, fontSize = 12.sp, color = Pal.bad)
+                is meshsurvey.core.map.TraceInput.Check.Ok -> if (check.sharedBy.size > 1)
+                    Text("${check.hashHex} is the first byte of ${check.sharedBy.size} known repeaters (" +
+                        check.sharedBy.take(3).joinToString(", ") { it.name ?: "?" } + "). A reply can't say which one answered.",
+                        fontSize = 12.sp, color = Pal.warn)
+                null -> {}
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it; engine.probes.setTraceTarget(it) }, singleLine = true, modifier = Modifier.weight(1f),
                     label = { Text(if (mc) "Repeater hex ID (e.g. a3)" else "Node (!xxxxxxxx)") })
-                Button(onClick = { engine.probes.trace(text) }, enabled = enabled && text.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
+                Button(onClick = { engine.probes.trace(text) }, enabled = enabled && text.isNotBlank() && check !is meshsurvey.core.map.TraceInput.Check.Refused,
+                    modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(if (mc) "Trace" else "Traceroute")
                 }
             }
@@ -226,7 +255,7 @@ internal fun ActiveCard(engine: meshsurvey.core.engine.SurveyEngine, st: meshsur
                 }
             }
             Text("Liberal: every 15 s, also while stopped, no square skipped. Conservative: every 30 s, after moving 25 m, squares " +
-                "heard in the last ${pc.SMART_RECENT_MS / 3600_000} h skipped.", fontSize = 12.sp, color = Pal.muted)
+                "heard in the last ${st.smartRecentH} h skipped.", fontSize = 12.sp, color = Pal.muted)
             Text("Interval", fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 pc.INTERVALS_S.forEach { s -> FilterChip(st.intervalS == s, { engine.probes.setInterval(s) }, { Text("$s s") }, modifier = Modifier.heightIn(min = 48.dp)) }
@@ -241,7 +270,7 @@ internal fun ActiveCard(engine: meshsurvey.core.engine.SurveyEngine, st: meshsur
                 Column {
                     Text("Skip squares already heard")
                     Text("Holds a ping in a ${pc.SQUARE_M.toInt()} m square where one of your pings was heard in the last " +
-                        "${pc.SMART_RECENT_MS / 3600_000} h, until you reach a new one (MeshMapper's smart pinging). Manual pings always go.",
+                        "${st.smartRecentH} h, until you reach a new one (MeshMapper's smart pinging). Manual pings always go.",
                         fontSize = 12.sp, color = Pal.muted)
                 }
             }
@@ -256,7 +285,7 @@ internal fun ProbeDetailDialog(model: UiModel, p: ProbeResult, onClose: () -> Un
     val known = remember(p.id) { model.engine.store.knownNodes(p.kind.protocol.tag) }
     val heard = remember(p) { meshsurvey.core.probe.ProbeMatch.strongest(listOf(p), Int.MAX_VALUE) }
     androidx.compose.material3.AlertDialog(onDismissRequest = onClose,
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         title = { Text("${p.kind.label} · ${model.platform.formatDateTime(p.sentMs)}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {

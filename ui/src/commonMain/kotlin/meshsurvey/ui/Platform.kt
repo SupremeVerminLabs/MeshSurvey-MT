@@ -50,12 +50,18 @@ interface PlatformServices {
     fun openText(done: (String?) -> Unit)
     /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
     fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
+    /** Pick GPX or KML route files; platforms without their own titled dialog use [openFiles]. */
+    fun openRouteFiles(done: (List<PickedFile>) -> Unit) = openFiles(done)
     /**
      * Compass readings for the heading-up map: degrees from true north that the top of the screen (or, with the phone held
      * upright, its back) faces, smoothed. Collect only while needed (the sensor runs while collected). Null where the device
      * has no compass (Windows).
      */
     fun compassHeadings(): kotlinx.coroutines.flow.Flow<Float>? = null
+    /** Desktop: keep running in the tray and start with the computer, for an always-on observer; null where not offered. */
+    val alwaysOn: AlwaysOnSupport? get() = null
+    /** Firmware installs by UF2 drive (toolkit build, computers only). */
+    val firmware: FirmwareSupport? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */
@@ -71,6 +77,8 @@ interface PlatformServices {
     val canKeepScreenOn: Boolean get() = false
     /** Android: keep the screen on while the app is in front. Does nothing elsewhere. */
     fun setKeepScreenOn(on: Boolean) {}
+    /** Toolkit: a short sound when a radio's link drops ([back] false) or comes back ([back] true). Does nothing where unsupported. */
+    fun playCue(back: Boolean) {}
     /** Lets the user pick a local .mbtiles file; returns a readable local path (Android copies it into app storage). */
     fun pickMbtiles(done: (String?) -> Unit)
     /** Opens an MBTiles file read-only (null if it can't be opened). */
@@ -83,6 +91,10 @@ interface PlatformServices {
      * URLs of the form "mbtiles:<path>#z/x/y" are served from a local MBTiles file.
      */
     suspend fun tileBytes(url: String, offlineOnly: Boolean): ByteArray?
+    /** Saves one tile into a saved offline area; its size in bytes, or -1 if it couldn't be fetched (or saving isn't supported). */
+    suspend fun saveOfflineTile(areaId: Long, url: String): Long = -1L
+    /** Deletes a saved offline area's tiles; the bytes freed. */
+    fun deleteOfflineArea(areaId: Long): Long = 0L
     fun formatTime(ms: Long): String
     fun formatDateTime(ms: Long): String
     /**
@@ -143,11 +155,18 @@ private val NOT_NEEDED = kotlinx.coroutines.flow.MutableStateFlow<BackgroundStat
 /** Android phones get the five-tab phone bar, sheets and row lists; desktop keeps tabs, tables and dialogs at any width. */
 enum class UiVariant { DESKTOP, ANDROID }
 
+/** The radios screen is "Radios" on phones and "Setup" in the Windows sidebar; say the one this build shows. */
+@androidx.compose.runtime.Composable
+fun radiosWhere(text: String): String =
+    if (LocalUiVariant.current == UiVariant.DESKTOP) text.replace("in Radios", "in Setup") else text
+
 /** System Back (Android); a no-op on desktop. The innermost enabled handler wins. */
 @androidx.compose.runtime.Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 expect fun decodeImage(bytes: ByteArray): ImageBitmap?
+/** A file bundled with the app (under src/jvmShared/resources), or null if it is missing. */
+expect fun bundledBytes(path: String): ByteArray?
 /** PNG bytes of [img], or null if encoding failed. */
 expect fun encodePng(img: ImageBitmap): ByteArray?
 
@@ -159,4 +178,35 @@ object SimSupport {
     /** Simulated radio. Receiver position follows whatever GPS source is active. */
     fun link(clock: Clock, receiver: () -> Fix?, peerSendsTests: Boolean, peerRefCode: () -> Int? = { null }): RadioLink =
         SimulatedLink(world, clock, { receiver()?.let { it.lat to it.lon } }, peerSendsTests, peerRefCode)
+}
+
+
+/** Field Edition always-on observer on a desktop computer. */
+interface AlwaysOnSupport {
+    /** Closing the window hides it to the tray (notification area) and listening carries on. */
+    var keepInTray: Boolean
+    /** Whether "start when the computer starts" can be offered here (Windows). */
+    val canStartWithComputer: Boolean
+    fun startsWithComputer(): Boolean
+    /** Turns starting with the computer on or off; null when done, otherwise what went wrong. */
+    fun setStartWithComputer(on: Boolean): String?
+    /** Started by the computer at sign-in (or with --observer): open hidden in the tray and reconnect the last USB radio. */
+    val launchedAsObserver: Boolean
+}
+
+
+/** A release zip in memory: its file names and a way to read one. */
+class FirmwareZip(val names: List<String>, val read: (String) -> ByteArray)
+/** A board's bootloader drive: its folder, volume name and the Board-ID line of INFO_UF2.TXT. */
+data class Uf2Drive(val path: String, val label: String, val boardId: String?)
+
+/** Blocking calls: run them off the UI thread. Every method returns or throws a message meant for the user. */
+interface FirmwareSupport {
+    /** Downloads [asset] (checking its SHA-256 when the release lists one) and opens it as a zip. */
+    fun download(asset: meshsurvey.core.toolkit.Firmware.Asset, progress: (Float) -> Unit): FirmwareZip
+    /** Opens and closes the USB port at 1200 baud, which restarts nRF52 and RP2040 boards into their USB drive. */
+    fun resetToBootloader(portName: String): String?
+    fun uf2Drives(): List<Uf2Drive>
+    /** Copies the file to the drive. The board restarts as soon as the last block lands, so the drive can vanish at the end. */
+    fun copyToDrive(drive: Uf2Drive, fileName: String, bytes: ByteArray, progress: (Float) -> Unit): String?
 }

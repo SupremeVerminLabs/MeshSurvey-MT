@@ -1,0 +1,247 @@
+package meshsurvey.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import meshsurvey.core.engine.SurveyEngine
+import meshsurvey.core.radio.MeshProtocol
+import meshsurvey.core.radio.NoiseFloor
+import meshsurvey.core.radio.RadioState
+import meshsurvey.core.toolkit.ToolCatalog
+import meshsurvey.core.analysis.DualSetup
+import kotlin.math.roundToInt
+
+/**
+ * Field Edition home: favourite tools, then one card per radio (state, battery, channel use, noise, packets), then a short
+ * row of what is going on (logging, GPS, chat, sending). Everything here is a summary with a way into the full screen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DashboardScreen(model: UiModel) {
+    val receivers by model.station.receivers.collectAsState()
+    // radios that are connected or being connected; an idle, never-connected slot is not a radio yet
+    val all = receivers.filter { e -> e.radioStatus.collectAsState().value.state != RadioState.DISCONNECTED || e.connectionWanted.collectAsState().value }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("00 / FIELD EDITION · OVERVIEW", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1)
+                Text("DASHBOARD", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
+            if (all.any { model.station.isSimulated(it) }) GearLamp("SIMULATED", StageInk.tx)
+        }
+        Instruments(all)
+        Favourites(model)
+        val ready = all.filter { it.radioStatus.collectAsState().value.state == RadioState.READY }
+        GearPanel("D2", "RADIOS · ${ready.size} OF ${all.size} READY", right = {
+            TextButton(onClick = { model.tabRequest = Tab.SETUP }) { Text("Radios") }
+        }) {
+            if (all.isEmpty()) {
+                Text("No radio yet. Connect one in Radios; you can connect up to 4 at once and compare them.", fontSize = 14.sp)
+                Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Connect a radio") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                all.forEach { e -> androidx.compose.runtime.key(e) { FieldRadioCard(model, e) } }
+            }
+        }
+        Activity(model)
+    }
+}
+
+/**
+ * Live instruments across every connected radio: packets in the latest minute heard, best SNR of the latest packet,
+ * busiest channel, lowest battery and (MeshCore) the noise floor; then packets per 10 s over the latest five minutes.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Instruments(all: List<SurveyEngine>) {
+    val recents = all.map { it.recent.collectAsState().value }
+    val metrics = all.map { it.radioMetrics.collectAsState().value }
+    val noises = all.map { it.noise.flow.collectAsState().value }
+    val obs = recents.flatten()
+    val newest = obs.maxOfOrNull { it.rxMs }
+    val perMin = newest?.let { n -> obs.count { it.rxMs > n - 60_000 } }
+    val bestSnr = recents.mapNotNull { r -> r.firstOrNull()?.snr }.maxOrNull()
+    val chan = metrics.mapNotNull { it?.channelUtilPct }.maxOrNull()
+    val batt = metrics.mapNotNull { it?.batteryLevel?.takeIf { b -> b in 0..100 } }.minOrNull()
+    val noise = noises.mapNotNull { n -> n.samples.lastOrNull { it.valid }?.noiseDbm }.minOrNull()
+    val buckets = newest?.let { n -> (29 downTo 0).map { k -> obs.count { it.rxMs <= n - k * 10_000L && it.rxMs > n - (k + 1) * 10_000L } } }.orEmpty()
+    GearPanel("D0", "INSTRUMENTS · ${all.size} RADIO" + if (all.size == 1) "" else "S") {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // phones: two big dials a row; wider screens: a row of four or five (a little slack so rounding never wraps a dial)
+            val perRow = when { maxWidth >= 900.dp -> 5; maxWidth >= 560.dp -> 4; else -> 2 }
+            val w = (maxWidth - 12.dp * (perRow - 1) - 2.dp) / perRow
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                InstrumentGauge("Packets / min", perMin?.toFloat(), 0f, 30f, perMin?.toString(), "PKT", modifier = Modifier.width(w), majors = 6)
+                InstrumentGauge("Best SNR", bestSnr?.toFloat(), -20f, 12f, bestSnr?.let { (if (it > 0) "+" else "") + ((it * 10).roundToInt() / 10.0) }, "dB",
+                    listOf(GaugeZone(-20f, -10f, Pal.bad), GaugeZone(-10f, -2f, Pal.warn), GaugeZone(-2f, 12f, Pal.ok)), Modifier.width(w), majors = 8)
+                InstrumentGauge("Channel use", chan?.toFloat(), 0f, 100f, chan?.toInt()?.toString(), "%",
+                    listOf(GaugeZone(0f, 25f, Pal.ok), GaugeZone(25f, 50f, Pal.warn), GaugeZone(50f, 100f, Pal.bad)), Modifier.width(w))
+                InstrumentGauge("Lowest battery", batt?.toFloat(), 0f, 100f, batt?.toString(), "%",
+                    listOf(GaugeZone(0f, 20f, Pal.bad), GaugeZone(20f, 40f, Pal.warn), GaugeZone(40f, 100f, Pal.ok)), Modifier.width(w))
+                if (noise != null || all.any { it.radioStatus.collectAsState().value.info.protocol == MeshProtocol.MESHCORE })
+                    InstrumentGauge("Noise floor", noise?.toFloat(), -130f, -80f, noise?.toString(), "dBm",
+                        listOf(GaugeZone(-130f, -110f, Pal.ok), GaugeZone(-110f, -95f, Pal.warn), GaugeZone(-95f, -80f, Pal.bad)), Modifier.width(w))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("PACKETS PER 10 s · LATEST 5 MIN HEARD", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(buckets.lastOrNull()?.let { "NOW $it" } ?: "", fontFamily = MonoFamily, fontSize = 10.sp, color = StageInk.rx, maxLines = 1)
+        }
+        ActivityBars(buckets, StageInk.rx, Modifier.fillMaxWidth().height(44.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Favourites(model: UiModel) {
+    model.favouritesVersion // redraw when favourites change
+    val (favs, own) = ToolCatalog.favourites(ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")))
+    GearPanel("D1", "FAVOURITES", right = { TextButton(onClick = { model.openTools = true }) { Text("All tools") } }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            favs.forEach { t -> FavouriteTile(t) { openTool(model, t) } }
+        }
+        if (!own) Text("Suggestions. Mark your own with ☆ Favourite in Tools; they show here and in the side bar.", fontSize = 12.sp, color = Pal.muted)
+    }
+}
+
+@Composable
+private fun FavouriteTile(t: ToolCatalog.Tool, onClick: () -> Unit) {
+    val (mark, color) = when (t.air) {
+        ToolCatalog.Air.OFFLINE -> "○" to Pal.muted
+        ToolCatalog.Air.RX_ONLY -> "◐" to Pal.ok
+        ToolCatalog.Air.SENDS -> "▲" to Pal.warn
+    }
+    Column(Modifier.width(150.dp).heightIn(min = 64.dp).clip(RoundedCornerShape(4.dp)).background(StageInk.rx.copy(alpha = 0.08f))
+        .border(1.dp, StageInk.rx.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).clickable(onClickLabel = "Open ${t.name}", onClick = onClick)
+        .padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(t.name.uppercase(), style = Condensed, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("$mark ${t.air.label}", fontSize = 11.sp, color = color)
+    }
+}
+
+/**
+ * A radio as a device card: its picture (the one picked on Compare, else from its model) on a small lit stage, a status
+ * light, model and protocol, preset, live readouts, and [extra] at the foot (used by Radios for its buttons).
+ */
+/** A radio's picture: the one picked on Compare (or the user's own photo), else the one for its model. */
+@Composable
+internal fun radioPicture(model: UiModel, info: meshsurvey.core.radio.RadioInfo): Pair<androidx.compose.ui.graphics.ImageBitmap?, DeviceArt> {
+    val node = info.myNodeNum
+    val choice = node?.let { model.station.store.getMeta("compareArt:" + it.toString(16)) }
+    val photo = node?.let { model.station.store.getMeta("comparePhoto:" + it.toString(16)) }
+    val art = DeviceArt.resolve(choice, info.hwModel)
+    return (rememberPhoto(if (choice == ArtPick.PHOTO) photo else null) ?: rememberDeviceArt(art)) to art
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean = false, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {}) {
+    val st by e.radioStatus.collectAsState()
+    val m by e.radioMetrics.collectAsState()
+    val stats by e.stats.collectAsState()
+    val noise by e.noise.flow.collectAsState()
+    val chat by e.chat.state.collectAsState()
+    val info = st.info
+    val (lamp, tone) = when (st.state) {
+        RadioState.READY -> "READY" to Pal.ok
+        RadioState.DISCONNECTED -> "OFF" to Pal.muted
+        else -> st.state.name.replace('_', ' ') to Pal.warn
+    }
+    val (pic, art) = radioPicture(model, info)
+    val shell = if (Field.on) Modifier.fieldPanel(tone) else Modifier.background(Pal.overlay.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).border(1.dp, Pal.divider, RoundedCornerShape(4.dp))
+    Row(modifier.widthIn(min = 280.dp, max = 400.dp).then(shell).then(if (selected) Modifier.border(2.dp, StageInk.rx) else Modifier).clickable { model.engine = e }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // the radio itself: its picture (the one picked on Compare, else from its model) on a small lit stage
+    Box(Modifier.width(78.dp).height(118.dp).fieldWell(), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(tone.copy(alpha = 0.22f), Color.Transparent), center, size.minDimension * 0.7f), size.minDimension * 0.7f)
+            cornerTicks(tone.copy(alpha = 0.5f), len = 6.dp.toPx())
+        }
+        if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = art.label, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.padding(6.dp).matchParentSize())
+        else Text(art.label.uppercase(), style = Condensed, fontSize = 11.sp, color = Pal.muted)
+    }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Led(tone, 10.dp, if (st.state == RadioState.READY) 1f else 0.5f)
+            Text((info.myNodeNum?.let { radioName(info.protocol, it, null) } ?: "Radio (connecting)").uppercase(), style = Condensed, fontSize = 17.sp, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(lamp, style = Condensed, fontSize = 12.sp, color = tone)
+        }
+        Text((DualSetup.modelName(info) ?: art.label) + " · " + info.protocol.tag.uppercase(), fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        info.preset?.let { Text(it, fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val batt = m?.batteryLevel?.let { if (it > 100) "USB" else "$it %" } ?: m?.voltage?.takeIf { it > 0 }?.let { "${kotlin.math.round(it * 100) / 100} V" }
+            GearReadout("Battery", batt ?: "--", width = 72.dp)
+            GearReadout("Channel", m?.channelUtilPct?.let { "${it.toInt()} %" } ?: "--", width = 72.dp)
+            GearReadout("Logged", "${stats.logged}", width = 72.dp)
+            if (info.protocol == MeshProtocol.MESHCORE) {
+                val n = noise.samples.lastOrNull { it.valid }?.noiseDbm
+                GearReadout("Noise", n?.let { "$it" } ?: "--", width = 72.dp)
+            }
+        }
+        val unread = chat.unread.values.sum()
+        if (unread > 0) TextButton(onClick = { model.engine = e; model.tabRequest = Tab.CHAT }) { Text("$unread new message" + if (unread == 1) "" else "s") }
+        (noise.baseline as? NoiseFloor.BaselineState.Ready)?.let { b ->
+            val last = noise.samples.lastOrNull { it.valid }
+            val above = last?.let { NoiseFloor.aboveBaseline(it, b.b) }
+            if (above != null && above >= 10) Text("Much noisier than usual right now.", fontSize = 12.sp, color = Pal.bad)
+        }
+        extra()
+    }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Activity(model: UiModel) {
+    val fix by model.engine.fix.collectAsState()
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    val expTx by model.station.shared.experimentalTx.collectAsState()
+    val g = gpsState(fix, model.engine)
+    GearPanel("D3", "STATUS") {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GearReadout("GPS", when (g) {
+                meshsurvey.core.status.StatusText.Gps.FRESH, meshsurvey.core.status.StatusText.Gps.FIXED -> "OK"
+                meshsurvey.core.status.StatusText.Gps.STALE -> "OLD"; else -> "NONE" },
+                if (g == meshsurvey.core.status.StatusText.Gps.MISSING) Pal.bad else if (g == meshsurvey.core.status.StatusText.Gps.STALE) Pal.warn else Pal.ok)
+            GearReadout("Sending", if (rxOnly) "RX ONLY" else if (expTx) "ALLOWED" else "BASIC", if (rxOnly) Pal.ok else if (expTx) Pal.warn else MaterialTheme.colorScheme.onSurface)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { model.tabRequest = Tab.MAP; model.openReadiness = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Ready to survey?") }
+            OutlinedButton(onClick = { model.tabRequest = Tab.MONITOR }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Live packets") }
+        }
+    }
+}

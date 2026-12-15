@@ -25,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -129,7 +128,7 @@ fun DesktopPacketTable(model: UiModel, merged: List<Pair<SurveyEngine, Observati
 @Composable
 private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, o: Observation, n: NodeRecord?, color: Color) {
     val w = Modifier.width(p.widthDp.dp)
-    @Composable fun cell(s: String) = Text(s, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    @Composable fun cell(s: String) = Text(s, fontSize = 12.sp, fontFamily = MonoFamily, maxLines = 1, overflow = TextOverflow.Ellipsis,
         color = color, modifier = w.padding(end = 4.dp))
     when (p.key) {
         "time" -> cell(model.platform.formatTime(o.rxMs))
@@ -142,7 +141,7 @@ private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, 
         "RSSI" -> cell(o.rssi?.toString() ?: "?")
         "SNR" -> Box(w) {
             val snrBg = o.snr?.let { argb(Scales.snr(it)) } ?: Color.Gray
-            Text(o.snr?.let { fmt(it, 1) } ?: "?", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = readableOn(snrBg), maxLines = 1,
+            Text(o.snr?.let { fmt(it, 1) } ?: "?", fontSize = 12.sp, fontFamily = MonoFamily, color = readableOn(snrBg), maxLines = 1,
                 modifier = Modifier.width((p.widthDp - 8).dp).background(snrBg, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
         }
         "hops" -> cell(o.hopsAway?.toString() ?: "?")
@@ -155,6 +154,16 @@ private fun PacketCell(model: UiModel, p: TableLayout.Placed, rx: SurveyEngine, 
 /** All fields of one reception as plain lines, for the clipboard. */
 private fun fieldsText(fields: List<Pair<String, String>>) = fields.joinToString("\n") { (l, v) -> "$l: $v" }
 
+/** Field Edition linked selection: jump from a packet to the map square where it was heard (the map's own selection). */
+private fun showOnMap(model: UiModel, o: Observation) {
+    val lat = o.lat ?: return; val lon = o.lon ?: return
+    model.map.centerOn(lat, lon, model.map.zoom.coerceAtLeast(14.0))
+    model.mapSelectAt = lat to lon
+    if (!model.splitView) model.tabRequest = Tab.MAP
+}
+
+private fun canShowOnMap(o: Observation) = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && o.lat != null && o.lon != null
+
 /** Windows: the selected packet beside the table. The text can be selected; Copy puts every field on the clipboard. */
 @Composable
 private fun PacketPanel(model: UiModel, rx: SurveyEngine, o: Observation, n: NodeRecord?, modifier: Modifier, onClose: () -> Unit) {
@@ -164,6 +173,7 @@ private fun PacketPanel(model: UiModel, rx: SurveyEngine, o: Observation, n: Nod
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode), fontWeight = FontWeight.Bold,
                 fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (canShowOnMap(o)) TextButton(onClick = { showOnMap(model, o) }) { Text("On map") }
             TextButton(onClick = { clip.setText(AnnotatedString(fieldsText(fields))) }) { Text("Copy") }
             TextButton(onClick = onClose) { Text("Close") }
         }
@@ -180,7 +190,9 @@ private fun PacketDialog(model: UiModel, rx: SurveyEngine, o: Observation, n: No
         title = { Text(n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode), maxLines = 2) },
         text = { SelectionContainer { FieldList(fields, Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) } },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        dismissButton = { TextButton(onClick = { clip.setText(AnnotatedString(fieldsText(fields))) }) { Text("Copy all") } })
+        dismissButton = { Row {
+            if (canShowOnMap(o)) TextButton(onClick = { onClose(); showOnMap(model, o) }) { Text("Show on map") }
+            TextButton(onClick = { clip.setText(AnnotatedString(fieldsText(fields))) }) { Text("Copy all") } } })
 }
 
 @Composable
@@ -221,7 +233,7 @@ fun LiveStatsStrip(model: UiModel, recent: List<Observation>, stats: LoggerStats
 private fun StatTile(label: String, value: String) {
     Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1)
+        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = MonoFamily, maxLines = 1)
         Text(" $label", fontSize = 11.sp, color = Pal.muted, maxLines = 1)
     }
 }

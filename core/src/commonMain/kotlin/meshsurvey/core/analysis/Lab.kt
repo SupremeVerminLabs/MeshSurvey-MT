@@ -244,7 +244,7 @@ object Lab {
         append("h1{color:#d4b483}.card{background:#1d1f1b;border-radius:10px;padding:12px 16px;margin:12px 0}.v{float:right;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:bold}")
         append(".GOOD{background:#2e7d32}.MIXED{background:#a14a00}.POOR{background:#c62828}.SAME,.INCONCLUSIVE{background:#5f6368}td{padding:2px 10px 2px 0;vertical-align:top}")
         append("td:first-child{color:#bdb6a8;white-space:nowrap}.c{color:#bdb6a8;font-size:13px}small{color:#8c8577}</style></head><body>")
-        append("<h1>${esc(title)}</h1><small>Generated ${esc(generated)} with MeshSurvey Lite ${esc(appVersion)}. Passive measurements unless a card says otherwise; ")
+        append("<h1>${esc(title)}</h1><small>Generated ${esc(generated)} with ${esc(meshsurvey.core.toolkit.BuildVariant.productName())} ${esc(appVersion)}. Passive measurements unless a card says otherwise; ")
         append("each figure states how many measurements it rests on.</small>")
         cards.forEach { c ->
             append("<div class=\"card\"><span class=\"v ${c.verdict.name}\">${esc(c.verdict.label)}</span><div class=\"c\">${esc(c.title)}</div>")

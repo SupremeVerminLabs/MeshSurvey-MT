@@ -40,6 +40,15 @@ class TerrainTile(val latS: Int, val lonW: Int, val size: Int, val data: ShortAr
         return if (s <= Terrain.VOID_MAX) 0.0 else s.toDouble()
     }
 
+    /** Like [nearest], but a void sample is unknown (null) instead of sea level. The site finder uses this. */
+    fun nearestKnown(lat: Double, lon: Double): Double? {
+        val n = size - 1
+        val r = kotlin.math.round((latS + 1 - lat) * n).toInt().coerceIn(0, n)
+        val c = kotlin.math.round((lon - lonW) * n).toInt().coerceIn(0, n)
+        val s = data[r * size + c]
+        return if (s <= Terrain.VOID_MAX) null else s.toDouble()
+    }
+
     /** Bilinear elevation in metres at a point inside this tile; voids count as sea level (0 m). */
     fun elevation(lat: Double, lon: Double): Double {
         val n = size - 1
@@ -71,6 +80,8 @@ class TerrainSet(tiles: Collection<TerrainTile>) {
     fun has(lat: Double, lon: Double) = tileAt(lat, lon) != null
     fun elevation(lat: Double, lon: Double): Double? = tileAt(lat, lon)?.elevation(lat, lon)
     fun nearest(lat: Double, lon: Double): Double? = tileAt(lat, lon)?.nearest(lat, lon)
+    /** Nearest sample, or null where there is no tile or the sample is void: never a made-up sea level. */
+    fun known(lat: Double, lon: Double): Double? = tileAt(lat, lon)?.nearestKnown(lat, lon)
     /** Finest sample spacing among the tiles, arc-seconds. */
     val arcSec: Int get() = byKey.values.minOfOrNull { it.arcSec } ?: 3
 }

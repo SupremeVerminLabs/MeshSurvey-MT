@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,8 +36,90 @@ val AppTypography = androidx.compose.material3.Typography(
     labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium),
 )
 
-/** Dark is the default; System follows the OS where the platform reports it (otherwise dark). */
-enum class ThemeMode(val label: String) { DARK("Dark"), LIGHT("Light"), SYSTEM("System") }
+/**
+ * Classic themes (Dark, Light, System) are the stable app's. The Field Edition themes (Ranger, Night, Coyote) exist only
+ * in the pre-alpha toolkit build, where Ranger is the default; Classic stays one tap away in Settings > Appearance.
+ * System follows the OS where the platform reports it (otherwise dark). Every Field Edition theme is dark.
+ */
+enum class ThemeMode(val label: String, val fieldEdition: Boolean = false) {
+    DARK("Dark"), LIGHT("Light"), SYSTEM("System"),
+    RANGER("Ranger", true), NIGHT("Night", true), COYOTE("Coyote", true);
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) { LIGHT -> false; SYSTEM -> systemDark; else -> true }
+
+    companion object {
+        val classic: List<ThemeMode> get() = entries.filter { !it.fieldEdition }
+        val field: List<ThemeMode> get() = entries.filter { it.fieldEdition }
+        fun default(toolkit: Boolean): ThemeMode = if (toolkit) RANGER else DARK
+        /** A stored name; Field Edition names fall back to the default outside the toolkit build. */
+        fun restore(stored: String?, toolkit: Boolean): ThemeMode =
+            entries.firstOrNull { it.name == stored }?.takeIf { toolkit || !it.fieldEdition } ?: default(toolkit)
+    }
+}
+
+/**
+ * The four colours the Field Edition spec fixes for a theme, plus the derived ones. Map meaning colours (mint added reach,
+ * blue origin only, gold overlap, signal scales) are not here: they are the same in every theme.
+ */
+data class FieldColors(
+    val name: String, val background: Color, val panel: Color, val text: Color, val selection: Color,
+    val onSelection: Color, val muted: Color, val warn: Color, val ok: Color, val bad: Color,
+    val banner: Color, val onBanner: Color, val outline: Color,
+)
+
+val RangerColors = FieldColors("Ranger", Color(0xFF141812), Color(0xFF20251E), Color(0xFFF1F1DF), Color(0xFFFFC26A),
+    onSelection = Color(0xFF1E1606), muted = Color(0xFFB8BCA6), warn = Color(0xFFF4D35E), ok = Color(0xFF9AE07A),
+    bad = Color(0xFFFF9E8C), banner = Color(0xFF4A3510), onBanner = Color(0xFFFFE2B0), outline = Color(0xFF8E927C))
+val NightColors = FieldColors("Night", Color(0xFF08100F), Color(0xFF111C1A), Color(0xFFE1F6E7), Color(0xFF9AF0BB),
+    onSelection = Color(0xFF062012), muted = Color(0xFFA6BFB1), warn = Color(0xFFF4D35E), ok = Color(0xFFC2EE7E),
+    bad = Color(0xFFFF9E9E), banner = Color(0xFF3A2F0E), onBanner = Color(0xFFFBE7B5), outline = Color(0xFF7D948A))
+val CoyoteColors = FieldColors("Coyote", Color(0xFF211E19), Color(0xFF322C24), Color(0xFFFFF1D5), Color(0xFFEFBA74),
+    onSelection = Color(0xFF2A1A06), muted = Color(0xFFD2C4AA), warn = Color(0xFFF7D766), ok = Color(0xFFAEE58A),
+    bad = Color(0xFFFFA593), banner = Color(0xFF4E3812), onBanner = Color(0xFFFFE6BC), outline = Color(0xFF9C8F7A))
+
+fun fieldColors(mode: ThemeMode): FieldColors? = when (mode) {
+    ThemeMode.RANGER -> RangerColors; ThemeMode.NIGHT -> NightColors; ThemeMode.COYOTE -> CoyoteColors; else -> null
+}
+
+fun fieldPalette(c: FieldColors) = Palette(
+    dark = true, muted = c.muted, warn = c.warn, ok = c.ok, bad = c.bad,
+    overlay = c.panel.copy(alpha = 0.94f), onOverlay = c.text, highlight = c.selection.copy(alpha = 0.22f),
+    divider = c.text.copy(alpha = 0.14f), banner = c.banner, onBanner = c.onBanner, bar = c.panel, onBar = c.text,
+)
+
+/** WCAG contrast ratio between two opaque colours (1..21). */
+fun contrastRatio(a: Color, b: Color): Float {
+    fun ch(c: Float) = if (c <= 0.03928f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+    fun lum(c: Color) = 0.2126f * ch(c.red) + 0.7152f * ch(c.green) + 0.0722f * ch(c.blue)
+    val x = lum(a); val y = lum(b)
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
+
+/** Field Edition controls: squared, small radii, so pressed and selected states read as hard edges. */
+val FieldShapes = androidx.compose.material3.Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(3.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+)
+
+/** Same sizes as [AppTypography]; digits are tabular so signal, bearings and coordinates line up. */
+val FieldTypography = AppTypography.let { t ->
+    fun TextStyle.tab() = copy(fontFeatureSettings = "tnum")
+    t.copy(titleLarge = t.titleLarge.tab().copy(fontWeight = FontWeight.Bold), titleMedium = t.titleMedium.tab().copy(fontWeight = FontWeight.Bold),
+        titleSmall = t.titleSmall.tab(), bodyLarge = t.bodyLarge.tab(), bodyMedium = t.bodyMedium.tab(), bodySmall = t.bodySmall.tab(),
+        labelLarge = t.labelLarge.tab(), labelMedium = t.labelMedium.tab(), labelSmall = t.labelSmall.tab())
+}
+
+/** [FieldTypography] with the bundled condensed face on titles and button labels, and the mono face on small labels. */
+val fieldTypographyWithFonts by lazy {
+    val h = HeadingFamily ?: return@lazy FieldTypography
+    val t = FieldTypography
+    fun TextStyle.head(size: Float, ls: Float = 0.5f) = copy(fontFamily = h, fontWeight = FontWeight.SemiBold, fontSize = size.sp, letterSpacing = ls.sp)
+    t.copy(titleLarge = t.titleLarge.head(24f), titleMedium = t.titleMedium.head(19f), titleSmall = t.titleSmall.head(16f),
+        labelLarge = t.labelLarge.head(16f, 0.8f))
+}
 
 /**
  * Semantic colours for text and panels that Material's scheme does not cover. Every text colour here keeps at least
@@ -111,7 +194,22 @@ fun readableOn(bg: Color): Color {
 
 @Composable
 fun MeshSurveyTheme(mode: ThemeMode, systemDark: Boolean, content: @Composable () -> Unit) {
-    val dark = when (mode) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> systemDark }
+    fieldColors(mode)?.let { c ->
+        val scheme = darkColorScheme(
+            primary = c.selection, onPrimary = c.onSelection, secondary = c.ok, onSecondary = c.background,
+            background = c.background, surface = c.background, onSurface = c.text, onBackground = c.text,
+            surfaceVariant = c.panel, onSurfaceVariant = c.muted, outline = c.outline,
+            surfaceContainerLowest = c.background, surfaceContainerLow = c.background, surfaceContainer = c.panel,
+            surfaceContainerHigh = c.panel, surfaceContainerHighest = c.panel,
+            primaryContainer = c.selection.copy(alpha = 0.28f).compositeOver(c.panel), onPrimaryContainer = c.text,
+            secondaryContainer = c.selection.copy(alpha = 0.28f).compositeOver(c.panel), onSecondaryContainer = c.text,
+        )
+        CompositionLocalProvider(LocalPalette provides fieldPalette(c), LocalFieldColors provides c) {
+            MaterialTheme(colorScheme = scheme, typography = fieldTypographyWithFonts, shapes = FieldShapes, content = content)
+        }
+        return
+    }
+    val dark = mode.isDark(systemDark)
     val scheme = if (dark) darkColorScheme(
         // Flat Dark Earth tan on near-black, with signal green for "good" (matches the app icon)
         primary = Color(0xFFD4B483), onPrimary = Color(0xFF2A1F0F), secondary = Color(0xFF8FE36A), onSecondary = Color(0xFF10210A),

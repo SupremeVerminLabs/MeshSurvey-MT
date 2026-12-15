@@ -57,7 +57,7 @@ private val post: (Runnable) -> Unit = { mainHandler.post(it) }
 class AndroidPlatform(private val app: Context, private val engine: SurveyEngine) : PlatformServices {
     override val platformName = "Android ${android.os.Build.VERSION.RELEASE}"
     override val uiVariant = meshsurvey.ui.UiVariant.ANDROID
-    private val tiles = TileDiskCache(File(app.cacheDir, "tiles"), "MeshSurvey/0.1.0 (Android; Meshtastic RF survey tool)") { openMbtiles(it) }
+    private val tiles = TileDiskCache(File(app.cacheDir, "tiles"), "MeshSurvey/0.1.0 (Android; Meshtastic RF survey tool)", File(app.filesDir, "offline-maps")) { openMbtiles(it) }
     private val simGps = SimGps(engine.clock, post)
     private var locListener: LocationListener? = null
     /** Callbacks of the selected phone GPS, so updates can start once location permission is granted later. */
@@ -73,6 +73,14 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         set(v) { field = v; v?.invoke(screenOn) }
     override val canKeepScreenOn: Boolean get() = true
     override fun setKeepScreenOn(on: Boolean) { screenOn = on; screenOnUi?.invoke(on) }
+    // Toolkit link cues: system tones on the notification stream (follows the phone's volume and Do Not Disturb). No permission needed.
+    override fun playCue(back: Boolean) {
+        try {
+            val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
+            tg.startTone(if (back) android.media.ToneGenerator.TONE_PROP_ACK else android.media.ToneGenerator.TONE_PROP_NACK, 400)
+            Handler(Looper.getMainLooper()).postDelayed({ tg.release() }, 600)
+        } catch (_: RuntimeException) { }
+    }
     override fun compassHeadings() = AndroidCompass.headings(app) { engine.fix.value }
 
     interface FileUi {
@@ -241,6 +249,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    override suspend fun saveOfflineTile(areaId: Long, url: String) = tiles.saveOffline(areaId, url)
+    override fun deleteOfflineArea(areaId: Long) = tiles.deleteOffline(areaId)
     override fun formatTime(ms: Long) = Formats.time(ms)
     override fun formatDateTime(ms: Long) = Formats.dateTime(ms)
     override fun formatDay(ms: Long) = Formats.day(ms)
@@ -252,6 +262,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
 
     // ---- In-app updates (Settings → Updates; only when the user asks) ----
     override val updateSupport: UpdateSupport get() = when {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked != null ->
+            UpdateSupport.Unavailable(meshsurvey.core.toolkit.BuildVariant.updatesBlocked!!)
         BuildConfig.DEBUG -> UpdateSupport.Unavailable("This is a debug build, signed with the public test key. Android installs an " +
             "update only if it has the same signing key, so install an alpha or beta (release) build to get updates.")
         BuildConfig.VERSION_CODE <= 1 -> UpdateSupport.Unavailable("This build has no CI build number (local build), so it cannot " +
@@ -260,6 +272,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override fun installUpdate(offer: UpdateOffer, progress: (Float) -> Unit): UpdateResult {
+        meshsurvey.core.toolkit.BuildVariant.updatesBlocked?.let { return UpdateResult(it) }
         // The user allows "Install unknown apps" for MeshSurvey once. Ask before downloading anything.
         if (!app.packageManager.canRequestPackageInstalls()) {
             app.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

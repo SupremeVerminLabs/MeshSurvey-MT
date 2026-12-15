@@ -49,7 +49,18 @@ object Screens {
                             /** Windows layout: sidebar collapsed (null = automatic), Map + live split view, a packet row to open. */
                             val sidebar: Boolean? = null, val split: Boolean = false, val selectRow: Int? = null,
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
-                            val android: Boolean = name.startsWith("phone") || name.startsWith("p360") || name.startsWith("p412") || name.startsWith("land"))
+                            /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
+                            val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val adminDemo: Boolean = false,
+                            /** Use the two-radio station (Dashboard with two ready radios). */
+                            val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
+                            /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
+                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false, val netsimDemo: Boolean = false, val firmwareDemo: Boolean = false,
+                            /** Map zoom after centring (null = 13). */
+                            val zoom: Double? = null,
+                            /** Field Edition: apply this built-in workspace (Windows). */
+                            val workspace: String? = null,
+                            val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
         out.mkdirs()
@@ -125,9 +136,90 @@ object Screens {
             Shot("desktop-monitor-font130-dark", 1280, 800, 1f, Tab.MONITOR, ThemeMode.DARK, fontScale = 1.3f, selectRow = 0),
             Shot("desktop-setup-dark", 1280, 800, 1f, Tab.SETUP, ThemeMode.DARK),
             Shot("narrow-map-dark", 760, 640, 1f, Tab.MAP, ThemeMode.DARK),
+            // Field Edition (toolkit pre-alpha) themes
+            Shot("fe-phone-map-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER),
+            Shot("fe-phone-radios-ranger", 412, 892, 2f, Tab.SETUP, ThemeMode.RANGER),
+            Shot("fe-p360-radios-night", 360, 780, 2f, Tab.SETUP, ThemeMode.NIGHT),
+            Shot("fe-phone-settings-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, settings = true),
+            Shot("fe-phone-dual-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
+            Shot("fe-desktop-compare-night", 1280, 800, 1f, Tab.DUAL, ThemeMode.NIGHT),
+            Shot("fe-phone-compare-demo-ranger", 412, 892, 2f, Tab.DUAL, ThemeMode.RANGER, compareDemo = true),
+            Shot("fe-desktop-compare-demo-ranger", 1280, 900, 1f, Tab.DUAL, ThemeMode.RANGER, compareDemo = true),
+            Shot("fe-desktop-compare-demo-tall-night", 1280, 1700, 1f, Tab.DUAL, ThemeMode.NIGHT, compareDemo = true),
+            Shot("fe-phone-compare-demo-tall-coyote", 412, 2600, 1f, Tab.DUAL, ThemeMode.COYOTE, compareDemo = true, compareOpen = true),
+            Shot("fe-phone-intro-night", 412, 892, 2f, Tab.HOME, ThemeMode.NIGHT, intro = 0.8f),
+            Shot("fe-desktop-intro-ranger", 1280, 800, 1f, Tab.HOME, ThemeMode.RANGER, intro = 0.62f),
+            Shot("fe-phone-diagnostics-demo-ranger", 412, 1400, 2f, Tab.DIAGNOSTICS, ThemeMode.RANGER, diagnosticsDemo = true),
+            Shot("fe-phone-chat-demo-ranger", 412, 892, 2f, Tab.CHAT, ThemeMode.RANGER, chatDemo = true),
+            Shot("fe-desktop-chat-demo-night", 1280, 800, 1f, Tab.CHAT, ThemeMode.NIGHT, chatDemo = true),
+            Shot("fe-phone-admin-demo-night", 412, 892, 2f, Tab.ADMIN, ThemeMode.NIGHT, adminDemo = true),
+            Shot("fe-phone-rfcalc-coyote", 412, 892, 2f, Tab.RF, ThemeMode.COYOTE),
+            Shot("fe-desktop-rfcalc-night", 1280, 800, 1f, Tab.RF, ThemeMode.NIGHT),
+            Shot("fe-desktop-admin-demo-ranger", 1280, 900, 1f, Tab.ADMIN, ThemeMode.RANGER, adminDemo = true),
+            Shot("fe-phone-dashboard-ranger", 412, 892, 2f, Tab.HOME, ThemeMode.RANGER),
+            Shot("fe-desktop-dashboard-night", 1280, 800, 1f, Tab.HOME, ThemeMode.NIGHT, twoRadios = true),
+            Shot("fe-phone-fleet-demo-night", 412, 892, 2f, Tab.FLEET, ThemeMode.NIGHT, fleetDemo = true),
+            Shot("fe-desktop-fleet-demo-ranger", 1280, 900, 1f, Tab.FLEET, ThemeMode.RANGER, fleetDemo = true),
+            Shot("fe-phone-observer-demo-coyote", 412, 1500, 2f, Tab.OBSERVER, ThemeMode.COYOTE, observerDemo = true),
+            Shot("fe-desktop-observer-demo-night", 1280, 1300, 1f, Tab.OBSERVER, ThemeMode.NIGHT, observerDemo = true),
+            Shot("fe-phone-routes-demo-ranger", 412, 892, 2f, Tab.ROUTES, ThemeMode.RANGER, routesDemo = true),
+            Shot("fe-desktop-routes-demo-night", 1280, 900, 1f, Tab.ROUTES, ThemeMode.NIGHT, routesDemo = true),
+            Shot("fe-phone-map-route-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, routesDemo = true, routeOnMap = true, zoom = 13.0),
+            Shot("fe-phone-topology-demo-night", 412, 892, 2f, Tab.TOPOLOGY, ThemeMode.NIGHT, topologyDemo = true),
+            Shot("fe-desktop-topology-demo-ranger", 1280, 900, 1f, Tab.TOPOLOGY, ThemeMode.RANGER, topologyDemo = true),
+            Shot("fe-phone-activepreview-demo-coyote", 412, 892, 2f, Tab.ACTIVE_PREVIEW, ThemeMode.COYOTE, activePreviewDemo = true),
+            Shot("fe-desktop-activepreview-demo-night", 1280, 900, 1f, Tab.ACTIVE_PREVIEW, ThemeMode.NIGHT, activePreviewDemo = true),
+            Shot("fe-phone-solar-ranger", 412, 892, 2f, Tab.SOLAR, ThemeMode.RANGER),
+            Shot("fe-desktop-solar-coyote", 1280, 900, 1f, Tab.SOLAR, ThemeMode.COYOTE),
+            Shot("fe-phone-deployments-demo-night", 412, 892, 2f, Tab.DEPLOYMENTS, ThemeMode.NIGHT, deploymentsDemo = true),
+            Shot("fe-desktop-deployments-demo-ranger", 1280, 900, 1f, Tab.DEPLOYMENTS, ThemeMode.RANGER, deploymentsDemo = true),
+            Shot("fe-phone-diagnostics-demo-coyote", 412, 892, 2f, Tab.DIAGNOSTICS, ThemeMode.COYOTE, diagnosticsDemo = true),
+            Shot("fe-desktop-diagnostics-demo-night", 1280, 900, 1f, Tab.DIAGNOSTICS, ThemeMode.NIGHT, diagnosticsDemo = true),
+            Shot("fe-phone-offline-maps-demo-ranger", 412, 1700, 2f, Tab.OFFLINE_MAPS, ThemeMode.RANGER, offlineDemo = true),
+            Shot("fe-desktop-offline-maps-demo-coyote", 1280, 1100, 1f, Tab.OFFLINE_MAPS, ThemeMode.COYOTE, offlineDemo = true),
+            Shot("fe-phone-netsim-demo-night", 412, 2000, 2f, Tab.NETSIM, ThemeMode.NIGHT, netsimDemo = true),
+            Shot("fe-desktop-netsim-demo-ranger", 1280, 1500, 1f, Tab.NETSIM, ThemeMode.RANGER, netsimDemo = true),
+            Shot("fe-phone-firmware-demo-coyote", 412, 1700, 2f, Tab.FIRMWARE, ThemeMode.COYOTE, firmwareDemo = true),
+            Shot("fe-desktop-firmware-demo-night", 1280, 1300, 1f, Tab.FIRMWARE, ThemeMode.NIGHT, firmwareDemo = true),
+            Shot("fe-phone-compare-night", 412, 892, 2f, Tab.DUAL, ThemeMode.NIGHT),
+            Shot("fe-p412-monitor-font130-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER, fontScale = 1.3f),
+            Shot("fe-desktop-map-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, heard = true),
+            Shot("fe-desktop-split-ranger", 1440, 900, 1f, Tab.MONITOR, ThemeMode.RANGER, heard = true, split = true),
+            Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
+            Shot("fe-desktop-tools-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, tools = true),
+            Shot("fe-phone-welcome-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, welcome = true),
+            Shot("fe-phone-safecolours-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, safeColours = true),
+            Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
+            Shot("fe-phone-linkplan-tall-coyote", 412, 2000, 1f, Tab.MAP, ThemeMode.COYOTE, linkPlan = true),
+            Shot("fe-phone-ready-tall-ranger", 412, 1500, 1f, Tab.MAP, ThemeMode.RANGER, ready = true),
+            Shot("fe-desktop-predcheck-coyote", 1280, 900, 1f, Tab.MAP, ThemeMode.COYOTE, prediction = true, predCheck = true),
+            Shot("fe-desktop-predswipe-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, prediction = true, predSwipe = true),
+            Shot("fe-desktop-lastping-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, lastPing = true),
+            Shot("fe-phone-predswipe-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, prediction = true, predSwipe = true),
+            Shot("fe-phone-lastping-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, lastPing = true),
+            Shot("fe-phone-sitefinder-tall-ranger", 412, 2600, 1f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
+            Shot("fe-phone-map-sites-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, siteFinder = true),
+            Shot("fe-phone-signal-distance-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, distance = true),
+            Shot("fe-desktop-overlap-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, overlap = true),
+            Shot("fe-desktop-network-night", 1280, 800, 1f, Tab.MAP, ThemeMode.NIGHT, network = true),
+            Shot("fe-phone-revisit-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, revisit = true),
+            Shot("fe-phone-revisit-trip-tall-night", 412, 1400, 2f, Tab.MAP, ThemeMode.NIGHT, revisit = true, alongTrip = true),
+            Shot("fe-phone-revisit-pred-tall-ranger", 412, 1400, 2f, Tab.MAP, ThemeMode.RANGER, prediction = true, revisit = true),
+            Shot("fe-phone-trip-review-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, trip = true),
+            Shot("fe-phone-site-inspector-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, site = true),
+            Shot("fe-phone-cell-peek-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true),
+            Shot("fe-phone-cell-half-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, inspect = true, sheetLevel = 1),
+            Shot("fe-land-cell-side-ranger", 892, 412, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true, sheetLevel = 1),
+            Shot("fe-phone-map-groups-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, zoom = 11.0),
+            Shot("fe-phone-map-chips-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, filtered = true),
+            Shot("fe-desktop-style-overlap-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, style = meshsurvey.core.map.MapStyle.OVERLAP),
+            Shot("fe-desktop-style-age-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, style = meshsurvey.core.map.MapStyle.AGE),
+            Shot("fe-desktop-inspector-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, inspect = true),
+            Shot("fe-desktop-workspace-review-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, workspace = "review"),
             Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
         val dual = dualStation(tmp)
+        val sites = syntheticSites(world.centerLat, world.centerLon)
         // the video chart the Dual tab exports, drawn from the same scripted run
         try {
             val run = dual.second(dual.first)
@@ -140,13 +232,40 @@ object Screens {
             println("rendered export-dual-run")
         } catch (e: Throwable) { System.err.println("FAILED export-dual-run: ${e.stackTraceToString()}"); return 1 }
         var failures = 0
-        for (s in shots) {
+        // SCREENS_ONLY=a,b renders only the shots whose names contain one of those words (for a quick local look)
+        val only = System.getenv("SCREENS_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        for (s in shots.filter { sh -> only == null || only.any { it in sh.name } }) {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {
-                    val st = if (s.tab == Tab.DUAL) dual.first else station
+                    val st = if ((s.tab == Tab.DUAL && !s.compareDemo) || s.twoRadios) dual.first else station
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings,
-                        uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP) { m ->
-                        if (s.tab == Tab.DUAL) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else m.engine = sim
+                        uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP, introAt = s.intro) { m ->
+                        m.compareDemo = s.compareDemo
+                        m.compareDetailsOpen = s.compareOpen
+                        m.chatDemo = s.chatDemo
+                        m.adminDemo = s.adminDemo
+                        m.fleetDemo = s.fleetDemo
+                        m.observerDemo = s.observerDemo
+                        m.topologyDemo = s.topologyDemo
+                        m.activePreviewDemo = s.activePreviewDemo
+                        m.deploymentsDemo = s.deploymentsDemo
+                        m.diagnosticsDemo = s.diagnosticsDemo
+                        if (s.firmwareDemo) m.firmwareUpdates.showExample()
+                        if (s.netsimDemo) {
+                            m.netSim.demo = meshsurvey.core.toolkit.NetSim.demo(world.centerLat, world.centerLon)
+                            m.netSim.includeReal = false
+                            m.netSim.selectedId = 1
+                            m.netSim.recompute()
+                        }
+                        if (s.offlineDemo) {
+                            m.offlineMaps.demo = meshsurvey.ui.demoOfflineAreas(world.centerLat, world.centerLon, clock.wallMs())
+                            m.mapViewPx = (s.wDp * s.density * 0.8f) to (s.hDp * s.density * 0.35f)
+                        }
+                        if (s.routesDemo) {
+                            m.routesDemo = true; m.routesDemoAt = world.centerLat to world.centerLon
+                            if (s.routeOnMap) m.shownRoute = meshsurvey.ui.demoRoutes(world.centerLat, world.centerLon).first.first()
+                        }
+                        if (s.tab == Tab.DUAL && !s.compareDemo) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else if (!s.twoRadios) m.engine = sim
                         m.settingsFold = s.fold
                         m.sidebarCollapsed = s.sidebar
                         m.splitView = s.split
@@ -154,8 +273,70 @@ object Screens {
                         m.theme = s.theme
                         m.startOpen = s.startOpen
                         m.mapFilter = MapFilter(predictionId = if (s.prediction) pid else null, showHeard = s.heard, cellM = 250)
+                        s.style?.let { m.mapFilter = m.mapFilter.copy(style = it) }
+                        if (s.inspect) { m.mapSelectAt = world.centerLat + 0.012 to world.centerLon; m.mapSelectLevel = s.sheetLevel }
+                        if (s.filtered) m.mapFilter = m.mapFilter.copy(range = meshsurvey.core.map.TimeRange.DAY, protocol = "meshtastic", minSnr = -5.0)
                         if (s.devicePrediction) { m.openPrediction = true; m.openDevicePrediction = true }
-                        m.map.centerOn(world.centerLat, world.centerLon, 13.0)
+                        if (s.tools) m.openTools = true
+                        if (s.siteFinder) {
+                            m.siteFinder = sites
+                            // one result saved for a field check, so the saved list and the S1 marker show
+                            sites?.sites?.getOrNull(1)?.let { st -> m.savedSitesCache = listOf(meshsurvey.core.plan.SavedSites.from(sites, st, 1, 1_765_000_000_000L)) }
+                        }
+                        if (s.siteDialog) m.openSiteFinder = true
+                        if (s.linkPlan) { m.linkPlan = syntheticLink(world.centerLat, world.centerLon); m.openLinkPlan = true }
+                        if (s.ready) m.openReadiness = true
+                        if (s.predCheck) m.openPredCheck = true
+                        m.predSwipe = s.predSwipe
+                        m.showWelcome = s.welcome
+                        m.signalPalette = if (s.safeColours) meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD
+                        meshsurvey.core.map.Scales.palette = m.signalPalette
+                        if (s.lastPing) {
+                            // Synthetic answers to one ping: two simulated repeaters, one ID the node list does not have; one local name.
+                            val reps = sim.store.knownNodes().filter { meshsurvey.core.map.NodeIdentity.isRepeater(it) }
+                            fun hid(n: meshsurvey.core.model.KnownNode) = if (n.protocol == "meshcore") "mc:" + meshsurvey.core.map.NodeIdentity.keyHex(n).take(4)
+                                else "mt:!" + meshsurvey.core.map.NodeIdentity.keyHex(n)
+                            val heard = reps.take(2).mapIndexed { i, n -> meshsurvey.core.probe.ProbeHeard(hid(n), snr = 7.25 - i * 5.5, rssi = -88 - i * 9, hops = 1) } +
+                                meshsurvey.core.probe.ProbeHeard("mc:7e", snr = -6.5, rssi = -112, hops = 1)
+                            val sent = 1_765_000_000_000L
+                            m.lastPingDemo = listOf(meshsurvey.core.probe.ProbeResult("demo", null, null, meshsurvey.core.probe.ProbeKind.MC_PING, sent,
+                                world.centerLat, world.centerLon, 5.0, null, meshsurvey.core.probe.ProbeOutcome.HEARD, null, heard, "demo"))
+                            m.lastPingDemoNow = sent + 42_000
+                            reps.firstOrNull()?.let { m.aliases = mapOf(it.nodeId to "Water tower") }
+                        }
+                        if (s.revisit) { m.revisitAlongTrip = s.alongTrip; m.openRevisit = true }
+                        if (s.trip) { m.tripReviewFirst = true; m.openTripReview = true }
+                        if (s.site) {
+                            val top = meshsurvey.core.toolkit.ObservedOverlap.sites(sim.store.observations(meshsurvey.core.store.ObsFilter()), sim.store.knownNodes()).firstOrNull()?.first
+                            if (top != null) m.inspectSite = top else System.err.println("site shot: no heard site in the simulation")
+                        }
+                        if (s.overlap) {
+                            val known = sim.store.knownNodes(); val o = sim.store.observations(meshsurvey.core.store.ObsFilter())
+                            val two = meshsurvey.core.toolkit.ObservedOverlap.sites(o, known).take(2).map { it.first }
+                            if (two.size == 2) {
+                                val r = meshsurvey.core.toolkit.ObservedOverlap.compute(meshsurvey.core.map.Grid(250.0), o, sim.store.track(), two[0], two[1], known)
+                                m.overlap = meshsurvey.ui.OverlapShown(r, meshsurvey.ui.siteLabel(two[0]), meshsurvey.ui.siteLabel(two[1]))
+                            } else System.err.println("overlap shot: fewer than two sites in the simulation")
+                            m.mapFilter = m.mapFilter.copy(showGrid = false)
+                        }
+                        if (s.network) {
+                            val known = sim.store.knownNodes(); val o = sim.store.observations(meshsurvey.core.store.ObsFilter())
+                            val heard = meshsurvey.core.toolkit.ObservedOverlap.sites(o, known).map { it.first }
+                            val kind = heard.groupingBy { it.protocol }.eachCount().maxByOrNull { it.value }?.key
+                            val net = heard.filter { it.protocol == kind }.take(meshsurvey.core.toolkit.ObservedOverlap.MAX_SITES)
+                            if (net.size >= 2) {
+                                val r = meshsurvey.core.toolkit.ObservedOverlap.computeNetwork(meshsurvey.core.map.Grid(250.0), o, sim.store.track(), net, known)
+                                m.overlap = meshsurvey.ui.OverlapShown(r, "", "", net.map { meshsurvey.ui.siteLabel(it) })
+                            } else System.err.println("network shot: fewer than two sites of one kind in the simulation")
+                            m.mapFilter = m.mapFilter.copy(showGrid = false)
+                        }
+                        if (s.distance) {
+                            val hex = world.repeaterNum.toString(16).padStart(8, '0')
+                            m.signalDistanceSite = sim.store.knownNodes().firstOrNull { meshsurvey.core.map.NodeIdentity.keyHex(it) == hex && it.lat != null }
+                            m.openSignalDistance = true
+                        }
+                        s.workspace?.let { id -> m.applyWorkspace(meshsurvey.core.toolkit.Workspaces.BUILT_IN.first { it.id == id }) }
+                        m.map.centerOn(world.centerLat, world.centerLon, s.zoom ?: 13.0)
                         m.centeredOnce = true
                         s.headingUp?.let { b -> m.tiles.use(meshsurvey.ui.BaseMap.SATELLITE); m.mapFollow = true; m.mapHeadingUp = true; m.map.bearing = b }
                     }
@@ -226,6 +407,30 @@ object Screens {
     }
 
     /** Concentric square-ish rings (GeoJSON, Site Planner style) of predicted dBm around a point. */
+    /** A site finder result over made-up terrain (two hills on a gentle plain), so the screen and map pins can be drawn. */
+    private fun syntheticSites(lat0: Double, lon0: Double): meshsurvey.core.plan.SiteFinder.Result? {
+        val req = meshsurvey.core.plan.SiteFinder.SiteRequest(lat0, lon0, searchRadiusM = 4_000.0, studyRadiusM = 6_000.0)
+        return meshsurvey.core.plan.SiteFinder.run(req, syntheticElevation(lat0, lon0))
+    }
+
+    /** Two hills and a low rise on a gentle plain, all made up. */
+    private fun syntheticElevation(lat0: Double, lon0: Double): meshsurvey.core.plan.Elevation {
+        val mLat = 111_320.0; val mLon = 111_320.0 * cos(lat0 * Math.PI / 180)
+        fun hill(e: Double, n: Double, ce: Double, cn: Double, h: Double, w: Double) = h * Math.exp(-((e - ce) * (e - ce) + (n - cn) * (n - cn)) / (w * w))
+        return meshsurvey.core.plan.Elevation { la, lo ->
+            val e = (lo - lon0) * mLon; val n = (la - lat0) * mLat
+            100.0 + e * 0.002 + hill(e, n, 2600.0, 900.0, 160.0, 500.0) + hill(e, n, -2200.0, 2600.0, 120.0, 450.0) + hill(e, n, 400.0, 300.0, 18.0, 250.0)
+        }
+    }
+
+    /** A planned link from the centre to a point past the low rise, over the made-up terrain. */
+    private fun syntheticLink(lat0: Double, lon0: Double): meshsurvey.core.plan.LinkPlan.Result {
+        val mLat = 111_320.0; val mLon = 111_320.0 * cos(lat0 * Math.PI / 180)
+        val a = meshsurvey.core.plan.LinkPlan.End("Map centre", lat0, lon0, "the centre of the map")
+        val b = meshsurvey.core.plan.LinkPlan.End("Site S1", lat0 + 900.0 / mLat, lon0 + 2600.0 / mLon, "a site you saved")
+        return meshsurvey.core.plan.LinkPlan.run(meshsurvey.core.plan.LinkPlan.Request(a, b, 2.0, 6.0, 915.0), syntheticElevation(lat0, lon0), stepM = 15.0)
+    }
+
     private fun ringsGeoJson(lat: Double, lon: Double): String {
         fun ring(rDeg: Double): String = (0..36).joinToString(",", "[", "]") { k ->
             val a = k / 36.0 * 2 * Math.PI
