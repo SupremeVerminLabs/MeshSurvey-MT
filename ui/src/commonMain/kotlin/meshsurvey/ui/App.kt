@@ -469,7 +469,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         Surface(Modifier.fillMaxSize().fieldBackdrop().pointerInput(Unit) {
-            detectTapGestures(onTap = { focus.clearFocus() }) }, color = if (Field.on) Color.Transparent else MaterialTheme.colorScheme.surface) {
+            detectTapGestures(onTap = { focus.clearFocus() }) }, color = if (Field.on) Color.Transparent else MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface) {
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
@@ -634,7 +635,8 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.bar, pal.bar.copy(alpha = 0.92f))))
             drawLine(hair, androidx.compose.ui.geometry.Offset(0f, size.height - 1), androidx.compose.ui.geometry.Offset(size.width, size.height - 1), 1.dp.toPx())
         } else Modifier.background(pal.bar)).padding(horizontal = 10.dp, vertical = if (field) 8.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (field) SvlWordmark(Modifier.padding(end = 14.dp), mark = if (compact) 30.dp else 34.dp, small = compact)
+        // the side bar carries the wordmark on wide windows; the top bar carries it when there is no side bar
+        if (field && onSettings != null) SvlWordmark(Modifier.padding(end = 14.dp), mark = if (compact) 30.dp else 34.dp, small = compact)
         // Status chips wrap onto a second line in narrow windows instead of running off the screen.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // First in the bar (and in the chip row on narrow screens), from every tab, only while something can be stopped.

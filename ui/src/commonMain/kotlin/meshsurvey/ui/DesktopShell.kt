@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,7 +85,11 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     Column(Modifier.width(width).fillMaxHeight().background(railColor).then(if (fieldRail) Modifier.drawBehind {
             drawLine(railOutline, Offset(size.width - 1, 0f), Offset(size.width - 1, size.height), 1.dp.toPx())
         } else Modifier).padding(vertical = 8.dp)) {
-        if (fieldRail) SvlWordmark(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 12.dp), mark = 32.dp, small = collapsed)
+        if (fieldRail) {
+            SvlWordmark(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 10.dp), mark = 32.dp, small = collapsed)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(railOutline))
+            Spacer(Modifier.height(6.dp))
+        }
         // Keep the open screen's entry in view: the Field Edition list is taller than a laptop window.
         val navScroll = rememberScrollState()
         val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 46.dp.toPx() }
