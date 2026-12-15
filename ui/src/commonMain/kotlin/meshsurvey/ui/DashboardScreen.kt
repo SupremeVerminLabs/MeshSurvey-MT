@@ -168,7 +168,7 @@ internal fun radioPicture(model: UiModel, info: meshsurvey.core.radio.RadioInfo)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean = false, extra: @Composable () -> Unit = {}) {
+internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean = false, modifier: Modifier = Modifier, extra: @Composable () -> Unit = {}) {
     val st by e.radioStatus.collectAsState()
     val m by e.radioMetrics.collectAsState()
     val stats by e.stats.collectAsState()
@@ -182,7 +182,7 @@ internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean =
     }
     val (pic, art) = radioPicture(model, info)
     val shell = if (Field.on) Modifier.fieldPanel(tone) else Modifier.background(Pal.overlay.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).border(1.dp, Pal.divider, RoundedCornerShape(4.dp))
-    Row(Modifier.widthIn(min = 280.dp, max = 400.dp).then(shell).then(if (selected) Modifier.border(2.dp, StageInk.rx) else Modifier).clickable { model.engine = e }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier.widthIn(min = 280.dp, max = 400.dp).then(shell).then(if (selected) Modifier.border(2.dp, StageInk.rx) else Modifier).clickable { model.engine = e }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     // the radio itself: its picture (the one picked on Compare, else from its model) on a small lit stage
     Box(Modifier.width(78.dp).height(118.dp).fieldWell(), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {

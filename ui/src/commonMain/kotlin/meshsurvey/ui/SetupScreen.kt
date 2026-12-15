@@ -5,6 +5,7 @@ package meshsurvey.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +50,10 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
         verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 8.dp)) {
         // Phone: the Radios tab carries Settings in its header (the status bar shows status only).
         if (phone) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (Field.on) Column(Modifier.weight(1f)) {
+                Text("02 / UP TO 4 RADIOS", fontFamily = MonoFamily, fontSize = 11.sp, letterSpacing = 1.sp, color = Pal.muted)
+                Text("RADIOS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
+            } else Text("Radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Settings") }
         }
         if (Field.on) {
@@ -106,27 +110,31 @@ private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.Surv
     GearPanel("R1", "RADIOS · ${radios.size} OF $max CONNECTED") {
         Text("Connect up to $max radios at once, MeshCore and Meshtastic together. Tap a card to make it the radio the other screens use.",
             fontSize = 13.sp, color = Pal.muted)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 600.dp
+        val cardMod = if (narrow) Modifier.fillMaxWidth() else Modifier
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             radios.forEach { e ->
                 androidx.compose.runtime.key(e) {
-                    FieldRadioCard(model, e, selected = e === model.engine && radios.size > 1) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FieldRadioCard(model, e, selected = e === model.engine && radios.size > 1, modifier = cardMod) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (e !== model.engine) OutlinedButton(onClick = { model.engine = e }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Use this one") }
                             TextButton(onClick = { model.engine = e; model.disconnectSelected() }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Disconnect") }
                         }
                     }
                 }
             }
-            repeat((max - radios.size).coerceAtLeast(0)) { i -> EmptySlot(radios.size + i + 1, onConnect) }
+            repeat((max - radios.size).coerceAtLeast(0)) { i -> EmptySlot(radios.size + i + 1, cardMod, onConnect) }
+        }
         }
     }
 }
 
 /** A free place for a radio: a dashed outline with a connect button. */
 @Composable
-private fun EmptySlot(n: Int, onConnect: () -> Unit) {
+private fun EmptySlot(n: Int, modifier: Modifier, onConnect: () -> Unit) {
     val line = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    Column(Modifier.widthIn(min = 280.dp, max = 400.dp).heightIn(min = 142.dp).drawBehind {
+    Column(modifier.widthIn(min = 280.dp, max = 400.dp).heightIn(min = 142.dp).drawBehind {
             drawRect(line, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(),
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
         }.clickable(onClickLabel = "Connect a radio", onClick = onConnect).padding(14.dp),
