@@ -9,7 +9,7 @@
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/screenshots/app/android-map.png" alt="Android coverage map" width="100%"><br><b>Map</b><br><sub>Coverage squares, nodes and your track</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/app/android-live.png" alt="Android live receptions list" width="100%"><br><b>Live</b><br><sub>Every packet heard, with RSSI and SNR</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/app/android-chat.png" alt="Android chat conversation" width="100%"><br><b>Chat</b><br><sub>Channels and direct messages, several messages per screen</sub></td>
     <td align="center" width="25%"><img src="docs/screenshots/app/android-compare-radios.png" alt="Android two-radio comparison" width="100%"><br><b>Compare radios</b><br><sub>Two radios, one honest verdict</sub></td>
     <td align="center" width="25%"><img src="docs/screenshots/app/android-radios.png" alt="Android radio and position setup" width="100%"><br><b>Radios</b><br><sub>Connect, pick a position source, listen</sub></td>
   </tr>
