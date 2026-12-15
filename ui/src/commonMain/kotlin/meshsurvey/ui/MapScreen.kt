@@ -299,15 +299,15 @@ fun MapScreen(model: UiModel) {
     val siteOverlay = remember(model.siteFinder, model.siteFinderPick) {
         model.siteFinder?.let { sf -> sf.sites.getOrNull(model.siteFinderPick)?.let { siteOverlayBitmap(sf, it) } }
     }
-    val savedSites = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
-    val revisit = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.revisitCache) { model.revisitList() } else emptyList()
-    val mapSpots = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) remember(model.bookmarksCache, model.routesDemo, model.routesDemoAt) {
+    val savedSites = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) remember(model.savedSitesCache) { model.savedSites() } else emptyList()
+    val revisit = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) remember(model.revisitCache) { model.revisitList() } else emptyList()
+    val mapSpots = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) remember(model.bookmarksCache, model.routesDemo, model.routesDemoAt) {
         model.bookmarks() + (model.demoRoutesNow()?.second ?: emptyList())
     } else emptyList()
-    val shownRoute = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) model.shownRoute else null
+    val shownRoute = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) model.shownRoute else null
     var docked by remember { mutableStateOf(false) }
     // Phone toolkit (M2): a tapped square opens in a three-position sheet over the map instead of a dialog.
-    val sheetMode = phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    val sheetMode = phone && meshsurvey.core.toolkit.BuildVariant.fieldEdition
     var cellLevel by remember { mutableStateOf(0) }
     LaunchedEffect(selected) { if (selected == null) cellLevel = 0 }
     LaunchedEffect(model.mapSelectAt, data) {
@@ -322,7 +322,7 @@ fun MapScreen(model: UiModel) {
     val inspectorFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(selected, docked) { if (selected != null && docked) runCatching { inspectorFocus.requestFocus() } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-    docked = !phone && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && maxWidth >= 900.dp
+    docked = !phone && meshsurvey.core.toolkit.BuildVariant.fieldEdition && maxWidth >= 900.dp
     Row(Modifier.fillMaxSize().focusRequester(inspectorFocus).focusable().onPreviewKeyEvent { e ->
         val sel = selected
         if (!docked || sel == null || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -361,7 +361,7 @@ fun MapScreen(model: UiModel) {
                     val (lat, lon) = proj.toLatLon(off)
                     // Field Edition: a tap on a known node's marker opens the repeater inspector.
                     // A tap on a numbered group zooms in, or lists the nodes when they sit on top of each other.
-                    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && f.showKnown) {
+                    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition && f.showKnown) {
                         val groups = nodeGroups(nodeSpots(proj, d, f, 20f * tapDens), f, GROUP_RADIUS_DP * tapDens)
                         val hit = groups.map { it to (it.first().p - off).getDistance() }
                             .filter { it.second <= 22f * tapDens }.minByOrNull { it.second }?.first
@@ -390,7 +390,7 @@ fun MapScreen(model: UiModel) {
                     if (d == null) return@SlippyMap
                     val styleNowMs = model.engine.clock.wallMs()
                     val pr = d.pred
-                    val swipeOn = model.predSwipe && pr != null && d.cmp != null && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                    val swipeOn = model.predSwipe && pr != null && d.cmp != null && meshsurvey.core.toolkit.BuildVariant.fieldEdition
                     fun drawBands(fillA: Float) { if (pr != null) for (b in pr.bands.sortedBy { it.dbm }) {
                         val col = argb(Scales.rssi(b.dbm.toInt()))
                         for (poly in b.polys) {
@@ -573,7 +573,7 @@ fun MapScreen(model: UiModel) {
                         }
                     }
                     // Field Edition: names are placed after all markers, avoiding each other and other markers (M2 label clutter).
-                    val tkLabels = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                    val tkLabels = meshsurvey.core.toolkit.BuildVariant.fieldEdition
                     val labelCands = ArrayList<meshsurvey.core.map.LabelPlacer.Cand>()
                     val labelLays = ArrayList<Pair<Offset, androidx.compose.ui.text.TextLayoutResult>>()
                     val singleNode = f.heardGroups?.singleOrNull()
@@ -636,7 +636,7 @@ fun MapScreen(model: UiModel) {
                         rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + pl.dx, p.y + pl.dy)) }
                     }
                     // The square open in the inspector or dialog: a white frame with a dark edge, readable on any style (toolkit M2).
-                    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) selected?.let { (k, g) ->
+                    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) selected?.let { (k, g) ->
                         val b = g.bounds(k)
                         val tl = proj.toOffset(b.lat1, b.lon0); val br = proj.toOffset(b.lat0, b.lon1)
                         val sz = Size((br.x - tl.x).coerceAtLeast(6f * u), (br.y - tl.y).coerceAtLeast(6f * u))
@@ -854,7 +854,7 @@ fun MapScreen(model: UiModel) {
                     Text("Fit", fontSize = 12.sp)
                 }
             }
-            if (model.predSwipe && data?.pred != null && data?.cmp != null && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+            if (model.predSwipe && data?.pred != null && data?.cmp != null && meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
                 // The divider's handle and its two labels: drag sideways to slide between predicted (left) and measured (right).
                 val dens = androidx.compose.ui.platform.LocalDensity.current.density
                 val xPx = mapWpx * swipeFrac
@@ -876,7 +876,7 @@ fun MapScreen(model: UiModel) {
                         ch.consume(); swipeFrac = (swipeFrac + dx / mapWpx).coerceIn(0.05f, 0.95f) } },
                     contentAlignment = Alignment.Center) { Text("◀▶", color = Color.Black, fontSize = 13.sp) }
             }
-            if (model.showLastPing && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+            if (model.showLastPing && meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
                 // Toolkit 4: last ping's top three. "Move" cycles left, right and bottom so it can sit clear of what you need.
                 val spot = when (model.lastPingSpot) {
                     1 -> Modifier.align(Alignment.CenterEnd).padding(end = if (phone) 104.dp else 64.dp)
@@ -1099,7 +1099,7 @@ private fun load(model: UiModel, f: MapFilter): MapData {
             protocol = null, receiverNode = f.receiverNode)
         val tobs = store.observations(tf)
         PredictionCompare.compare(pred, grid, tobs, track.filter { it.radioReady }, f.toleranceDb) to
-            (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+            (if (meshsurvey.core.toolkit.BuildVariant.fieldEdition)
                 meshsurvey.core.map.PredictionCheck.run(pred, grid, tobs, { o -> model.localDay(o.rxMs) }, f.toleranceDb) else null)
     }
     // The MeshCore / Meshtastic split stays when a prediction is loaded (toolkit M1).
@@ -1114,10 +1114,10 @@ private fun FilterBar(model: UiModel, presets: List<String>, onPrediction: () ->
     var filters by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
             Menu("Colour: " + styleLabel(f), styleChoices(f).map { (label, n) -> label to { set(n) } })
         }
-        if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha || styleUsesMetric(f)) {
+        if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition || styleUsesMetric(f)) {
             FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
             FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
         }
@@ -1158,7 +1158,7 @@ private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>
         Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
         Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
     ) + listOf(Triple("Terrain shading", model.showRelief) { model.updateRelief(!model.showRelief) }) +
-        (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) listOf(Triple("Moving packet paths", model.showPacketPaths) { model.showPacketPaths = !model.showPacketPaths }) else emptyList())
+        (if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(Triple("Moving packet paths", model.showPacketPaths) { model.showPacketPaths = !model.showPacketPaths }) else emptyList())
 }
 
 /** Number of filters that hide receptions (shown on the Filters button). */
@@ -1674,7 +1674,7 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) { FieldTopLineRow(model); FilterChipRow(model) }
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model); FilterChipRow(model) }
         if (status) MapStatusPill(model)
     }
 }
@@ -1777,7 +1777,7 @@ private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
     }
     if (model.tiles.baseMap != BaseMap.STREETS) Text(BASE_MAP_NOTE, fontSize = 12.sp, color = Pal.muted)
     Text("Colour squares by", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
-    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             styleChoices(f).forEach { (label, n) ->
                 FilterChip(styleLabel(f) == label, { set(n) }, { Text(label) }, Modifier.heightIn(min = Dimens.touch))
@@ -1785,7 +1785,7 @@ private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
         }
         Text(styleQuestion(f), fontSize = 12.sp, color = Pal.muted)
     }
-    if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha || styleUsesMetric(f)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition || styleUsesMetric(f)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(f.metric == Metric.SNR, { set(f.copy(metric = Metric.SNR)) }, { Text("SNR") })
         FilterChip(f.metric == Metric.RSSI, { set(f.copy(metric = Metric.RSSI)) }, { Text("RSSI") })
     }

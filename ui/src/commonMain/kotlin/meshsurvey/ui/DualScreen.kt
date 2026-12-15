@@ -167,7 +167,7 @@ fun DualScreen(model: UiModel) {
     } }
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val demoOn = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.compareDemo && live.size < 2
+        val demoOn = meshsurvey.core.toolkit.BuildVariant.fieldEdition && model.compareDemo && live.size < 2
         if (phone && !demoOn) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
         if (demoOn) {
             // the demo console carries its own title; keep the way out to one short line above it
@@ -189,7 +189,7 @@ fun DualScreen(model: UiModel) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (live.isEmpty()) "Connect a radio" else "Connect another radio") }
-                        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) OutlinedButton(onClick = { model.compareDemo = !model.compareDemo },
+                        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) OutlinedButton(onClick = { model.compareDemo = !model.compareDemo },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (model.compareDemo) "Close the demo" else "Watch a demo comparison") }
                     }
                 }
@@ -301,7 +301,7 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
             }
         }
 
-        val toolkit = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+        val toolkit = meshsurvey.core.toolkit.BuildVariant.fieldEdition
         val panels: @Composable () -> Unit = if (toolkit) { { LiveCompareConsole(run, a, b, view, model.station.store) } } else { {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AntennaPanel(a, "A", DualColors.textA, view?.score?.scoreA, view?.score?.let { it.aOnly to it.bOnly }, view?.score?.let { it.both + it.aOnly },

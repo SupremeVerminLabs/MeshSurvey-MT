@@ -64,19 +64,19 @@ enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
-val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) label else when (this) {
+val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition) label else when (this) {
     Tab.DUAL -> "Compare"; Tab.CHAT -> "Comms"; Tab.SETUP -> "Radios"; Tab.MONITOR -> "Live packets"; else -> label
 }
 /**
  * Child screens: Back returns to where they were opened from. In the Field Edition, Comms (chat) is one of the six main
  * destinations and Live packets moves into Tools.
  */
-val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition)
     this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE
 else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE
 
 /** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
-val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Tab.HOME else Tab.MAP
+val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) Tab.HOME else Tab.MAP
 
 /**
  * The Android phone bar: five stable destinations. Existing routes keep their names inside the app (tab requests and
@@ -88,14 +88,14 @@ enum class PhoneTab(val label: String, val target: Tab?) {
 
     companion object {
         /** The bar in use: the Field Edition has six (Home, Map, Comms, Radios, Tools, History); the stable app keeps five. */
-        fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) listOf(HOME, MAP, COMMS, RADIOS, TOOLS, HISTORY)
+        fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(HOME, MAP, COMMS, RADIOS, TOOLS, HISTORY)
             else listOf(MAP, LIVE, HISTORY, RADIOS, TOOLS)
     }
 }
 
 /** The phone tab highlighted for a route: a child screen highlights its parent (Tools). */
 fun Tab.phoneParent(): PhoneTab {
-    val fe = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    val fe = meshsurvey.core.toolkit.BuildVariant.fieldEdition
     return when (this) {
         Tab.HOME -> PhoneTab.HOME
         Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
@@ -244,11 +244,11 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Lab experiment runs (A / B segments) of this app session. */
     val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
     /** Dark by default (Ranger in the pre-alpha toolkit build); stored with the app's settings on this device. */
-    var theme by mutableStateOf(ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha))
+    var theme by mutableStateOf(ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.fieldEdition))
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
     /** Signal colours (toolkit): kept on this device; [meshsurvey.core.map.Scales] draws with it. Read in the map overlay so it redraws. */
     var signalPalette by mutableStateOf(
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && station.store.getMeta("toolkit.palette") == "safe")
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("toolkit.palette") == "safe")
             meshsurvey.core.map.SignalPalette.COLOUR_SAFE else meshsurvey.core.map.SignalPalette.STANDARD
     ).also { meshsurvey.core.map.Scales.palette = it.value }
     fun updateSignalPalette(p: meshsurvey.core.map.SignalPalette) {
@@ -279,7 +279,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Screen renders only: open the packet at this row of the Windows packet table on first draw. */
     var monitorSelectRow: Int? = null
     /** Field Edition first-run welcome: shown until finished or skipped once on this device. */
-    var showWelcome by mutableStateOf(meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && station.store.getMeta("toolkit.welcome") != "seen")
+    var showWelcome by mutableStateOf(meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("toolkit.welcome") != "seen")
     /** Toolkit 4: sound and vibration when a radio's link drops or comes back (off unless turned on). */
     var linkCues by mutableStateOf(station.store.getMeta("toolkit.linkcues") == "1")
     fun updateLinkCues(on: Boolean) { linkCues = on; station.store.setMeta("toolkit.linkcues", if (on) "1" else "0") }
@@ -341,7 +341,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
         offlineMode = contributions.offline
         tiles.offlineOnly = offlineMode
         station.store.getMeta("base_map")?.let { n -> BaseMap.entries.firstOrNull { it.name == n } }?.let { tiles.use(it) }
-        showRelief = station.store.getMeta("map_relief")?.let { it == "1" } ?: meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+        showRelief = station.store.getMeta("map_relief")?.let { it == "1" } ?: meshsurvey.core.toolkit.BuildVariant.fieldEdition
         // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
         // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
         val cs = contributions.settings
@@ -435,8 +435,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     }
 
     // 1 Hz engine tick (heartbeats, test scheduling, ACK timeouts, simulator) on the UI thread.
-    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) ObserverAutoConnect(model)
-    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) LaunchedEffect(model) {
+    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) ObserverAutoConnect(model)
+    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) LaunchedEffect(model) {
         while (true) {
             runCatching {
                 val rs = station.receivers.value
@@ -492,7 +492,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     val appDark = model.theme.isDark(systemDark)
     LaunchedEffect(appDark) { platform.setDarkSystemBars(appDark) }
     LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
-    if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && model.linkCues) LinkCueWatcher(model)
+    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition && model.linkCues) LinkCueWatcher(model)
     MeshSurveyTheme(model.theme, systemDark) {
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -611,7 +611,7 @@ fun PrealphaRibbon() {
 private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     var tools by remember { mutableStateOf(false) }
     // Field Edition: Tools opens the searchable, grouped list instead of the short menu.
-    val fieldTools = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+    val fieldTools = meshsurvey.core.toolkit.BuildVariant.fieldEdition
     LaunchedEffect(model.openTools) { if (model.openTools) { tools = fieldTools; model.openTools = false } }
     if (fieldTools && tools) ToolsSheet(model) { tools = false }
     if (Field.on) { FieldNavBar(tab, onPick = { p -> val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } }); return }

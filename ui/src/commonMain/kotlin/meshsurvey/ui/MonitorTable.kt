@@ -162,7 +162,7 @@ private fun showOnMap(model: UiModel, o: Observation) {
     if (!model.splitView) model.tabRequest = Tab.MAP
 }
 
-private fun canShowOnMap(o: Observation) = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && o.lat != null && o.lon != null
+private fun canShowOnMap(o: Observation) = meshsurvey.core.toolkit.BuildVariant.fieldEdition && o.lat != null && o.lon != null
 
 /** Windows: the selected packet beside the table. The text can be selected; Copy puts every field on the clipboard. */
 @Composable

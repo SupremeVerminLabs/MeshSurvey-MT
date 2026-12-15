@@ -174,7 +174,7 @@ class SurveyEngine(
     /** MeshCore remote administration of repeaters, room servers and sensors (Field Edition). */
     val mcAdmin = meshsurvey.core.admin.MeshCoreAdmin(radio, clock) { shared.experimentalTx.value }
     /** MeshCore radio's own noise floor, read while connected (Field Edition; nothing goes over the air). */
-    val noise = NoiseMonitor(radio, clock, { radio.info.publicKeyHex?.take(8) ?: "radio" }).also { it.enabled = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
+    val noise = NoiseMonitor(radio, clock, { radio.info.publicKeyHex?.take(8) ?: "radio" }).also { it.enabled = meshsurvey.core.toolkit.BuildVariant.fieldEdition }
     private val _ab = MutableStateFlow(AbState())
     val abState: StateFlow<AbState> = _ab
     private val _testRx = MutableStateFlow<List<TestRx>>(emptyList())
@@ -267,7 +267,7 @@ class SurveyEngine(
         radio.addListener(chat)
         radio.addListener(mcAdmin)
         radio.addListener(noise)
-        radio.mcSyncMessages = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+        radio.mcSyncMessages = meshsurvey.core.toolkit.BuildVariant.fieldEdition
         logger.addObservationListener { o ->
             _recent.value = (listOf(o) + _recent.value).take(300)
             _stats.value = logger.stats

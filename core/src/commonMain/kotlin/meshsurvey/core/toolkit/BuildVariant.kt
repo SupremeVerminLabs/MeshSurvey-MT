@@ -19,6 +19,13 @@ object BuildVariant {
     /** Test hook: return to the stable behaviour. */
     internal fun resetForTests() { toolkitPrealpha = false }
 
+    /**
+     * The Field Edition interface and tools (dashboard, chat, tools, field map, observer, firmware page). Merged into the
+     * stable app on 2026-12-15 ("make the pre-alpha the alpha"), so it is on in every build; [toolkitPrealpha] now only
+     * keeps the separate pre-alpha install apart (application id, data folder, no updates, no community writes, ribbon).
+     */
+    val fieldEdition: Boolean get() = true
+
     /** Why community uploads, withdrawals and reports are refused, or null when they are allowed. */
     val communityWritesBlocked: String?
         get() = if (toolkitPrealpha) "Community sharing is switched off in the pre-alpha toolkit build. Nothing was sent. " +

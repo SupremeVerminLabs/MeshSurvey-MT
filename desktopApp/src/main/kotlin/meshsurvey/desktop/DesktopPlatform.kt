@@ -217,11 +217,11 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     /** Always-on observer (toolkit build only): tray setting and the Windows sign-in start. */
     var observerLaunch = false
     override val alwaysOn: meshsurvey.ui.AlwaysOnSupport? by lazy {
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) DesktopAlwaysOn(home) { observerLaunch } else null
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) DesktopAlwaysOn(home) { observerLaunch } else null
     }
 
     override val firmware: meshsurvey.ui.FirmwareSupport? by lazy {
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) DesktopFirmware(home) else null
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) DesktopFirmware(home) else null
     }
 
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 8)

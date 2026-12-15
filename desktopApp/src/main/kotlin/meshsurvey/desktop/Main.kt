@@ -60,7 +60,7 @@ fun main(args: Array<String>) {
                 "To protect your recordings it will not open the database without that lock. Check that the folder " +
                 "is on a local drive you can write to.")
     }
-    try { runApp(home, observer = "--observer" in args && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) } catch (e: Throwable) { logCrash("startup", e); throw e }
+    try { runApp(home, observer = "--observer" in args && meshsurvey.core.toolkit.BuildVariant.fieldEdition) } catch (e: Throwable) { logCrash("startup", e); throw e }
 }
 
 /** The stable app keeps its data in ~/.meshsurvey; the pre-alpha toolkit in ~/.meshsurvey-toolkit, so it never opens the stable database. */

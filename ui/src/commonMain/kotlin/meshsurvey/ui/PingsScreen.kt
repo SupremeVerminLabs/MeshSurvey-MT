@@ -63,7 +63,7 @@ fun PingsScreen(model: UiModel) {
             else "Meshtastic radio ${engine.radioLabel()}: a channel ping goes out on this app's own private channel, and the radio " +
             "reports whether a neighbour repeated it (not which one). Traceroute shows the route and SNR to a node you pick.",
             fontSize = 13.sp)
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Switch(model.showLastPing, { model.updateShowLastPing(it) })
             Column {
                 Text("Show the last ping on the map")

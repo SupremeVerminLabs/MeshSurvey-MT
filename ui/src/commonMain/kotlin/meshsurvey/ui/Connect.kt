@@ -115,7 +115,7 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
                         engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory); msg = null
                         model.connectedOption[engine] = o.id
                         // the always-on observer reconnects this USB radio when the computer starts it
-                        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+                        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.fieldEdition)
                             runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
                         model.engine = engine
                         if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {

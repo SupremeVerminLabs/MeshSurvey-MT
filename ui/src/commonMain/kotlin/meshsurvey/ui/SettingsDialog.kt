@@ -75,7 +75,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 msg?.let { Text(it, color = Pal.warn, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
                 GroupHeader("General")
                 Fold("Appearance", model.theme.label, open, { open = it }) {
-                val toolkit = meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
+                val toolkit = meshsurvey.core.toolkit.BuildVariant.fieldEdition
                 if (toolkit) Text("Field Edition", fontSize = 12.sp, color = Pal.muted)
                 if (toolkit) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ThemeMode.field.forEach { t -> androidx.compose.material3.FilterChip(model.theme == t, { model.updateTheme(t) }, { Text(t.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
@@ -106,7 +106,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
                 ConnectionSection(model)
-                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     androidx.compose.material3.Switch(model.linkCues, { model.updateLinkCues(it) })
                     Column(Modifier.weight(1f)) {
@@ -312,7 +312,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +
                     "experimental build with its own data, separate from the stable app. It does not update itself and does not share to the community map.",
                     fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) TextButton(onClick = { model.settingsOpen = false; model.showWelcome = true }) { Text("Show the welcome again") }
+                if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) TextButton(onClick = { model.settingsOpen = false; model.showWelcome = true }) { Text("Show the welcome again") }
                 Text("MeshSurvey ${engine.edition} ${engine.appVersion} on ${platform.platformName} · device id ${engine.deviceId} · database schema v${engine.store.schemaVersion()}", fontSize = 12.sp)
                 Text("Passive by default: this app only transmits when you start a controlled test to a device you registered. " +
                     "Map colours show measurements only; nothing is interpolated.", fontSize = 12.sp, color = Pal.muted)
