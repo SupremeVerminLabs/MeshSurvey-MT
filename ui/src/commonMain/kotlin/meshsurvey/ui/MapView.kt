@@ -108,7 +108,12 @@ enum class BaseMap(val label: String, val url: String, val attribution: String, 
         "Imagery: USDA, USGS The National Map", 16, false),
     SATELLITE_ROADS("Satellite + roads", "$USGS/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}",
         "Imagery and roads: USGS The National Map", 16, false),
+    TOPO("Topo", "$USGS/USGSTopo/MapServer/tile/{z}/{y}/{x}", "Topo: USGS The National Map", 16, true),
 }
+
+/** Hill shading laid over any background map (USGS shaded relief, lower 48 US states and more), darker on slopes facing away from the light. */
+const val RELIEF_URL = "$USGS/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}"
+const val RELIEF_MAX_ZOOM = 16
 
 /**
  * Tile loader with the OpenStreetMap tile usage policy in mind: at most 2 concurrent
@@ -165,6 +170,9 @@ fun SlippyMap(
     onDrawError: (Throwable) -> Unit = {},
     /** Hold: touches and the wheel no longer move or zoom the map (taps still work). */
     locked: Boolean = false,
+    /** Hill shading drawn over the background map (multiplied, so valleys and slopes darken without hiding the map). */
+    relief: TileLoader? = null,
+    reliefStrength: Float = 0.55f,
     /** The user dragged the map by hand (Follow switches itself off). */
     onUserPan: () -> Unit = {},
 ) {
@@ -231,6 +239,20 @@ fun SlippyMap(
                     val img = tiles.get(z, wx, ty) ?: continue
                     drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
                         dstOffset = IntOffset((tx * tilePx - left).roundToInt(), (ty * tilePx - top).roundToInt()), dstSize = IntSize(sz, sz))
+                }
+                if (relief != null) {
+                    val rz = floor(state.zoom).toInt().coerceIn(0, RELIEF_MAX_ZOOM)
+                    val rn = 1 shl rz
+                    val rPx = 256.0 * 2.0.pow(state.zoom - rz)
+                    val rx0 = floor(left / rPx).toInt(); val rx1 = floor((left + fw) / rPx).toInt()
+                    val ry0 = floor(top / rPx).toInt().coerceAtLeast(0); val ry1 = floor((top + fh) / rPx).toInt().coerceAtMost(rn - 1)
+                    val rsz = rPx.roundToInt() + 1
+                    for (ty in ry0..ry1) for (tx in rx0..rx1) {
+                        val img = relief.get(rz, ((tx % rn) + rn) % rn, ty) ?: continue
+                        drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
+                            dstOffset = IntOffset((tx * rPx - left).roundToInt(), (ty * rPx - top).roundToInt()), dstSize = IntSize(rsz, rsz),
+                            alpha = reliefStrength, blendMode = androidx.compose.ui.graphics.BlendMode.Multiply)
+                    }
                 }
                 if (dimTiles) drawRect(Color.Black.copy(alpha = 0.4f), Offset.Zero, Size(fw, fh))
                 try { overlay(Projector(state, Size(fw, fh))) } catch (e: Exception) { onDrawError(e) }
