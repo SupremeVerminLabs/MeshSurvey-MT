@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val adminDemo: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val chatRoom: String? = null, val adminDemo: Boolean = false,
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
@@ -151,6 +151,8 @@ object Screens {
             Shot("fe-desktop-intro-ranger", 1280, 800, 1f, Tab.HOME, ThemeMode.RANGER, intro = 0.62f),
             Shot("fe-phone-diagnostics-demo-ranger", 412, 1400, 2f, Tab.DIAGNOSTICS, ThemeMode.RANGER, diagnosticsDemo = true),
             Shot("fe-phone-chat-demo-ranger", 412, 892, 2f, Tab.CHAT, ThemeMode.RANGER, chatDemo = true),
+            Shot("fe-phone-chat-open-ranger", 412, 892, 2f, Tab.CHAT, ThemeMode.RANGER, chatDemo = true, chatRoom = "ch:0"),
+            Shot("fe-p360-chat-open-night", 360, 780, 2f, Tab.CHAT, ThemeMode.NIGHT, chatDemo = true, chatRoom = "ch:0"),
             Shot("fe-desktop-chat-demo-night", 1280, 800, 1f, Tab.CHAT, ThemeMode.NIGHT, chatDemo = true),
             Shot("fe-phone-admin-demo-night", 412, 892, 2f, Tab.ADMIN, ThemeMode.NIGHT, adminDemo = true),
             Shot("fe-phone-rfcalc-coyote", 412, 892, 2f, Tab.RF, ThemeMode.COYOTE),
@@ -243,6 +245,7 @@ object Screens {
                         m.compareDemo = s.compareDemo
                         m.compareDetailsOpen = s.compareOpen
                         m.chatDemo = s.chatDemo
+                        m.chatRoom = s.chatRoom
                         m.adminDemo = s.adminDemo
                         m.fleetDemo = s.fleetDemo
                         m.observerDemo = s.observerDemo
