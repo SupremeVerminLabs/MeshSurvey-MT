@@ -47,7 +47,7 @@ compose.desktop {
                 perUserInstall = true      // no administrator rights needed
                 menu = true
                 menuGroup = if (toolkitPrealpha) "MeshSurvey Toolkit PRE-ALPHA" else "MeshSurvey"
-                iconFile.set(project.file("icons/meshsurvey.ico"))
+                iconFile.set(project.file(if (toolkitPrealpha) "icons/meshsurvey-field.ico" else "icons/meshsurvey.ico"))
                 shortcut = true
                 dirChooser = false
                 // Fixed upgrade code: a newer MSI replaces the older install instead of installing side by side.

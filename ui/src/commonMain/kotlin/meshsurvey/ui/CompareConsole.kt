@@ -267,7 +267,11 @@ private fun RadioCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("RADIO $tag", style = Condensed, fontSize = if (narrow) 19.sp else 22.sp, letterSpacing = 1.sp,
                         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
-                    Stencil(when (r) { Role.TX -> "↑ TX"; Role.RX -> "↓ RX"; Role.MISSED -> "✕ MISS"; Role.IDLE -> "· IDLE" }, color = accent, size = 11)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val roleIcon = when (r) { Role.TX -> "tx"; Role.RX -> "rx"; Role.MISSED -> "missed"; Role.IDLE -> "idle" }
+                        FieldIcon(roleIcon, size = 14.dp, tint = accent)
+                        Stencil(when (r) { Role.TX -> "TX"; Role.RX -> "RX"; Role.MISSED -> "MISS"; Role.IDLE -> "IDLE" }, color = accent, size = 11)
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stencil(f.name.uppercase(), color = Pal.muted, size = 10, bold = false, modifier = Modifier.weight(1f))

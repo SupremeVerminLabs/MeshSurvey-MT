@@ -126,7 +126,9 @@ private fun ReadinessRow(i: Readiness.Item) {
     val said = when (i.state) { Readiness.State.READY -> "ready"; Readiness.State.CHECK -> "check"; Readiness.State.MISSING -> "missing"; Readiness.State.INFO -> "note" }
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "${i.title}, $said. ${i.detail} ${i.fix ?: ""}" },
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(mark, color = c, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.width(18.dp))
+        val markIcon = if (Field.on) when (i.state) { Readiness.State.READY -> "check"; Readiness.State.CHECK -> "warning"; else -> null } else null
+        if (markIcon != null) FieldIcon(markIcon, Modifier.width(18.dp), size = 18.dp, tint = c)
+        else Text(mark, color = c, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.width(18.dp))
         Column(Modifier.weight(1f)) {
             Text(i.title, fontWeight = FontWeight.Bold)
             Text(i.detail, fontSize = 13.sp)
