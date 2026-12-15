@@ -398,6 +398,18 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     }
 
     /**
+     * MeshCore direct message (Field Edition chat) to a contact the radio knows, by the first six bytes of its public key.
+     * Plain text only, from the user's own Send; RX-only and Stop are honoured.
+     */
+    fun mcSendDirectText(pubKeyPrefix: ByteArray, timestampS: Long, text: String): Boolean {
+        val l = link ?: return false
+        if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
+        require(text.encodeToByteArray().size in 1..150) { "direct messages are 1 to 150 bytes" }
+        transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
+        return if (l.sendMeshCore(MeshCoreAdminProto.directText(pubKeyPrefix, timestampS, text), permit(-1, "direct message"))) { appTransmissions++; true } else false
+    }
+
+    /**
      * Field Edition: read messages the MeshCore radio queues (direct messages, channel messages, CLI replies from nodes this
      * radio administers) when it says some are waiting. Off in stable builds, which only listen to the raw packet log.
      */
@@ -723,7 +735,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 listeners.forEach { it.onMeshCoreRx(rx, clock.wallMs(), state != RadioState.READY) }
             }
             MeshCore.RESP_OK, MeshCoreTx.RESP_SENT, MeshCoreTx.RESP_CHANNEL_INFO, MeshCoreTx.PUSH_CONTROL_DATA, MeshCoreTx.PUSH_TRACE_DATA,
-            NoiseFloor.RESP_STATS, MeshCoreAdminProto.PUSH_LOGIN_SUCCESS, MeshCoreAdminProto.PUSH_LOGIN_FAIL,
+            NoiseFloor.RESP_STATS, MeshCoreAdminProto.PUSH_SEND_CONFIRMED, MeshCoreAdminProto.PUSH_LOGIN_SUCCESS, MeshCoreAdminProto.PUSH_LOGIN_FAIL,
             MeshCoreAdminProto.PUSH_STATUS_RESPONSE, MeshCoreAdminProto.PUSH_TELEMETRY_RESPONSE ->
                 listeners.forEach { it.onMeshCoreResponse(f) }
             MeshCore.PUSH_MSG_WAITING -> if (mcSyncMessages && state == RadioState.READY) sendMc(MeshCoreAdminProto.syncNext())

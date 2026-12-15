@@ -17,6 +17,7 @@ object MeshCoreAdminProto {
     const val RESP_NO_MORE_MESSAGES = 10
     const val RESP_CONTACT_MSG_RECV_V3 = 16
     const val RESP_CHANNEL_MSG_RECV_V3 = 17
+    const val PUSH_SEND_CONFIRMED = 0x82
     const val PUSH_LOGIN_SUCCESS = 0x85
     const val PUSH_LOGIN_FAIL = 0x86
     const val PUSH_STATUS_RESPONSE = 0x87
@@ -29,7 +30,7 @@ object MeshCoreAdminProto {
     val REMOTE_COMMANDS = setOf(CMD_SEND_LOGIN, CMD_SEND_STATUS_REQ, CMD_SEND_TELEMETRY_REQ, CMD_SEND_TXT_MSG)
     /** Replies the radio pushes that the admin and chat code read. */
     val REPLIES = setOf(RESP_CONTACT_MSG_RECV, RESP_CHANNEL_MSG_RECV, RESP_NO_MORE_MESSAGES, RESP_CONTACT_MSG_RECV_V3,
-        RESP_CHANNEL_MSG_RECV_V3, PUSH_LOGIN_SUCCESS, PUSH_LOGIN_FAIL, PUSH_STATUS_RESPONSE, PUSH_TELEMETRY_RESPONSE)
+        RESP_CHANNEL_MSG_RECV_V3, PUSH_SEND_CONFIRMED, PUSH_LOGIN_SUCCESS, PUSH_LOGIN_FAIL, PUSH_STATUS_RESPONSE, PUSH_TELEMETRY_RESPONSE)
 
     private fun le32(v: Long) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
 
@@ -44,6 +45,25 @@ object MeshCoreAdminProto {
         require(pubKey.size == 32)
         return byteArrayOf(CMD_SEND_TXT_MSG.toByte(), TXT_CLI.toByte(), 0) + le32(timestampS) + pubKey.copyOf(6) + command.encodeToByteArray()
     }
+    /**
+     * A plain text direct message to a contact the radio knows (companion protocol CMD_SEND_TXT_MSG, type plain, attempt 0),
+     * addressed by the first six bytes of its public key. The radio answers RESP_SENT with the acknowledgement code it
+     * expects, then PUSH_SEND_CONFIRMED when the other node acknowledges.
+     */
+    fun directText(pubKeyPrefix: ByteArray, timestampS: Long, text: String): ByteArray {
+        require(pubKeyPrefix.size >= 6) { "six bytes of the public key are needed" }
+        return byteArrayOf(CMD_SEND_TXT_MSG.toByte(), TXT_PLAIN.toByte(), 0) + le32(timestampS) + pubKeyPrefix.copyOf(6) + text.encodeToByteArray()
+    }
+
+    /** RESP_SENT: [6][flood u8][expected ack u32 LE][suggested timeout ms u32 LE]. */
+    fun sentAck(f: ByteArray): Pair<Long, Long>? =
+        if (f.size >= 10 && u8(f, 0) == 6) u32(f, 2) to u32(f, 6) else null
+
+    /** PUSH_SEND_CONFIRMED: [0x82][ack code u32 LE][round trip ms u32 LE]. */
+    fun confirmed(f: ByteArray): Pair<Long, Long>? =
+        if (f.size >= 9 && u8(f, 0) == PUSH_SEND_CONFIRMED) u32(f, 1) to u32(f, 5) else null
+
+
     fun syncNext(): ByteArray = byteArrayOf(CMD_SYNC_NEXT_MESSAGE.toByte())
 
     private fun u8(f: ByteArray, i: Int) = f[i].toInt() and 0xff

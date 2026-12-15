@@ -64,6 +64,7 @@ import meshsurvey.core.radio.RadioState
 fun ChatScreen(model: UiModel) {
     val all by model.station.receivers.collectAsState()
     val ready = all.filter { it.radioStatus.collectAsState().value.state == RadioState.READY }
+    // -1: every radio in one timeline (shown when more than one radio is connected)
     var pick by remember { mutableStateOf(0) }
     val engine = ready.getOrNull(pick) ?: ready.firstOrNull()
     val demo = model.chatDemo
@@ -81,10 +82,16 @@ fun ChatScreen(model: UiModel) {
             return@Column
         }
         val e = engine!!
-        val st by e.chat.state.collectAsState()
-        if (Field.on) RadioStrip(model, ready, ready.indexOf(e)) { pick = it }
-        else if (ready.size > 1) RadioPicker(ready, ready.indexOf(e)) { pick = it }
-        LiveChat(model, e, st)
+        val all = pick == -1 && ready.size > 1
+        if (Field.on) RadioStrip(model, ready, if (all) -1 else ready.indexOf(e)) { pick = it }
+        else if (ready.size > 1) RadioPicker(ready, if (all) -1 else ready.indexOf(e)) { pick = it }
+        if (all) {
+            val states = ready.map { it.chat.state.collectAsState().value }
+            AllRadiosChat(model, states, ready.map { r -> { ch: Int, t: String -> r.chat.send(ch, t) } }, demo = false)
+        } else {
+            val st by e.chat.state.collectAsState()
+            LiveChat(model, e, st)
+        }
     }
 }
 
@@ -106,6 +113,7 @@ private fun ChatTitle(source: String, demo: Boolean) {
 @Composable
 private fun RadioPicker(ready: List<SurveyEngine>, selected: Int, onPick: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (ready.size > 1) Chip("All radios", selected == -1) { onPick(-1) }
         ready.forEachIndexed { i, e ->
             val info = e.radioStatus.collectAsState().value.info
             val unread = e.chat.state.collectAsState().value.unread.values.sum()
@@ -118,6 +126,7 @@ private fun RadioPicker(ready: List<SurveyEngine>, selected: Int, onPick: (Int) 
 @Composable
 private fun RadioStrip(model: UiModel, ready: List<SurveyEngine>, selected: Int, onPick: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ready.size > 1) AllTile(ready.size, ready.sumOf { it.chat.state.collectAsState().value.unread.values.sum() }, selected == -1) { onPick(-1) }
         ready.forEachIndexed { i, e ->
             val info = e.radioStatus.collectAsState().value.info
             val unread = e.chat.state.collectAsState().value.unread.values.sum()
@@ -188,14 +197,17 @@ private fun ColumnScope.LiveChat(model: UiModel, e: SurveyEngine, st: ChatState)
     if (st.channels.isEmpty()) {
         Text(if (info.protocol == MeshProtocol.MESHCORE) "Reading this radio's channels…" else "This radio has no channels set up.", color = Pal.muted)
     }
-    val names = { n: Long -> nodes[n]?.let { it.longName ?: it.shortName } ?: MeshEnums.nodeId(n) }
-    Rooms(st, room, dms = info.protocol == MeshProtocol.MESHTASTIC) { room = it }
+    val mc = info.protocol == MeshProtocol.MESHCORE
+    val mcPeers = if (mc) remember(st) { e.chat.directPeers() } else emptyList()
+    val names = { n: Long -> nodes[n]?.let { it.longName ?: it.shortName } ?: mcPeers.firstOrNull { it.first == n }?.second ?: MeshEnums.nodeId(n) }
+    Rooms(st, room, dms = true) { room = it }
     Messages(model, st.messages.filter { inRoom(it, room) }, names, Modifier.weight(1f))
     if (rxOnly) Text("Receive only is on in Settings, so sending is paused.", fontSize = 12.sp, color = Pal.warn)
     Composer(
         room = room, names = names,
-        peers = if (room.direct) nodes.keys.filter { it != info.myNodeNum }.sortedBy { names(it).lowercase() } else emptyList(),
-        max = if (info.protocol == MeshProtocol.MESHCORE) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES,
+        peers = if (!room.direct) emptyList() else if (mc) mcPeers.map { it.first }.sortedBy { names(it).lowercase() }
+            else nodes.keys.filter { it != info.myNodeNum }.sortedBy { names(it).lowercase() },
+        max = if (mc && room.direct) ChatController.MESHCORE_DM_MAX_BYTES else if (mc) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES,
         onPeer = { room = room.copy(peer = it) },
         send = { text -> e.chat.send(room.channel, text, room.peer.takeIf { room.direct }) },
     )
@@ -340,15 +352,36 @@ private fun ColumnScope.DemoChat(model: UiModel) {
     var extra by remember { mutableStateOf(listOf<ChatMessage>()) }
     val now = remember { model.engine.clock.wallMs() }
     val st = remember(extra) { ChatDemo.state(now, extra) }
+    var extraB by remember { mutableStateOf(listOf<ChatMessage>()) }
+    val stB = remember(extraB) { ChatDemo.stateB(now).let { b -> ChatState(b.protocol, b.channels, (b.messages + extraB).sortedBy { it.ms }, b.unread) } }
     var room by remember { mutableStateOf(Room(0)) }
-    ChatTitle("MESHTASTIC · DEMO RADIO", demo = true)
-    if (Field.on) {
+    var pick by remember { mutableStateOf(-1) }
+    ChatTitle(if (pick == -1) "ALL RADIOS · DEMO" else if (pick == 0) "MESHTASTIC · DEMO RADIO A" else "MESHCORE · DEMO RADIO B", demo = true)
+    if (Field.on) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AllTile(2, 0, pick == -1) { pick = -1 }
         val art = DeviceArt.FIELD_RADIO
-        RadioTile("A", "Demo radio", art.label + " · MESHTASTIC", rememberDeviceArt(art), art, 0, selected = true) {}
+        RadioTile("A", "Demo radio", art.label + " · MESHTASTIC", rememberDeviceArt(art), art, 0, selected = pick == 0) { pick = 0 }
+        RadioTile("B", "Hill radio", art.label + " · MESHCORE", rememberDeviceArt(art), art, 0, selected = pick == 1) { pick = 1 }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("All radios", pick == -1) { pick = -1 }; Chip("Radio A", pick == 0) { pick = 0 }; Chip("Radio B", pick == 1) { pick = 1 }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Made-up conversation. Nothing you type here is sent.", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.weight(1f))
         TextButton(onClick = { model.chatDemo = false }) { Text("Leave demo") }
+    }
+    fun demoSend(r: Int, ch: Int, t: String): String? {
+        val m = ChatMessage(10_000L + extra.size + extraB.size, model.engine.clock.wallMs(), ch, null, null, null, t.trim(), true, ChatStatus.SENT,
+            null, null, null, null, "demo, not sent")
+        if (r == 0) extra = extra + m else extraB = extraB + m
+        return null
+    }
+    if (pick == -1) { AllRadiosChat(model, listOf(st, stB), listOf({ ch, t -> demoSend(0, ch, t) }, { ch, t -> demoSend(1, ch, t) }), demo = true); return }
+    if (pick == 1) {
+        val namesB = { n: Long -> stB.messages.firstOrNull { it.fromNode == n }?.fromName ?: MeshEnums.nodeId(n) }
+        Rooms(stB, room, dms = false) { room = it }
+        Messages(model, stB.messages.filter { inRoom(it, room) }, namesB, Modifier.weight(1f))
+        Composer(room, namesB, emptyList(), ChatController.MESHCORE_MAX_BYTES, {}, { t -> demoSend(1, room.channel, t) })
+        return
     }
     val names = { n: Long -> st.messages.firstOrNull { it.fromNode == n }?.fromName ?: MeshEnums.nodeId(n) }
     Rooms(st, room, dms = true) { room = it }
@@ -360,4 +393,93 @@ private fun ColumnScope.DemoChat(model: UiModel) {
                 t.trim(), true, ChatStatus.SENT, null, null, null, null, "demo, not sent")
             null
         })
+}
+
+
+/** The tile that puts every connected radio's messages into one timeline. */
+@Composable
+private fun AllTile(radios: Int, unread: Int, selected: Boolean, onClick: () -> Unit) {
+    val tone = if (selected) StageInk.rx else Pal.muted
+    Row(Modifier.widthIn(min = 150.dp).fieldPanel(if (selected) StageInk.rx else null)
+        .then(if (selected) Modifier.border(1.dp, StageInk.rx) else Modifier)
+        .clickable(onClick = onClick).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(width = 40.dp, height = 58.dp).fieldWell(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(radios.coerceAtMost(4)) { i -> Box(Modifier.size(width = 22.dp, height = 6.dp).background(tone.copy(alpha = 1f - i * 0.18f))) }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("$radios RADIOS", fontFamily = MonoFamily, fontSize = 11.sp, color = tone)
+            Text("ALL RADIOS", style = Condensed, fontSize = 16.sp, maxLines = 1)
+            Text("ONE TIMELINE", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, maxLines = 1)
+        }
+        if (unread > 0) Box(Modifier.background(StageInk.tx).padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Text("$unread", fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+        }
+    }
+}
+
+/**
+ * Every connected radio's messages in one timeline. A message two radios heard shows once, with each radio's signal (the
+ * best marked), and you pick which radio sends your reply. Channels are matched by name.
+ */
+@Composable
+private fun ColumnScope.AllRadiosChat(model: UiModel, states: List<ChatState>, senders: List<(Int, String) -> String?>, demo: Boolean) {
+    val merged = remember(states) { meshsurvey.core.chat.ChatMerge.merge(states) }
+    val labels = remember(states) { states.flatMap { st -> st.channels.map { it.label } }.distinct() }
+    var label by remember { mutableStateOf(labels.firstOrNull() ?: "Primary") }
+    var from by remember { mutableStateOf(0) }
+    if (!demo) ChatTitle("ALL RADIOS · ${states.size} CONNECTED", demo = false)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        labels.forEach { l -> Chip(l, l == label, 0, code = "CH") { label = l } }
+    }
+    val list = merged.filter { it.channelLabel == label }
+    val state = rememberLazyListState()
+    LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1) }
+    Box(Modifier.weight(1f).fillMaxWidth().then(if (Field.on) Modifier.fieldWell() else Modifier.background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp)))) {
+        if (list.isEmpty()) Text("No messages on this channel yet on any radio.", color = Pal.muted, fontSize = 13.sp,
+            modifier = Modifier.align(Alignment.Center).padding(24.dp))
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list.size) { i ->
+                val g = list[i]
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Bubble(model, g.first) { n -> MeshEnums.nodeId(n) }
+                    HeardBy(g, mine = g.first.mine)
+                }
+            }
+        }
+    }
+    // reply: from a radio that has this channel
+    val able = states.indices.filter { r -> states[r].channels.any { it.label == label } }
+    if (from !in able) able.firstOrNull()?.let { from = it }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("SEND FROM", style = Condensed, fontSize = 13.sp, letterSpacing = 1.sp, color = Pal.muted)
+        able.forEach { r -> Chip("Radio ${'A' + r}", from == r) { from = r } }
+    }
+    val st = states.getOrNull(from)
+    val ch = st?.channels?.firstOrNull { it.label == label }?.index ?: 0
+    Composer(Room(ch), { n -> MeshEnums.nodeId(n) }, emptyList(),
+        if (st?.protocol == MeshProtocol.MESHCORE) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES, {},
+        { t -> senders.getOrNull(from)?.invoke(ch, t) ?: "That radio is no longer connected." })
+}
+
+/** Which radios heard a message and how well: "A +6.5 dB · B −4 dB", the best one lit. */
+@Composable
+private fun HeardBy(g: meshsurvey.core.chat.ChatMerge.Merged, mine: Boolean) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (mine) "SENT ON" else "HEARD ON", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted)
+            g.copies.forEach { c ->
+                val best = g.best == c.radio
+                val tone = if (best) Pal.ok else Pal.muted
+                Row(Modifier.border(1.dp, tone.copy(alpha = if (best) 0.9f else 0.4f)).padding(horizontal = 5.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (best) Led(Pal.ok, 6.dp)
+                    Text("${'A' + c.radio}" + (c.message.snr?.let { s -> " " + (if (s > 0) "+" else "") + (kotlin.math.round(s * 10) / 10) + " dB" } ?: ""),
+                        fontFamily = MonoFamily, fontSize = 10.sp, color = tone)
+                }
+            }
+        }
+    }
 }

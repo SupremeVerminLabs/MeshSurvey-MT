@@ -122,7 +122,13 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
                 null
             }
             MeshProtocol.MESHCORE -> {
-                if (to != null) return "Direct messages on MeshCore are not in this build yet."
+                if (to != null) {
+                    val key = mcKeys[to]?.hexToBytes() ?: return "That node isn't in this radio's contacts yet. It shows up once the radio hears it advertise."
+                    if (t.encodeToByteArray().size > MESHCORE_DM_MAX_BYTES) return "Too long: ${t.encodeToByteArray().size} of $MESHCORE_DM_MAX_BYTES bytes."
+                    if (!radio.mcSendDirectText(key, now / 1000, t)) return refusal()
+                    add(ChatMessage(nextId++, now, 0, to, null, null, t, true, ChatStatus.SENDING, null, null, null, null))
+                    return null
+                }
                 if (!radio.mcSendChatText(channel, now / 1000, t)) return refusal()
                 add(ChatMessage(nextId++, now, channel, null, null, null, t, true, ChatStatus.SENDING, null, null, null, null))
                 null
@@ -168,15 +174,35 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
             MeshCoreAdminProto.RESP_CONTACT_MSG_RECV, MeshCoreAdminProto.RESP_CONTACT_MSG_RECV_V3 -> MeshCoreAdminProto.parseMessage(frame)?.let(::synced)
             MeshCoreTx.RESP_SENT -> {
                 val i = log.indexOfFirst { it.mine && it.status == ChatStatus.SENDING }
-                if (i >= 0) { log[i] = log[i].copy(status = ChatStatus.SENT); publish() }
+                if (i >= 0) {
+                    // a direct message gets the acknowledgement code to wait for; a channel message has none
+                    val ack = if (log[i].peer != null) MeshCoreAdminProto.sentAck(frame)?.first else null
+                    log[i] = log[i].copy(status = ChatStatus.SENT, packetId = ack ?: log[i].packetId); publish()
+                }
+            }
+            MeshCoreAdminProto.PUSH_SEND_CONFIRMED -> {
+                val ack = MeshCoreAdminProto.confirmed(frame)?.first ?: return
+                val i = log.indexOfLast { it.mine && it.peer != null && it.packetId == ack }
+                if (i >= 0) { log[i] = log[i].copy(status = ChatStatus.DELIVERED); publish() }
             }
         }
     }
 
     private val mcNames = HashMap<String, String>()
+    /** MeshCore: node id to the start of its public key (12 hex digits), for direct messages. */
+    private val mcKeys = HashMap<Long, String>()
 
     override fun onMeshCoreNode(publicKeyHex: String, type: Int, name: String?, lat: Double?, lon: Double?, fromContacts: Boolean) {
-        if (name != null && publicKeyHex.length >= 12) mcNames[publicKeyHex.take(12)] = name
+        if (publicKeyHex.length < 12) return
+        if (name != null) mcNames[publicKeyHex.take(12)] = name
+        // companions and room servers take direct messages; repeaters (type 2) and sensors don't
+        if (type == 1 || type == 3) publicKeyHex.take(8).hexToBytes()?.let { mcKeys[meshsurvey.core.radio.MeshCoreIds.fromPrefix(it)] = publicKeyHex.take(12) }
+    }
+
+    /** Nodes this radio can send a direct message to, with a name where one is known (MeshCore: its contacts). */
+    fun directPeers(): List<Pair<Long, String?>> = when (radio.protocol) {
+        MeshProtocol.MESHCORE -> mcKeys.map { (id, key) -> id to mcNames[key] }
+        MeshProtocol.MESHTASTIC -> emptyList()
     }
 
     /** A message the MeshCore radio handed over on sync: channel messages it decrypted, and direct messages to this radio. */
@@ -224,6 +250,8 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
         const val MESHTASTIC_MAX_BYTES = 200
         /** MeshCore channel messages carry "name: text" in about 160 bytes. */
         const val MESHCORE_MAX_BYTES = 130
+        /** MeshCore direct messages have no "name: " prefix, so a little more room. */
+        const val MESHCORE_DM_MAX_BYTES = 150
         const val MAX_LOG = 500
 
         /** MeshCore's channel hash: the first byte of SHA-256 of the channel secret. */
@@ -268,5 +296,60 @@ object ChatDemo {
             m(90, 0, null, null, "Is the solar panel still charging?", mine = true, status = ChatStatus.FAILED, note = "no answer from Hilltop Relay", peer = HILL),
         ) + extra
         return ChatState(MeshProtocol.MESHTASTIC, channels, log.sortedBy { it.ms }, mapOf(1 to 1, 2 to 1))
+    }
+
+    /** A second demo radio up the hill: hears some of the same messages (stronger or weaker) and one the first radio missed. */
+    fun stateB(nowMs: Long): ChatState {
+        var id = 1L
+        fun m(agoS: Int, ch: Int, from: Long?, name: String?, text: String, snr: Double, rssi: Int, hops: Int) =
+            ChatMessage(id++, nowMs - agoS * 1000L + 1500, ch, null, from, name, text, false, null, snr, rssi, hops, null)
+        val log = listOf(
+            m(1260, 0, HILL, "Hilltop Relay", "Morning check-in. Battery 4.07 V, solar charging.", 11.5, -84, 0),
+            m(1100, 0, VAN, "Survey Van", "Copy. Heading out along the ridge road, logging as I go.", 3.25, -103, 0),
+            m(760, 0, 0x22d1c4a9L, "Quarry Gate", "Gate is locked after 5 today.", -6.5, -117, 1),
+            m(610, 0, VAN, "Survey Van", "Lost the hilltop behind the quarry, picked it back up at the bridge.", -1.0, -110, 1),
+            m(300, 0, BASE, "Base North", "Seeing you both here. Channel use is 11 percent.", -7.25, -118, 2),
+        )
+        return ChatState(MeshProtocol.MESHCORE, listOf(ChatChannel(0, "")), log, emptyMap())
+    }
+}
+
+/**
+ * Field Edition "all radios" view: every connected radio's messages in one timeline. A message more than one radio heard
+ * shows once, with each radio's signal, so you can see which radio hears whom best. Channels are matched by name.
+ */
+object ChatMerge {
+    /** One radio's view of a message. */
+    data class Copy(val radio: Int, val message: ChatMessage)
+
+    data class Merged(val first: ChatMessage, val channelLabel: String, val copies: List<Copy>) {
+        val ms get() = first.ms
+        /** The radio that heard it best (strongest SNR), if more than one heard it. */
+        val best: Int? get() = copies.filter { it.message.snr != null }.maxByOrNull { it.message.snr!! }?.radio?.takeIf { copies.size > 1 }
+    }
+
+    /** Received copies this close in time with the same sender name, text and channel name count as one message. */
+    const val WINDOW_MS = 120_000L
+
+    fun merge(perRadio: List<ChatState>): List<Merged> {
+        val all = perRadio.flatMapIndexed { r, st ->
+            val names = st.channels.associate { it.index to it.label }
+            st.messages.map { Triple(r, it, if (it.peer != null) "Direct" else names[it.channel] ?: "Channel ${it.channel}") }
+        }.sortedBy { it.second.ms }
+        val out = ArrayList<Merged>()
+        val open = HashMap<String, Int>()   // key -> index in out
+        for ((r, m, label) in all) {
+            if (m.mine) { out += Merged(m, label, listOf(Copy(r, m))); continue }
+            val who = m.fromName ?: m.fromNode?.toString() ?: "?"
+            val key = "${label.lowercase()}|${who.lowercase()}|${m.text}"
+            val i = open[key]
+            if (i != null && m.ms - out[i].ms <= WINDOW_MS && out[i].copies.none { it.radio == r }) {
+                out[i] = out[i].copy(copies = out[i].copies + Copy(r, m))
+            } else {
+                open[key] = out.size
+                out += Merged(m, label, listOf(Copy(r, m)))
+            }
+        }
+        return out
     }
 }
