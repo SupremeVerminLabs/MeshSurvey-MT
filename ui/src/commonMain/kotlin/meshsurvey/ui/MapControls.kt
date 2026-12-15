@@ -5,6 +5,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -119,5 +124,27 @@ fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int =
             Text(name, fontSize = 12.sp, color = Pal.onOverlay,
                 modifier = Modifier.background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
         }
+    }
+}
+
+/**
+ * Field Edition map key: a dark recessed key with a fine primary border and a cut corner, a condensed label, and an LED that
+ * lights while its mode is on. [wide] keys share one width so the column lines up.
+ */
+@Composable
+fun FieldMapKey(label: String, name: String, on: Boolean = false, icon: MapIcon? = null, iconRotation: Float = 0f, wide: Boolean = false,
+                onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val shape = androidx.compose.foundation.shape.CutCornerShape(topStart = 8.dp)
+    val fg = if (on) cs.primary else cs.onSurface
+    Row(Modifier.then(if (wide) Modifier.width(132.dp) else Modifier.width(64.dp)).heightIn(min = 40.dp)
+        .background(if (on) cs.primary.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.66f), shape)
+        .border(1.dp, if (on) cs.primary else cs.primary.copy(alpha = 0.35f), shape)
+        .clickable(onClick = onClick).semantics { contentDescription = name }.padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, if (wide) Alignment.Start else Alignment.CenterHorizontally)) {
+        if (icon != null) MapIconGlyph(icon, fg, Modifier.size(18.dp).rotate(iconRotation))
+        Text(label.uppercase(), style = Condensed, fontSize = if (wide) 14.sp else 22.sp, letterSpacing = 1.sp, color = fg, maxLines = 1,
+            modifier = if (wide) Modifier.weight(1f) else Modifier)
+        if (wide && on) Led(cs.primary, 8.dp)
     }
 }
