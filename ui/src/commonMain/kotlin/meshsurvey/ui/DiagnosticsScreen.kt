@@ -96,11 +96,14 @@ fun DiagnosticsScreen(model: UiModel) {
         Text("Checks the radio's settings, logging, GPS, noise and the nodes around it, then writes it all up as text you can send " +
             "to whoever is helping you.", fontSize = 14.sp)
         val bad = checks.count { it.level == Diagnostics.Level.BAD }; val warn = checks.count { it.level == Diagnostics.Level.WARN }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Ring with its three readouts stacked beside it, so they stay together on a narrow phone.
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             HealthRing(bad, warn, checks.count { it.level == Diagnostics.Level.OK })
-            GearReadout("Problems", "$bad", if (bad > 0) Pal.bad else MaterialTheme.colorScheme.onSurface, width = 90.dp)
-            GearReadout("To check", "$warn", if (warn > 0) Pal.warn else MaterialTheme.colorScheme.onSurface, width = 90.dp)
-            GearReadout("Fine", "${checks.count { it.level == Diagnostics.Level.OK }}", width = 72.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GearReadout("Problems", "$bad", if (bad > 0) Pal.bad else MaterialTheme.colorScheme.onSurface, width = 100.dp)
+                GearReadout("To check", "$warn", if (warn > 0) Pal.warn else MaterialTheme.colorScheme.onSurface, width = 100.dp)
+                GearReadout("Fine", "${checks.count { it.level == Diagnostics.Level.OK }}", width = 100.dp)
+            }
         }
         val series = if (demo) DiagDemo.series(nowMs) else DiagDemo.build(
             recent.filter { it.snr != null }.sortedBy { it.rxMs }.takeLast(200).map { it.rxMs to it.snr!!.toFloat() },

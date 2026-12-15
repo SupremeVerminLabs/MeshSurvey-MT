@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -176,8 +177,8 @@ internal fun ScrubGraph(series: List<DiagSeries>, nowMs: Long, formatAgo: (Long)
                 }
                 cornerTicks(s.color.copy(alpha = 0.5f), 8.dp.toPx())
             }
-            Text(fmt(s.max), fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
-            Text(fmt(s.min), fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+            Text(fmt(s.max), fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 3.dp))
+            Text(fmt(s.min), fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 3.dp))
         }
         Text(s.explain + " Touch or drag across the graph to read any point.", fontSize = 12.sp, color = Pal.muted)
     }
