@@ -203,14 +203,14 @@ object Coverage {
     }
 
     /**
-     * REACHED_B: destination ACK, NAK from B (its radio heard it), or B's log shows it.
+     * REACHED_B: destination ACK, NAK from B (its radio heard it), or B's log shows it (by any path, a repeater included).
      * CONFIRMED_NOT_RECEIVED: B was logging and has no record (requires B's imported log).
      * NO_ACK: A's radio gave up without an ACK — delivery unknown, not proven lost.
      */
     enum class TestClass { REACHED_B, CONFIRMED_NOT_RECEIVED, NO_ACK, UNKNOWN, NOT_TRANSMITTED }
 
     fun classify(t: TestTx, o: Outcome?): TestClass = when (o) {
-        Outcome.RECEIVED_AT_B, Outcome.DELIVERED_ACK_ONLY, Outcome.ACK_BUT_NOT_LOGGED, Outcome.REJECTED_BY_B -> TestClass.REACHED_B
+        Outcome.RECEIVED_AT_B, Outcome.RELAYED_TO_B, Outcome.RECEIVED_PATH_UNKNOWN, Outcome.DELIVERED_ACK_ONLY, Outcome.ACK_BUT_NOT_LOGGED, Outcome.REJECTED_BY_B -> TestClass.REACHED_B
         Outcome.NOT_RECEIVED -> TestClass.CONFIRMED_NOT_RECEIVED
         Outcome.NO_ACK -> TestClass.NO_ACK
         Outcome.NOT_TRANSMITTED -> TestClass.NOT_TRANSMITTED

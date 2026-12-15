@@ -27,6 +27,27 @@ enum class PairClass(val label: String) {
     /** Preset or frequency not known for one receiver: it cannot be shown that both could have heard the packet (MET-02). */
     UNKNOWN_CONFIG("Radio settings not known"),
     AMBIGUOUS("Ambiguous match"),
+    /** Neither radio heard the sender's own transmission, only repeated copies: not counted for either radio. */
+    RELAYED("Heard only through a repeater"),
+}
+
+/**
+ * Why a packet's class depends on a repeated copy. A copy that came through a repeater says nothing about whether that radio
+ * heard the sender itself, so it is never counted as a hit.
+ */
+enum class RelayNote {
+    /** One radio heard the sender directly, the other only a repeated copy: counted for the direct radio only. */
+    OTHER_RELAYED,
+    /** As [OTHER_RELAYED], and the repeater's ID byte matches the radio that heard it directly: likely that radio's own echo. */
+    OTHER_ECHO,
+    /** Both heard only repeated copies, from the same repeater as far as the packets show (one ID byte on Meshtastic). */
+    SAME_REPEATER,
+    /** Same packet, different source: both heard only repeated copies, each from a different repeater. */
+    DIFFERENT_REPEATERS,
+    /** Both heard only repeated copies; which repeater sent one of them is not reported. */
+    REPEATER_UNKNOWN,
+    /** Only one radio logged it, and only through a repeater. */
+    ONE_LOG_RELAYED,
 }
 
 data class Position(val lat: Double, val lon: Double, val accuracyM: Double?, val fromTrack: Boolean)
@@ -41,6 +62,7 @@ data class PairedPacket(
     /** Where the mobile receiver was at that moment; null when no valid position was recorded (never invented). */
     val mobilePosition: Position?,
     val note: String,
+    val relay: RelayNote? = null,
 ) {
     /**
      * Both receivers heard the copy sent by the original sender itself (MET-04). Only then do their RSSI/SNR describe the same
@@ -77,6 +99,18 @@ data class PairStats(
      * They say nothing about how far apart the radios were, so they are not separation samples (MET-09).
      */
     val sharedPositionSamples: Int = 0,
+    /** Left out because neither radio heard the sender directly, only repeated copies ([PairClass.RELAYED]). */
+    val relayedNotCounted: Int = 0,
+    /** Counted for one radio only because the other heard just a repeated copy. */
+    val otherHeardRelayed: Int = 0,
+    /** Of [otherHeardRelayed]: the repeater's ID byte matches the radio that heard it directly (likely its own echo). */
+    val echoedByOtherRadio: Int = 0,
+    /** Same packet, different source: both radios heard only repeated copies, from different repeaters. */
+    val differentRepeaters: Int = 0,
+    /** Both radios heard only repeated copies from the same repeater, as far as the packets show. */
+    val sameRepeater: Int = 0,
+    /** Counted packets where a copy carries no hop information (older firmware): a relay cannot be ruled out for them. */
+    val pathUnknown: Int = 0,
 ) {
     /** Packets both receivers could fairly have heard: both logging, same settings, unambiguous. */
     val comparable get() = both + referenceOnly + mobileOnly
@@ -150,11 +184,17 @@ object PairCompare {
                             "receivers on ${cfgText(mo.preset, mo.region, mo.frequencyMhz)} vs ${cfgText(ro.preset, ro.region, ro.frequencyMhz)}")
                         Settings.UNKNOWN -> PairedPacket(key.first, key.second, PairClass.UNKNOWN_CONFIG, mo, ro, ownPos(mo),
                             "preset or frequency not known for one receiver (${cfgText(mo.preset, mo.region, mo.frequencyMhz)} vs ${cfgText(ro.preset, ro.region, ro.frequencyMhz)})")
-                        Settings.VERIFIED -> PairedPacket(key.first, key.second, PairClass.BOTH, mo, ro, ownPos(mo) ?: trackPos(mobile, mo.rxMs), "")
+                        Settings.VERIFIED -> heardByBoth(key, mo, ro, mobile, reference, ownPos(mo) ?: trackPos(mobile, mo.rxMs))
                     }
                 }
                 ro != null -> classifyOneSided(ro, ro.rxMs + offset, other = mobile, oneSided = PairClass.REFERENCE_ONLY, mobileSide = false, mobile = mobile)
                 else -> classifyOneSided(mo!!, mo.rxMs - offset, other = reference, oneSided = PairClass.MOBILE_ONLY, mobileSide = true, mobile = mobile)
+            }.let { p ->
+                // only one log has it, and only as a repeated copy: neither radio heard the sender itself
+                val o = p.mobile ?: p.reference
+                if ((p.cls == PairClass.MOBILE_ONLY || p.cls == PairClass.REFERENCE_ONLY) && o != null && path(o) == CopyPath.RELAYED)
+                    p.copy(cls = PairClass.RELAYED, relay = RelayNote.ONE_LOG_RELAYED, note = "heard only through a repeater, and only one radio logged it")
+                else p
             }
         }
         packets.sortBy { it.reference?.rxMs ?: it.mobile?.rxMs?.minus(offset) ?: 0 }   // reference clock
@@ -181,9 +221,59 @@ object PairCompare {
             medianSeparationM = Stats.median(seps), separationSamples = seps.size,
             excludedUnknownConfig = packets.count { it.cls == PairClass.UNKNOWN_CONFIG },
             signalExcludedNotDirect = matched.size - direct.size, sharedPositionSamples = shared.size,
+            relayedNotCounted = packets.count { it.cls == PairClass.RELAYED },
+            otherHeardRelayed = packets.count { it.relay == RelayNote.OTHER_RELAYED || it.relay == RelayNote.OTHER_ECHO },
+            echoedByOtherRadio = packets.count { it.relay == RelayNote.OTHER_ECHO },
+            differentRepeaters = packets.count { it.relay == RelayNote.DIFFERENT_REPEATERS },
+            sameRepeater = packets.count { it.relay == RelayNote.SAME_REPEATER },
+            pathUnknown = packets.count { p -> p.cls in COUNTED && listOfNotNull(p.mobile, p.reference).any { path(it) == CopyPath.UNKNOWN } },
         )
         return PairResult(mobile, reference, packets, stats)
     }
+
+    private val COUNTED = setOf(PairClass.BOTH, PairClass.MOBILE_ONLY, PairClass.REFERENCE_ONLY)
+
+    /**
+     * Both logs have the packet on the same settings. Only a copy heard straight from the sender counts as a hit: the other
+     * test radio (or any repeater) repeating it must not make up for a miss. A copy whose path is not reported is counted as
+     * before and reported apart ([PairStats.pathUnknown]).
+     */
+    private fun heardByBoth(key: Pair<Long, Long>, mo: Observation, ro: Observation, mobile: ReceiverData, reference: ReceiverData,
+                            pos: Position?): PairedPacket {
+        val pm = path(mo); val pr = path(ro)
+        fun echo(relayed: Observation, directNode: Long?) =
+            // Meshtastic only: its relay byte is the last byte of the repeater's node number, as the test radio's node number is here
+            if (relayed.protocol != "meshcore" && directNode != null && relayed.relayByte != null && relayed.relayByte == (directNode and 0xffL).toInt())
+                RelayNote.OTHER_ECHO
+            else RelayNote.OTHER_RELAYED
+        fun echoText(n: RelayNote, by: String) = if (n == RelayNote.OTHER_ECHO) " (likely repeated by $by, going by the repeater's ID byte)" else ""
+        return when {
+            pm == CopyPath.RELAYED && pr == CopyPath.RELAYED -> {
+                val sm = repeater(mo); val sr = repeater(ro)
+                val n = when {
+                    sm == null || sr == null -> RelayNote.REPEATER_UNKNOWN
+                    sm.startsWith(sr) || sr.startsWith(sm) -> RelayNote.SAME_REPEATER
+                    else -> RelayNote.DIFFERENT_REPEATERS
+                }
+                PairedPacket(key.first, key.second, PairClass.RELAYED, mo, ro, pos, when (n) {
+                    RelayNote.DIFFERENT_REPEATERS -> "same packet, different source: each radio heard it through a different repeater"
+                    RelayNote.SAME_REPEATER -> "both radios heard it only through the same repeater (as far as the packets show)"
+                    else -> "both radios heard it only through a repeater"
+                }, n)
+            }
+            pm == CopyPath.RELAYED -> echo(mo, reference.receiverNode).let { n ->
+                PairedPacket(key.first, key.second, PairClass.REFERENCE_ONLY, null, ro, pos,
+                    "${mobile.label} heard only a repeated copy" + echoText(n, reference.label), n) }
+            pr == CopyPath.RELAYED -> echo(ro, mobile.receiverNode).let { n ->
+                PairedPacket(key.first, key.second, PairClass.MOBILE_ONLY, mo, null, pos,
+                    "${reference.label} heard only a repeated copy" + echoText(n, mobile.label), n) }
+            else -> PairedPacket(key.first, key.second, PairClass.BOTH, mo, ro, pos, "")
+        }
+    }
+
+    /** The repeater a relayed copy came from, as far as the packet says: MeshCore key prefix, or Meshtastic's one ID byte. */
+    private fun repeater(o: Observation): String? =
+        o.heardId?.takeIf { it.startsWith("mc:") || it.startsWith("mt:~") } ?: o.relayByte?.takeIf { it > 0 }?.let { "~" + it.toString(16).padStart(2, '0') }
 
     /** [otherT]: the reception time of [o] converted to [other]'s clock. */
     private fun classifyOneSided(o: Observation, otherT: Long, other: ReceiverData, oneSided: PairClass, mobileSide: Boolean, mobile: ReceiverData): PairedPacket {
@@ -206,12 +296,24 @@ object PairCompare {
     /** Two resolved frequencies closer than this are the same channel (rounding in logs and firmware reports). */
     const val FREQ_TOLERANCE_MHZ = 0.010
 
+    /** How a logged copy reached the radio. */
+    enum class CopyPath { DIRECT, RELAYED, UNKNOWN }
+
     /**
-     * The copy heard was sent by the original sender itself. Meshtastic: hop_start reported and equal to hop_limit. MeshCore
-     * (no hop_start): a flood packet whose path lists no repeaters (hops_away 0). Anything else is relayed or unknown.
+     * Meshtastic: direct when hop_start is reported and equal to hop_limit, relayed when it is reported and differs. MeshCore
+     * (no hop_start): a flood packet whose path lists no repeaters (hops_away 0) is direct, one with repeaters is relayed.
+     * Anything else (older firmware without hop_start, direct-routed MeshCore packets) is unknown.
      */
-    fun knownDirect(o: Observation): Boolean =
-        if (o.hopStart != null) o.hopStart == o.hopLimit else o.hopsAway == 0
+    fun path(hopStart: Int?, hopLimit: Int?, hopsAway: Int?): CopyPath = when {
+        hopStart != null -> if (hopStart == hopLimit) CopyPath.DIRECT else CopyPath.RELAYED
+        hopsAway != null -> if (hopsAway == 0) CopyPath.DIRECT else CopyPath.RELAYED
+        else -> CopyPath.UNKNOWN
+    }
+
+    fun path(o: Observation): CopyPath = path(o.hopStart, o.hopLimit, o.hopsAway)
+
+    /** The copy heard was sent by the original sender itself ([path] is [CopyPath.DIRECT]). */
+    fun knownDirect(o: Observation): Boolean = path(o) == CopyPath.DIRECT
 
     internal class Cfg(val preset: String?, val region: String?, val mhz: Double?)
     internal enum class Settings { VERIFIED, MISMATCH, UNKNOWN }
