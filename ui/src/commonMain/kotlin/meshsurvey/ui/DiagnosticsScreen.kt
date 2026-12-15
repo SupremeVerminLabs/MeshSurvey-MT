@@ -1,6 +1,7 @@
 package meshsurvey.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ fun DiagnosticsScreen(model: UiModel) {
     val fix by e.fix.collectAsState()
     val noise by e.noise.flow.collectAsState()
     val events by e.events.collectAsState()
+    val recent by e.recent.collectAsState()
     val demo = model.diagnosticsDemo
     var ids by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -95,19 +97,38 @@ fun DiagnosticsScreen(model: UiModel) {
             "to whoever is helping you.", fontSize = 14.sp)
         val bad = checks.count { it.level == Diagnostics.Level.BAD }; val warn = checks.count { it.level == Diagnostics.Level.WARN }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HealthRing(bad, warn, checks.count { it.level == Diagnostics.Level.OK })
             GearReadout("Problems", "$bad", if (bad > 0) Pal.bad else MaterialTheme.colorScheme.onSurface, width = 90.dp)
             GearReadout("To check", "$warn", if (warn > 0) Pal.warn else MaterialTheme.colorScheme.onSurface, width = 90.dp)
             GearReadout("Fine", "${checks.count { it.level == Diagnostics.Level.OK }}", width = 72.dp)
         }
-        GearPanel("X1", "CHECKS") {
+        val series = if (demo) DiagDemo.series(nowMs) else DiagDemo.build(
+            recent.filter { it.snr != null }.sortedBy { it.rxMs }.takeLast(200).map { it.rxMs to it.snr!!.toFloat() },
+            recent.filter { it.rssi != null }.sortedBy { it.rxMs }.takeLast(200).map { it.rxMs to it.rssi!!.toFloat() },
+            noise.samples.filter { it.valid && it.noiseDbm != null }.takeLast(200).map { it.ms to it.noiseDbm!!.toFloat() })
+        GearPanel("X0", "LIVE GRAPHS") {
+            ScrubGraph(series, nowMs) { ms -> val sec = ms / 1000; if (sec < 90) "$sec s ago" else "${sec / 60} min ago" }
+        }
+        GearPanel("X1", "CHECKS · TAP ONE TO SEE WHAT IT MEANS") {
+            var open by remember { mutableStateOf<String?>(null) }
+            val noiseNow = input.noiseFloorDbm
             checks.forEach { c ->
                 val tone = when (c.level) { Diagnostics.Level.BAD -> Pal.bad; Diagnostics.Level.WARN -> Pal.warn; Diagnostics.Level.OK -> Pal.ok; Diagnostics.Level.INFO -> Pal.muted }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.padding(top = 5.dp).size(10.dp).background(tone, CircleShape))
-                    Column(Modifier.weight(1f)) {
-                        Text(c.title, style = Condensed, fontSize = 15.sp)
-                        Text(c.detail, fontSize = 13.sp, color = Pal.muted)
+                val isOpen = open == c.title
+                Column(Modifier.fillMaxWidth().clickable { open = if (isOpen) null else c.title }
+                    .then(if (isOpen) Modifier.fieldWell() else Modifier).padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.padding(top = 4.dp)) { Led(tone, 10.dp) }
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(c.title, style = Condensed, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                Text(c.level.tag, fontFamily = MonoFamily, fontSize = 10.sp, color = tone)
+                            }
+                            Text(c.detail, fontSize = 13.sp, color = Pal.muted)
+                        }
                     }
+                    if (isOpen) ExplainDiagram(c, noiseNow)
                 }
             }
         }
