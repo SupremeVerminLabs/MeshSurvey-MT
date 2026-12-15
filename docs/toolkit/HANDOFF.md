@@ -27,7 +27,7 @@ name, password/radio/erase/OTA not offered); waiting-message sync for MeshCore; 
 screen with a demo. Then: RF calculators; Dashboard with a six-item phone bar (Home, Map, Comms, Radios, Tools, History) and
 favourites; fleet health; settings backups with compare and restore (restore is the same reviewed, confirmed change list);
 observer and rover comparison; route planning (GPX/KML routes, map spots, "ready offline?" check, route focus and existing
-network in the site finder); network links view (heard, reported and guessed links); Active preview, with Active's decisions kept as their own
+network in the site finder); network links view (heard, reported and guessed links); solar and battery planner; deployment records; packet inspector details; diagnostics report; Active preview, with Active's decisions kept as their own
 events and a choice of how long a heard square stays covered. Windows: a crashed copy's data-folder
 lock no longer blocks starting again straight away.
 
@@ -93,6 +93,10 @@ Every push to the branch builds on GitHub Actions. On the run's page, under Arti
 | Routes and spots | GPX or KML routes and points (up to 20 routes, 4000 points each); show a route on the map; saved map spots; "Ready offline?" for terrain and the offline map around a route or spot; plan repeater sites along a route, counting what your existing network (saved sites or repeaters your radio knows) already covers | a route exported from your usual GPS app; plan along your commute |
 | Network links | who hears whom from packet headers, traceroutes and MeshCore discovery or trace answers; heard directly (solid), reported (dashed), guessed from a relay byte (dotted, only when exactly one radio fits); direction, counts, times; tap a radio for its links; never reads message text | a few traceroutes on a real mesh |
 | Active preview | what Active would send on a recorded trip or planned route, with the same rules as Active itself (checked by a test that runs both on one drive); held and skipped probes, where (the real ~300 m squares) and when; Liberal, Conservative or your own settings; how long a heard square stays covered (6 h to 7 days, 24 h default) and an opt-in switch to Conservative; Active's own decisions listed as they happen, holds never counted as failed pings | one real drive with Active on, then the preview of that same drive |
+| Solar and battery | will a node on its own keep going all year: board (rough typical currents, or your own measured figure), GPS, how busy, radio preset, battery, panel, sun hours, charger, cold, hemisphere; month-by-month bars, a run of cloudy days, and the smallest panel and battery that would do | measure your board with a USB power meter and type that in |
+| Deployment records | your installs kept on this device: site, height, antenna, power, position, notes, visits, retired; linked to a radio it has heard; reminders for silent, low battery, visit due and never heard; save as text | log your real installs |
+| Packet inspector (in Live packets) | for a selected packet: who it was for, hops used, which radios could have relayed it (a guess from one byte), copies heard, time on the air, distance from the sender | a busy real mesh |
+| Diagnostics report | a check-up of radio settings, logging, GPS, noise and nearby nodes with a verdict on each; written up as text to copy or save; positions and keys never in it, names and IDs only when switched on | one real radio connected |
 
 Not built yet: see "Next" in the checkpoint above.
 
@@ -138,6 +142,11 @@ Not built yet: see "Next" in the checkpoint above.
 24. Tools > Diagnose > Network links: press Show a demo; turn "Guessed" off and on; tap a radio to list only its links.
 25. Tools > Plan > Active preview: press Show a demo; switch between Liberal and Conservative and read how many probes each
     sends; change "A square counts as covered for"; read the decisions list. With a recorded trip, pick it and compare.
+26. Tools > Plan > Solar and battery: pick Heltec V3 and see it fall short; switch to RAK WisBlock or a bigger panel; read
+    "What would be enough".
+27. Tools > Diagnose > Deployment records: press Show a demo; open an install, log a visit, then Save as text.
+28. Live packets: pick a row and read the new lines under it (To, Hops used, Relay could be, Copies heard, On the air).
+29. Tools > Diagnose > Diagnostics report: press Show a demo; switch names and IDs on and off and watch the report change; Copy.
 
 ## Screenshots (in `ui-screens`)
 
@@ -145,13 +154,13 @@ Not built yet: see "Next" in the checkpoint above.
 `fe-desktop-split-ranger`, `fe-phone-tools-ranger`, `fe-phone-sitefinder-ranger`, `fe-phone-map-sites-night`,
 `fe-phone-map-chips-coyote`, `fe-desktop-style-overlap-coyote`, `fe-desktop-style-age-ranger`, `fe-desktop-inspector-coyote`, `fe-p360-radios-night` (small phone),
 `fe-p412-monitor-font130-ranger` (large text), `fe-phone-signal-distance-ranger`, `fe-desktop-overlap-night`, `fe-phone-revisit-coyote`, `fe-phone-trip-review-ranger`, `fe-phone-site-inspector-night`, `fe-phone-cell-peek-ranger`, `fe-phone-cell-half-coyote`, `fe-land-cell-side-ranger` (sideways phone),
-`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles), `fe-phone-linkplan-tall-coyote`, `fe-phone-ready-tall-ranger`, `fe-desktop-predcheck-coyote`, `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`, `fe-desktop-lastping-ranger`, `fe-phone-lastping-ranger`, `fe-phone-revisit-pred-tall-ranger`, `fe-desktop-tools-ranger`, `fe-phone-welcome-ranger`, `fe-phone-safecolours-ranger`, `fe-desktop-network-night`, `fe-phone-revisit-trip-tall-night`, `fe-phone-compare-demo-ranger`, `fe-desktop-compare-demo-ranger`, `fe-phone-compare-night`, `fe-phone-chat-demo-ranger`, `fe-desktop-chat-demo-night`, `fe-phone-admin-demo-night`, `fe-desktop-admin-demo-ranger`, `fe-phone-rfcalc-coyote`, `fe-desktop-rfcalc-night`, `fe-phone-dashboard-ranger`, `fe-desktop-dashboard-night`, `fe-phone-fleet-demo-night`, `fe-desktop-fleet-demo-ranger`, `fe-phone-observer-demo-coyote`, `fe-desktop-observer-demo-night`, `fe-phone-routes-demo-ranger`, `fe-desktop-routes-demo-night`, `fe-phone-map-route-night`, `fe-phone-topology-demo-night`, `fe-desktop-topology-demo-ranger`, `fe-phone-activepreview-demo-coyote`, `fe-desktop-activepreview-demo-night`.
+`fe-phone-map-groups-night` (numbered node circles), `fe-desktop-workspace-review-ranger`, `fe-phone-sitefinder-tall-ranger` (whole site finder with ground profiles), `fe-phone-linkplan-tall-coyote`, `fe-phone-ready-tall-ranger`, `fe-desktop-predcheck-coyote`, `fe-desktop-predswipe-ranger`, `fe-phone-predswipe-night`, `fe-desktop-lastping-ranger`, `fe-phone-lastping-ranger`, `fe-phone-revisit-pred-tall-ranger`, `fe-desktop-tools-ranger`, `fe-phone-welcome-ranger`, `fe-phone-safecolours-ranger`, `fe-desktop-network-night`, `fe-phone-revisit-trip-tall-night`, `fe-phone-compare-demo-ranger`, `fe-desktop-compare-demo-ranger`, `fe-phone-compare-night`, `fe-phone-chat-demo-ranger`, `fe-desktop-chat-demo-night`, `fe-phone-admin-demo-night`, `fe-desktop-admin-demo-ranger`, `fe-phone-rfcalc-coyote`, `fe-desktop-rfcalc-night`, `fe-phone-dashboard-ranger`, `fe-desktop-dashboard-night`, `fe-phone-fleet-demo-night`, `fe-desktop-fleet-demo-ranger`, `fe-phone-observer-demo-coyote`, `fe-desktop-observer-demo-night`, `fe-phone-routes-demo-ranger`, `fe-desktop-routes-demo-night`, `fe-phone-map-route-night`, `fe-phone-topology-demo-night`, `fe-desktop-topology-demo-ranger`, `fe-phone-activepreview-demo-coyote`, `fe-desktop-activepreview-demo-night`, `fe-phone-solar-ranger`, `fe-desktop-solar-coyote`, `fe-phone-deployments-demo-night`, `fe-desktop-deployments-demo-ranger`, `fe-phone-diagnostics-demo-coyote`, `fe-desktop-diagnostics-demo-night`.
 
 ## Tests
 
 Core unit tests run on every push (`:core:desktopTest`), including the toolkit's own: BuildVariant, EvidenceScope, NodeIdentity,
 FieldTopLine, ToolCatalog, FilterChips, MapStyle, CellNav, BeforeAfter, AntennaAim, Clearance/Reach, SiteFinder, SavedSites,
-RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues, Revisit, Corridor, SignalDistance, SiteInspector, TripReview, ObservedOverlap (two sites and whole network), Scales (signal colours), RemoteConfig, Chat, MeshCoreAdmin (login, status, telemetry, commands, synced messages, noise floor), RfCalc, Fleet (health and backups), ObserverRover, Routes (GPX/KML, saved routes and spots, offline check), RoutePlan, Topology, ActivePreview (plus live-versus-preview checks in ProbeControllerTest). The stable app's tests run unchanged in the same job.
+RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, LinkPlan, Readiness, PredictionCheck, RadioSnapshot, NoiseFloor, LastPing, LinkCues, Revisit, Corridor, SignalDistance, SiteInspector, TripReview, ObservedOverlap (two sites and whole network), Scales (signal colours), RemoteConfig, Chat, MeshCoreAdmin (login, status, telemetry, commands, synced messages, noise floor), RfCalc, Fleet (health and backups), ObserverRover, Routes (GPX/KML, saved routes and spots, offline check), RoutePlan, Topology, SolarPlan, Deployments, PacketInspect, Diagnostics, ActivePreview (plus live-versus-preview checks in ProbeControllerTest). The stable app's tests run unchanged in the same job.
 
 ## Risks
 
@@ -171,6 +180,10 @@ RemoteAdmin, LinkCheck, ModelledReach, MarkerGroups, Workspaces, ProfileChart, L
 - Observer and rover needs both recordings on one device and compatible radio settings; it says can't-judge rather than guess.
 - Active preview assumes the radio stays ready and every send goes through; Meshtastic pings may finish listening early when
   a neighbour repeats them, so real runs can send a little more often than the preview shows.
+- Solar and battery uses rough typical board currents; real boards and firmware settings differ a lot. Measure yours.
+- The packet inspector's "Relay could be" is a guess from one byte of the packet; several radios can fit, and it says so.
+- Deployment records live on this device only; positions in them are yours and are never uploaded.
+- The diagnostics report leaves out positions and keys; node names and IDs go in only when switched on. Read it before sending.
 - Chat messages live in memory only and vanish when the app closes (on purpose, for privacy).
 - The drop and back sounds, the colour-blind colours and the welcome have only been seen in simulated screenshots, not
   heard on a phone or checked with a colour-vision simulator or outdoors.

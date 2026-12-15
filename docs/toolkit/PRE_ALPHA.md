@@ -53,7 +53,8 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
 | Compare console, chat, noise floor (owner, Dec 14 afternoon) | done in simulation | reference-frame Compare with board pictures; chat room; live MeshCore noise floor |
 | Astra's ideas, part 1 (owner, Dec 14 evening) | done in simulation | RF calculators; Dashboard, six-item phone bar, favourites; fleet health; settings backups (compare, reviewed restore) |
 | Later experiments | done in simulation except active modes | observer and rover; route planning (GPX/KML, spots, offline check, route focus, existing network); network links view; Active preview (live-versus-preview test, decision log, recency window). |
-| Backlog | next | Astra's remaining ideas (telemetry history, packet inspector, coverage confidence, survey route generator, solar planner, offline map downloads, deployment records, Windows always-on observer); firmware identify and compatibility only |
+| Astra's ideas, part 2 (owner, Dec 14 late) | done in simulation | solar and battery planner; deployment records; packet inspector details; diagnostics report |
+| Backlog | next | Astra's remaining ideas (telemetry history, coverage confidence, survey route generator, offline map downloads, network simulation, fuller multi-radio chat, Windows always-on observer); firmware identify and compatibility only |
 
 ## Log
 
@@ -230,6 +231,15 @@ bash ./gradlew :desktopApp:run --args="--render-screens build/toolkit-screens"
   ProbeControllerTest that drive the live controller: deferrals logged once, never failed; a held ping holds the following
   discovery too (kept: no extra airtime); recency window; preview and live send and hold the same on one drive.
 - 703 core tests pass. Needs a real radio or real files: listed in HANDOFF.md checkpoint.
+
+### 2026-12-15 · Astra's ideas part 2
+- 32afd8a network links: names on a dark plate so link lines don't cross them.
+- a9fdbed solar and battery planner (`plan/SolarPlan.kt`, 7 tests): rough board currents, airtime from the preset, month-by-month
+  sun, cloudy runs, smallest panel and battery that would do.
+- bcb8ca8 deployment records (`fleet/Deployments.kt`, 6 tests): kept on the device, reminders, save as text, demo.
+- 2757059 packet inspector lines in Live packets (`toolkit/PacketInspect.kt`, 4 tests).
+- 166a4f1 diagnostics report (`toolkit/Diagnostics.kt`, 5 tests): positions and keys scrubbed; IDs only when switched on.
+- 725 core tests pass.
 
 ## Rollback
 
