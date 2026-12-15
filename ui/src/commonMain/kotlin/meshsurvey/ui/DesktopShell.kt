@@ -314,5 +314,6 @@ private fun SidebarFavourites(model: UiModel, collapsed: Boolean) {
         meshsurvey.core.toolkit.ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")), limit = 5)
     if (collapsed || favs.isEmpty()) return
     Text("FAVOURITES", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 2.dp))
-    favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) { Text("★", fontSize = 16.sp, color = StageInk.rx) } }
+    favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) {
+        if (t.id in FieldIcons.ids) FieldIcon(t.id, tint = StageInk.rx) else Text("★", fontSize = 16.sp, color = StageInk.rx) } }
 }

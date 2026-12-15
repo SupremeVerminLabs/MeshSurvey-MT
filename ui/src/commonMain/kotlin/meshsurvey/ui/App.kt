@@ -922,6 +922,8 @@ val LocalCompact = staticCompositionLocalOf { false }
 /** Simple line icons for the bottom tabs (drawn, so no icon library is needed). Uses the current content colour. */
 @Composable
 internal fun TabIcon(t: Tab) {
+    // Field Edition: Vermin's line icons, in the theme's colour; Dashboard and Radios keep the drawn ones below
+    if (Field.on) FieldIcons.forTab(t)?.let { FieldIcon(it); return }
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
         val w = size.width; val h = size.height; val sw = w * 0.09f
