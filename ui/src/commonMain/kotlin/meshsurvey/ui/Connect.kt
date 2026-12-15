@@ -114,6 +114,9 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
                         if (o.kind != LinkKind.SIMULATED) realFactory() // validate now so errors show immediately
                         engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory); msg = null
                         model.connectedOption[engine] = o.id
+                        // the always-on observer reconnects this USB radio when the computer starts it
+                        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+                            runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
                         model.engine = engine
                         if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {
                             if (o.kind == LinkKind.SIMULATED) model.gpsOptionsSim() else platform.defaultGps()?.let { model.startGps(it) }

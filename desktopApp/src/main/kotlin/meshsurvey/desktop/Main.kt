@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -59,7 +60,7 @@ fun main(args: Array<String>) {
                 "To protect your recordings it will not open the database without that lock. Check that the folder " +
                 "is on a local drive you can write to.")
     }
-    try { runApp(home) } catch (e: Throwable) { logCrash("startup", e); throw e }
+    try { runApp(home, observer = "--observer" in args && meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) } catch (e: Throwable) { logCrash("startup", e); throw e }
 }
 
 /** The stable app keeps its data in ~/.meshsurvey; the pre-alpha toolkit in ~/.meshsurvey-toolkit, so it never opens the stable database. */
@@ -78,12 +79,12 @@ private fun refuseLaunch(home: File, title: String, message: String): Nothing {
     exitProcess(3)
 }
 
-private fun runApp(home: File) {
+private fun runApp(home: File, observer: Boolean) {
     val store = SqlStore(JdbcSqlDriver("jdbc:sqlite:" + File(home, "meshsurvey.db").absolutePath))
     val station = Station(store, JvmClock(), Edition.LITE, APP_VERSION, configBackups = FileBackupStore(File(home, "preset-backups")),
         simStoreFactory = { SqlStore(JdbcSqlDriver("jdbc:sqlite:" + File(home, "simulation.db").absolutePath)) })
     val engine = station.primary
-    val platform = DesktopPlatform(home, engine)
+    val platform = DesktopPlatform(home, engine).apply { observerLaunch = observer }
 
     // app icon (branding/meshsurvey-logo-1024.png, scaled); a missing resource just leaves the default icon
     val appIcon = runCatching {
@@ -105,7 +106,21 @@ private fun runApp(home: File) {
         val closeApp = { station.receivers.value.forEach { it.disconnect() }; platform.stopGps(); closing = true }
         // After Settings → Updates starts the Windows installer, close the same way as the window's close button.
         LaunchedEffect(Unit) { platform.closeForUpdate = closeApp }
-        Window(onCloseRequest = closeApp,
+        // Always-on observer (toolkit build): with "Keep running when closed" on, closing hides the window to the tray
+        // and the radio keeps listening; Quit in the tray menu closes it for real. Started with --observer it opens hidden.
+        val ao = platform.alwaysOn
+        val inTray = ao?.keepInTray == true
+        var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!(observer && inTray)) }
+        if (inTray) {
+            val trayIcon = appIcon ?: androidx.compose.ui.graphics.painter.ColorPainter(androidx.compose.ui.graphics.Color(0xFF6B8E23))
+            Tray(icon = trayIcon, tooltip = "MeshSurvey Toolkit observer", onAction = { visible = true }, menu = {
+                Item("Open MeshSurvey Toolkit", onClick = { visible = true })
+                Separator()
+                Item("Quit (stop listening)", onClick = closeApp)
+            })
+        }
+        LaunchedEffect(visible) { if (!visible) station.onAppBackground() else station.onAppForeground() }
+        Window(onCloseRequest = { if (ao?.keepInTray == true && !closing) visible = false else closeApp() }, visible = visible,
             title = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "${meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL} — experimental build, separate data"
                 else "MeshSurvey Lite — Meshtastic RF survey", state = windowState, icon = appIcon) {
             // Below about 640 × 520 the top bar and the map panel overlap; Windows otherwise lets the window shrink to a sliver.

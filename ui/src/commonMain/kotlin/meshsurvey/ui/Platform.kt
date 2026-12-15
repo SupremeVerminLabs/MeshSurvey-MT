@@ -58,6 +58,8 @@ interface PlatformServices {
      * has no compass (Windows).
      */
     fun compassHeadings(): kotlinx.coroutines.flow.Flow<Float>? = null
+    /** Desktop: keep running in the tray and start with the computer, for an always-on observer; null where not offered. */
+    val alwaysOn: AlwaysOnSupport? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */
@@ -174,4 +176,18 @@ object SimSupport {
     /** Simulated radio. Receiver position follows whatever GPS source is active. */
     fun link(clock: Clock, receiver: () -> Fix?, peerSendsTests: Boolean, peerRefCode: () -> Int? = { null }): RadioLink =
         SimulatedLink(world, clock, { receiver()?.let { it.lat to it.lon } }, peerSendsTests, peerRefCode)
+}
+
+
+/** Field Edition always-on observer on a desktop computer. */
+interface AlwaysOnSupport {
+    /** Closing the window hides it to the tray (notification area) and listening carries on. */
+    var keepInTray: Boolean
+    /** Whether "start when the computer starts" can be offered here (Windows). */
+    val canStartWithComputer: Boolean
+    fun startsWithComputer(): Boolean
+    /** Turns starting with the computer on or off; null when done, otherwise what went wrong. */
+    fun setStartWithComputer(on: Boolean): String?
+    /** Started by the computer at sign-in (or with --observer): open hidden in the tray and reconnect the last USB radio. */
+    val launchedAsObserver: Boolean
 }
