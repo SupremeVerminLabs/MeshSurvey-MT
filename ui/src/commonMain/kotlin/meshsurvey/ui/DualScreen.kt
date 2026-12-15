@@ -146,7 +146,8 @@ fun StopButton(label: String, modifier: Modifier = Modifier, compact: Boolean = 
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
         contentPadding = if (compact) androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
             else androidx.compose.material3.ButtonDefaults.ContentPadding) {
-        Text("■ $label", fontWeight = FontWeight.Bold, fontSize = if (compact) 13.sp else 16.sp)
+        if (Field.on) FieldIcon("stop", Modifier.padding(end = 6.dp), size = if (compact) 16.dp else 20.dp, tint = Color.White)
+        Text(if (Field.on) label else "■ $label", fontWeight = FontWeight.Bold, fontSize = if (compact) 13.sp else 16.sp)
     }
 }
 

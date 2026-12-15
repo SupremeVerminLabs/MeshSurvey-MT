@@ -648,6 +648,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
 /** Tools: four small squares. */
 @Composable
 internal fun ToolsIcon() {
+    if (Field.on) { FieldIcon("tools"); return }
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
         val s = size.width * 0.36f; val g = size.width * 0.14f; val sw = size.width * 0.09f
@@ -922,7 +923,7 @@ val LocalCompact = staticCompositionLocalOf { false }
 /** Simple line icons for the bottom tabs (drawn, so no icon library is needed). Uses the current content colour. */
 @Composable
 internal fun TabIcon(t: Tab) {
-    // Field Edition: Vermin's line icons, in the theme's colour; Dashboard and Radios keep the drawn ones below
+    // Field Edition: Vermin's line icons, in the theme's colour
     if (Field.on) FieldIcons.forTab(t)?.let { FieldIcon(it); return }
     val c = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {

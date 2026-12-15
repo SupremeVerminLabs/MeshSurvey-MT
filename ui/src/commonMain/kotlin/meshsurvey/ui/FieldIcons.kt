@@ -21,10 +21,10 @@ import androidx.compose.ui.unit.dp
 object FieldIcons {
     private val cache = HashMap<String, ImageVector>()
 
-    val ids: Set<String> get() = FieldIconData.paths.keys
+    val ids: Set<String> = FieldIconData.paths.keys + FieldControlData.paths.keys
 
     /** The icon as a black vector (tinted where it is drawn), or null for an unknown id. */
-    fun vector(id: String): ImageVector? = cache[id] ?: FieldIconData.paths[id]?.let { (outline, dots) ->
+    fun vector(id: String): ImageVector? = cache[id] ?: (FieldIconData.paths[id] ?: FieldControlData.paths[id])?.let { (outline, dots) ->
         build(id, outline, dots, background = null, scale = 1f).also { cache[id] = it }
     }
 
@@ -47,9 +47,10 @@ object FieldIcons {
         return b.build()
     }
 
-    /** The icon for a screen in the side bar and phone bar; null for Dashboard and Radios, which keep their own. */
+    /** The icon for a screen in the side bar and phone bar. */
     internal fun forTab(t: Tab): String? = when (t) {
-        Tab.HOME, Tab.SETUP -> null
+        Tab.HOME -> "dashboard"
+        Tab.SETUP -> "radios"
         Tab.MAP -> "survey-map"
         Tab.MONITOR -> "live"
         Tab.HISTORY -> "history"

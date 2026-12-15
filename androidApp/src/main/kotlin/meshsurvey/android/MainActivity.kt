@@ -207,7 +207,7 @@ class SurveyService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("survey", "Passive logging", NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "survey")
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+            .setSmallIcon(if (BuildConfig.TOOLKIT_PREALPHA) R.drawable.ic_stat_meshsurvey else android.R.drawable.ic_menu_mylocation)
             .setContentTitle("MeshSurvey is logging receptions")
             .setContentText(if (location) "Passive logging continues with the screen locked. Disconnect in the app to stop."
                 else "Logging continues with the screen locked, without phone positions. Disconnect in the app to stop.")

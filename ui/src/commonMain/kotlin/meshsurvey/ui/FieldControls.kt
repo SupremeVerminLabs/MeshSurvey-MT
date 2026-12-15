@@ -53,3 +53,21 @@ fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bool
                border: BorderStroke? = null, contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
                interactionSource: MutableInteractionSource? = null, content: @Composable RowScope.() -> Unit) =
     androidx.compose.material3.TextButton(onClick, modifier, enabled, shape, colors, elevation, border, contentPadding, interactionSource, content)
+
+/**
+ * The capability badge shared by Tools and the Dashboard favourites: Offline, RX only or Sends. The words and tints are the
+ * tool's own; the glyph is the Field Edition offline / rx / tx icon. It is a label, never animated (animation is for packets).
+ */
+@Composable
+internal fun AirBadge(air: meshsurvey.core.toolkit.ToolCatalog.Air, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    val (mark, id, color) = when (air) {
+        meshsurvey.core.toolkit.ToolCatalog.Air.OFFLINE -> Triple("○", "offline", Pal.muted)
+        meshsurvey.core.toolkit.ToolCatalog.Air.RX_ONLY -> Triple("◐", "rx", Pal.ok)
+        meshsurvey.core.toolkit.ToolCatalog.Air.SENDS -> Triple("▲", "tx", Pal.warn)
+    }
+    androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp)) {
+        if (Field.on) FieldIcon(id, size = (fontSize.value + 3f).dp, tint = color)
+        androidx.compose.material3.Text(if (Field.on) air.label else "$mark ${air.label}", fontSize = fontSize, color = color, softWrap = false)
+    }
+}

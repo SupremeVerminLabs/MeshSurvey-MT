@@ -10,16 +10,23 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class FieldIconsTest {
-    @Test fun everyToolHasItsIconAndNoIconIsLeftOver() {
-        val toolIds = ToolCatalog.tools.map { it.id }.toSet()
-        assertEquals(emptySet(), toolIds - FieldIcons.ids, "tools without an icon")
-        assertEquals(setOf(FieldIcons.LOGO), FieldIcons.ids - toolIds, "icons without a tool")
+    @Test fun completeAndDisjointIconSets() {
+        val tools = ToolCatalog.tools.map { it.id }.toSet()
+        val nav = setOf("dashboard", "radios", "map-live", "tools", "settings") + FieldIcons.LOGO
+        val controls = setOf("map-layers", "map-filter", "map-center", "map-follow", "map-hold", "map-fit", "map-legend", "map-north", "workspace", "divider", "chevron", "close", "search", "favorite", "check", "warning", "offline", "rx", "tx", "missed", "idle", "stop", "zoom-in", "zoom-out")
+        assertTrue(tools.intersect(nav).isEmpty())
+        assertEquals(tools + nav, FieldIconData.paths.keys)
+        assertEquals(controls, FieldControlData.paths.keys)
+        assertTrue(FieldIconData.paths.keys.intersect(controls).isEmpty())
+        assertEquals(tools + nav + controls, FieldIcons.ids)
     }
 
-    @Test fun everyScreenButDashboardAndRadiosHasAnIconThatExists() {
+    @Test fun everyScreenHasAnIcon() {
+        assertEquals("dashboard", FieldIcons.forTab(Tab.HOME))
+        assertEquals("radios", FieldIcons.forTab(Tab.SETUP))
         for (t in Tab.entries) {
-            val id = FieldIcons.forTab(t)
-            if (t == Tab.HOME || t == Tab.SETUP) assertEquals(null, id) else assertTrue(id in FieldIcons.ids, "$t -> $id")
+            val id = assertNotNull(FieldIcons.forTab(t))
+            assertTrue(id in FieldIcons.ids, "$t -> $id")
         }
     }
 
