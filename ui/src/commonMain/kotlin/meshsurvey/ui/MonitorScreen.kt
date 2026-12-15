@@ -244,7 +244,7 @@ fun packetFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: mes
         (o.fixSource?.let { " · $it" } ?: "") else "none at reception",
     "Packet" to listOfNotNull("id " + o.packetId.toString(16), o.channel?.let { "channel $it" }, o.payloadLen?.let { "$it bytes" }).joinToString(" · "),
     o.summary?.let { "Summary" to it },
-) + if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) inspectFields(model, rx, o, n) else emptyList()
+) + if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) inspectFields(model, rx, o, n) else emptyList()
 
 /**
  * Field Edition packet inspector lines: who it was for, hops used, which known nodes the relay byte could be, other copies of the

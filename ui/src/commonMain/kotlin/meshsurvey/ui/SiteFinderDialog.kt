@@ -179,7 +179,7 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                             model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
                         OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null; model.siteFinderPlanned = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
-                        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+                        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
                             if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
                             HorizontalDivider(); AboveIdealSection(model, model.siteFinderPlanned ?: r, scanBusy = job != null)
                             HorizontalDivider(); RoutePlanSection(model, r, scanBusy = job != null)
@@ -227,7 +227,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                               onShow: (SiteFinder.Site) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Results", fontWeight = FontWeight.Bold)
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) SiteFinder.leadSentence(r)?.let { Text(it, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) SiteFinder.leadSentence(r)?.let { Text(it, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         Text("From where you stand, handhelds can be reached over ${km2(r.baselineM2)} of the ${km2(r.studyM2)} area. " +
             "${r.contendersCast} candidate site${if (r.contendersCast == 1) "" else "s"} checked.", fontSize = 13.sp)
         if (r.partial) Text("Partial: ${km2(r.excludedM2)} of the area has no terrain and was left out of every count. " +
@@ -241,7 +241,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                 Text(linkText(s.link), fontSize = 13.sp,
                     color = if (s.link.status == Clearance.Status.CLEAR) Pal.ok else Pal.warn)
                 // Toolkit 2A: the ground between you and the site, the first one open
-                val chart = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) androidx.compose.runtime.remember(s, r.request) {
+                val chart = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) androidx.compose.runtime.remember(s, r.request) {
                     Clearance.chart(s.profile, s.profileM, r.request.freqMHz, r.request.originAntennaM, r.request.siteMastM, r.request.k) } else null
                 var showProfile by androidx.compose.runtime.saveable.rememberSaveable(i) { androidx.compose.runtime.mutableStateOf(i == 0) }
                 if (chart != null && showProfile) ProfileChart(chart, "You", "Site · ${fmt(chart.totalM / 1000, 1)} km · ${fmt(r.request.siteMastM, 0)} m mast")
@@ -255,7 +255,7 @@ private fun SiteFinderResults(r: SiteFinder.Result, isSaved: (SiteFinder.Site) -
                 }
             }
         }
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha && r.sites.isNotEmpty())
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition && r.sites.isNotEmpty())
             Text("Ground profile: brown is the ground with the earth's curve, the line is the straight path from your antenna to " +
                 "the mast top, and the dashed line is the lower edge of the space the signal needs. Ground above the dashed line " +
                 "weakens the signal; the dot marks the tightest point.", fontSize = 12.sp, color = Pal.muted)

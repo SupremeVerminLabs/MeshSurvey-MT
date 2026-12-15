@@ -72,10 +72,10 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     allRx.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) readyCount++ } }
     // the Dual tab appears while two or more radios are ready (and stays while it is open), as on the old tab row
     // (the Field Edition always shows it, as Compare, so its demo can be found without two radios)
-    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
-        .filter { (it != Tab.HOME && it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF && it != Tab.FLEET && it != Tab.OBSERVER && it != Tab.ROUTES && it != Tab.TOPOLOGY && it != Tab.ACTIVE_PREVIEW && it != Tab.SOLAR && it != Tab.DEPLOYMENTS && it != Tab.DIAGNOSTICS && it != Tab.OFFLINE_MAPS && it != Tab.NETSIM && it != Tab.FIRMWARE) || meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha }
+    val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.fieldEdition }
+        .filter { (it != Tab.HOME && it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF && it != Tab.FLEET && it != Tab.OBSERVER && it != Tab.ROUTES && it != Tab.TOPOLOGY && it != Tab.ACTIVE_PREVIEW && it != Tab.SOLAR && it != Tab.DEPLOYMENTS && it != Tab.DIAGNOSTICS && it != Tab.OFFLINE_MAPS && it != Tab.NETSIM && it != Tab.FIRMWARE) || meshsurvey.core.toolkit.BuildVariant.fieldEdition }
         // Field Edition: the six main destinations first (Dashboard, Map, Comms, Radios, History), then the rest
-        .let { l -> if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) l else
+        .let { l -> if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition) l else
             listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY).filter { it in l } + l.filter { it !in setOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY) } }
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
@@ -107,7 +107,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
                 val on = tab == t || (split && (t == Tab.MAP || t == Tab.MONITOR) && (tab == Tab.MAP || tab == Tab.MONITOR))
                 SideItem(t.title, on, collapsed, onClick = { onOpen(t) }) { TabIcon(t) }
             }
-            if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) SidebarFavourites(model, collapsed)
+            if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) SidebarFavourites(model, collapsed)
         }
         HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), color = Pal.divider)
         SideItem(if (splitAllowed) "Map + live" else "Map + live (widen the window)", split, collapsed, enabled = splitAllowed, onClick = {
@@ -115,7 +115,7 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
             model.updateSplitView(on)
             if (on && tab != Tab.MAP && tab != Tab.MONITOR) onOpen(Tab.MONITOR)
         }) { SplitGlyph() }
-        if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
             // Field Edition: the grouped, searchable Tools list (on the phone it is the Tools tab).
             var tools by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             androidx.compose.runtime.LaunchedEffect(model.openTools) { if (model.openTools) { tools = true; model.openTools = false } }
@@ -212,7 +212,7 @@ private fun ChevronGlyph(pointsLeft: Boolean) {
  */
 @Composable
 fun SplitMapLive(model: UiModel) {
-    if (!meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) {
+    if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
         Row(Modifier.fillMaxSize()) {
             Pane(Modifier.weight(0.58f)) { MapScreen(model) }
             VerticalDivider(color = Pal.divider)

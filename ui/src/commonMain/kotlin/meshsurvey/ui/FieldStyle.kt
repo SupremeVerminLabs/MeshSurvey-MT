@@ -60,10 +60,10 @@ object FieldFonts {
             .takeIf { it.isNotEmpty() }?.let { FontFamily(it) }
 }
 
-/** Monospaced readouts: IBM Plex Mono in the Field Edition, the system monospace elsewhere. */
-val MonoFamily: FontFamily get() = (if (BuildVariant.toolkitPrealpha) FieldFonts.mono else null) ?: MonoFamily
+/** Monospaced readouts: IBM Plex Mono, or the system monospace if the bundled font cannot be read. */
+val MonoFamily: FontFamily get() = FieldFonts.mono ?: FontFamily.Monospace
 /** Condensed industrial headings in the Field Edition; null in the stable app. */
-val HeadingFamily: FontFamily? get() = if (BuildVariant.toolkitPrealpha) FieldFonts.heading else null
+val HeadingFamily: FontFamily? get() = if (BuildVariant.fieldEdition) FieldFonts.heading else null
 
 // ------------------------------------------------------------------ theme personality
 
