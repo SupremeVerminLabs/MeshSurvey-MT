@@ -93,6 +93,7 @@ private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boole
     Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(4.dp))
         .clickable(onClickLabel = "Open ${t.name}", onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
+        if (Field.on) FieldIcon(t.id, Modifier.padding(end = 12.dp), size = 26.dp, tint = StageInk.rx)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)

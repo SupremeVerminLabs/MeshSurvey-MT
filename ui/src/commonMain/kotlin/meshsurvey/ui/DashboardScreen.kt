@@ -147,7 +147,10 @@ private fun FavouriteTile(t: ToolCatalog.Tool, onClick: () -> Unit) {
     Column(Modifier.width(150.dp).heightIn(min = 64.dp).clip(RoundedCornerShape(4.dp)).background(StageInk.rx.copy(alpha = 0.08f))
         .border(1.dp, StageInk.rx.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).clickable(onClickLabel = "Open ${t.name}", onClick = onClick)
         .padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(t.name.uppercase(), style = Condensed, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldIcon(t.id, size = 20.dp, tint = StageInk.rx)
+            Text(t.name.uppercase(), style = Condensed, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         Text("$mark ${t.air.label}", fontSize = 11.sp, color = color)
     }
 }
