@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /*
  * The app's buttons. They are Material 3's own, with one change: in the Field Edition themes they are squared off (a
@@ -59,11 +61,18 @@ fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Bool
  * tool's own; the glyph is the Field Edition offline / rx / tx icon. It is a label, never animated (animation is for packets).
  */
 @Composable
-internal fun AirBadge(air: meshsurvey.core.toolkit.ToolCatalog.Air, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+internal fun AirBadge(air: meshsurvey.core.toolkit.ToolCatalog.Air, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier,
+                      iconOnly: Boolean = false) {
     val (mark, id, color) = when (air) {
         meshsurvey.core.toolkit.ToolCatalog.Air.OFFLINE -> Triple("○", "offline", Pal.muted)
         meshsurvey.core.toolkit.ToolCatalog.Air.RX_ONLY -> Triple("◐", "rx", Pal.ok)
         meshsurvey.core.toolkit.ToolCatalog.Air.SENDS -> Triple("▲", "tx", Pal.warn)
+    }
+    if (iconOnly) {   // compact lists: the glyph alone, its words spoken by the screen reader and shown in the legend
+        val d = Modifier.semantics { contentDescription = air.label }
+        if (Field.on) FieldIcon(id, modifier.then(d), size = (fontSize.value + 6f).dp, tint = color)
+        else androidx.compose.material3.Text(mark, modifier.then(d), fontSize = fontSize, color = color)
+        return
     }
     androidx.compose.foundation.layout.Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp)) {

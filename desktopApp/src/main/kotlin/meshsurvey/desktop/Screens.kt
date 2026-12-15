@@ -194,6 +194,8 @@ object Screens {
             Shot("fe-phone-tools-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-desktop-tools-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, tools = true),
             Shot("fe-phone-tools-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, tools = true),
+            Shot("fe-p360-tools-night", 360, 780, 2f, Tab.MAP, ThemeMode.NIGHT, tools = true),
+            Shot("fe-p360-tools-font130-night", 360, 780, 2f, Tab.MAP, ThemeMode.NIGHT, tools = true, fontScale = 1.3f),
             Shot("fe-desktop-tools-coyote", 1280, 800, 1f, Tab.MAP, ThemeMode.COYOTE, tools = true),
             Shot("fe-phone-welcome-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, welcome = true),
             Shot("fe-phone-safecolours-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, safeColours = true),
