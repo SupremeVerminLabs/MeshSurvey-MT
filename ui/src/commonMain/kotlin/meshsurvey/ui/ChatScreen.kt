@@ -21,6 +21,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.animateFloat
+import meshsurvey.core.analysis.DualSetup
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -78,7 +82,8 @@ fun ChatScreen(model: UiModel) {
         }
         val e = engine!!
         val st by e.chat.state.collectAsState()
-        if (ready.size > 1) RadioPicker(ready, ready.indexOf(e)) { pick = it }
+        if (Field.on) RadioStrip(model, ready, ready.indexOf(e)) { pick = it }
+        else if (ready.size > 1) RadioPicker(ready, ready.indexOf(e)) { pick = it }
         LiveChat(model, e, st)
     }
 }
@@ -109,15 +114,58 @@ private fun RadioPicker(ready: List<SurveyEngine>, selected: Int, onPick: (Int) 
     }
 }
 
+/** Field look: every connected radio as a small device tile, so it is always clear which radio you are talking on. */
+@Composable
+private fun RadioStrip(model: UiModel, ready: List<SurveyEngine>, selected: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ready.forEachIndexed { i, e ->
+            val info = e.radioStatus.collectAsState().value.info
+            val unread = e.chat.state.collectAsState().value.unread.values.sum()
+            val (pic, art) = radioPicture(model, info)
+            RadioTile(('A' + i).toString(), radioName(info.protocol, info.myNodeNum ?: 0, null),
+                (DualSetup.modelName(info) ?: art.label) + " · " + info.protocol.tag.uppercase(), pic, art, unread, i == selected) { onPick(i) }
+        }
+    }
+}
+
+@Composable
+private fun RadioTile(letter: String, name: String, sub: String, pic: androidx.compose.ui.graphics.ImageBitmap?, art: DeviceArt,
+                      unread: Int, selected: Boolean, onClick: () -> Unit) {
+    val tone = if (selected) StageInk.rx else Pal.muted
+    Row(Modifier.widthIn(min = 210.dp, max = 300.dp).fieldPanel(if (selected) StageInk.rx else null)
+        .then(if (selected) Modifier.border(1.dp, StageInk.rx) else Modifier)
+        .clickable(onClick = onClick).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(width = 40.dp, height = 58.dp).fieldWell(), contentAlignment = Alignment.Center) {
+            if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = art.label,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.padding(3.dp).matchParentSize())
+            else Text(letter, style = Condensed, fontSize = 18.sp, color = tone)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Led(if (selected) Pal.ok else Pal.ok.copy(alpha = 0.6f), 8.dp, if (selected) 1f else 0.5f)
+                Text("RADIO $letter", fontFamily = MonoFamily, fontSize = 11.sp, color = tone)
+                if (selected) Text("TALKING", style = Condensed, fontSize = 11.sp, color = StageInk.rx)
+            }
+            Text(name.uppercase(), style = Condensed, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (unread > 0) Box(Modifier.background(StageInk.tx).padding(horizontal = 6.dp, vertical = 2.dp)) {
+            Text("$unread", fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+        }
+    }
+}
+
 /** A channel or radio selector pill, at least 40 dp tall. */
 @Composable
-private fun Chip(label: String, on: Boolean, badge: Int = 0, onClick: () -> Unit) {
+private fun Chip(label: String, on: Boolean, badge: Int = 0, code: String? = null, onClick: () -> Unit) {
     val accent = StageInk.rx
-    Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(4.dp))
-        .background(if (on) accent.copy(alpha = 0.16f) else Color.Transparent)
-        .border(1.dp, if (on) accent else Pal.divider, RoundedCornerShape(4.dp))
+    val shape = if (Field.on) CutCornerShape(topEnd = 9.dp) else RoundedCornerShape(4.dp)
+    Row(Modifier.heightIn(min = 40.dp).clip(shape)
+        .background(if (on) accent.copy(alpha = 0.16f) else if (Field.on) (Field.style?.inset ?: Color.Transparent).copy(alpha = 0.6f) else Color.Transparent)
+        .border(1.dp, if (on) accent else Pal.divider, shape)
         .clickable(onClick = onClick).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (Field.on && code != null) Text(code, fontFamily = MonoFamily, fontSize = 11.sp, color = if (on) accent else Pal.muted)
         Text(label.uppercase(), style = Condensed, fontSize = 15.sp, color = if (on) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
         if (badge > 0) Box(Modifier.background(StageInk.tx, CircleShape).padding(horizontal = 6.dp, vertical = 1.dp)) {
             Text("$badge", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Black)
@@ -158,9 +206,9 @@ private fun inRoom(m: ChatMessage, r: Room) = if (r.direct) m.peer != null && (r
 @Composable
 private fun Rooms(st: ChatState, room: Room, dms: Boolean, onRoom: (Room) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        st.channels.forEach { c -> Chip(c.label, !room.direct && room.channel == c.index, st.unread[c.index] ?: 0) { onRoom(Room(c.index)) } }
+        st.channels.forEach { c -> Chip(c.label, !room.direct && room.channel == c.index, st.unread[c.index] ?: 0, code = "CH${c.index}") { onRoom(Room(c.index)) } }
         if (dms) {
-            Chip("Direct", room.direct, 0) { onRoom(Room(0, room.peer, direct = true)) }
+            Chip("Direct", room.direct, 0, code = "DM") { onRoom(Room(0, room.peer, direct = true)) }
         }
     }
 }
@@ -169,8 +217,8 @@ private fun Rooms(st: ChatState, room: Room, dms: Boolean, onRoom: (Room) -> Uni
 private fun Messages(model: UiModel, list: List<ChatMessage>, names: (Long) -> String, modifier: Modifier) {
     val state = rememberLazyListState()
     LaunchedEffect(list.size) { if (list.isNotEmpty()) state.animateScrollToItem(list.size - 1) }
-    Box(modifier.fillMaxWidth().background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
-        .border(1.dp, Pal.divider, RoundedCornerShape(4.dp))) {
+    Box(modifier.fillMaxWidth().then(if (Field.on) Modifier.fieldWell() else Modifier.background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+        .border(1.dp, Pal.divider, RoundedCornerShape(4.dp)))) {
         if (list.isEmpty()) Text("No messages here yet. New ones appear as your radio hears them.",
             color = Pal.muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(24.dp))
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp),
@@ -183,9 +231,16 @@ private fun Messages(model: UiModel, list: List<ChatMessage>, names: (Long) -> S
 @Composable
 private fun Bubble(model: UiModel, m: ChatMessage, names: (Long) -> String) {
     val accent = if (m.mine) StageInk.tx else StageInk.rx
+    val shape = if (!Field.on) RoundedCornerShape(4.dp) else if (m.mine) CutCornerShape(topStart = 10.dp) else CutCornerShape(topEnd = 10.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
-        Column(Modifier.widthIn(max = 520.dp).background(accent.copy(alpha = if (m.mine) 0.14f else 0.08f), RoundedCornerShape(4.dp))
-            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
+        Column(Modifier.widthIn(max = 520.dp).background(accent.copy(alpha = if (m.mine) 0.14f else 0.08f), shape)
+            .border(1.dp, accent.copy(alpha = 0.55f), shape)
+            .then(if (Field.on) Modifier.drawBehind {
+                // a lit edge on the speaker's side, like a panel light
+                val x = if (m.mine) size.width - 3.dp.toPx() else 0f
+                drawRect(accent, androidx.compose.ui.geometry.Offset(x, 6.dp.toPx()), androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height - 12.dp.toPx()))
+            } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val who = when {
                 m.mine && m.peer != null -> "YOU → ${names(m.peer!!).uppercase()}"
@@ -194,8 +249,46 @@ private fun Bubble(model: UiModel, m: ChatMessage, names: (Long) -> String) {
             }
             Text(who, style = Condensed, fontSize = 13.sp, color = accent, maxLines = 1)
             Text(m.text, fontSize = 15.sp)
-            Text(meta(model, m), fontFamily = MonoFamily, fontSize = 11.sp,
-                color = when (m.status) { ChatStatus.FAILED -> Pal.bad; ChatStatus.DELIVERED, ChatStatus.HEARD -> Pal.ok; else -> Pal.muted })
+            val metaColor = when (m.status) { ChatStatus.FAILED -> Pal.bad; ChatStatus.DELIVERED, ChatStatus.HEARD -> Pal.ok; else -> Pal.muted }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (m.mine && m.status != null) DeliveryMark(m.status!!)
+                Text(meta(model, m), fontFamily = MonoFamily, fontSize = 11.sp, color = metaColor)
+            }
+        }
+    }
+}
+
+/**
+ * How far a message got, drawn as ticks: an empty pulsing ring while it goes to your radio, one tick once your radio sent it,
+ * two ticks once a neighbour repeated it, two filled ticks when the node it was for confirmed it, a cross if it failed.
+ */
+@Composable
+internal fun DeliveryMark(status: ChatStatus) {
+    val pulse = if (status == ChatStatus.SENDING) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition()
+        t.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700),
+            androidx.compose.animation.core.RepeatMode.Reverse)).value
+    } else 1f
+    val c = when (status) { ChatStatus.FAILED -> Pal.bad; ChatStatus.SENDING, ChatStatus.SENT -> Pal.muted; else -> Pal.ok }
+    androidx.compose.foundation.Canvas(Modifier.size(width = 20.dp, height = 12.dp)) {
+        val w = 1.6.dp.toPx(); val h = size.height
+        fun tick(x: Float) {
+            val p = androidx.compose.ui.graphics.Path().apply { moveTo(x, h * 0.55f); lineTo(x + h * 0.32f, h * 0.88f); lineTo(x + h * 0.9f, h * 0.12f) }
+            drawPath(p, c, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Square))
+        }
+        when (status) {
+            ChatStatus.SENDING -> drawCircle(c.copy(alpha = pulse), h * 0.36f, androidx.compose.ui.geometry.Offset(h * 0.5f, h * 0.5f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            ChatStatus.SENT -> tick(0f)
+            ChatStatus.HEARD -> { tick(0f); tick(h * 0.55f) }
+            ChatStatus.DELIVERED -> {
+                drawRect(c.copy(alpha = 0.22f), size = androidx.compose.ui.geometry.Size(size.width, h))
+                tick(1.dp.toPx()); tick(h * 0.55f + 1.dp.toPx())
+            }
+            ChatStatus.FAILED -> {
+                drawLine(c, androidx.compose.ui.geometry.Offset(h * 0.15f, h * 0.15f), androidx.compose.ui.geometry.Offset(h * 0.85f, h * 0.85f), w)
+                drawLine(c, androidx.compose.ui.geometry.Offset(h * 0.85f, h * 0.15f), androidx.compose.ui.geometry.Offset(h * 0.15f, h * 0.85f), w)
+            }
         }
     }
 }
@@ -249,6 +342,10 @@ private fun ColumnScope.DemoChat(model: UiModel) {
     val st = remember(extra) { ChatDemo.state(now, extra) }
     var room by remember { mutableStateOf(Room(0)) }
     ChatTitle("MESHTASTIC · DEMO RADIO", demo = true)
+    if (Field.on) {
+        val art = DeviceArt.FIELD_RADIO
+        RadioTile("A", "Demo radio", art.label + " · MESHTASTIC", rememberDeviceArt(art), art, 0, selected = true) {}
+    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Made-up conversation. Nothing you type here is sent.", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.weight(1f))
         TextButton(onClick = { model.chatDemo = false }) { Text("Leave demo") }

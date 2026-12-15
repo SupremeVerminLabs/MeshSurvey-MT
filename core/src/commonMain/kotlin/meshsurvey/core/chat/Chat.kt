@@ -265,6 +265,7 @@ object ChatDemo {
             m(500, 2, BASE, "Base North", "Reboot planned for 6 PM, about 2 minutes off air.", snr = 1.25, rssi = -106, hops = 1),
             m(200, 0, null, null, "Can you check your hop limit tonight?", mine = true, status = ChatStatus.DELIVERED, peer = BASE),
             m(150, 0, BASE, "Base North", "Will do, it's at 3 now.", snr = 1.75, rssi = -105, hops = 1, peer = BASE),
+            m(90, 0, null, null, "Is the solar panel still charging?", mine = true, status = ChatStatus.FAILED, note = "no answer from Hilltop Relay", peer = HILL),
         ) + extra
         return ChatState(MeshProtocol.MESHTASTIC, channels, log.sortedBy { it.ms }, mapOf(1 to 1, 2 to 1))
     }
