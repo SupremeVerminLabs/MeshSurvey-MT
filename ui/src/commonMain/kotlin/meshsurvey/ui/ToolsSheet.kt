@@ -1,6 +1,7 @@
 package meshsurvey.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,7 +78,9 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         ToolCatalog.Air.entries.forEach { AirBadge(it, 12.sp) }
-                        Text("tap ⓘ for details", fontSize = 12.sp, color = Pal.muted)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            InfoMark(Pal.muted); Text("for details", fontSize = 12.sp, color = Pal.muted)
+                        }
                     }
                     val found = ToolCatalog.search(query)
                     val quick = if (query.isBlank()) ToolCatalog.quick(pinned, recent) else emptyList()
@@ -123,6 +126,13 @@ private fun ToolList(tools: List<ToolCatalog.Tool>, ctx: ToolCatalog.Context, pi
     }
 }
 
+/** A small circled "i", drawn so it does not depend on the font having the symbol. */
+@Composable
+private fun InfoMark(color: androidx.compose.ui.graphics.Color) =
+    Box(Modifier.size(20.dp).border(1.5.dp, color, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+        Text("i", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
+    }
+
 /** One compact line: icon, name, capability glyph, details (i) and favourite. Tap the line to open; (i) shows what it does and what it needs. */
 @Composable
 private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boolean, showInfo: Boolean, onInfo: () -> Unit,
@@ -137,7 +147,7 @@ private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boole
             AirBadge(t.air, 12.sp, Modifier.padding(horizontal = 4.dp), iconOnly = true)
             androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(Dimens.touch).semantics {
                 contentDescription = if (showInfo) "Hide details: ${t.name}" else "Details: ${t.name}"; selected = showInfo }) {
-                Text("ⓘ", fontSize = 18.sp, color = if (showInfo) StageInk.rx else Pal.muted)
+                InfoMark(if (showInfo) StageInk.rx else Pal.muted)
             }
             androidx.compose.material3.IconButton(onClick = onPin, modifier = Modifier.size(Dimens.touch).semantics {
                 selected = pinned; contentDescription = if (pinned) "Remove favourite: ${t.name}" else "Add favourite: ${t.name}" }) {
