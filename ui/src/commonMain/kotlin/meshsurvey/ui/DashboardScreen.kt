@@ -73,7 +73,7 @@ fun DashboardScreen(model: UiModel) {
                 Button(onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Connect a radio") }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                all.forEach { e -> androidx.compose.runtime.key(e) { RadioCard(model, e) } }
+                all.forEach { e -> androidx.compose.runtime.key(e) { FieldRadioCard(model, e) } }
             }
         }
         Activity(model)
@@ -151,9 +151,13 @@ private fun FavouriteTile(t: ToolCatalog.Tool, onClick: () -> Unit) {
     }
 }
 
+/**
+ * A radio as a device card: its picture (the one picked on Compare, else from its model) on a small lit stage, a status
+ * light, model and protocol, preset, live readouts, and [extra] at the foot (used by Radios for its buttons).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RadioCard(model: UiModel, e: SurveyEngine) {
+internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean = false, extra: @Composable () -> Unit = {}) {
     val st by e.radioStatus.collectAsState()
     val m by e.radioMetrics.collectAsState()
     val stats by e.stats.collectAsState()
@@ -171,7 +175,7 @@ private fun RadioCard(model: UiModel, e: SurveyEngine) {
     val art = DeviceArt.resolve(choice, info.hwModel)
     val pic = rememberPhoto(if (choice == ArtPick.PHOTO) photo else null) ?: rememberDeviceArt(art)
     val shell = if (Field.on) Modifier.fieldPanel(tone) else Modifier.background(Pal.overlay.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).border(1.dp, Pal.divider, RoundedCornerShape(4.dp))
-    Row(Modifier.widthIn(min = 280.dp, max = 400.dp).then(shell).clickable { model.engine = e }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.widthIn(min = 280.dp, max = 400.dp).then(shell).then(if (selected) Modifier.border(2.dp, StageInk.rx) else Modifier).clickable { model.engine = e }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     // the radio itself: its picture (the one picked on Compare, else from its model) on a small lit stage
     Box(Modifier.width(78.dp).height(118.dp).fieldWell(), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
@@ -208,6 +212,7 @@ private fun RadioCard(model: UiModel, e: SurveyEngine) {
             val above = last?.let { NoiseFloor.aboveBaseline(it, b.b) }
             if (above != null && above >= 10) Text("Much noisier than usual right now.", fontSize = 12.sp, color = Pal.bad)
         }
+        extra()
     }
     }
 }
