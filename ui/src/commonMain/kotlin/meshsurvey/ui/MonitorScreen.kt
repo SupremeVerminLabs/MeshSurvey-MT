@@ -245,4 +245,28 @@ fun packetFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: mes
         (o.fixSource?.let { " · $it" } ?: "") else "none at reception",
     "Packet" to listOfNotNull("id " + o.packetId.toString(16), o.channel?.let { "channel $it" }, o.payloadLen?.let { "$it bytes" }).joinToString(" · "),
     o.summary?.let { "Summary" to it },
-)
+) + if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) inspectFields(model, rx, o, n) else emptyList()
+
+/**
+ * Field Edition packet inspector lines: who it was for, hops used, which known nodes the relay byte could be, other copies of the
+ * same packet heard here, time on the air and distance from the sender's last reported position. All from stored fields.
+ */
+private fun inspectFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngine, o: meshsurvey.core.model.Observation,
+                          n: meshsurvey.core.proto.NodeRecord?): List<Pair<String, String>> {
+    val nodes = rx.nodes.value
+    val pi = meshsurvey.core.toolkit.PacketInspect
+    val relays = pi.relayCandidates(o.relayByte, nodes.values, excluding = o.fromNode)
+    val copies = pi.copies(o, rx.recent.value)
+    return listOfNotNull(
+        "To" to pi.destination(o, nodes, MeshEnums::nodeId),
+        pi.hopsUsed(o)?.let { h -> "Hops used" to (if (h == 0) "none: heard straight from the sender" else "$h" +
+            (o.hopLimit?.let { l -> ", could go $l more" } ?: "")) },
+        o.relayByte?.let { "Relay could be" to (if (relays.isEmpty()) "no known node ends in ${it.toString(16).padStart(2, '0')}"
+            else relays.take(4).joinToString(", ") { r -> r.longName ?: r.shortName ?: MeshEnums.nodeId(r.num) } +
+                if (relays.size > 1) " (only the last byte is sent, so it can't say which)" else "") },
+        if (copies.size > 1) "Copies heard" to "${copies.size}: " + copies.joinToString(", ") { c ->
+            (if (c.afterMs == 0L) "first" else "+${c.afterMs} ms") + (c.o.snr?.let { " at ${snrSigned(it)} dB" } ?: "") } else null,
+        pi.airtimeMs(o)?.let { "On the air" to "about ${it.toInt()} ms" },
+        pi.distanceKm(o, n)?.let { "From the sender" to "${fmt(it, 1)} km in a straight line from its last reported position" },
+    )
+}
