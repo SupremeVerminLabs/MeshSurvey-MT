@@ -357,8 +357,8 @@ private fun Composer(max: Int, placeholder: String, leading: (@Composable () -> 
             Box(Modifier.size(Dimens.touch).clip(CircleShape).background(if (canSend) StageInk.tx else Pal.divider)
                 .clickable(enabled = canSend, onClickLabel = "Send") { error = send(text); if (error == null) text = "" },
                 contentAlignment = Alignment.Center) {
+                val c = if (canSend) Color.Black else Pal.muted
                 androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {   // an up arrow
-                    val c = if (canSend) Color.Black else Pal.muted
                     val w = 2.4.dp.toPx(); val cx = size.width / 2
                     drawLine(c, androidx.compose.ui.geometry.Offset(cx, size.height * 0.88f), androidx.compose.ui.geometry.Offset(cx, size.height * 0.14f), w,
                         cap = androidx.compose.ui.graphics.StrokeCap.Round)
