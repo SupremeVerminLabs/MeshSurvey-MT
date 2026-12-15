@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val chatDemo: Boolean = false, val adminDemo: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val adminDemo: Boolean = false,
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
@@ -147,6 +147,9 @@ object Screens {
             Shot("fe-desktop-compare-demo-ranger", 1280, 900, 1f, Tab.DUAL, ThemeMode.RANGER, compareDemo = true),
             Shot("fe-desktop-compare-demo-tall-night", 1280, 1700, 1f, Tab.DUAL, ThemeMode.NIGHT, compareDemo = true),
             Shot("fe-phone-compare-demo-tall-coyote", 412, 2600, 1f, Tab.DUAL, ThemeMode.COYOTE, compareDemo = true, compareOpen = true),
+            Shot("fe-phone-intro-night", 412, 892, 2f, Tab.HOME, ThemeMode.NIGHT, intro = 0.8f),
+            Shot("fe-desktop-intro-ranger", 1280, 800, 1f, Tab.HOME, ThemeMode.RANGER, intro = 0.62f),
+            Shot("fe-phone-diagnostics-demo-ranger", 412, 1400, 2f, Tab.DIAGNOSTICS, ThemeMode.RANGER, diagnosticsDemo = true),
             Shot("fe-phone-chat-demo-ranger", 412, 892, 2f, Tab.CHAT, ThemeMode.RANGER, chatDemo = true),
             Shot("fe-desktop-chat-demo-night", 1280, 800, 1f, Tab.CHAT, ThemeMode.NIGHT, chatDemo = true),
             Shot("fe-phone-admin-demo-night", 412, 892, 2f, Tab.ADMIN, ThemeMode.NIGHT, adminDemo = true),
@@ -230,7 +233,7 @@ object Screens {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {
                     val st = if ((s.tab == Tab.DUAL && !s.compareDemo) || s.twoRadios) dual.first else station
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings,
-                        uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP) { m ->
+                        uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP, introAt = s.intro) { m ->
                         m.compareDemo = s.compareDemo
                         m.compareDetailsOpen = s.compareOpen
                         m.chatDemo = s.chatDemo
