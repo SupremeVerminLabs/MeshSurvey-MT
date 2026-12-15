@@ -170,7 +170,7 @@ fun OfflineMapsScreen(model: UiModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("15 / FOR PLACES WITH NO SIGNAL", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
+            if (!LocalCompact.current) Text("15 / FOR PLACES WITH NO SIGNAL", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
             Text("OFFLINE MAPS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         Text("Save the part of the map you're looking at, so the map still works out where there's no phone signal. " +

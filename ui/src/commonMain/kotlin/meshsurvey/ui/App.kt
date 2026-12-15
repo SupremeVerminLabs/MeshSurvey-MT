@@ -51,6 +51,8 @@ import meshsurvey.core.engine.Station
 import meshsurvey.core.proto.MeshEnums
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.size
@@ -670,6 +672,7 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
     val compact = LocalCompact.current
     val field = Field.on
     val hair = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    if (compact && field && onSettings != null) { CompactTopBar(model, onSettings); return }
     Row(Modifier.fillMaxWidth().then(if (field) Modifier.drawBehind {
             drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.bar, pal.bar.copy(alpha = 0.92f))))
             drawLine(hair, androidx.compose.ui.geometry.Offset(0f, size.height - 1), androidx.compose.ui.geometry.Offset(size.width, size.height - 1), 1.dp.toPx())
@@ -732,6 +735,87 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
                 MapIconGlyph(MapIcon.GEAR, fg, Modifier.size(18.dp)); Text("Settings", fontSize = 14.sp)
             }
         }
+    }
+}
+
+/**
+ * Phones: one slim row. The mark, then status lamps (each radio, GPS, transmit, simulated) as small coloured dots with a
+ * few letters; tap them for the full status lines, to switch radio or to change transmit. Stop appears while something
+ * can be stopped; the gear opens Settings.
+ */
+@Composable
+private fun CompactTopBar(model: UiModel, onSettings: () -> Unit) {
+    val engine = model.engine
+    val fix by engine.fix.collectAsState()
+    val pal = LocalPalette.current
+    val simulated = engine.source() == Source.SIMULATED || fix?.source == FixSource.SIMULATED
+    val rxOnly by model.station.shared.rxOnly.collectAsState()
+    val expTx by model.station.shared.experimentalTx.collectAsState()
+    val tx by engine.appTx.collectAsState()
+    val receivers = activeReceivers(model)
+    var details by remember { mutableStateOf(false) }
+    var confirmTx by remember { mutableStateOf(false) }
+    val hair = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    Row(Modifier.fillMaxWidth().background(pal.bar).drawBehind {
+        drawLine(hair, androidx.compose.ui.geometry.Offset(0f, size.height - 1), androidx.compose.ui.geometry.Offset(size.width, size.height - 1), 1.dp.toPx())
+    }.padding(start = 10.dp, end = 4.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SvlMark(Modifier.size(26.dp), MaterialTheme.colorScheme.onSurface, Field.style?.rx ?: MaterialTheme.colorScheme.primary)
+        Box(Modifier.weight(1f)) {
+            Row(Modifier.heightIn(min = 48.dp).clickable(onClickLabel = "Show status") { details = true },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (receivers.isEmpty()) Lamp(radioColor(engine.radioStatus.collectAsState().value.state), "NO RADIO")
+                receivers.forEachIndexed { i, e -> androidx.compose.runtime.key(e) {
+                    val st by e.radioStatus.collectAsState()
+                    Lamp(radioColor(st.state), (if (receivers.size > 1) "${'A' + i}" else "RADIO") + if (e === engine && receivers.size > 1) "▸" else "")
+                } }
+                Lamp(gpsColor(gpsState(fix, engine), model), fix?.accuracyM?.let { "±${it.toInt()}m" } ?: if (fix == null) "NO GPS" else "GPS")
+                Lamp(if (rxOnly) ChipColors.good else ChipColors.busy, if (rxOnly) "RX" else if (expTx) "TX·EXP" else "TX")
+                if (simulated) Lamp(ChipColors.alarm, "SIM")
+                if (tx.count > 0) Text("↑${tx.count}", fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted)
+            }
+            DropdownMenu(details, { details = false }) {
+                receivers.forEachIndexed { i, e ->
+                    val st by e.radioStatus.collectAsState()
+                    val pm by e.radioMetrics.collectAsState()
+                    DropdownMenuItem(text = {
+                        Column {
+                            Text((if (e === engine) "▸ " else "") + "Radio ${'A' + i} · ${e.radioLabel()}", fontWeight = FontWeight.SemiBold)
+                            Text(radioLabel(st.state) + (if (st.info.protocol == MeshProtocol.MESHCORE) " · MeshCore" else " · Meshtastic") +
+                                (pm?.batteryLevel?.let { if (it > 100) " · external power" else " · battery $it %" } ?: ""), fontSize = 12.sp, color = Pal.muted)
+                        }
+                    }, onClick = { model.engine = e; details = false })
+                }
+                DropdownMenuItem(text = { Text(gpsLabel(fix, engine, model)) }, onClick = { details = false })
+                DropdownMenuItem(text = {
+                    Column {
+                        Text(if (rxOnly) "Receive only" else "Transmit allowed" + if (expTx) " · experimental on" else "", fontWeight = FontWeight.SemiBold)
+                        Text(if (rxOnly) "Tap to allow tests you start to transmit" else "Tap to switch to receive only", fontSize = 12.sp, color = Pal.muted)
+                    }
+                }, onClick = { details = false; if (rxOnly) confirmTx = true else model.station.setRxOnly(true) })
+                if (tx.count > 0) DropdownMenuItem(text = { Text("This app sent ${tx.count} packets") }, onClick = { details = false })
+                if (simulated) DropdownMenuItem(text = { Text("Simulated data: not from a real radio or GPS", color = ChipColors.alarm) }, onClick = { details = false })
+            }
+        }
+        TopStop(model)
+        androidx.compose.material3.IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
+            MapIconGlyph(MapIcon.GEAR, MaterialTheme.colorScheme.onSurface, Modifier.size(24.dp))
+        }
+    }
+    if (confirmTx) androidx.compose.material3.AlertDialog(onDismissRequest = { confirmTx = false },
+        title = { Text("Allow transmissions?") },
+        text = { Text("The app may then send tests you start (and, if switched on in the Lab tab, experimental pings and answers). " +
+            "Passive logging never transmits.") },
+        confirmButton = { TextButton(onClick = { model.station.setRxOnly(false); confirmTx = false }) { Text("Allow") } },
+        dismissButton = { TextButton(onClick = { confirmTx = false }) { Text("Keep RX-only") } })
+}
+
+/** A small lit dot with a few capital letters, for the phone status row. */
+@Composable
+private fun Lamp(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(8.dp).background(lampOf(color), androidx.compose.foundation.shape.CircleShape))
+        Text(label, fontFamily = MonoFamily, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

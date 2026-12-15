@@ -215,7 +215,7 @@ fun FirmwareScreen(model: UiModel) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("17 / KEEP RADIOS CURRENT", fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted)
+        if (!LocalCompact.current) Text("17 / KEEP RADIOS CURRENT", fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted)
         Text("FIRMWARE UPDATES", style = Condensed, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("See what your radio runs, check for newer firmware, and install it over USB. Nothing is installed until you confirm, " +
             "and each install asks again.", fontSize = 14.sp)

@@ -46,7 +46,7 @@ fun RfCalcScreen(model: UiModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("06 / OFFLINE · NO RADIO NEEDED", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
+            if (!LocalCompact.current) Text("06 / OFFLINE · NO RADIO NEEDED", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
             Text("RF CALCULATORS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
         }
         @OptIn(ExperimentalLayoutApi::class)
