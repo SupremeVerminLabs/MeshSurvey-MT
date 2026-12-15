@@ -59,7 +59,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Network links"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Network links"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records"), DIAGNOSTICS("Diagnostics report") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
@@ -71,8 +71,8 @@ val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.toolkitP
  * destinations and Live packets moves into Tools.
  */
 val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
-    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS
-else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS
+    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS
+else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS
 
 /** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
 val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Tab.HOME else Tab.MAP
@@ -100,7 +100,7 @@ fun Tab.phoneParent(): PhoneTab {
         Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
         Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
         Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
-        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS -> PhoneTab.TOOLS
+        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS, Tab.DIAGNOSTICS -> PhoneTab.TOOLS
     }
 }
 
@@ -148,6 +148,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var topologyDemo by mutableStateOf(false)
     var activePreviewDemo by mutableStateOf(false)
     var deploymentsDemo by mutableStateOf(false)
+    var diagnosticsDemo by mutableStateOf(false)
     /** Where the demo routes were placed (the map centre when the demo opened). */
     var routesDemoAt by mutableStateOf<Pair<Double, Double>?>(null)
     /** The route the site finder should focus on next time it opens ("Plan repeater sites along it"). */
@@ -521,6 +522,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.ACTIVE_PREVIEW -> ActivePreviewScreen(model)
                         Tab.SOLAR -> SolarScreen(model)
                         Tab.DEPLOYMENTS -> DeploymentsScreen(model)
+                        Tab.DIAGNOSTICS -> DiagnosticsScreen(model)
                     }
                 }
                 if (phone) PhoneNavBar(model, tab) { openTab(it) }
@@ -901,6 +903,10 @@ internal fun TabIcon(t: Tab) {
                 line(0.22f, 0.9f, 0.22f, 0.2f); line(0.1f, 0.9f, 0.34f, 0.9f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.22f * w, 0.16f * h))
                 drawCircle(c, w * 0.12f, androidx.compose.ui.geometry.Offset(0.76f * w, 0.66f * h), style = stroke)
                 for (i in 0..2) { val a = 0.32f + i * 0.13f; line(a, 0.24f + i * 0.13f, a + 0.07f, 0.24f + i * 0.13f + 0.07f) }
+            }
+            Tab.DIAGNOSTICS -> { // a page with a pulse line
+                drawRect(c, androidx.compose.ui.geometry.Offset(0.18f * w, 0.1f * h), androidx.compose.ui.geometry.Size(0.64f * w, 0.8f * h), style = stroke)
+                line(0.26f, 0.52f, 0.38f, 0.52f); line(0.38f, 0.52f, 0.46f, 0.32f); line(0.46f, 0.32f, 0.56f, 0.7f); line(0.56f, 0.7f, 0.62f, 0.52f); line(0.62f, 0.52f, 0.74f, 0.52f)
             }
             Tab.DEPLOYMENTS -> { // a mast with a clipboard tick
                 line(0.3f, 0.92f, 0.3f, 0.12f); line(0.14f, 0.92f, 0.46f, 0.92f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.3f * w, 0.1f * h))
