@@ -2,18 +2,26 @@ package meshsurvey.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import meshsurvey.core.proto.MeshEnums
 
 /**
  * Pictures the Compare screen can show for a radio. [file] is a bundled PNG from the Meshtastic Web Flasher (GPL-3.0, see
- * docs/credits/DEVICE_PICTURES.md); null is the field radio drawn in code. [hw] lists the Meshtastic hardware model names
+ * docs/credits/DEVICE_PICTURES.md); null is the field radio drawn in code. [concept] is the detailed picture the Field Edition
+ * themes use for the three general pictures (cut from the project owner's concept artwork). [hw] lists the Meshtastic hardware model names
  * the picture stands for, so "Auto" can pick it from what the radio reports.
  */
-enum class DeviceArt(val label: String, val file: String?, val hw: Set<String> = emptySet(), val generic: Boolean = false) {
-    FIELD_RADIO("Field radio", null, generic = true),
-    BARE_PCB("Bare PCB", "heltec-v3", generic = true),
-    COMPLETE_UNIT("Complete unit", "rak4631_case", generic = true),
+enum class DeviceArt(val label: String, val file: String?, val hw: Set<String> = emptySet(), val generic: Boolean = false, val concept: String? = null) {
+    FIELD_RADIO("Field radio", null, generic = true, concept = "concept/field-radio"),
+    BARE_PCB("Bare PCB", "heltec-v3", generic = true, concept = "concept/bare-pcb"),
+    COMPLETE_UNIT("Complete unit", "rak4631_case", generic = true, concept = "concept/complete-unit"),
     HELTEC_V3("Heltec V3", "heltec-v3", setOf("HELTEC_V3")),
     HELTEC_WSL_V3("Heltec Wireless Stick Lite V3", "heltec-wsl-v3", setOf("HELTEC_WSL_V3")),
     HELTEC_TRACKER("Heltec Wireless Tracker", "heltec-wireless-tracker", setOf("HELTEC_WIRELESS_TRACKER", "HELTEC_WIRELESS_TRACKER_V1_0")),
@@ -45,6 +53,28 @@ private val artCache = HashMap<String, ImageBitmap?>()
 /** The decoded picture, or null for the drawn field radio or a missing file. Decoded once per app run. */
 @Composable
 fun rememberDeviceArt(art: DeviceArt): ImageBitmap? {
-    val f = art.file ?: return null
+    val f = (if (Field.on) art.concept else null) ?: art.file ?: return null
     return remember(f) { artCache.getOrPut(f) { bundledBytes("meshsurvey/devices/$f.png")?.let(::decodeImage) } }
+}
+
+/** The user's own photo of a radio (stored as a small PNG in base64), decoded once per photo. */
+@OptIn(ExperimentalEncodingApi::class)
+@Composable
+fun rememberPhoto(stored: String?): ImageBitmap? = remember(stored) {
+    stored?.let { runCatching { decodeImage(Base64.decode(it)) }.getOrNull() }
+}
+
+/** A picked photo made ready to keep: shrunk to at most [max] pixels on its long side, as a PNG in base64. Null if it can't be read. */
+@OptIn(ExperimentalEncodingApi::class)
+fun photoToStored(bytes: ByteArray, max: Int = 420): String? {
+    val img = decodeImage(bytes) ?: return null
+    val s = minOf(1f, max.toFloat() / maxOf(img.width, img.height))
+    val small = if (s >= 1f) img else {
+        val w = (img.width * s).toInt().coerceAtLeast(1); val h = (img.height * s).toInt().coerceAtLeast(1)
+        ImageBitmap(w, h).also { out ->
+            Canvas(out).drawImageRect(img, IntOffset.Zero, IntSize(img.width, img.height), IntOffset.Zero, IntSize(w, h),
+                Paint().apply { filterQuality = FilterQuality.High })
+        }
+    }
+    return encodePng(small)?.let { Base64.encode(it) }
 }

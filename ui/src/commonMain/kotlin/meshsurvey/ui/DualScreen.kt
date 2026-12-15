@@ -176,7 +176,7 @@ fun DualScreen(model: UiModel) {
                     fontSize = if (phone) 13.sp else 12.sp, color = Pal.warn, modifier = Modifier.weight(1f))
                 TextButton(onClick = { model.compareDemo = false }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Close demo") }
             }
-            CompareDemoConsole()
+            CompareDemoConsole(openA = model.compareDetailsOpen)
             return@Column
         }
         if (live.size < 2) {
@@ -573,9 +573,13 @@ private fun LiveCompareConsole(run: DualRun, a: SurveyEngine, b: SurveyEngine, v
     fun keyOf(node: Long?, tag: String) = "compareArt:" + (node?.toString(16) ?: tag)
     var artA by remember(nodeA) { mutableStateOf(store?.getMeta(keyOf(nodeA, "A"))) }
     var artB by remember(nodeB) { mutableStateOf(store?.getMeta(keyOf(nodeB, "B"))) }
+    // the user's own photo of each radio, kept the same way
+    fun photoKey(node: Long?, tag: String) = "comparePhoto:" + (node?.toString(16) ?: tag)
+    var photoA by remember(nodeA) { mutableStateOf(store?.getMeta(photoKey(nodeA, "A"))) }
+    var photoB by remember(nodeB) { mutableStateOf(store?.getMeta(photoKey(nodeB, "B"))) }
     val src = (a.radio.info.protocol.tag).uppercase()
     CompareConsole(faceA, faceB, live, all, 1,
-        ArtPick(artA, a.radio.info.hwModel) { artA = it; store?.setMeta(keyOf(nodeA, "A"), it) },
-        ArtPick(artB, b.radio.info.hwModel) { artB = it; store?.setMeta(keyOf(nodeB, "B"), it) },
+        ArtPick(artA, a.radio.info.hwModel, photoA, { p -> photoA = p; store?.setMeta(photoKey(nodeA, "A"), p) }) { artA = it; store?.setMeta(keyOf(nodeA, "A"), it) },
+        ArtPick(artB, b.radio.info.hwModel, photoB, { p -> photoB = p; store?.setMeta(photoKey(nodeB, "B"), p) }) { artB = it; store?.setMeta(keyOf(nodeB, "B"), it) },
         now, run.startMs, running = stopped == null, demo = false, source = src)
 }

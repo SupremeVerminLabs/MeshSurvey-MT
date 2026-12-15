@@ -223,6 +223,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var dualChecklistOpen by mutableStateOf(true)
     /** Field Edition: the Compare demo (made-up radios) is open on the Compare page. */
     var compareDemo by mutableStateOf(false)
+    /** Screenshots only: open radio A's details on the Compare demo. */
+    var compareDetailsOpen = false
     /** Field Edition: the chat screen shows its made-up demo conversation. */
     var chatDemo by mutableStateOf(false)
     var adminDemo by mutableStateOf(false)
