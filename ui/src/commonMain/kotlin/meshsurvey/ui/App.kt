@@ -321,13 +321,21 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     fun updateOfflineMode(on: Boolean) {
         offlineMode = on; contributions.offline = on
         tiles.offlineOnly = on; tiles.clearMemory()
+        reliefTiles.offlineOnly = on; reliefTiles.clearMemory()
     }
+    /** Hill shading over the map (Field Edition layer), remembered between launches. */
+    val reliefTiles by lazy { TileLoader(platform, scope).also { it.urlTemplate = RELIEF_URL; it.attribution = "Relief: USGS The National Map"; it.offlineOnly = offlineMode } }
+    var showRelief by mutableStateOf(false); private set
+    fun updateRelief(on: Boolean) { showRelief = on; station.store.setMeta("map_relief", if (on) "1" else "0") }
+    /** Field Edition: recent packets drawn as moving lines from the node that sent them to where you heard them. */
+    var showPacketPaths by mutableStateOf(true)
     /** Streets or satellite: remembered between launches. */
     fun useBaseMap(b: BaseMap) { tiles.use(b); station.store.setMeta("base_map", b.name) }
     init {
         offlineMode = contributions.offline
         tiles.offlineOnly = offlineMode
         station.store.getMeta("base_map")?.let { n -> BaseMap.entries.firstOrNull { it.name == n } }?.let { tiles.use(it) }
+        showRelief = station.store.getMeta("map_relief")?.let { it == "1" } ?: meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha
         // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
         // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
         val cs = contributions.settings

@@ -65,6 +65,7 @@ import meshsurvey.core.map.MapStyles
 import meshsurvey.core.map.Grid
 import meshsurvey.core.map.Scales
 import meshsurvey.core.model.Observation
+import androidx.compose.animation.core.animateFloat
 import meshsurvey.core.model.TestRx
 import meshsurvey.core.model.TestTx
 import meshsurvey.core.model.TrackPoint
@@ -152,6 +153,27 @@ private const val MAP_PING_LIMIT = 5_000
 
 fun argb(v: Long) = Color(v.toInt())
 
+/** How long a heard packet stays on the map as a moving path. */
+internal const val PATH_SHOW_MS = 120_000L
+
+internal class PacketPath(val fromLat: Double, val fromLon: Double, val toLat: Double, val toLon: Double, val rxMs: Long)
+
+/** Heard packets that can be drawn as a line: the sender's position is known (Meshtastic node id) and so is where you heard it. */
+internal fun packetPaths(recent: List<meshsurvey.core.model.Observation>, known: List<KnownNode>): List<PacketPath> {
+    val where = HashMap<Long, Pair<Double, Double>>()
+    for (k in known) {
+        if (!k.nodeId.startsWith("!")) continue
+        val n = meshsurvey.core.proto.MeshEnums.parseNodeId(k.nodeId) ?: continue
+        val la = k.lat ?: continue; val lo = k.lon ?: continue
+        where[n] = la to lo
+    }
+    return recent.takeLast(60).mapNotNull { o ->
+        val (la, lo) = where[o.fromNode] ?: return@mapNotNull null
+        val tl = o.lat ?: return@mapNotNull null; val tn = o.lon ?: return@mapNotNull null
+        PacketPath(la, lo, tl, tn, o.rxMs)
+    }
+}
+
 @Composable
 fun MapScreen(model: UiModel) {
     val engine = model.engine
@@ -219,6 +241,14 @@ fun MapScreen(model: UiModel) {
     }
 
     val textMeasurer = rememberTextMeasurer()
+    // Field Edition: packets heard in the last two minutes, drawn as moving lines from the sender (when its position is known)
+    // to where you were when you heard it. Meshtastic only for now: MeshCore packets don't carry a full sender id to place.
+    val recentObs by engine.recent.collectAsState()
+    val pathColor = StageInk.rx
+    val packetPaths = if (Field.on && model.showPacketPaths) remember(recentObs, data) { packetPaths(recentObs, data?.known.orEmpty()) } else emptyList()
+    val pathPhase = if (packetPaths.isNotEmpty()) androidx.compose.animation.core.rememberInfiniteTransition().animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing)))
+        else null
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     // Phone: one sheet at a time over the map (Layers or Filters); the map stays where it is.
     var sheet by remember { mutableStateOf<String?>(null) }
@@ -324,6 +354,7 @@ fun MapScreen(model: UiModel) {
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
                 locked = model.mapHold, onUserPan = { if (model.mapFollow) model.mapFollow = false },
+                relief = if (model.showRelief) model.reliefTiles else null, reliefStrength = if (Pal.dark) 0.7f else 0.55f,
                 onTap = { proj, off ->
                     if (d == null) return@SlippyMap
                     val (lat, lon) = proj.toLatLon(off)
@@ -581,6 +612,23 @@ fun MapScreen(model: UiModel) {
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
                     }
+                    pathPhase?.let { ph ->
+                        val t = ph.value; val nowP = model.engine.clock.wallMs()
+                        for (pp in packetPaths) {
+                            val age = nowP - pp.rxMs
+                            if (age > PATH_SHOW_MS || age < -5_000) continue
+                            val fade = (1f - age.toFloat() / PATH_SHOW_MS).coerceIn(0.15f, 1f)
+                            val a = proj.toOffset(pp.fromLat, pp.fromLon); val b = proj.toOffset(pp.toLat, pp.toLon)
+                            drawLine(Color.Black.copy(alpha = 0.45f * fade), a, b, 4f * u)
+                            drawLine(pathColor.copy(alpha = 0.85f * fade), a, b, 2f * u,
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f * u, 6f * u), -t * 13f * u))
+                            // the packet itself, travelling from the sender to you; newer packets are brighter
+                            val head = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+                            drawCircle(pathColor.copy(alpha = 0.3f * fade), 9f * u, head)
+                            drawCircle(pathColor.copy(alpha = fade), 4f * u, head)
+                            drawCircle(Color.White.copy(alpha = fade), 1.6f * u, head)
+                        }
+                    }
                     if (labelCands.isNotEmpty()) for (pl in meshsurvey.core.map.LabelPlacer.place(labelCands, gap = 2 * u).placed) {
                         val (p, lay) = labelLays[pl.id]
                         // heading-up: the offset is in screen directions, so draw it inside the turn-back around the marker
@@ -733,7 +781,7 @@ fun MapScreen(model: UiModel) {
             // Short screens (landscape): the rail scrolls rather than running under the bottom panel.
             if (phone) Column(Modifier.align(Alignment.TopEnd)
                 .padding(end = 12.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp, bottom = panelH + 12.dp)
-                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (Field.on) 4.dp else 10.dp)) {
                 // centre: tap centres; a second tap within 3 s, or a long press, turns Follow on (lit while following)
                 var lastCentre by remember { mutableStateOf(0L) }
                 fun follow() { model.mapFollow = !model.mapFollow; if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
@@ -859,7 +907,7 @@ fun MapScreen(model: UiModel) {
                     Box(Modifier.width(dp).height(3.dp).background(Color(0xFF222222)))
                 }
             }
-            Text(model.tiles.attribution, fontSize = 12.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
+            Text(model.tiles.attribution + if (model.showRelief) " · Relief: USGS" else "", fontSize = 12.sp, color = Color(0xFF222222), modifier = Modifier.align(Alignment.BottomEnd)
                 .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp))
             // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.
             if (phone) when (sheet) {
@@ -1091,7 +1139,8 @@ private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>
         Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
         Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
         Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
-    )
+    ) + listOf(Triple("Terrain shading", model.showRelief) { model.updateRelief(!model.showRelief) }) +
+        (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) listOf(Triple("Moving packet paths", model.showPacketPaths) { model.showPacketPaths = !model.showPacketPaths }) else emptyList())
 }
 
 /** Number of filters that hide receptions (shown on the Filters button). */

@@ -99,12 +99,17 @@ fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int =
                   /** Turns the icon (degrees clockwise), e.g. the north needle on a heading-up map. */
                   iconRotation: Float = 0f, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val bg = if (on) cs.primary else cs.secondaryContainer.copy(alpha = 0.92f)
-    val fg = if (on) cs.onPrimary else cs.onSecondaryContainer
+    val field = Field.on
+    // Field look: a square, cut-corner key on a dark recessed face, lit edge when on (like a switch on rugged gear)
+    val shape = if (field) androidx.compose.foundation.shape.CutCornerShape(topStart = 8.dp) else CircleShape
+    val bg = if (field) (if (on) cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.62f))
+        else if (on) cs.primary else cs.secondaryContainer.copy(alpha = 0.92f)
+    val fg = if (field) (if (on) cs.onPrimary else cs.primary) else if (on) cs.onPrimary else cs.onSecondaryContainer
     var tip by remember { mutableStateOf(false) }
     val up = with(androidx.compose.ui.platform.LocalDensity.current) { (Dimens.touch + 6.dp).roundToPx() }
     LaunchedEffect(tip) { if (tip) { kotlinx.coroutines.delay(1500); tip = false } }
-    Box(Modifier.size(Dimens.touch).background(bg, CircleShape)
+    Box(Modifier.size(Dimens.touch).background(bg, shape)
+        .then(if (field) Modifier.border(1.dp, if (on) cs.primary else cs.primary.copy(alpha = 0.35f), shape) else Modifier)
         .combinedClickable(onClick = onClick, onLongClick = { onLongClick?.invoke() ?: run { tip = true } })
         .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         MapIconGlyph(icon, fg, Modifier.size(22.dp).rotate(iconRotation))
