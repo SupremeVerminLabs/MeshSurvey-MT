@@ -435,8 +435,9 @@ class AbTestController(
         val d = sch.decide(now, activityPct(), air)
         if (d.send && queueFree == 0) { publish(state.copy(adaptiveNote = "waiting: the radio's transmit queue is full")); return }
         if (d.send) {
-            state.session?.let { transmit(it) }
+            // recorded before the send: if saving the send throws (full disk), the scheduler still waits its spacing
             sch.recordSend(now, air, d)
+            state.session?.let { transmit(it) }
         }
         publish(state.copy(nextSendInS = d.waitS, adaptiveNote = d.reason + if (sch.kind == AdaptiveKind.MOBILE) (if (sch.moving) " · moving" else " · stationary") else "",
             testedSquares = sch.testedSquares, remainingS = ((autoEndMono - now + 999) / 1000).toInt()))
@@ -517,8 +518,9 @@ class AbTestController(
                     else -> null
                 }
                 if (pause == null) {
-                    state.session?.let { transmit(it) }
+                    // set before the send: if saving the send throws (full disk), the next tick must not send again at once
                     nextSendMono = now + autoIntervalMs
+                    state.session?.let { transmit(it) }
                 } else if (state.message != pause) publish(state.copy(message = pause))
             }
             publish(state.copy(nextSendInS = ((nextSendMono - now + 999) / 1000).toInt(),

@@ -54,6 +54,7 @@ class TransmitSafetyTest {
 
     private fun packets(sent: List<ByteArray>) = sent.mapNotNull { Wire.parse(it).f(1)?.bytes }.map { MeshProto.decodePacket(it) }
     private fun testPackets(link: QueueLink) = packets(link.sent).count { it.portnum == Port.PRIVATE }
+    private fun testPackets(h: Harness) = packets(h.link.sent).count { it.portnum == Port.PRIVATE }
 
     // ---------------- RF-01 ----------------
 
@@ -186,6 +187,44 @@ class TransmitSafetyTest {
         step(h2, 60)                               // … and then it carries on normally
         val tx = db.testTx()
         assertTrue(tx.size >= 2 && tx.zipWithNext { x, y -> y.sentMs - x.sentMs }.all { it >= 15_000 }, tx.map { it.sentMs }.toString())
+    }
+
+    // ---------------- a send whose row cannot be saved ----------------
+
+    /** A database that refuses to save sent tests once [full] is set, as SQLite does when the disk is full. */
+    private class FullDiskDriver(private val inner: meshsurvey.core.store.SqlDriver) : meshsurvey.core.store.SqlDriver by inner {
+        var full = false
+        override fun insert(sql: String, args: List<Any?>): Long {
+            if (full && sql.contains("INTO test_tx")) throw IllegalStateException("database or disk is full")
+            return inner.insert(sql, args)
+        }
+    }
+
+    /** Station.guarded catches a tick that throws; the next tick comes a second later. */
+    private fun guardedSteps(h: Harness, s: Int, fix: Boolean = false) =
+        repeat(s) { h.clock.advance(1000); if (fix) h.fix(); runCatching { h.engine.tick() } }
+
+    @Test fun aTimedSessionKeepsItsIntervalWhenSavingASendFails() {
+        val driver = FullDiskDriver(testDriver())
+        val h = Harness(SqlStore(driver), myNode = me); h.engine.ab.setPeer(peer, confirmed = true)
+        assertNull(h.engine.ab.startAuto(60, 1800))
+        val interval = h.engine.ab.state.effectiveIntervalS!!
+        guardedSteps(h, 2)
+        val before = testPackets(h)
+        driver.full = true
+        guardedSteps(h, interval + 5)               // the next test is due once in this time; its row cannot be saved
+        assertTrue(testPackets(h) - before <= 1, "sent ${testPackets(h) - before} tests in ${interval + 5} s")
+    }
+
+    @Test fun adaptivePingsKeepTheirSpacingWhenSavingASendFails() {
+        val driver = FullDiskDriver(testDriver())
+        val h = Harness(SqlStore(driver), myNode = me).also { it.engine.shared.setExperimentalTx(true) }
+        h.engine.ab.setPeer(peer, confirmed = true); h.fix()
+        assertNull(mobile(h)); guardedSteps(h, 3, fix = true)
+        val before = testPackets(h)
+        driver.full = true
+        guardedSteps(h, 30, fix = true)             // the 15 s floor allows at most 2 pings in 30 s
+        assertTrue(testPackets(h) - before <= 2, "sent ${testPackets(h) - before} pings in 30 s")
     }
 
     // ---------------- RF-04 ----------------
