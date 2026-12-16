@@ -243,7 +243,8 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
     /**
      * Why the not-yet-acknowledged frozen parts may no longer be sent under the current privacy and sharing choices, or null if
      * they may. Only what those choices decide is checked, square by square and detail by detail:
-     *  - a square holding any reception now inside a privacy zone, or no longer built from this session at all, blocks;
+     *  - a square no longer built from this session blocks (this covers privacy zones: [Community.build] leaves out every
+     *    square that touches one);
      *  - a quality-flagged square blocks while flagged squares are not shared;
      *  - an equipment detail blocks when its category is no longer shared (a changed value of a category still shared does not).
      * Labels that only depend on the moment of the check do not count: which radios are connected now (own-radio names in
@@ -258,11 +259,6 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
         val own = ownNodes + store.ownRadioNodes()
         val ownIds = Community.ownHeardIds(own)
         val stillBuilt = Community.build(obs, s, dayOf, own).first.map { it.cellId }.toSet()
-        // Squares holding any reception now inside a zone: a frozen summary of such a square was computed with that reception.
-        val touchedByZone = obs.mapNotNull { o ->
-            val la = o.lat; val lo = o.lon
-            if (la != null && lo != null && Community.inHomeZone(la, lo, s)) Community.cellIdAt(la, lo) else null
-        }.toSet()
         val equipmentShared = sharedEquipmentKeys(s)
         val unreadable = "the prepared upload cannot be read"
         for ((i, body) in c.parts.withIndex()) {
@@ -276,7 +272,7 @@ class Contributions(private val store: SqlStore, private val appVersion: String)
                 val ro = r as? JsonObject ?: return unreadable
                 fun t(k: String) = (ro[k] as? JsonPrimitive)?.content
                 val cell = t("cell_id") ?: return unreadable
-                if (cell in touchedByZone || cell !in stillBuilt)
+                if (cell !in stillBuilt)
                     return "part of it is now inside a privacy zone or no longer eligible"
                 if (t("heard_from") in ownIds) return "it names one of your own radios"
                 if (!s.includeFlagged && Community.isQualityFlagged(t("flags").orEmpty().split(';')))

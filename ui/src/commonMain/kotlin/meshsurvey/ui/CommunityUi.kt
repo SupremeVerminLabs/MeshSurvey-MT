@@ -82,7 +82,7 @@ fun ContributionDialog(model: UiModel, sessionId: String, afterSession: Boolean,
                 Info2("Session", "${model.platform.formatDateTime(s.session.startedMs)} · ${if (mins >= 60) "${mins / 60} h ${mins % 60} min" else "$mins min"} · ${s.session.preset ?: "?"}")
                 Info2("Receptions", "${s.observations} logged (all stay saved on this device)")
                 Info2("Would share", "${s.rows.size} squares (${s.cells} map cells)" + if (s.flaggedRows > 0) " · ${s.flaggedRows} with quality flags (kept out of trusted community statistics until reviewed)" else "")
-                Info2("Left out", "${s.excluded.total} receptions: ${s.excluded.homeZone} in privacy zones, ${s.excluded.noPosition} without position, " +
+                Info2("Left out", "${s.excluded.total} receptions: ${s.excluded.homeZone} in or beside privacy zones, ${s.excluded.noPosition} without position, " +
                     "${s.excluded.late} late, ${s.excluded.mock} mock GPS, ${s.excluded.simulatedOrImported} simulated/unknown" +
                     if (s.flaggedLeftOut > 0) " · ${s.flaggedLeftOut} flagged squares (sharing of flagged squares is off)" else "")
                 Info2("Equipment", s.equipment.entries.joinToString(", ") { "${it.key.replace('_', ' ')} ${it.value}" }.ifEmpty { "none (choose in Settings → Community)" })
