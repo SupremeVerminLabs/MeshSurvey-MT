@@ -100,11 +100,7 @@ class CellStats(val key: Long) {
     }
 
     companion object {
-        fun median(v: List<Double>): Double? {
-            if (v.isEmpty()) return null
-            val s = v.sorted()
-            return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
-        }
+        fun median(v: List<Double>): Double? = meshsurvey.core.analysis.Stats.median(v)
     }
 }
 

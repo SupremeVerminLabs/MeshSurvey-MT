@@ -91,12 +91,6 @@ class RfPlanTest {
         assertFalse(Wire.sameFields(original, patched))
     }
 
-    @Test fun heartbeatNeverAsksForNodeInfoBroadcast() {
-        // PhoneAPI: heartbeat nonce == 1 triggers a NodeInfo broadcast. Ours is an empty Heartbeat (nonce 0).
-        val hb = Wire.parse(MeshProto.heartbeat()).f(7)!!
-        assertEquals(0, hb.bytes!!.size)
-    }
-
     @Test fun adminMessageShape() {
         val raw = ProtoWriter().bool(1, true).varint(2, 8).toByteArray()
         val tr = MeshProto.sendAdminLocal(0x51a00001, MeshProto.adminSetLora(raw), 42)

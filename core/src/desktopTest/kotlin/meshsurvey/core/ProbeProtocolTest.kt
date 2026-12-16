@@ -108,7 +108,6 @@ class ProbeProtocolTest {
     @Test fun meshCoreTxCommandsAreSeparateFromListenAllowlist() {
         assertTrue(MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG !in MeshCore.ALLOWED_COMMANDS)
         assertEquals(setOf(3, 36, 55), MeshCoreTx.RADIATING_COMMANDS)
-        assertEquals(setOf(31, 32), MeshCoreTx.CHANNEL_COMMANDS)
     }
 
     // ---- Meshtastic ----

@@ -320,12 +320,6 @@ object MeshProto {
     }
 
     /**
-     * ToRadio { heartbeat = 7 } — empty message, i.e. nonce 0. Must never carry nonce 1:
-     * PhoneAPI treats nonce 1 as a request to broadcast this node's NodeInfo.
-     */
-    fun heartbeat(): ByteArray = ProtoWriter().messageAlways(7, ByteArray(0)).toByteArray()
-
-    /**
      * ToRadio { heartbeat = Heartbeat { nonce } }. The nonce must change between heartbeats (firmware drops byte-identical
      * consecutive ones) and must never be 1, which makes the firmware broadcast NodeInfo onto the mesh (a transmission).
      */
@@ -443,7 +437,6 @@ object MeshEnums {
         15 to "TINY_SLOW", 16 to "MEDIUM_TURBO",
     )
     fun presetNumber(name: String): Int? = PRESETS.entries.firstOrNull { it.value == name }?.key
-    val presetNames: List<String> get() = PRESETS.values.toList()
     private val REGIONS = listOf(
         "UNSET", "US", "EU_433", "EU_868", "CN", "JP", "ANZ", "KR", "TW", "RU", "IN", "NZ_865", "TH",
         "LORA_24", "UA_433", "UA_868", "MY_433", "MY_919", "SG_923", "PH_433", "PH_868", "PH_915",

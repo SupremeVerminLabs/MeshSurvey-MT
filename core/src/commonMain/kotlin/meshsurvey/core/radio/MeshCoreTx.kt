@@ -1,6 +1,8 @@
 package meshsurvey.core.radio
 
 import meshsurvey.core.util.Sha256
+import meshsurvey.core.util.hexToBytes
+import meshsurvey.core.util.toHex
 
 /**
  * MeshCore companion frames for active probing, modelled on MeshMapper (wiki.meshmapper.net/app_how_it_works):
@@ -24,12 +26,10 @@ object MeshCoreTx {
 
     /** Commands that make the radio transmit: every one needs a transmit permit (RX-only, Stop, experimental switch). */
     val RADIATING_COMMANDS = setOf(CMD_SEND_CHANNEL_TXT_MSG, CMD_SEND_TRACE_PATH, CMD_SEND_CONTROL_DATA)
-    /** Local channel-table commands; SET is only ever used to add #wardriving to an empty slot. */
-    val CHANNEL_COMMANDS = setOf(CMD_GET_CHANNEL, CMD_SET_CHANNEL)
 
     const val WARDRIVING_NAME = "#wardriving"
     /** First 16 bytes of SHA-256("#wardriving"): MeshCore's key for a public hashtag channel. */
-    val WARDRIVING_SECRET: ByteArray = hex("e3c26491e9cd321e3a6be50d57d54acf")
+    val WARDRIVING_SECRET: ByteArray = "e3c26491e9cd321e3a6be50d57d54acf".hexToBytes()!!
     /** First byte of SHA-256(secret): the channel hash at the start of every GRP_TXT payload on #wardriving. */
     const val WARDRIVING_HASH = 129
 
@@ -147,12 +147,9 @@ object MeshCoreTx {
 
     // ---------------------------------------------------------------- helpers
 
-    private fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xff
-    private fun u32(b: ByteArray, i: Int) =
-        (u8(b, i).toLong() or (u8(b, i + 1).toLong() shl 8) or (u8(b, i + 2).toLong() shl 16) or (u8(b, i + 3).toLong() shl 24))
+    private fun u8(b: ByteArray, i: Int) = MeshCore.u8(b, i)
+    private fun u32(b: ByteArray, i: Int) = MeshCore.u32(b, i)
     private fun u32(v: Long) = ByteArray(4) { ((v ushr (8 * it)) and 0xff).toByte() }
-    private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
-    private fun ByteArray.toHex() = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     private fun fmt5(v: Double): String {
         val scaled = kotlin.math.round(v * 100_000).toLong()
         val sign = if (scaled < 0) "-" else ""

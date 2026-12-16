@@ -184,10 +184,6 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
 
     fun addListener(l: RadioListener) { listeners += l }
 
-    /**
-     * Quietly re-reads the radio's own info (used by radio GPS to get its current full-precision position).
-     * Does not change [state]; returns false if not connected and ready.
-     */
     private var heartbeatNonce = 1L
     /** Next heartbeat nonce: increments, wraps below 2^31, never 0 or 1 (1 = NodeInfo broadcast). */
     private fun nextHeartbeatNonce(): Long { heartbeatNonce = if (heartbeatNonce >= 0x7fff_fff0L) 2L else heartbeatNonce + 1; return heartbeatNonce }
@@ -203,12 +199,15 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         return l.send(MeshProto.heartbeat(nextHeartbeatNonce()))
     }
 
+    /**
+     * Quietly re-reads the radio's own info (used by radio GPS to get its current full-precision position).
+     * Does not change [state]; returns false if not connected and ready.
+     */
     fun requestOwnInfo(): Boolean {
         if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC) return false
         val l = link ?: return false
         return l.send(MeshProto.wantConfig(NONCE_ONLY_CONFIG))
     }
-    fun removeListener(l: RadioListener) { listeners -= l }
 
     val isReady get() = state == RadioState.READY
     /** Monotonic time of the last frame of any kind from the radio (link liveness; no RF involved). */
