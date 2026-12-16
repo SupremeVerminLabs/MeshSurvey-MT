@@ -339,9 +339,26 @@ class SqlStore(private val db: SqlDriver) {
 
     fun observations(f: ObsFilter = ObsFilter()): List<Observation> {
         val args = ArrayList<Any?>()
+        return obsWhere("WHERE ${where(f, args)} ORDER BY rx_ms${if (f.newestFirst) " DESC" else ""}" + (f.limit?.let { " LIMIT $it" } ?: ""), args)
+    }
+
+    /** This device's own rows (not imported) after [afterId], in id order: a page of a streamed export. */
+    fun ownObservationsAfter(afterId: Long, limit: Int): List<Observation> =
+        obsWhere("WHERE origin_device = '' AND id > ? ORDER BY id LIMIT ?", listOf(afterId, limit))
+    fun ownTrackAfter(afterId: Long, limit: Int): List<TrackPoint> =
+        trackWhere("WHERE origin_device = '' AND id > ? ORDER BY id LIMIT ?", listOf(afterId, limit))
+    fun ownTestTxAfter(afterId: Long, limit: Int): List<TestTx> =
+        testTxWhere("WHERE origin_device = '' AND id > ?", listOf(afterId, limit), "ORDER BY id LIMIT ?")
+    fun ownTestRxAfter(afterId: Long, limit: Int): List<TestRx> =
+        testRxWhere("WHERE origin_device = '' AND id > ?", listOf(afterId, limit), "ORDER BY id LIMIT ?")
+    /** Whether any reception or test send (own or imported) was simulated. */
+    fun containsSimulated(): Boolean = db.query("""SELECT EXISTS(SELECT 1 FROM observation WHERE source = 'SIMULATED')
+        OR EXISTS(SELECT 1 FROM test_tx WHERE source = 'SIMULATED')""", emptyList()) { it.long(0) == 1L }.firstOrNull() ?: false
+
+    private fun obsWhere(tail: String, args: List<Any?>): List<Observation> {
         val sql = """SELECT id,session_id,receiver_node,rx_ms,node_rx_time,lat,lon,accuracy_m,fix_age_ms,rssi,snr,packet_id,from_node,to_node,
             channel,portnum,type,status,hop_start,hop_limit,hops_away,relay_byte,payload_len,preset,region,frequency_mhz,summary,source,origin_device,
-            frequency_source,fix_source,position_age_ms,protocol,heard_id FROM observation WHERE ${where(f, args)} ORDER BY rx_ms${if (f.newestFirst) " DESC" else ""}""" + (f.limit?.let { " LIMIT $it" } ?: "")
+            frequency_source,fix_source,position_age_ms,protocol,heard_id FROM observation $tail"""
         return db.query(sql, args) { r ->
             Observation(r.long(0)!!, r.string(1), r.long(2), r.long(3)!!, r.long(4), r.double(5), r.double(6), r.double(7), r.long(8),
                 r.int(9), r.double(10), r.long(11)!!, r.long(12)!!, r.long(13)!!, r.int(14), r.int(15),
@@ -519,8 +536,11 @@ class SqlStore(private val db: SqlDriver) {
         fromMs?.let { w += "ms >= ?"; a += it }
         toMs?.let { w += "ms < ?"; a += it }
         sessionId?.let { w += "session_id = ?"; a += it }
-        return db.query("SELECT id,session_id,ms,lat,lon,accuracy_m,radio_ready,source,origin_device FROM track_point WHERE " +
-            (if (w.isEmpty()) "1" else w.joinToString(" AND ")) + " ORDER BY ms", a) { r ->
+        return trackWhere("WHERE " + (if (w.isEmpty()) "1" else w.joinToString(" AND ")) + " ORDER BY ms", a)
+    }
+
+    private fun trackWhere(tail: String, a: List<Any?>): List<TrackPoint> {
+        return db.query("SELECT id,session_id,ms,lat,lon,accuracy_m,radio_ready,source,origin_device FROM track_point $tail", a) { r ->
             TrackPoint(r.long(0)!!, r.string(1), r.long(2)!!, r.double(3)!!, r.double(4)!!, r.double(5), r.long(6) == 1L,
                 Source.valueOf(r.string(7)!!), un(r.string(8)))
         }

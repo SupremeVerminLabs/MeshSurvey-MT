@@ -80,7 +80,7 @@ class EquipmentTest {
         a.fix()
         a.rx(FromRadioEncoder.packet(7, BROADCAST, 100, Port.TELEMETRY, byteArrayOf(), snr = 5f, rssi = -95, rxTime = a.liveTime()))
         val text = Bundle.export(a.store, a.engine.deviceId, "t", a.clock.wallMs())
-        assertTrue(text.contains("\"version\":2")); assertTrue(text.contains("Rooftop base")); assertTrue(text.contains("\"profile_id\":\"p1\""))
+        assertTrue(text.contains("\"version\":3")); assertTrue(text.contains("Rooftop base")); assertTrue(text.contains("\"profile_id\":\"p1\""))
         val b = Harness(myNode = 0x0b)
         val r = Bundle.import(text, b.store, b.engine.deviceId, b.clock.wallMs())
         assertEquals(1, r.observations)

@@ -48,6 +48,14 @@ interface PlatformServices {
     /** Binary save (PNG charts). Platforms without a file dialog report "not saved". */
     fun saveBytes(suggestedName: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) = done(null)
     fun openText(done: (String?) -> Unit)
+    /**
+     * Saves a large text file written line by line (full bundles), so it is never held in memory whole. [write] runs off the
+     * UI thread and gets a sink for lines; it may throw (the file is then not saved). The default builds the text and uses [saveText].
+     */
+    fun saveLines(suggestedName: String, mime: String, write: ((String) -> Unit) -> Unit, done: (String?) -> Unit) =
+        saveText(suggestedName, mime, buildString { write { append(it) } }, done)
+    /** Picks a text file to read line by line; null when cancelled. The default reads it whole with [openText]. */
+    fun openLines(done: (LineSource?) -> Unit) = openText { t -> done(t?.let { text -> LineSource { read -> read(text.lineSequence()) } }) }
     /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
     fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
     /** Pick GPX or KML route files; platforms without their own titled dialog use [openFiles]. */
@@ -159,6 +167,16 @@ enum class UiVariant { DESKTOP, ANDROID }
 @androidx.compose.runtime.Composable
 fun radiosWhere(text: String): String =
     if (LocalUiVariant.current == UiVariant.DESKTOP) text.replace("in Radios", "in Setup") else text
+
+/** A picked text file. [read] opens it, hands its lines to the block, and closes it again (the file is read when called). */
+fun interface LineSource { fun read(block: (Sequence<String>) -> Unit) }
+
+/** Imports a bundle file read line by line (a version 3 bundle is never held in memory whole). */
+fun meshsurvey.core.export.Bundle.import(file: LineSource, store: meshsurvey.core.store.SqlStore, ownDevice: String, nowMs: Long): meshsurvey.core.export.ImportResult {
+    var result: meshsurvey.core.export.ImportResult? = null
+    file.read { lines -> result = import(lines, store, ownDevice, nowMs) }
+    return result ?: meshsurvey.core.export.ImportResult(false, false, null, error = "The file could not be read")
+}
 
 /** System Back (Android); a no-op on desktop. The innermost enabled handler wins. */
 @androidx.compose.runtime.Composable

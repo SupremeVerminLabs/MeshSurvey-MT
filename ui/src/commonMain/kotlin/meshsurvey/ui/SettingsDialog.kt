@@ -281,17 +281,22 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                             exportRow("Probes (CSV)", "TX pings, discovery, traces and traceroutes with what answered") { export("meshsurvey-probes.csv", "text/csv") { Csv.probes(engine.store.probes(limit = Int.MAX_VALUE)) } }
                             exportRow("Map data (GeoJSON)", "observations, track, tests and probes for GIS tools") { export("meshsurvey.geojson", "application/geo+json") {
                                 GeoJson.export(engine.store.observations(), engine.store.track(), engine.store.testTx(), engine.store.probes(limit = Int.MAX_VALUE)) } }
-                            exportRow("Full bundle (JSON)", "everything, to import on another device") { export("meshsurvey-${engine.deviceId}.bundle.json", "application/json") {
-                                Bundle.export(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs()) } }
+                            exportRow("Full bundle (JSON)", "everything, to import on another device") {
+                                val name = "meshsurvey-${engine.deviceId}.bundle.json"
+                                msg = "Saving $name…"
+                                // written a page at a time straight to the file: a big log no longer has to fit in memory
+                                platform.saveLines(name, "application/json", { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), line) }) {
+                                    msg = it?.let { p -> "Saved $p" } ?: "Not saved" }
+                            }
                         }
                     })
-                OutlinedButton(onClick = { platform.openText { t ->
-                  if (t == null) importMsg = "No file chosen (or it could not be read)"
+                OutlinedButton(onClick = { platform.openLines { file ->
+                  if (file == null) importMsg = "No file chosen (or it could not be read)"
                   else {
                     importMsg = "Importing…"
                     scope.launch {
                         importMsg = try {
-                            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(t, engine.store, engine.deviceId, engine.clock.wallMs()) }
+                            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(file, engine.store, engine.deviceId, engine.clock.wallMs()) }
                             if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
                             r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
                         } catch (e: Exception) { "Import failed: ${e.message}" }
