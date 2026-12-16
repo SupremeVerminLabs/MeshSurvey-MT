@@ -149,86 +149,148 @@ data class ImportResult(
 /**
  * Full JSON bundle: the interchange format between devices (e.g. Device B -> Device A)
  * and the backup format. Sources are preserved as recorded; origin_device marks imported rows.
+ *
+ * Version 3 is written as JSON lines, so neither export nor import holds the whole log in memory: the first line is the
+ * header object, then one row per line, `{"t": table, ...fields}`. Bundles of version 1 and 2 (one JSON document) still import.
  */
 object Bundle {
     const val FORMAT = "meshsurvey.bundle"
-    /** 2: equipment profiles, radio-reported session snapshot, position_age_ms. v1 bundles still import. */
-    const val VERSION = 2
+    /** 3: JSON lines. 2: equipment profiles, radio-reported session snapshot, position_age_ms. v1 and v2 bundles still import. */
+    const val VERSION = 3
+    private const val PAGE = 2_000
 
-    fun export(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long): String {
-        val obs = store.observations()
-        val tr = store.track()
-        val tx = store.testTx()
-        val rx = store.testRx()
-        val sessions = store.sessions()
-        val tsessions = store.testSessions()
-        val root = buildJsonObject {
-            put("format", FORMAT); put("version", VERSION); put("app", appVersion)
+    /** The whole bundle as one string (small logs and tests); [write] streams it. */
+    fun export(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long): String =
+        buildString { write(store, originDevice, appVersion, nowMs) { append(it) } }
+
+    /** Writes the bundle to [out] one line at a time (each string ends with a newline). Reads the database a page at a time. */
+    fun write(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long, out: (String) -> Unit) {
+        fun line(o: JsonObject) = out(o.toString() + "\n")
+        fun row(table: String, fields: JsonObject) = line(JsonObject(mapOf("t" to JsonPrimitive(table)) + fields))
+        line(buildJsonObject {
+            put("format", FORMAT); put("version", VERSION); put("layout", "lines"); put("app", appVersion)
             put("exported_ms", nowMs); put("origin_device", originDevice)
-            put("contains_simulated", (obs.any { it.source == Source.SIMULATED } || tx.any { it.source == Source.SIMULATED }))
+            put("contains_simulated", store.containsSimulated())
             put("notes", "Stock Meshtastic firmware suppresses duplicate receptions; each observation is the first copy delivered to the client.")
-            put("sessions", JsonArray(sessions.filter { it.originDevice == null }.map { s -> buildJsonObject {
-                put("id", s.id); put("started_ms", s.startedMs); put("ended_ms", s.endedMs); put("status", s.status.name)
-                put("receiver_node", s.receiverNode); put("link_kind", s.linkKind); put("firmware", s.firmware)
-                put("preset", s.preset); put("region", s.region); put("source", s.source.name)
-                put("duplicates_suppressed", s.duplicatesSuppressed); put("notes", s.notes)
-                put("profile_id", s.profileId); put("hw_model", s.hwModel); put("tx_power_dbm", s.txPowerDbm)
-                put("frequency_mhz", s.frequencyMhz); put("frequency_source", s.frequencySource); put("protocol", s.protocol)
-            } }))
-            // user-entered equipment descriptions referenced by sessions (own profiles only, deleted ones included so references resolve)
-            put("equipment_profiles", JsonArray(store.profiles(includeDeleted = true).filter { it.originDevice == null }.map { meshsurvey.core.model.EquipmentCodec.toJson(it) }))
-            put("observations", JsonArray(obs.filter { it.originDevice == null }.map { o -> buildJsonObject {
-                put("session_id", o.sessionId); put("receiver_node", o.receiverNode); put("rx_ms", o.rxMs); put("node_rx_time", o.nodeRxTime)
-                put("lat", o.lat); put("lon", o.lon); put("accuracy_m", o.accuracyM); put("fix_age_ms", o.fixAgeMs)
-                put("rssi", o.rssi); put("snr", o.snr); put("packet_id", o.packetId); put("from", o.fromNode); put("to", o.toNode)
-                put("channel", o.channel); put("portnum", o.portnum); put("type", o.type.name); put("status", o.status.name)
-                put("hop_start", o.hopStart); put("hop_limit", o.hopLimit); put("hops_away", o.hopsAway); put("relay_byte", o.relayByte)
-                put("payload_len", o.payloadLen); put("preset", o.preset); put("region", o.region); put("frequency_mhz", o.frequencyMhz)
-                put("summary", o.summary); put("source", o.source.name); put("frequency_source", o.frequencySource); put("fix_source", o.fixSource)
-                put("position_age_ms", o.positionAgeMs); put("protocol", o.protocol); put("heard_id", o.heardId)
-            } }))
-            put("track", JsonArray(tr.filter { it.originDevice == null }.map { t -> buildJsonObject {
-                put("session_id", t.sessionId); put("ms", t.ms); put("lat", t.lat); put("lon", t.lon); put("accuracy_m", t.accuracyM)
-                put("radio_ready", t.radioReady); put("source", t.source.name)
-            } }))
-            put("clock_events", JsonArray(store.clockEvents().map { e -> buildJsonObject {
-                put("wall_ms", e.wallMs); put("kind", e.kind.name); put("magnitude_ms", e.magnitudeMs); put("session_id", e.sessionId)
-            } }))
-            put("logging_windows", JsonArray(store.windows(null).map { w -> buildJsonObject { put("start_ms", w.startMs); put("end_ms", w.endMs); put("receiver_node", w.receiverNode) } }))
-            put("test_sessions", JsonArray(tsessions.filter { it.originDevice == null }.map { s -> buildJsonObject {
-                put("id", s.id); put("role", s.role.name); put("mode", s.mode.name); put("peer_node", s.peerNode); put("local_node", s.localNode)
-                put("started_ms", s.startedMs); put("ended_ms", s.endedMs); put("interval_s", s.intervalS); put("duration_s", s.durationS)
-                put("end_reason", s.endReason); put("source", s.source.name); put("preset", s.preset); put("delivery_mode", s.deliveryMode?.name)
-                put("participation", s.participation?.name); put("ref_code", s.refCode); put("planned_end_ms", s.plannedEndMs)
-                put("air_util_tx_start", s.airUtilTxStart); put("ch_util_start", s.chUtilStart)
-                put("air_util_tx_end", s.airUtilTxEnd); put("ch_util_end", s.chUtilEnd)
-            } }))
-            put("test_tx", JsonArray(tx.filter { it.originDevice == null }.map { t -> buildJsonObject {
-                put("test_session_id", t.testSessionId); put("seq", t.seq); put("sent_ms", t.sentMs); put("packet_id", t.packetId)
-                put("to", t.toNode); put("from", t.fromNode); put("lat", t.lat); put("lon", t.lon); put("accuracy_m", t.accuracyM)
-                put("fix_age_ms", t.fixAgeMs); put("want_ack", t.wantAck); put("status", t.status.name); put("status_ms", t.statusMs)
-                put("routing_error", t.routingError); put("source", t.source.name)
-                put("delivery_mode", t.deliveryMode?.name); put("hop_limit", t.hopLimit); put("preset", t.preset)
-                put("frequency_mhz", t.frequencyMhz); put("frequency_source", t.frequencySource); put("airtime_ms", t.airtimeMs)
-            } }))
-            put("test_rx", JsonArray(rx.filter { it.originDevice == null }.map { r -> buildJsonObject {
-                put("test_session_id", r.testSessionId); put("seq", r.seq); put("from", r.fromNode); put("to", r.toNode)
-                put("packet_id", r.packetId); put("rx_ms", r.rxMs); put("sender_time_s", r.senderTimeS); put("rssi", r.rssi)
-                put("snr", r.snr); put("hop_start", r.hopStart); put("hop_limit", r.hopLimit); put("relay_byte", r.relayByte)
-                put("lat", r.lat); put("lon", r.lon); put("accuracy_m", r.accuracyM); put("source", r.source.name)
-                put("preset", r.preset); put("frequency_mhz", r.frequencyMhz); put("frequency_source", r.frequencySource)
-                put("ref_session_id", r.refSessionId); put("sender_lat", r.senderLat); put("sender_lon", r.senderLon)
-            } }))
-        }
-        return root.toString()
+        })
+        // the order older importers used: observations before sessions
+        pages({ store.ownObservationsAfter(it, PAGE) }, { it.id }) { row("observations", observation(it)) }
+        store.sessions().filter { it.originDevice == null }.forEach { row("sessions", session(it)) }
+        // user-entered equipment descriptions referenced by sessions (own profiles only, deleted ones included so references resolve)
+        store.profiles(includeDeleted = true).filter { it.originDevice == null }.forEach { row("equipment_profiles", meshsurvey.core.model.EquipmentCodec.toJson(it)) }
+        pages({ store.ownTrackAfter(it, PAGE) }, { it.id }) { row("track", track(it)) }
+        store.clockEvents().forEach { e -> row("clock_events", buildJsonObject {
+        put("wall_ms", e.wallMs); put("kind", e.kind.name); put("magnitude_ms", e.magnitudeMs); put("session_id", e.sessionId)
+        }) }
+        store.windows(null).forEach { w -> row("logging_windows", buildJsonObject { put("start_ms", w.startMs); put("end_ms", w.endMs); put("receiver_node", w.receiverNode) }) }
+        store.testSessions().filter { it.originDevice == null }.forEach { row("test_sessions", testSession(it)) }
+        pages({ store.ownTestTxAfter(it, PAGE) }, { it.id }) { row("test_tx", testTx(it)) }
+        pages({ store.ownTestRxAfter(it, PAGE) }, { it.id }) { row("test_rx", testRx(it)) }
     }
 
-    fun import(text: String, store: SqlStore, ownDevice: String, nowMs: Long): ImportResult {
-        val sha = Sha256.hex(text.encodeToByteArray())
-        store.findImport(sha)?.let { return ImportResult(duplicateFile = true, ownExport = false, originDevice = it.originDevice) }
-        val root: JsonObject = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) {
-            return ImportResult(false, false, null, error = "Not valid JSON: ${e.message}")
+    private inline fun <T> pages(next: (Long) -> List<T>, id: (T) -> Long, each: (T) -> Unit) {
+        var after = 0L
+        while (true) {
+            val page = next(after)
+            page.forEach(each)
+            if (page.size < PAGE) return
+            after = id(page.last())
         }
+    }
+
+    private fun session(s: SurveySession) = buildJsonObject {
+        put("id", s.id); put("started_ms", s.startedMs); put("ended_ms", s.endedMs); put("status", s.status.name)
+        put("receiver_node", s.receiverNode); put("link_kind", s.linkKind); put("firmware", s.firmware)
+        put("preset", s.preset); put("region", s.region); put("source", s.source.name)
+        put("duplicates_suppressed", s.duplicatesSuppressed); put("notes", s.notes)
+        put("profile_id", s.profileId); put("hw_model", s.hwModel); put("tx_power_dbm", s.txPowerDbm)
+        put("frequency_mhz", s.frequencyMhz); put("frequency_source", s.frequencySource); put("protocol", s.protocol)
+    }
+    private fun observation(o: Observation) = buildJsonObject {
+        put("session_id", o.sessionId); put("receiver_node", o.receiverNode); put("rx_ms", o.rxMs); put("node_rx_time", o.nodeRxTime)
+        put("lat", o.lat); put("lon", o.lon); put("accuracy_m", o.accuracyM); put("fix_age_ms", o.fixAgeMs)
+        put("rssi", o.rssi); put("snr", o.snr); put("packet_id", o.packetId); put("from", o.fromNode); put("to", o.toNode)
+        put("channel", o.channel); put("portnum", o.portnum); put("type", o.type.name); put("status", o.status.name)
+        put("hop_start", o.hopStart); put("hop_limit", o.hopLimit); put("hops_away", o.hopsAway); put("relay_byte", o.relayByte)
+        put("payload_len", o.payloadLen); put("preset", o.preset); put("region", o.region); put("frequency_mhz", o.frequencyMhz)
+        put("summary", o.summary); put("source", o.source.name); put("frequency_source", o.frequencySource); put("fix_source", o.fixSource)
+        put("position_age_ms", o.positionAgeMs); put("protocol", o.protocol); put("heard_id", o.heardId)
+    }
+    private fun track(t: TrackPoint) = buildJsonObject {
+        put("session_id", t.sessionId); put("ms", t.ms); put("lat", t.lat); put("lon", t.lon); put("accuracy_m", t.accuracyM)
+        put("radio_ready", t.radioReady); put("source", t.source.name)
+    }
+    private fun testSession(s: TestSession) = buildJsonObject {
+        put("id", s.id); put("role", s.role.name); put("mode", s.mode.name); put("peer_node", s.peerNode); put("local_node", s.localNode)
+        put("started_ms", s.startedMs); put("ended_ms", s.endedMs); put("interval_s", s.intervalS); put("duration_s", s.durationS)
+        put("end_reason", s.endReason); put("source", s.source.name); put("preset", s.preset); put("delivery_mode", s.deliveryMode?.name)
+        put("participation", s.participation?.name); put("ref_code", s.refCode); put("planned_end_ms", s.plannedEndMs)
+        put("air_util_tx_start", s.airUtilTxStart); put("ch_util_start", s.chUtilStart)
+        put("air_util_tx_end", s.airUtilTxEnd); put("ch_util_end", s.chUtilEnd)
+    }
+    private fun testTx(t: TestTx) = buildJsonObject {
+        put("test_session_id", t.testSessionId); put("seq", t.seq); put("sent_ms", t.sentMs); put("packet_id", t.packetId)
+        put("to", t.toNode); put("from", t.fromNode); put("lat", t.lat); put("lon", t.lon); put("accuracy_m", t.accuracyM)
+        put("fix_age_ms", t.fixAgeMs); put("want_ack", t.wantAck); put("status", t.status.name); put("status_ms", t.statusMs)
+        put("routing_error", t.routingError); put("source", t.source.name)
+        put("delivery_mode", t.deliveryMode?.name); put("hop_limit", t.hopLimit); put("preset", t.preset)
+        put("frequency_mhz", t.frequencyMhz); put("frequency_source", t.frequencySource); put("airtime_ms", t.airtimeMs)
+    }
+    private fun testRx(r: TestRx) = buildJsonObject {
+        put("test_session_id", r.testSessionId); put("seq", r.seq); put("from", r.fromNode); put("to", r.toNode)
+        put("packet_id", r.packetId); put("rx_ms", r.rxMs); put("sender_time_s", r.senderTimeS); put("rssi", r.rssi)
+        put("snr", r.snr); put("hop_start", r.hopStart); put("hop_limit", r.hopLimit); put("relay_byte", r.relayByte)
+        put("lat", r.lat); put("lon", r.lon); put("accuracy_m", r.accuracyM); put("source", r.source.name)
+        put("preset", r.preset); put("frequency_mhz", r.frequencyMhz); put("frequency_source", r.frequencySource)
+        put("ref_session_id", r.refSessionId); put("sender_lat", r.senderLat); put("sender_lon", r.senderLon)
+    }
+
+    private class Counts { var obs = 0; var tr = 0; var tx = 0; var rx = 0; var w = 0; var skipped = 0 }
+    private class Duplicate(val origin: String?) : Exception()
+
+    /** Imports a bundle held in memory (any version). */
+    fun import(text: String, store: SqlStore, ownDevice: String, nowMs: Long): ImportResult =
+        import(text.lineSequence(), store, ownDevice, nowMs) { text }
+
+    /**
+     * Imports a bundle read line by line. A version 3 bundle is never held in memory whole; an older one-document bundle is
+     * joined back into one text (as [legacyText] gives it, when the caller still has it).
+     */
+    fun import(lines: Sequence<String>, store: SqlStore, ownDevice: String, nowMs: Long, legacyText: (() -> String)? = null): ImportResult {
+        val it = lines.iterator()
+        val head = ArrayList<String>()
+        var header: JsonObject? = null
+        while (it.hasNext()) {
+            val l = it.next(); head += l
+            if (l.isBlank()) continue
+            header = runCatching { Json.parseToJsonElement(l).jsonObject }.getOrNull()
+            break
+        }
+        if (header == null || header.s("layout") != "lines")
+            return importDocument(legacyText?.invoke() ?: (head.asSequence() + it.asSequence()).joinToString("\n"), store, ownDevice, nowMs)
+        checkHeader(header, ownDevice)?.let { return it }
+        val origin = header.s("origin_device")!!
+        val sha = Sha256.Stream()
+        head.forEach { sha.update(it + "\n") }
+        val c = Counts()
+        return try {
+            store.transaction {
+                for (l in it) {
+                    sha.update(l + "\n")
+                    if (l.isBlank()) continue
+                    val o = runCatching { Json.parseToJsonElement(l) as? JsonObject }.getOrNull()
+                    if (o == null) { c.skipped++; continue }
+                    row(o.s("t"), o, store, origin, c)
+                }
+                val hash = sha.hex()
+                store.findImport(hash)?.let { throw Duplicate(it.originDevice) }  // rolls back what this pass inserted
+                store.insertImport(ImportRecord(hash, nowMs, origin, "bundle", c.obs + c.tr + c.tx + c.rx + c.w))
+            }
+            ImportResult(false, false, origin, c.obs, c.tr, c.tx, c.rx, c.w, c.skipped)
+        } catch (d: Duplicate) { ImportResult(duplicateFile = true, ownExport = false, originDevice = d.origin) }
+    }
+
+    private fun checkHeader(root: JsonObject, ownDevice: String): ImportResult? {
         if (root.s("format") != FORMAT) return ImportResult(false, false, null, error =
             if (root.s("type") == "FeatureCollection") "This is a GeoJSON map export, which cannot be imported. On the other device use Export… → Full bundle (JSON)."
             else "Not a MeshSurvey bundle")
@@ -236,10 +298,31 @@ object Bundle {
         if (ver > VERSION) return ImportResult(false, false, null, error = "Bundle version $ver is newer than this app supports")
         val origin = root.s("origin_device") ?: return ImportResult(false, false, null, error = "Bundle has no origin_device")
         if (origin == ownDevice) return ImportResult(false, true, origin, error = "This is this device's own export")
+        return null
+    }
 
-        var nObs = 0; var nTr = 0; var nTx = 0; var nRx = 0; var nW = 0; var skipped = 0
+    /** Version 1 and 2: one JSON document with an array per table. */
+    private fun importDocument(text: String, store: SqlStore, ownDevice: String, nowMs: Long): ImportResult {
+        val sha = Sha256.hex(text.encodeToByteArray())
+        store.findImport(sha)?.let { return ImportResult(duplicateFile = true, ownExport = false, originDevice = it.originDevice) }
+        val root: JsonObject = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) {
+            return ImportResult(false, false, null, error = "Not valid JSON: ${e.message}")
+        }
+        checkHeader(root, ownDevice)?.let { return it }
+        val origin = root.s("origin_device")!!
+        val c = Counts()
         store.transaction {
-            root.arr("observations").forEach { e -> val o = e as? JsonObject ?: run { skipped++; return@forEach }
+            for (table in listOf("observations", "sessions", "equipment_profiles", "track", "logging_windows", "test_sessions", "test_tx", "test_rx"))
+                root.arr(table).forEach { e -> (e as? JsonObject)?.let { row(table, it, store, origin, c) } ?: c.skipped++ }
+            store.insertImport(ImportRecord(sha, nowMs, origin, "bundle", c.obs + c.tr + c.tx + c.rx + c.w))
+        }
+        return ImportResult(false, false, origin, c.obs, c.tr, c.tx, c.rx, c.w, c.skipped)
+    }
+
+    /** Stores one row of [table]; a row that cannot be read, or is already there, counts as skipped. */
+    private fun row(table: String?, o: JsonObject, store: SqlStore, origin: String, c: Counts) {
+        when (table) {
+            "observations" -> {
                 try {
                     val id = store.insertObservation(Observation(
                         sessionId = o.s("session_id"), receiverNode = o.l("receiver_node"), rxMs = o.l("rx_ms")!!, nodeRxTime = o.l("node_rx_time"),
@@ -251,10 +334,11 @@ object Bundle {
                         preset = o.s("preset"), region = o.s("region"), frequencyMhz = o.d("frequency_mhz"), summary = o.s("summary"),
                         source = src(o), originDevice = origin, frequencySource = o.s("frequency_source"), fixSource = o.s("fix_source"),
                         positionAgeMs = o.l("position_age_ms"), protocol = o.s("protocol") ?: "meshtastic", heardId = o.s("heard_id")))
-                    if (id > 0) nObs++ else skipped++
-                } catch (_: Exception) { skipped++ }
+                    if (id > 0) c.obs++ else c.skipped++
+                } catch (_: Exception) { c.skipped++ }
             }
-            root.arr("sessions").forEach { e -> val s = e as? JsonObject ?: run { skipped++; return@forEach }
+            "sessions" -> {
+                val s = o
                 try {
                     store.insertSession(SurveySession(id = s.s("id")!!, startedMs = s.l("started_ms")!!, endedMs = s.l("ended_ms"),
                         status = s.s("status")?.let { v -> runCatching { SessionStatus.valueOf(v) }.getOrNull() } ?: SessionStatus.ENDED,
@@ -263,32 +347,36 @@ object Bundle {
                         notes = s.s("notes"), profileId = s.s("profile_id"), hwModel = s.i("hw_model"), txPowerDbm = s.i("tx_power_dbm"),
                         frequencyMhz = s.d("frequency_mhz"), frequencySource = s.s("frequency_source"), originDevice = origin,
                         protocol = s.s("protocol") ?: "meshtastic"))
-                } catch (_: Exception) { skipped++ }
+                } catch (_: Exception) { c.skipped++ }
             }
-            root.arr("equipment_profiles").forEach { e ->
-                (e as? JsonObject)?.let { meshsurvey.core.model.EquipmentCodec.fromJson(it, origin) }?.let { store.upsertProfile(it) } ?: skipped++
+            "equipment_profiles" -> {
+                meshsurvey.core.model.EquipmentCodec.fromJson(o, origin)?.let { store.upsertProfile(it) } ?: c.skipped++
             }
-            root.arr("track").forEach { e -> val t = e as? JsonObject ?: run { skipped++; return@forEach }
+            "track" -> {
+                val t = o
                 try {
                     val id = store.insertTrack(TrackPoint(sessionId = t.s("session_id"), ms = t.l("ms")!!, lat = t.d("lat")!!, lon = t.d("lon")!!,
                         accuracyM = t.d("accuracy_m"), radioReady = t.b("radio_ready") ?: false, source = src(t), originDevice = origin))
-                    if (id > 0) nTr++ else skipped++
-                } catch (_: Exception) { skipped++ }
+                    if (id > 0) c.tr++ else c.skipped++
+                } catch (_: Exception) { c.skipped++ }
             }
-            root.arr("logging_windows").forEach { e -> val w = e as? JsonObject ?: run { skipped++; return@forEach }
+            "logging_windows" -> {
+                val w = o
                 val s = w.l("start_ms"); val en = w.l("end_ms")
-                if (s != null && en != null && en >= s) { store.insertWindow(LoggingWindow(s, en, origin, w.l("receiver_node"))); nW++ } else skipped++
+                if (s != null && en != null && en >= s) { store.insertWindow(LoggingWindow(s, en, origin, w.l("receiver_node"))); c.w++ } else c.skipped++
             }
-            root.arr("test_sessions").forEach { e -> val s = e as? JsonObject ?: run { skipped++; return@forEach }
+            "test_sessions" -> {
+                val s = o
                 try {
                     store.insertTestSession(TestSession(s.s("id")!!, TestRole.valueOf(s.s("role")!!), TestMode.valueOf(s.s("mode")!!),
                         s.l("peer_node")!!, s.l("local_node"), s.l("started_ms")!!, s.l("ended_ms"), s.i("interval_s"), s.i("duration_s"),
                         s.s("end_reason"), src(s), origin, s.s("preset"), s.s("delivery_mode")?.let { m -> runCatching { DeliveryMode.valueOf(m) }.getOrNull() },
                         s.s("participation")?.let { m -> runCatching { Participation.valueOf(m) }.getOrNull() }, s.i("ref_code"),
                         s.d("air_util_tx_start"), s.d("ch_util_start"), s.d("air_util_tx_end"), s.d("ch_util_end"), s.l("planned_end_ms")))
-                } catch (_: Exception) { skipped++ }
+                } catch (_: Exception) { c.skipped++ }
             }
-            root.arr("test_tx").forEach { e -> val t = e as? JsonObject ?: run { skipped++; return@forEach }
+            "test_tx" -> {
+                val t = o
                 try {
                     val id = store.insertTestTx(TestTx(testSessionId = t.s("test_session_id")!!, seq = t.i("seq")!!, sentMs = t.l("sent_ms")!!,
                         packetId = t.l("packet_id"), toNode = t.l("to")!!, fromNode = t.l("from"), lat = t.d("lat"), lon = t.d("lon"),
@@ -297,10 +385,11 @@ object Bundle {
                         source = src(t), originDevice = origin, deliveryMode = t.s("delivery_mode")?.let { m -> runCatching { DeliveryMode.valueOf(m) }.getOrNull() },
                         hopLimit = t.i("hop_limit"), preset = t.s("preset"), frequencyMhz = t.d("frequency_mhz"),
                         frequencySource = t.s("frequency_source"), airtimeMs = t.d("airtime_ms")))
-                    if (id > 0) nTx++ else skipped++
-                } catch (_: Exception) { skipped++ }
+                    if (id > 0) c.tx++ else c.skipped++
+                } catch (_: Exception) { c.skipped++ }
             }
-            root.arr("test_rx").forEach { e -> val r = e as? JsonObject ?: run { skipped++; return@forEach }
+            "test_rx" -> {
+                val r = o
                 try {
                     val ok = store.insertTestRx(TestRx(testSessionId = r.s("test_session_id")!!, seq = r.i("seq")!!, fromNode = r.l("from")!!,
                         toNode = r.l("to"), packetId = r.l("packet_id")!!, rxMs = r.l("rx_ms")!!, senderTimeS = r.l("sender_time_s"),
@@ -308,12 +397,12 @@ object Bundle {
                         lat = r.d("lat"), lon = r.d("lon"), accuracyM = r.d("accuracy_m"), source = src(r), originDevice = origin,
                         preset = r.s("preset"), frequencyMhz = r.d("frequency_mhz"), frequencySource = r.s("frequency_source"),
                         refSessionId = r.s("ref_session_id"), senderLat = r.d("sender_lat"), senderLon = r.d("sender_lon")))
-                    if (ok) nRx++ else skipped++
-                } catch (_: Exception) { skipped++ }
+                    if (ok) c.rx++ else c.skipped++
+                } catch (_: Exception) { c.skipped++ }
             }
-            store.insertImport(ImportRecord(sha, nowMs, origin, "bundle", nObs + nTr + nTx + nRx + nW))
+            "clock_events" -> {}  // exported for the record, not imported (as before)
+            else -> c.skipped++
         }
-        return ImportResult(false, false, origin, nObs, nTr, nTx, nRx, nW, skipped)
     }
 
     /** Accepts v1 status names from older bundles. */

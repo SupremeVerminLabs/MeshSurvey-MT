@@ -125,7 +125,7 @@ bundle `sender_lat/lon`; out-of-memory message on export/import; orphan-upload q
 
 | Item | Where | Why not done |
 |---|---|---|
-| Full-bundle export/import builds the whole log in memory (≈1 GB at 300k receptions; phones run out) | `Bundle.export/import`, `Platform.saveText/openText` | Needs streaming writes and reads through the platform file API: large change |
+| Full-bundle export/import builds the whole log in memory (≈1 GB at 300k receptions; phones run out) | `Bundle.export/import`, `Platform.saveText/openText` | Done Dec 2026: bundle version 3 is written and read line by line (`Bundle.write`, `Platform.saveLines/openLines`) |
 | A "Remembered" test device cannot be forgotten (`removeTestDevice` has no caller); a mistaken one is masked as own radio and shown as "my device" | `TestScreen`, `SqlStore.removeTestDevice` | New UI control |
 | Fake BLE helper speaks Meshtastic only, so the helper's MeshCore permit path has no automated test | `tools/fake-ble-helper.py`, `HelperBleTest` | Needs a MeshCore mode in the fake helper |
 | Lean: three redirect loops with slightly different rules (`Http.request`, `FileTerrainStore.getBytes`, `UpdateDownload.fetch`); `clock_events` exported in bundles but never imported | various | Not urgent; one commit each |

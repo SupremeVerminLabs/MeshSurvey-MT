@@ -87,6 +87,10 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         fun save(name: String, mime: String, text: String, done: (String?) -> Unit) = saveBytes(name, mime, text.encodeToByteArray(), done)
         fun saveBytes(name: String, mime: String, bytes: ByteArray, done: (String?) -> Unit)
         fun open(done: (String?) -> Unit)
+        /** Large text written line by line (full bundles). */
+        fun saveLines(name: String, mime: String, write: ((String) -> Unit) -> Unit, done: (String?) -> Unit)
+        /** A picked document read line by line when used. */
+        fun openLines(done: (meshsurvey.ui.LineSource?) -> Unit)
         /** Picks a document and copies it to [dest]; returns the destination path. */
         fun copyIn(dest: File, done: (String?) -> Unit)
         /** Picks one or more documents (terrain imports). */
@@ -220,6 +224,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         fileUi?.saveBytes(suggestedName, mime, bytes, done) ?: done(null)
 
     override fun openText(done: (String?) -> Unit) = fileUi?.open(done) ?: done(null)
+    override fun saveLines(suggestedName: String, mime: String, write: ((String) -> Unit) -> Unit, done: (String?) -> Unit) =
+        fileUi?.saveLines(suggestedName, mime, write, done) ?: done(null)
+    override fun openLines(done: (meshsurvey.ui.LineSource?) -> Unit) = fileUi?.openLines(done) ?: done(null)
     override fun openFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) = fileUi?.openMany(done) ?: done(emptyList())
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
         "MeshSurvey (Android; terrain for coverage prediction)"))

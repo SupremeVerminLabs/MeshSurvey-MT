@@ -195,6 +195,22 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         thread { f.writeBytes(bytes); post(Runnable { done(f.absolutePath) }) }
     }
 
+    override fun saveLines(suggestedName: String, mime: String, write: ((String) -> Unit) -> Unit, done: (String?) -> Unit) {
+        val d = FileDialog(null as Frame?, "Save", FileDialog.SAVE).apply { file = suggestedName; isVisible = true }
+        val f = d.file?.let { File(d.directory, it) }
+        if (f == null) { done(null); return }
+        thread {
+            val ok = meshsurvey.core.io.FileIo.writeLines(f, write) is meshsurvey.core.io.FileIoResult.Ok
+            post(Runnable { done(if (ok) f.absolutePath else null) })
+        }
+    }
+
+    override fun openLines(done: (meshsurvey.ui.LineSource?) -> Unit) {
+        val d = FileDialog(null as Frame?, "Open", FileDialog.LOAD).apply { isVisible = true }
+        val f = d.file?.let { File(d.directory, it) }
+        done(f?.let { file -> meshsurvey.ui.LineSource { read -> file.bufferedReader().useLines(read) } })
+    }
+
     override fun openText(done: (String?) -> Unit) {
         val d = FileDialog(null as Frame?, "Open", FileDialog.LOAD).apply { isVisible = true }
         val f = d.file?.let { File(d.directory, it) }

@@ -379,8 +379,8 @@ private fun ReferenceRole(model: UiModel) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = { engine.reference.stop() }) { Text("Stop session") }
                     OutlinedButton(onClick = {
-                        val text = Bundle.export(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs())
-                        model.platform.saveText("meshsurvey-${engine.deviceId}.bundle.json", "application/json", text) { msg = it?.let { p -> "Saved $p — give this file to Device A" } }
+                        model.platform.saveLines("meshsurvey-${engine.deviceId}.bundle.json", "application/json",
+                            { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), line) }) { msg = it?.let { p -> "Saved $p — give this file to Device A" } }
                     }) { Text("Export my log for Device A") }
                 }
             }
@@ -418,9 +418,10 @@ private fun CompareCard(model: UiModel) {
             Text("Compare with Device B's log (after the survey, no over-the-air reporting)", fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(onClick = {
-                    model.platform.openText { text ->
-                        if (text == null) return@openText
-                        val r = Bundle.import(text, engine.store, engine.deviceId, engine.clock.wallMs())
+                    model.platform.openLines { file ->
+                        if (file == null) return@openLines
+                        val r = try { Bundle.import(file, engine.store, engine.deviceId, engine.clock.wallMs()) }
+                            catch (e: Exception) { status = "Import failed: ${e.message}"; return@openLines }
                         if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
                         status = when {
                             r.error != null -> r.error
