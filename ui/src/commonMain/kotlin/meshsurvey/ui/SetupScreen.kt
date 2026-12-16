@@ -117,6 +117,10 @@ private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.Surv
             radios.forEach { e ->
                 androidx.compose.runtime.key(e) {
                     FieldRadioCard(model, e, selected = e === model.engine && radios.size > 1, modifier = cardMod) {
+                        // why it failed, right on the card (it used to show only "FAILED")
+                        val rs by e.radioStatus.collectAsState()
+                        if (rs.state == RadioState.FAILED && rs.detail.isNotBlank())
+                            Text(rs.detail, fontSize = 12.sp, color = Pal.bad, modifier = Modifier.widthIn(max = 420.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (e !== model.engine) OutlinedButton(onClick = { model.engine = e }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Use this one") }
                             TextButton(onClick = { model.engine = e; model.disconnectSelected() }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Disconnect") }
