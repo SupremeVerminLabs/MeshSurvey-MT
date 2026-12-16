@@ -555,13 +555,15 @@ private fun LiveCompareConsole(run: DualRun, a: SurveyEngine, b: SurveyEngine, v
     val stopped = run.stoppedMs.value
     var now by remember(run) { mutableStateOf(run.endMs()) }
     LaunchedEffect(run, stopped) { while (true) { now = run.endMs(); if (run.stopped) break; delay(1_000) } }
-    val live = remember(v) { v?.let { meshsurvey.core.toolkit.CompareFeed.from(it.score.points) } }
+    val live = remember(v) { v?.let { meshsurvey.core.toolkit.CompareFeed.of(
+        meshsurvey.core.toolkit.CompareFeed.events(it.score.points) + meshsurvey.core.toolkit.CompareFeed.leftOutEvents(it.score.leftOut)) } }
     val nodeA = a.radio.info.myNodeNum; val nodeB = b.radio.info.myNodeNum
     // every packet of the run, plus packets one radio heard straight from the other (not counted in the score)
     val all = remember(v, recA, recB, nodeA, nodeB) {
         fun heard(list: List<meshsurvey.core.model.Observation>) = list.filter { it.rxMs >= run.startMs }
             .map { meshsurvey.core.toolkit.CompareFeed.Heard(it.rxMs, it.fromNode, it.snr, it.rssi, it.hopsAway) }
-        meshsurvey.core.toolkit.CompareFeed.merge(meshsurvey.core.toolkit.CompareFeed.events(v?.score?.points.orEmpty()),
+        meshsurvey.core.toolkit.CompareFeed.merge(
+            meshsurvey.core.toolkit.CompareFeed.events(v?.score?.points.orEmpty()) + meshsurvey.core.toolkit.CompareFeed.leftOutEvents(v?.score?.leftOut.orEmpty()),
             meshsurvey.core.toolkit.CompareFeed.sent('A', nodeA, heard(recB)) + meshsurvey.core.toolkit.CompareFeed.sent('B', nodeB, heard(recA)))
     }
     val la = recA.firstOrNull(); val lb = recB.firstOrNull()

@@ -13,9 +13,9 @@ class CompareFeedTest {
 
     @Test fun countsScoreAndEdgeOnlyFromCountedPackets() {
         val pts = listOf(
-            p(1, PairClass.BOTH, 5.0, 3.0), p(2, PairClass.BOTH, 7.0, 4.0), p(3, PairClass.REFERENCE_ONLY, 2.0, null),
-            p(4, PairClass.OTHER_UNAVAILABLE, 9.0, null), p(5, PairClass.BOTH, 6.0, 5.0), p(6, PairClass.MOBILE_ONLY, null, -3.0),
-            p(7, PairClass.REFERENCE_ONLY, 1.0, null),
+            p(1, PairClass.BOTH, 5.0, 3.0), p(2, PairClass.BOTH, 7.0, 4.0), p(3, PairClass.MOBILE_ONLY, 2.0, null),
+            p(4, PairClass.OTHER_UNAVAILABLE, 9.0, null), p(5, PairClass.BOTH, 6.0, 5.0), p(6, PairClass.REFERENCE_ONLY, null, -3.0),
+            p(7, PairClass.MOBILE_ONLY, 1.0, null),
         )
         val l = CompareFeed.from(pts)
         assertEquals(3, l.both); assertEquals(2, l.aOnly); assertEquals(1, l.bOnly); assertEquals(1, l.scoreA)
@@ -23,6 +23,25 @@ class CompareFeedTest {
         assertEquals(2.0, l.snrEdgeDb!!, 1e-9)     // (2 + 3 + 1) / 3
         assertEquals(3, l.matched)
         assertEquals(7L, l.lastA); assertEquals(6L, l.lastB)
+    }
+
+    @Test fun leftOutPacketsAreShownButNeverScored() {
+        val counted = listOf(p(1, PairClass.BOTH, 5.0, 3.0), p(3, PairClass.MOBILE_ONLY, 2.0, null))
+        val left = CompareFeed.leftOutEvents(listOf(
+            DualPoint(2, PairClass.RELAYED, 9L, null, null, null, -4.0, 0, heardA = false, heardB = true)))
+        val all = CompareFeed.merge(CompareFeed.events(counted), left)
+        assertEquals(3, all.size)
+        val l = CompareFeed.of(all)
+        assertEquals(1, l.both); assertEquals(1, l.aOnly); assertEquals(0, l.bOnly); assertEquals(1, l.leftOut)
+        assertEquals(2, l.events.size, "only scored packets feed the history")
+        assertTrue(CompareFeed.Mode.AUTO.matches(left.single())); assertFalse(CompareFeed.Mode.A_ONLY.matches(left.single()))
+        assertTrue(CompareFeed.sentence(CompareFeed.Shown(2, left.single()), CompareFeed.Mode.AUTO).contains("left out of the score"))
+    }
+
+    @Test fun radioAIsTheMobileReceiver() {
+        val e = CompareFeed.events(listOf(p(1, PairClass.MOBILE_ONLY, 4.0, null), p(2, PairClass.REFERENCE_ONLY, null, 1.0)))
+        assertTrue(e[0].a && !e[0].b, "mobile-only is a packet only radio A heard")
+        assertTrue(!e[1].a && e[1].b)
     }
 
     @Test fun edgeWaitsForThreeMatchedPacketsAndKeepsTheNewest() {

@@ -13,6 +13,8 @@ data class DualPoint(
     val ms: Long, val cls: PairClass, val fromNode: Long,
     val rssiA: Int?, val rssiB: Int?, val snrA: Double?, val snrB: Double?,
     val scoreA: Int,
+    /** Which radio heard it. Defaults to "has a reading"; packets left out of the score pass it explicitly. */
+    val heardA: Boolean = snrA != null || rssiA != null, val heardB: Boolean = snrB != null || rssiB != null,
 )
 
 enum class DualLeader { NONE, A, B }
@@ -48,6 +50,8 @@ data class DualScore(
     val needsCoLocation: Boolean = false,
     /** Left out because neither radio heard the sender itself, only repeated copies. */
     val excludedRelayed: Int = 0,
+    /** Packets at least one radio heard that are not in the score (relayed, different settings, link gap...), in time order. */
+    val leftOut: List<DualPoint> = emptyList(),
 ) {
     val scoreA get() = aOnly - bOnly
     val scoreB get() = bOnly - aOnly
@@ -75,6 +79,11 @@ object DualScoring {
                 DualPoint(p.mobile?.rxMs ?: p.reference!!.rxMs, p.cls, p.fromNode, p.mobile?.rssi, p.reference?.rssi,
                     p.mobile?.snr, p.reference?.snr, s)
             }
+        val leftOut = r.packets
+            .filter { it.cls != PairClass.BOTH && it.cls != PairClass.MOBILE_ONLY && it.cls != PairClass.REFERENCE_ONLY }
+            .sortedBy { it.mobile?.rxMs ?: it.reference?.rxMs ?: 0 }
+            .map { p -> DualPoint(p.mobile?.rxMs ?: p.reference!!.rxMs, p.cls, p.fromNode, p.mobile?.rssi, p.reference?.rssi,
+                p.mobile?.snr, p.reference?.snr, 0, heardA = p.mobile != null, heardB = p.reference != null) }
         val aOnly = points.count { it.cls == PairClass.MOBILE_ONLY }
         val bOnly = points.count { it.cls == PairClass.REFERENCE_ONLY }
         val both = points.count { it.cls == PairClass.BOTH }
@@ -115,7 +124,7 @@ object DualScoring {
             points = points, pValue = p, leader = if (called) lead else DualLeader.NONE,
             dependsOnOneSender = oneSender.takeIf { significant }, verdict = verdict, excludedUnknownSettings = unknownCfg,
             needsCoLocation = significant && oneSender == null && r.stats.coLocated == null && !confirmedTogether,
-            excludedRelayed = r.stats.relayedNotCounted)
+            excludedRelayed = r.stats.relayedNotCounted, leftOut = leftOut)
     }
 
     private fun fmtP(p: Double) = if (p < 0.001) "< 0.001" else ((p * 1000).toInt() / 1000.0).toString()

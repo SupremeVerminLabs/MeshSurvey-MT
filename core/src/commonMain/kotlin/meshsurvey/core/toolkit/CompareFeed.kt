@@ -18,8 +18,10 @@ object CompareFeed {
     class Event(
         val ms: Long, val a: Boolean, val b: Boolean, val snrA: Double?, val snrB: Double?,
         val rssiA: Int? = null, val rssiB: Int? = null, val sentBy: Char? = null,
+        /** Set for a packet that is shown but not scored (why: relayed, different settings, a link gap...). */
+        val leftOut: PairClass? = null,
     ) {
-        val counted: Boolean get() = sentBy == null
+        val counted: Boolean get() = sentBy == null && leftOut == null
     }
 
     /** What the Compare buttons show: the newest packet of one kind, or every packet as it comes ([AUTO]). */
@@ -72,6 +74,8 @@ object CompareFeed {
         val e = s.e; val n = s.seq.toString().padStart(3, '0')
         fun at(snr: Double?) = snr?.let { " at SNR ${db(it)} dB" } ?: ""
         return when {
+            e.leftOut != null -> "Packet $n left out of the score: ${why(e.leftOut)}." +
+                (if (e.a && e.b) " Both radios heard it." else if (e.a) " Only Radio A heard it." else " Only Radio B heard it.")
             e.sentBy == 'A' -> "Radio A sent packet $n. Radio B heard it straight from A${at(e.snrB)}."
             e.sentBy == 'B' -> "Radio B sent packet $n. Radio A heard it straight from B${at(e.snrA)}."
             e.a && e.b -> {
@@ -113,6 +117,8 @@ object CompareFeed {
         val levelA: Int, val levelB: Int,
         /** When each radio last heard a counted packet. */
         val lastA: Long?, val lastB: Long?,
+        /** Packets heard but not scored (shown on screen, marked). */
+        val leftOut: Int = 0,
     ) {
         val total: Int get() = both + aOnly + bOnly
     }
@@ -124,16 +130,33 @@ object CompareFeed {
     fun events(points: List<DualPoint>): List<Event> = points.mapNotNull { p ->
         when (p.cls) {
             PairClass.BOTH -> Event(p.ms, true, true, p.snrA, p.snrB, p.rssiA, p.rssiB)
-            PairClass.REFERENCE_ONLY -> Event(p.ms, true, false, p.snrA, null, p.rssiA, null)
-            PairClass.MOBILE_ONLY -> Event(p.ms, false, true, null, p.snrB, null, p.rssiB)
+            // radio A is the "mobile" receiver in the score, radio B the "reference"
+            PairClass.MOBILE_ONLY -> Event(p.ms, true, false, p.snrA, null, p.rssiA, null)
+            PairClass.REFERENCE_ONLY -> Event(p.ms, false, true, null, p.snrB, null, p.rssiB)
             else -> null
         }
+    }
+
+    /** Packets that were heard but are not scored, so the screen can still show them (marked, never counted). */
+    fun leftOutEvents(points: List<DualPoint>): List<Event> = points.map { p ->
+        Event(p.ms, p.heardA, p.heardB, p.snrA, p.snrB, p.rssiA, p.rssiB, null, p.cls)
+    }
+
+    /** Plain reason a packet was left out of the score. */
+    fun why(c: PairClass): String = when (c) {
+        PairClass.OTHER_UNAVAILABLE -> "the other radio's link was down or silent"
+        PairClass.INCOMPATIBLE_CONFIG -> "the radios were on different settings"
+        PairClass.UNKNOWN_CONFIG -> "a radio's preset or frequency is not known"
+        PairClass.AMBIGUOUS -> "the packet id could not be matched"
+        PairClass.RELAYED -> "only repeated copies were heard"
+        else -> "not scored"
     }
 
     fun from(points: List<DualPoint>, keep: Int = 40, window: Int = 20, demodLimitDb: Double = DEFAULT_LIMIT_DB): Live = of(events(points), keep, window, demodLimitDb)
 
     fun of(input: List<Event>, keep: Int = 40, window: Int = 20, demodLimitDb: Double = DEFAULT_LIMIT_DB): Live {
         val all = input.filter { it.counted }
+        val leftOutCount = input.count { it.leftOut != null }
         val both = all.count { it.a && it.b }; val aOnly = all.count { it.a && !it.b }; val bOnly = all.count { !it.a && it.b }
         val matched = all.filter { it.a && it.b && it.snrA != null && it.snrB != null }.takeLast(window)
         val ok = matched.size >= MIN_MATCHED
@@ -148,6 +171,7 @@ object CompareFeed {
             levelA = level(recent { if (it.a) it.snrA else null }, demodLimitDb),
             levelB = level(recent { if (it.b) it.snrB else null }, demodLimitDb),
             lastA = all.lastOrNull { it.a }?.ms, lastB = all.lastOrNull { it.b }?.ms,
+            leftOut = leftOutCount,
         )
     }
 
@@ -180,13 +204,13 @@ class CompareDemo(seed: Int = 7, private val pBoth: Double = 0.74, private val p
         val roll = rnd.nextDouble()
         val cls = when {
             roll < pBoth -> PairClass.BOTH
-            roll < pBoth + pAOnly -> PairClass.REFERENCE_ONLY
-            else -> PairClass.MOBILE_ONLY
+            roll < pBoth + pAOnly -> PairClass.MOBILE_ONLY
+            else -> PairClass.REFERENCE_ONLY
         }
         val base = -14.0 + rnd.nextDouble() * 22.0
-        val snrA = if (cls == PairClass.MOBILE_ONLY) null else round1(base + edgeDb / 2 + (rnd.nextDouble() - 0.5) * 2)
-        val snrB = if (cls == PairClass.REFERENCE_ONLY) null else round1(base - edgeDb / 2 + (rnd.nextDouble() - 0.5) * 2)
-        if (cls == PairClass.REFERENCE_ONLY) score++ else if (cls == PairClass.MOBILE_ONLY) score--
+        val snrA = if (cls == PairClass.REFERENCE_ONLY) null else round1(base + edgeDb / 2 + (rnd.nextDouble() - 0.5) * 2)
+        val snrB = if (cls == PairClass.MOBILE_ONLY) null else round1(base - edgeDb / 2 + (rnd.nextDouble() - 0.5) * 2)
+        if (cls == PairClass.MOBILE_ONLY) score++ else if (cls == PairClass.REFERENCE_ONLY) score--
         val from = senders[n++ % senders.size]
         fun rssi(s: Double?) = s?.let { (-118 + it * 1.6).toInt() }
         return DualPoint(ms, cls, from, rssi(snrA), rssi(snrB), snrA, snrB, score)

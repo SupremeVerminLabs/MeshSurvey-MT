@@ -501,7 +501,7 @@ private fun ArtPicker(pick: ArtPick, art: DeviceArt) {
 @Composable
 private fun ResultStrip(shown: CompareFeed.Shown?, mode: CompareFeed.Mode) {
     val e = shown?.e
-    val bar = when { e == null -> Pal.muted; e.sentBy != null -> StageInk.tx; e.a && e.b -> StageInk.rx; else -> Pal.warn }
+    val bar = when { e == null -> Pal.muted; e.leftOut != null -> Rugged.amber; e.sentBy != null -> StageInk.tx; e.a && e.b -> StageInk.rx; else -> Pal.warn }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).fieldWell()) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(bar))
         shown?.let { Text("PKT " + it.seq.toString().padStart(3, '0'), fontFamily = MonoFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
@@ -707,7 +707,7 @@ private fun DifferentialPanel(live: CompareFeed.Live?, a: RadioFace, b: RadioFac
     Column(modifier.fieldPanel(leader?.color).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Stencil("LIVE PERFORMANCE DIFFERENTIAL", color = MaterialTheme.colorScheme.onSurface, size = 11, modifier = Modifier.weight(1f))
-            Stencil("$total PACKETS", color = Pal.muted, size = 10, bold = false)
+            Stencil("${total + (live?.leftOut ?: 0)} PACKETS" + if ((live?.leftOut ?: 0) > 0) " · ${live?.leftOut} NOT SCORED" else "", color = Pal.muted, size = 10, bold = false)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 560.dp
@@ -797,6 +797,8 @@ private fun ActivityPanel(recent: List<CompareFeed.Event>, count: Int, a: RadioF
     Column(modifier.fieldPanel(ticks = false).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Stencil("PACKET ACTIVITY · NEWEST RIGHT", color = MaterialTheme.colorScheme.onSurface, size = 11, modifier = Modifier.weight(1f))
+            LegendKey(Rugged.red, "MISSED")
+            LegendKey(Rugged.amber, "NOT SCORED")
             LegendKey(tx, "SENT")
         }
         Canvas(Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = "Packet activity: who heard each of the latest packets" }) {
@@ -805,7 +807,8 @@ private fun ActivityPanel(recent: List<CompareFeed.Event>, count: Int, a: RadioF
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Stencil("TOP ${a.tag} · BOTTOM ${b.tag}", color = Pal.muted, size = 9, bold = false, modifier = Modifier.weight(1f), lines = 2)
             val both = recent.count { it.counted && it.a && it.b }
-            Stencil("BOTH $both · ONLY ${a.tag} ${recent.count { it.counted && it.a && !it.b }} · ONLY ${b.tag} ${recent.count { it.counted && !it.a && it.b }}",
+            Stencil("BOTH $both · ONLY ${a.tag} ${recent.count { it.counted && it.a && !it.b }} · ONLY ${b.tag} ${recent.count { it.counted && !it.a && it.b }}" +
+                recent.count { it.leftOut != null }.let { if (it > 0) " · NOT SCORED $it" else "" },
                 color = Pal.muted, size = 9, bold = false)
         }
     }
@@ -900,10 +903,14 @@ private fun DrawScope.drawTickerCells(ev: List<CompareFeed.Event>, ca: Color, cb
         val x = w - (ev.size - i) * step + gap / 2 + shift
         if (x < 0) return@forEachIndexed
         val bw = step - gap; val half = (h - 6f) / 2
-        val top = when { e.sentBy == 'A' -> tx; e.a -> ca; else -> Rugged.segOff }
-        val bot = when { e.sentBy == 'B' -> tx; e.b -> cb; else -> Rugged.segOff }
-        drawRect(top, Offset(x, 3f), Size(bw, half - 1f))
-        drawRect(bot, Offset(x, 3f + half + 1f), Size(bw, half - 1f))
+        // a half that did not hear the packet is red (a miss); a packet left out of the score is dimmed with an amber edge
+        val missed = Rugged.red.copy(alpha = 0.7f)
+        val top = when { e.sentBy == 'A' -> tx; e.a -> ca; else -> missed }
+        val bot = when { e.sentBy == 'B' -> tx; e.b -> cb; else -> missed }
+        val dim = if (e.leftOut != null) 0.4f else 1f
+        drawRect(top.copy(alpha = top.alpha * dim), Offset(x, 3f), Size(bw, half - 1f))
+        drawRect(bot.copy(alpha = bot.alpha * dim), Offset(x, 3f + half + 1f), Size(bw, half - 1f))
+        if (e.leftOut != null) drawRect(Rugged.amber, Offset(x, 1f), Size(bw, 2f))
         if (e.sentBy != null) {
             val y = if (e.sentBy == 'A') 3f + half / 2 else 3f + half * 1.5f + 1f
             val p = Path().apply { moveTo(x + bw / 2, y - 3f); lineTo(x + bw / 2 - 3f, y + 2f); lineTo(x + bw / 2 + 3f, y + 2f); close() }
@@ -949,8 +956,8 @@ fun CompareDemoConsole(modifier: Modifier = Modifier, openA: Boolean = false) {
         }
     }
     val live = remember(points.size) { CompareFeed.from(points) }
-    val lastA = points.lastOrNull { it.cls != PairClass.MOBILE_ONLY }
-    val lastB = points.lastOrNull { it.cls != PairClass.REFERENCE_ONLY }
+    val lastA = points.lastOrNull { it.cls != PairClass.REFERENCE_ONLY }
+    val lastB = points.lastOrNull { it.cls != PairClass.MOBILE_ONLY }
     val faceA = RadioFace("A", "Demo radio A", "DEMO · 5.8 dBi omni on a mast", DualColors.a, lastA?.snrA, lastA?.rssiA, live.levelA, true,
         live.scoreA, live.aOnly, live.bOnly, live.both + live.aOnly, txA, live.lastA)
     val faceB = RadioFace("B", "Demo radio B", "DEMO · stock whip", DualColors.b, lastB?.snrB, lastB?.rssiB, live.levelB, true,
