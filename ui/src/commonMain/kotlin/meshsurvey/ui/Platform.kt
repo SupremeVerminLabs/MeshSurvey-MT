@@ -168,8 +168,6 @@ enum class UiVariant { DESKTOP, ANDROID }
 fun radiosWhere(text: String): String =
     if (LocalUiVariant.current == UiVariant.DESKTOP) text.replace("in Radios", "in Setup") else text
 
-/** System Back (Android); a no-op on desktop. The innermost enabled handler wins. */
-@androidx.compose.runtime.Composable
 /** A picked text file. [read] opens it, hands its lines to the block, and closes it again (the file is read when called). */
 fun interface LineSource { fun read(block: (Sequence<String>) -> Unit) }
 
@@ -180,6 +178,8 @@ fun meshsurvey.core.export.Bundle.import(file: LineSource, store: meshsurvey.cor
     return result ?: meshsurvey.core.export.ImportResult(false, false, null, error = "The file could not be read")
 }
 
+/** System Back (Android); a no-op on desktop. The innermost enabled handler wins. */
+@androidx.compose.runtime.Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 expect fun decodeImage(bytes: ByteArray): ImageBitmap?
