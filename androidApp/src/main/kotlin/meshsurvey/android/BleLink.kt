@@ -122,9 +122,16 @@ class BleLink(private val ctx: Context, private val address: String, private val
     override fun close() {
         closed = true
         h.removeCallbacksAndMessages(null)
+        dropQueued()
         try { gatt?.disconnect(); gatt?.close() } catch (_: Exception) {}
         gatt = null
         listener?.onLinkState(LinkState.DISCONNECTED, "closed")
+    }
+
+    /** Queued radiating writes that will never go out are reported as not sent (they must not count as sent pings). */
+    private fun dropQueued() {
+        queue.forEach { if (it is Op.Write) it.permit?.cancelled() }
+        queue.clear()
     }
 
     private fun enqueue(op: Op) {
@@ -202,6 +209,7 @@ class BleLink(private val ctx: Context, private val address: String, private val
                 gatt = null
                 h.postDelayed({ if (!closed) connectGatt() }, 1500)
             } else if (!closed) {
+                dropQueued()
                 listener?.onLinkState(if (connectedSignalled) LinkState.DISCONNECTED else LinkState.FAILED, "Bluetooth link lost ($status)")
                 try { g.close() } catch (_: Exception) {}
                 gatt = null

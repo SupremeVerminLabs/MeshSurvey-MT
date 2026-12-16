@@ -14,6 +14,7 @@ import meshsurvey.core.radio.MeshCoreIds
 import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.RadioLink
+import meshsurvey.core.radio.TxPermit
 import meshsurvey.core.radio.RadioListener
 import meshsurvey.core.radio.RadioState
 import meshsurvey.core.store.ObsFilter
@@ -109,6 +110,12 @@ class MeshCoreTest {
         override fun start(listener: RadioLink.Listener) { l = listener; listener.onLinkState(LinkState.CONNECTED) }
         override fun send(toRadio: ByteArray): Boolean { sent += toRadio; return true }
         override fun sendMeshCore(frame: ByteArray): Boolean { mc += frame; return true }
+        /** When set, radiating frames wait in [held] like a busy writer queue; [recheckPermits] drops withdrawn ones. */
+        var hold = false
+        val held = ArrayList<TxPermit>()
+        override fun sendMeshCore(frame: ByteArray, permit: TxPermit): Boolean =
+            if (hold) { held += permit; true } else permit.allowed() && sendMeshCore(frame)
+        override fun recheckPermits() { held.removeAll { p -> (!p.allowed()).also { if (it) p.cancelled() } } }
         override fun close() {}
     }
 

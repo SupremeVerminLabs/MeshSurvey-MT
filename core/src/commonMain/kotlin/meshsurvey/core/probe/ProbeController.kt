@@ -303,7 +303,7 @@ class ProbeController(
         val tag = hexTag()
         val f = fix()
         val text = if (_state.value.shareCoordinates && f != null) MeshCoreTx.pingText(tag, f.lat, f.lon) else MeshCoreTx.pingText(tag)
-        if (!radio.sendMcRadiating(MeshCoreTx.sendChannelText(slot, clock.wallMs() / 1000, text), "TX ping")) return say("TX ping refused")
+        if (!radio.sendMcRadiating(MeshCoreTx.sendChannelText(slot, clock.wallMs() / 1000, text), "TX ping", onCancelled = { notSent(tag.toString()) })) return say("TX ping refused")
         start(ProbeKind.MC_PING, tag, null, f)
         lastFloodMono = clock.monotonicMs()
         return say("TX ping sent; listening ${ProbeKind.MC_PING.timeoutMs / 1000} s for repeaters")
@@ -324,7 +324,7 @@ class ProbeController(
         if (radio.protocol != MeshProtocol.MESHCORE) return say("Discovery is a MeshCore feature")
         blockReason()?.let { return say(it) }
         val tag = random.nextLong(1, 0xffffffffL)
-        if (!radio.sendMcRadiating(MeshCoreTx.discoveryRequest(tag), "discovery")) return say("Discovery refused")
+        if (!radio.sendMcRadiating(MeshCoreTx.discoveryRequest(tag), "discovery", onCancelled = { notSent(tag.toString()) })) return say("Discovery refused")
         start(ProbeKind.MC_DISCOVER, tag.toString(), null, fix())
         return say("Discovery sent; listening ${ProbeKind.MC_DISCOVER.timeoutMs / 1000} s")
     }
@@ -341,7 +341,7 @@ class ProbeController(
                 }
                 blockReason()?.let { return say(it) }
                 val tag = random.nextLong(1, 0xffffffffL)
-                if (!radio.sendMcRadiating(MeshCoreTx.traceRequest(tag, hash), "trace")) return say("Trace refused")
+                if (!radio.sendMcRadiating(MeshCoreTx.traceRequest(tag, hash), "trace", onCancelled = { notSent(tag.toString()) })) return say("Trace refused")
                 start(ProbeKind.MC_TRACE, tag.toString(), hash.toHex(), fix())
                 say("Trace sent to repeater ${hash.toHex()}")
             }
@@ -372,6 +372,16 @@ class ProbeController(
         f?.let { lastFixOfKind[kind] = it }
         showRecent(r)
     }
+
+    /**
+     * A probe whose send was withdrawn before it reached the radio (STOP, RX-only) never went out: it is dropped, so its
+     * timeout does not save a false "nothing heard" point. Meshtastic sends report it by packet id.
+     */
+    fun notSent(key: String) {
+        val p = pending.remove(key) ?: return
+        store.deleteProbe(p.result.id); onStored()
+    }
+    fun onTransmitCancelled(packetId: Long) = notSent(packetId.toString())
 
     private fun update(key: String, f: (ProbeResult) -> ProbeResult, finish: Boolean = false) {
         val p = pending[key] ?: return
