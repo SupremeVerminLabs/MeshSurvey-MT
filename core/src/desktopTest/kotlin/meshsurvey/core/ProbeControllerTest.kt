@@ -186,6 +186,17 @@ class ProbeControllerTest {
         assertEquals("mc:b7", p.heard[0].id); assertEquals(6.0, p.heard[0].snr); assertEquals(-1.5, p.heard[0].remoteSnr)
     }
 
+    @Test fun aProbeStoppedBeforeItReachedTheRadioLeavesNoFalseHole() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.link.hold = true                                   // the discovery waits in the link's queue
+        m.eng.probes.discover()
+        m.eng.shared.setRxOnly(true); m.eng.radio.revokeTransmissions()   // withdrawn before it went out (as Station does)
+        m.clock.advance(8_000); m.eng.tick()
+        assertTrue(m.link.held.isEmpty())
+        assertTrue(m.store.probes().isEmpty(), "a probe that was never sent must not be saved as 'nothing heard'")
+    }
+
     // ---------------------------------------------------------------- MeshMapper parity: smart pinging, CARpeater, RSSI filter
 
     private fun pingCount(m: Mc) = m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_SEND_CHANNEL_TXT_MSG }

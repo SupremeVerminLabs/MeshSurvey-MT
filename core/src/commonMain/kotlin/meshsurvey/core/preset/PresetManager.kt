@@ -91,6 +91,9 @@ class PresetManager(
 
     fun openFor(node: Long?): PresetChange? = node?.let { n -> store.presetChanges().lastOrNull { it.isOpen && it.nodeNum == n } }
 
+    /** What the banner and test card show: this radio's own open change, or else the newest one of another radio. */
+    val shown: PresetChange? get() = openFor(radio.info.myNodeNum) ?: open
+
     /** Blocks test sending while the radio configuration is in flux. */
     fun sendBlocker(): String? {
         val o = openFor(radio.info.myNodeNum) ?: return null
@@ -257,7 +260,7 @@ class PresetManager(
             refreshAtMono = null
             radio.refreshConfig() // in case the firmware applied it without a reboot
         }
-        val c = openFor(radio.info.myNodeNum) ?: open ?: return
+        val c = openFor(radio.info.myNodeNum) ?: return   // another radio's change is timed by its own connection
         val age = clock.wallMs() - c.statusMs
         if (age < CONFIRM_TIMEOUT_MS) return
         when (c.status) {
@@ -267,7 +270,7 @@ class PresetManager(
         }
     }
 
-    private fun notifyChanged() { val o = open; listeners.forEach { it(o) } }
+    private fun notifyChanged() { val o = shown; listeners.forEach { it(o) } }
 
     /** Decoded summary of a LoRa config for display (preset + slot). */
     fun describe(raw: ByteArray): String {
