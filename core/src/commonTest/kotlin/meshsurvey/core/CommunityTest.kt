@@ -10,6 +10,7 @@ import meshsurvey.core.community.ContributionStatus
 import meshsurvey.core.community.Contributions
 import meshsurvey.core.community.Destination
 import meshsurvey.core.community.PrivacyZone
+import meshsurvey.core.util.Geo
 import meshsurvey.core.community.ShareSettings
 import meshsurvey.core.export.Bundle
 import meshsurvey.core.model.SessionStatus
@@ -522,8 +523,42 @@ class CommunityTest {
         val c2 = ready(st2)
         c2.upload(s2.id, day, emptySet(), 5) { _, _ -> throw RuntimeException("offline") }
         c2.update(c2.settings.copy(zones = c2.settings.zones + PrivacyZone(north, b.centerLon, 2.0, "Tiny")))
-        assertTrue(c2.summary(s2.id, day, emptySet(), 6)!!.rows.isNotEmpty())                         // a fresh upload would still share the square…
-        assertTrue(c2.upload(s2.id, day, emptySet(), 6) { _, _ -> error("must not post") }.startsWith("Not resumed"))   // …but not the frozen summary
+        assertTrue(c2.summary(s2.id, day, emptySet(), 6)!!.rows.isEmpty())                            // a fresh upload leaves the square out too…
+        assertTrue(c2.upload(s2.id, day, emptySet(), 6) { _, _ -> error("must not post") }.startsWith("Not resumed"))   // …and the frozen summary is not sent
+    }
+
+    @Test fun aSquareOnTheEdgeOfAZoneIsLeftOutWholeSoAnUploadStartedAtHomeStillResumes() {
+        val grid = meshsurvey.core.map.Grid(Community.CELL_M)
+        val edge = grid.bounds(grid.key(zone.lat + zone.radiusM / 111_320.0, zone.lon))                // the square the zone's north edge runs through
+        val inside = edge.lat0 + 0.1 / 111_320.0; val outside = edge.lat1 - 0.1 / 111_320.0
+        assertTrue(Geo.distanceM(inside, zone.lon, zone.lat, zone.lon) <= zone.radiusM)
+        assertTrue(Geo.distanceM(outside, zone.lon, zone.lat, zone.lon) > zone.radiusM)
+        val st = SqlStore(testDriver()); val ses = session(); st.insertSession(ses)
+        st.insertObservation(obs(inside, zone.lon, ses.id, ms = 1_000))                                  // leaving home…
+        st.insertObservation(obs(outside, zone.lon, ses.id, ms = 1_001))                                 // …the same square, just outside the zone
+        st.insertObservation(obs(37.97, -122.03, ses.id, ms = 1_002))                                    // and down the road
+        val c = ready(st)
+        val sum = c.summary(ses.id, day, emptySet(), 5)!!
+        assertEquals(listOf(Community.cellIdAt(37.97, -122.03)), sum.rows.map { it.cellId })
+        assertEquals(2, sum.excluded.homeZone)
+        assertTrue(c.upload(ses.id, day, emptySet(), 5) { _, _ -> throw RuntimeException("offline") }.isNotEmpty())
+        val m = c.upload(ses.id, day, emptySet(), 6, FakeSheet()::post)                                // nothing changed: the resume goes through
+        assertTrue(m.startsWith("Uploaded"), m)
+    }
+
+    @Test fun aSquareWhoseSharedCentreIsInsideAZoneIsLeftOut() {
+        val grid = meshsurvey.core.map.Grid(Community.CELL_M)
+        val b = grid.bounds(grid.key(37.97, -122.03))
+        val reception = b.lat1 - 0.5 / 111_320.0                                                          // near the square's north edge
+        // a zone whose edge runs between the square's centre (inside) and the reception (outside)
+        val r = Geo.distanceM(b.centerLat, b.centerLon, b.centerLat - 100 / 111_320.0, b.centerLon) + 1.0
+        val near = PrivacyZone(b.centerLat - 100 / 111_320.0, b.centerLon, r, "Near")
+        assertFalse(Community.inHomeZone(reception, b.centerLon, ShareSettings(zones = listOf(near))))
+        val (rows, ex) = Community.build(listOf(obs(reception, b.centerLon, "x")), ShareSettings(zones = listOf(near)), day)
+        assertTrue(rows.isEmpty()); assertEquals(1, ex.homeZone)
+        val oddity = Community.oddityPayload("odd", reception, b.centerLon, "2026-11-27", "sub12345", "t", ShareSettings(zones = listOf(near)))
+        assertTrue(oddity.contains("\"lat\":null"), oddity)
+        assertEquals(1, Community.build(listOf(obs(reception, b.centerLon, "x")), ShareSettings(zones = listOf(zone)), day).first.size)
     }
 
     @Test fun aChangedEquipmentValueDoesNotBlockButAStoppedCategoryDoes() {

@@ -113,7 +113,8 @@ data class ShareRow(
  *  - only receptions measured by this device's own radios (no simulated, imported or mock-location data);
  *  - positions snapped to squares of [CELL_M] (about 1/3 acre); each row carries the square's centre, never the real point;
  *  - time reduced to the local calendar day; no device id, no own radio's node id, no message contents;
- *  - nothing from inside the home privacy zone; receptions without a position or delivered late are left out.
+ *  - nothing from a square that touches a privacy zone: a square is left out whole when any reception in it, or the centre
+ *    it would be shared at, is inside a zone; receptions without a position or delivered late are left out.
  * Unusual values are kept and tagged in `flags` (machine-readable codes), not dropped.
  */
 object Community {
@@ -152,6 +153,7 @@ object Community {
         var ex = Excluded()
         class Acc { val snr = ArrayList<Double>(); val rssi = ArrayList<Double>(); var n = 0; var direct = 0; val flags = LinkedHashSet<String>() }
         val groups = LinkedHashMap<List<String>, Pair<Long, Acc>>()
+        val nearZone = zoneSquares(obs, settings)
         for (o in obs) {
             // Only receptions measured by a real radio (here, or on the device that recorded an imported session); unknown provenance is not real.
             if (o.source != Source.LOCAL_RF) { ex = ex.copy(simulatedOrImported = ex.simulatedOrImported + 1); continue }
@@ -161,8 +163,8 @@ object Community {
             if (o.status == RxStatus.QUEUED_LATE) { ex = ex.copy(late = ex.late + 1); continue }
             val lat = o.lat; val lon = o.lon
             if (lat == null || lon == null) { ex = ex.copy(noPosition = ex.noPosition + 1); continue }
-            if (inHomeZone(lat, lon, settings)) { ex = ex.copy(homeZone = ex.homeZone + 1); continue }
             val key = grid.key(lat, lon)
+            if (key in nearZone) { ex = ex.copy(homeZone = ex.homeZone + 1); continue }
             val heard = heardFrom(o).let { if (it in ownIds) "own_radio" else it }
             val k = listOf(key.toString(), dayOf(o.rxMs), o.protocol, o.preset ?: "unknown", heard)
             val a = groups.getOrPut(k) { key to Acc() }.second
@@ -196,6 +198,24 @@ object Community {
     fun ownHeardIds(nodes: Set<Long>): Set<String> = nodes.map {
         if (meshsurvey.core.radio.MeshCoreIds.isMeshCore(it)) meshsurvey.core.radio.MeshCoreIds.label(it) else "mt:!" + it.toString(16).padStart(8, '0')
     }.toSet()
+
+    /**
+     * The squares never shared under [s]'s zones: those holding any positioned reception inside a zone, and those whose shared
+     * (rounded) centre is inside one. One rule for preparing an upload and for checking a prepared one before it resumes.
+     */
+    fun zoneSquares(obs: List<Observation>, s: ShareSettings): Set<Long> {
+        if (s.zones.isEmpty()) return emptySet()
+        val grid = Grid(CELL_M)
+        val keys = HashSet<Long>()
+        val seen = HashSet<Long>()
+        for (o in obs) {
+            val la = o.lat ?: continue; val lo = o.lon ?: continue
+            val key = grid.key(la, lo)
+            if (inHomeZone(la, lo, s)) keys += key
+            else if (seen.add(key)) grid.bounds(key).let { b -> if (inHomeZone(r5(b.centerLat), r5(b.centerLon), s)) keys += key }
+        }
+        return keys
+    }
 
     fun inHomeZone(lat: Double, lon: Double, s: ShareSettings): Boolean =
         s.zones.any { z -> Geo.distanceM(lat, lon, z.lat, z.lon) <= z.radiusM }
@@ -252,8 +272,8 @@ object Community {
     /** A user's "something looks wrong" report. Position (optional) is snapped to the same squares; home zone applies. */
     fun oddityPayload(text: String, lat: Double?, lon: Double?, day: String, submitter: String, appVersion: String, settings: ShareSettings): String {
         val g = Grid(CELL_M)
-        val keep = lat != null && lon != null && !inHomeZone(lat, lon, settings)
-        val b = if (keep) g.bounds(g.key(lat!!, lon!!)) else null
+        val b = if (lat != null && lon != null && !inHomeZone(lat, lon, settings)) g.bounds(g.key(lat, lon))
+            .takeUnless { inHomeZone(r5(it.centerLat), r5(it.centerLon), settings) } else null
         return buildJsonObject {
             put("schema", SCHEMA); put("type", "oddity"); put("submitter", submitter); put("app", appVersion); put("provenance", "user_report")
             put("text", text.take(1000)); put("day", day)
