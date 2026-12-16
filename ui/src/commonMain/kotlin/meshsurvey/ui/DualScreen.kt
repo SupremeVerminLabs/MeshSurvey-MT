@@ -357,7 +357,7 @@ private fun QualityBadge(v: DualView) {
     Text(extra, fontSize = 11.sp, color = Pal.muted)
 }
 
-/** Setup advice, plus what the app can check itself. Stays open until the user has read it once per app run. */
+/** Setup advice, plus what the app can check itself. One line until opened; the line says how many checks need fixing. */
 @Composable
 private fun Checklist(model: UiModel, a: SurveyEngine, b: SurveyEngine) {
     val sa by a.radioStatus.collectAsState(); val sb by b.radioStatus.collectAsState()

@@ -222,7 +222,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var wizardRadios by mutableStateOf(false)
     /** The current dual-radio run of each protocol pair, by protocol tag (score counts from its start). */
     val dualRuns = androidx.compose.runtime.mutableStateMapOf<String, DualRun>()
-    var dualChecklistOpen by mutableStateOf(true)
+    var dualChecklistOpen by mutableStateOf(false)
     /** Field Edition: the Compare demo (made-up radios) is open on the Compare page. */
     var compareDemo by mutableStateOf(false)
     /** Screenshots only: open radio A's details on the Compare demo. */
