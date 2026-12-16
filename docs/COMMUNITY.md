@@ -120,7 +120,9 @@ asks with `since`, so an unchanged aggregate is not downloaded again.
    *Execute as* **Me**, *Who has access* **Anyone**.
 This sheet is the **legacy** destination (see *Upgrading* above). The community server (Worker + D1) speaks the same schema-2
 requests (`POST` parts, `GET ?action=aggregate`). Its source, as deployed on Cloudflare (Worker `meshsurvey-community`, D1
-database bound as `DB`), is `tools/community/worker.js`. The D1 table definitions are not in the repository yet.
+database bound as `DB`), is `tools/community/worker.js`, and its D1 table definitions are `tools/community/schema.sql`.
+The Worker accepts at most 20 000 rows per contributor and 60 000 rows in all per UTC day; past either, it answers with a
+retryable refusal and the app tries again later (a part already stored still gets its receipt).
 
 ## Privacy: pseudonymous, not anonymous
 Public answers carry only combined squares. But the sharing is **pseudonymous**, not anonymous: the provider (Cloudflare, or
@@ -147,4 +149,4 @@ per session.
 
 ## Tested
 Client logic: Kotlin unit tests (`CommunityTest`) with a stand-in sheet. Script logic: `tools/community/test.js` (Node, in-memory
-stand-in for Google Sheets) in CI. **Not yet verified against the live Google deployment.**
+stand-in for Google Sheets) in CI. Worker logic and SQL: `tools/community/test-worker.mjs` (Node, local SQLite standing in for D1) in CI. **Not yet verified against the live Google deployment.**
