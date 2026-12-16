@@ -11,6 +11,14 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   cannot import a version 3 bundle, so update both devices before moving a log between them.
   **Unit tested (BundleStreamTest: 4 500 rows across pages, duplicate file, v2 import); not yet tried on a phone with a big log.**
 
+## Unreleased: privacy zone edge (branch fix/privacy-zone-edge)
+
+* **Community upload:** a square on the edge of a privacy zone was shared when any reception in it was outside the zone, and
+  its shared centre could sit inside the zone. Resuming an interrupted upload then refused that same square, so an upload that
+  started at home could never finish. Now a square is left out whole when any reception in it, or its shared centre, is
+  inside a zone (one rule for preparing and resuming); "something looks wrong" reports use the same centre rule.
+  **Unit tested (CommunityTest); no hardware needed.**
+
 ## Unreleased: MeshCore chat no longer shows repeated copies (branch mc-chat-echo)
 
 * **MeshCore chat:** repeaters echo every channel message, and the radio logs each copy. Your own message coming back was

@@ -87,7 +87,8 @@ abstract class StreamLinkBase(private val post: (Runnable) -> Unit) : RadioLink 
         val frame = StreamFramer.encode(toRadio)
         writer.execute {
             if (closed || !permit.allowed()) { post.invoke(Runnable { permit.cancelled() }); return@execute }
-            try { o.write(frame); o.flush() } catch (_: Exception) {}
+            // a failed write never reached the radio: report it as not sent, so it is not scored as a miss for the far radio
+            try { o.write(frame); o.flush() } catch (_: Exception) { post.invoke(Runnable { permit.cancelled() }) }
         }
         return true
     }
@@ -107,7 +108,8 @@ abstract class StreamLinkBase(private val post: (Runnable) -> Unit) : RadioLink 
         val bytes = MeshCore.frameToRadio(frame)
         writer.execute {
             if (closed || !permit.allowed()) { post.invoke(Runnable { permit.cancelled() }); return@execute }
-            try { o.write(bytes); o.flush() } catch (_: Exception) {}
+            // a failed write never reached the radio: report it as not sent, so it is not scored as a miss for the far radio
+            try { o.write(bytes); o.flush() } catch (_: Exception) { post.invoke(Runnable { permit.cancelled() }) }
         }
         return true
     }

@@ -1,6 +1,9 @@
 const MAX_BODY = 400000;
 const MAX_SQUARES = 5000;
 const CELL_METRES = 36.7;
+// Daily row limits (UTC day), as docs/COMMUNITY.md promises: one script must not use up the database for everyone.
+const DAY_ROWS_ALL = 60000;
+const DAY_ROWS_CONTRIBUTOR = 20000;
 
 function reply(data) {
   return Response.json(data, { headers: { "Cache-Control": "no-store" } });
@@ -81,6 +84,20 @@ async function upload(db, p, body) {
   const rows = p.rows.map(row => cleanRow(row, latestDay)).filter(Boolean);
   if (!rows.length) return fail("No eligible coverage rows in this batch");
   const owner = await sha256("meshsurvey:" + p.submitter);
+  const today = new Date().toISOString().slice(0, 10);
+  const used = await db.prepare(`SELECT
+      EXISTS (SELECT 1 FROM batches WHERE batch_id = ?) AS stored,
+      (SELECT COALESCE(SUM(accepted), 0) FROM batches WHERE received_utc >= ?) AS everyone,
+      (SELECT COALESCE(SUM(b.accepted), 0) FROM batches b JOIN sessions s ON s.session_key = b.session_key
+        WHERE b.received_utc >= ? AND s.owner_hash = ?) AS mine`)
+    .bind(p.batch_id, today, today, owner).first();
+  // a batch already stored is answered with its receipt whatever the limits say (an interrupted upload resuming)
+  if (!used.stored) {
+    if (used.mine + rows.length > DAY_ROWS_CONTRIBUTOR)
+      return fail(`Daily limit reached for this contributor (${DAY_ROWS_CONTRIBUTOR} squares a day). The upload continues tomorrow.`, true);
+    if (used.everyone + rows.length > DAY_ROWS_ALL)
+      return fail("The community map has taken all the uploads it accepts today. The upload continues tomorrow.", true);
+  }
   const digest = await sha256(body);
   const attempt = crypto.randomUUID();
   const time = new Date().toISOString();

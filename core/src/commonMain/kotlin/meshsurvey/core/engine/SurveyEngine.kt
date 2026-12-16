@@ -288,7 +288,7 @@ class SurveyEngine(
         presets.addListener { _preset.value = it; it?.let { c -> event("Preset change ${c.targetPreset}: ${c.status}${c.note?.let { n -> " ($n)" } ?: ""}") } }
         val recoveredBackups = if (primary) presets.reconcileBackups() else 0
         if (recoveredBackups > 0) event("Recovered $recoveredBackups configuration backup(s) missing from the database")
-        _preset.value = presets.open
+        _preset.value = presets.shown
         reference.addListener { r -> _testRx.value = (listOf(r) + _testRx.value).take(100); _dataVersion.value++ }
         // a session ending or DM answers turning off withdraws queued answers; links that hold one elsewhere cancel it now
         reference.addStateListener { val was = _ref.value; _ref.value = it
@@ -507,9 +507,12 @@ class SurveyEngine(
             backoffMs = 5_000
             // A test preset still active from an earlier connection (radio unplugged or app closed mid-test) goes back to the
             // radio's own setting when the user connects again. Not on automatic reconnects: a Bluetooth blip mid-test must not end it.
+            // the config is read first: a change still "applying" when the app last disconnected becomes active here if the
+            // radio rebooted onto the test preset, so it is restored too
+            presets.onConfig(radio.info)
+            _preset.value = presets.shown        // now that the radio is known, its own change comes first
             val left = presets.openFor(radio.info.myNodeNum)?.takeIf { freshConnect && it.autoRestore && it.status == PresetChangeStatus.ACTIVE }
             freshConnect = false
-            presets.onConfig(radio.info)
             configEditor.onConfig(radio.info)
             if (left != null && presets.openFor(radio.info.myNodeNum)?.let { autoRestoreOk(it) } == true) {
                 val err = presets.restore()
@@ -527,7 +530,7 @@ class SurveyEngine(
     override fun onRadioInfo(info: RadioInfo) { _radio.value = _radio.value.copy(info = info) }
 
     override fun onQueueStatus(res: Int, free: Int, maxLen: Int, meshPacketId: Long) = ab.onQueueStatus(res, free, maxLen, meshPacketId)
-    override fun onTransmitCancelled(packetId: Long) = ab.onTransmitCancelled(packetId)
+    override fun onTransmitCancelled(packetId: Long) { ab.onTransmitCancelled(packetId); probes.onTransmitCancelled(packetId) }
 
     override fun onOwnPosition(pos: PositionInfo, fromConfig: Boolean) {
         _radioPosition.value = pos
