@@ -55,7 +55,19 @@ The v1→v2 migration is covered by a test.
   (`routing_error = INTERRUPTED`)
 * Preset backups are also written as files outside the database (`preset-backups/*.json`)
 
-## JSON bundle (interchange and backup), `format = "meshsurvey.bundle"`, `version = 1`
+## JSON bundle (interchange and backup), `format = "meshsurvey.bundle"`
+
+Version 3 (written since Dec 2026) is **JSON lines**, so a big log never has to fit in memory on export or import: line 1 is
+the header, then one row per line with its table in `t`, in this order: observations, sessions, equipment profiles, track,
+clock events, logging windows, test sessions, test sends, test receptions.
+
+```
+{"format":"meshsurvey.bundle","version":3,"layout":"lines","app":"0.1.0","exported_ms":0,"origin_device":"a1b2c3d4e5f6","contains_simulated":false,"notes":"..."}
+{"t":"observations","session_id":"...","rx_ms":1700000000000,...}
+{"t":"sessions","id":"...","started_ms":1700000000000,...}
+```
+
+Versions 1 and 2 are one JSON document with an array per table, and still import:
 
 ```json
 { "format": "meshsurvey.bundle", "version": 1, "app": "0.1.0", "exported_ms": 0,

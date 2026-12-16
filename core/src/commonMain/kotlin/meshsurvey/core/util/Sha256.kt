@@ -15,15 +15,45 @@ object Sha256 {
 
     fun hex(data: ByteArray): String = digest(data).toHex()
 
-    fun digest(msg: ByteArray): ByteArray {
-        val h = intArrayOf(0x6a09e667, -0x4498517b, 0x3c6ef372, -0x5ab00ac6, 0x510e527f, -0x64fa9774, 0x1f83d9ab, 0x5be0cd19)
-        val bitLen = msg.size.toLong() * 8
-        val padLen = ((msg.size + 9 + 63) / 64) * 64
-        val m = msg.copyOf(padLen)
-        m[msg.size] = 0x80.toByte()
-        for (i in 0 until 8) m[padLen - 1 - i] = (bitLen ushr (8 * i)).toByte()
-        val w = IntArray(64)
-        for (block in 0 until padLen step 64) {
+    private fun initial() = intArrayOf(0x6a09e667, -0x4498517b, 0x3c6ef372, -0x5ab00ac6, 0x510e527f, -0x64fa9774, 0x1f83d9ab, 0x5be0cd19)
+
+    fun digest(msg: ByteArray): ByteArray = Stream().apply { update(msg) }.digest()
+
+    /** SHA-256 of data given in pieces (a file read line by line). */
+    class Stream {
+        private val h = initial()
+        private val w = IntArray(64)
+        private val block = ByteArray(64)
+        private var filled = 0
+        private var total = 0L
+
+        fun update(text: String) = update(text.encodeToByteArray())
+
+        fun update(data: ByteArray) {
+            total += data.size
+            var i = 0
+            while (i < data.size) {
+                val n = minOf(64 - filled, data.size - i)
+                data.copyInto(block, filled, i, i + n)
+                filled += n; i += n
+                if (filled == 64) { compress(h, block, 0, w); filled = 0 }
+            }
+        }
+
+        /** The digest; the stream is finished afterwards. */
+        fun digest(): ByteArray {
+            val bitLen = total * 8
+            val pad = ByteArray(if (filled < 56) 56 - filled else 120 - filled).also { it[0] = 0x80.toByte() }
+            val len = ByteArray(8) { (bitLen ushr (56 - 8 * it)).toByte() }
+            update(pad); update(len)
+            return ByteArray(32) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
+        }
+
+        fun hex(): String = digest().toHex()
+    }
+
+    private fun compress(h: IntArray, m: ByteArray, block: Int, w: IntArray) {
+        run {
             for (t in 0 until 16) {
                 val o = block + 4 * t
                 w[t] = ((m[o].toInt() and 0xff) shl 24) or ((m[o + 1].toInt() and 0xff) shl 16) or
@@ -42,7 +72,6 @@ object Sha256 {
             }
             h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh
         }
-        return ByteArray(32) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
     }
 
     fun hmac(key: ByteArray, msg: ByteArray): ByteArray {

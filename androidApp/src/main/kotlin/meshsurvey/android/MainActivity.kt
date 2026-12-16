@@ -59,8 +59,10 @@ class MeshSurveyApplication : Application() {
 class MainActivity : ComponentActivity() {
     private val app get() = application as MeshSurveyApplication
     private val fileScope = MainScope()
-    private var pendingSave: Pair<ByteArray, (String?) -> Unit>? = null
+    /** What to write once the user picked where: bytes, or lines written as they are produced. */
+    private var pendingSave: Pair<(() -> java.io.OutputStream?) -> FileIoResult<Unit>, (String?) -> Unit>? = null
     private var pendingOpen: ((String?) -> Unit)? = null
+    private var pendingOpenLines: ((meshsurvey.ui.LineSource?) -> Unit)? = null
     private var pendingCopy: Pair<java.io.File, (String?) -> Unit>? = null
     private var pendingMany: ((List<meshsurvey.ui.PickedFile>) -> Unit)? = null
 
@@ -69,12 +71,12 @@ class MainActivity : ComponentActivity() {
         android.widget.Toast.makeText(this, "$what: $reason", android.widget.Toast.LENGTH_LONG).show()
 
     private val saveLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val (bytes, done) = pendingSave ?: return@registerForActivityResult
+        val (writeTo, done) = pendingSave ?: return@registerForActivityResult
         pendingSave = null
         val uri: Uri? = r.data?.data
         if (uri == null) { done(null); return@registerForActivityResult }
         fileScope.launch {
-            val result = withContext(Dispatchers.IO) { FileIo.write({ contentResolver.openOutputStream(uri) }, bytes) }
+            val result = withContext(Dispatchers.IO) { writeTo { contentResolver.openOutputStream(uri) } }
             when (result) {
                 is FileIoResult.Ok -> done(uri.lastPathSegment ?: uri.toString())
                 is FileIoResult.Failed -> { failed("Not saved", result.reason); done(null) }
@@ -93,6 +95,15 @@ class MainActivity : ComponentActivity() {
                 is FileIoResult.Failed -> { failed("Could not open the file", result.reason); done(null) }
             }
         }
+    }
+
+    private val openLinesLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val done = pendingOpenLines ?: return@registerForActivityResult
+        pendingOpenLines = null
+        done(uri?.let { u -> meshsurvey.ui.LineSource { read ->
+            val input = contentResolver.openInputStream(u) ?: throw java.io.IOException("the app that owns this file did not open it for reading")
+            input.bufferedReader(Charsets.UTF_8).useLines(read)
+        } })
     }
 
     private val manyLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -141,12 +152,17 @@ class MainActivity : ComponentActivity() {
         permLauncher.launch(perms.toTypedArray())
 
         app.platform.fileUi = object : AndroidPlatform.FileUi {
-            override fun saveBytes(name: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) {
-                pendingSave = bytes to done
+            override fun saveBytes(name: String, mime: String, bytes: ByteArray, done: (String?) -> Unit) =
+                save({ open -> FileIo.write(open, bytes) }, name, mime, done)
+            override fun saveLines(name: String, mime: String, write: ((String) -> Unit) -> Unit, done: (String?) -> Unit) =
+                save({ open -> FileIo.writeLines(open, write) }, name, mime, done)
+            private fun save(writeTo: (() -> java.io.OutputStream?) -> FileIoResult<Unit>, name: String, mime: String, done: (String?) -> Unit) {
+                pendingSave = writeTo to done
                 saveLauncher.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(mime).putExtra(Intent.EXTRA_TITLE, name))
             }
             override fun open(done: (String?) -> Unit) { pendingOpen = done; openLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+            override fun openLines(done: (meshsurvey.ui.LineSource?) -> Unit) { pendingOpenLines = done; openLinesLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
             override fun copyIn(dest: java.io.File, done: (String?) -> Unit) { pendingCopy = dest to done; copyLauncher.launch(arrayOf("*/*")) }
             override fun openMany(done: (List<meshsurvey.ui.PickedFile>) -> Unit) { pendingMany = done; manyLauncher.launch(arrayOf("*/*")) }
         }

@@ -3,6 +3,14 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: big logs export and import without running out of memory (branch fix/streamed-bundles)
+
+* **Full bundle (JSON):** export built the whole log in memory first (about 450 MB for 100 000 receptions, more than many
+  phones give an app), and import read the whole file at once. Bundles are now version 3, written and read one row per line
+  ("JSON lines"), a page of rows at a time from the database. Older bundles (version 1 and 2) still import. An older app
+  cannot import a version 3 bundle, so update both devices before moving a log between them.
+  **Unit tested (BundleStreamTest: 4 500 rows across pages, duplicate file, v2 import); not yet tried on a phone with a big log.**
+
 ## Unreleased: privacy zone edge (branch fix/privacy-zone-edge)
 
 * **Community upload:** a square on the edge of a privacy zone was shared when any reception in it was outside the zone, and

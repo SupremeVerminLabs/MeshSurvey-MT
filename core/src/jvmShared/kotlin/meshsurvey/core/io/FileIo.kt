@@ -25,6 +25,24 @@ object FileIo {
         FileIoResult.Ok(Unit)
     } catch (e: Exception) { FileIoResult.Failed(why(e)) }
 
+    /** Writes text given line by line by [write] to the stream from [open] (UTF-8), without holding it all in memory. */
+    fun writeLines(open: () -> OutputStream?, write: ((String) -> Unit) -> Unit): FileIoResult<Unit> = try {
+        val out = open() ?: return FileIoResult.Failed("the app that owns this location did not open it for writing")
+        out.bufferedWriter(Charsets.UTF_8).use { w -> write { w.write(it) }; w.flush() }
+        FileIoResult.Ok(Unit)
+    } catch (e: Exception) { FileIoResult.Failed(why(e)) }
+    catch (e: OutOfMemoryError) { FileIoResult.Failed("out of memory") }
+
+    /** As [writeLines], to [dest] through a temporary file: [dest] appears only when complete; a failure leaves no partial file. */
+    fun writeLines(dest: File, write: ((String) -> Unit) -> Unit): FileIoResult<Unit> {
+        val part = File(dest.parentFile, dest.name + ".part")
+        return try {
+            val r = writeLines({ part.outputStream() }, write)
+            if (r is FileIoResult.Ok && !(part.renameTo(dest) || (dest.delete() && part.renameTo(dest))))
+                FileIoResult.Failed("could not move the saved file into place") else r
+        } finally { part.delete() }
+    }
+
     /** Reads all text from the stream from [open]. A missing stream is a failure, not a cancelled pick. */
     fun readText(open: () -> InputStream?): FileIoResult<String> = try {
         val input = open() ?: return FileIoResult.Failed("the app that owns this file did not open it for reading")
