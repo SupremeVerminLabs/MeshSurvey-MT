@@ -31,7 +31,6 @@ object MeshCore {
     const val RESP_DEVICE_INFO = 13
 
     // pushes (radio -> app, unsolicited)
-    const val PUSH_ADVERT = 0x80
     const val PUSH_MSG_WAITING = 0x83
     const val PUSH_LOG_RX_DATA = 0x88
     const val PUSH_NEW_ADVERT = 0x8A
@@ -59,9 +58,9 @@ object MeshCore {
     }
 
     // ---------------------------------------------------------------- decoding helpers
-    private fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xff
+    internal fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xff
     private fun u16(b: ByteArray, i: Int) = u8(b, i) or (u8(b, i + 1) shl 8)
-    private fun u32(b: ByteArray, i: Int) = (u16(b, i).toLong() or (u16(b, i + 2).toLong() shl 16))
+    internal fun u32(b: ByteArray, i: Int) = (u16(b, i).toLong() or (u16(b, i + 2).toLong() shl 16))
     private fun i32(b: ByteArray, i: Int) = u32(b, i).toInt()
     private fun cstr(b: ByteArray, from: Int, max: Int): String {
         val end = minOf(b.size, from + max)
@@ -242,10 +241,7 @@ class MeshCoreFramer(private val onFrame: (ByteArray) -> Unit, var accept: (Byte
             if (buf.size < 3) return
             val n = (buf[1].toInt() and 0xff) or ((buf[2].toInt() and 0xff) shl 8)
             if (n == 0 || n > MeshCore.MAX_FRAME) { buf = buf.copyOfRange(1, buf.size); continue }
-            if (buf.size < 3 + n) {
-                if (buf.size > 3 + MeshCore.MAX_FRAME) buf = buf.copyOfRange(1, buf.size) else return
-                continue
-            }
+            if (buf.size < 3 + n) return  // n <= MAX_FRAME, so wait for the rest
             val frame = buf.copyOfRange(3, 3 + n)
             if (!accept(frame)) { buf = buf.copyOfRange(1, buf.size); continue }
             buf = buf.copyOfRange(3 + n, buf.size)

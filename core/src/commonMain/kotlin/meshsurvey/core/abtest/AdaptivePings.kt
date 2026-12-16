@@ -1,8 +1,6 @@
 package meshsurvey.core.abtest
 
 import meshsurvey.core.map.Grid
-import kotlin.math.cos
-import kotlin.math.sqrt
 
 /**
  * Adaptive ping scheduling (docs/ADAPTIVE_PINGS.md). Pure logic: no radio, no clock — the caller passes monotonic time.
@@ -169,11 +167,7 @@ class AdaptiveScheduler(
         }
     }
 
-    private fun distM(a: Double, b: Double, c: Double, d: Double): Double {
-        val y = (c - a) * 111_320.0
-        val x = (d - b) * 111_320.0 * cos((a + c) / 2 * kotlin.math.PI / 180)
-        return sqrt(x * x + y * y)
-    }
+    private fun distM(a: Double, b: Double, c: Double, d: Double) = meshsurvey.core.util.Geo.distanceM(a, b, c, d)
 }
 
 /**

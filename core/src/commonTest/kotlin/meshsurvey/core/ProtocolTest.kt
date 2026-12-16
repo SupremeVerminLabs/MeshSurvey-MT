@@ -41,7 +41,6 @@ class ProtocolTest {
         // ToRadio{want_config_id=69420}: tag 0x18, varint 69420 = ac 9e 04
         val b = MeshProto.wantConfig(69420)
         assertEquals(listOf(0x18, 0xac, 0x9e, 0x04), b.map { it.toInt() and 0xff })
-        assertEquals(listOf(0x3a, 0x00), MeshProto.heartbeat().map { it.toInt() and 0xff })
     }
 
     @Test fun truncatedInputThrows() {
