@@ -201,6 +201,33 @@ class PresetChangeTest {
         assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last().status)
     }
 
+    @Test fun aTestPresetStillApplyingAtDisconnectIsRestoredOnTheNextConnect() {
+        val (engine, link, clock) = setup()
+        val original = link.loraRaw.copyOf()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = true)
+        engine.disconnect()                                              // before the radio confirmed the change
+        run(engine, clock, 5)
+        assertEquals(8, link.currentPreset)                              // the radio took the test preset anyway
+        engine.connect(link)
+        run(engine, clock, 15)
+        assertTrue(link.loraRaw.contentEquals(original))
+        assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last { it.nodeNum == engine.radio.info.myNodeNum }.status)
+    }
+
+    @Test fun withTwoRadiosEachShowsItsOwnOpenPresetChange() {
+        val (engine, link, clock) = setup()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = false)
+        run(engine, clock, 5)
+        val own = engine.store.presetChanges().last()
+        // a second radio left a newer test preset open
+        engine.store.insertPresetChange(own.copy(id = 0, nodeNum = 0xC, createdMs = own.createdMs + 1_000, statusMs = clock.wallMs()))
+        engine.disconnect(); run(engine, clock, 3)
+        engine.connect(link); run(engine, clock, 10)
+        assertEquals(engine.radio.info.myNodeNum, engine.presetChange.value!!.nodeNum)
+        run(engine, clock, 600)                                          // its timer leaves the other radio's change alone
+        assertEquals(PresetChangeStatus.ACTIVE, engine.store.presetChanges().first { it.nodeNum == 0xCL }.status)
+    }
+
     /** Review TX-02/TX-11: no automatic restore while RX-only is on, or when the radio's settings drifted since the test preset. */
     @Test fun autoRestoreOnlyFromTheExactTestConfigAndNotUnderRxOnly() {
         val (engine, link, clock) = setup()

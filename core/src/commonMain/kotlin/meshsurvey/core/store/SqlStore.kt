@@ -252,6 +252,10 @@ class SqlStore(private val db: SqlDriver) {
             listOf(s.id, s.startedMs, s.endedMs, s.status.name, s.receiverNode, s.linkKind, s.firmware, s.preset, s.region,
                 s.source.name, b(s.duplicatesSuppressed), s.notes, s.profileId, s.hwModel, s.txPowerDbm, s.frequencyMhz, s.frequencySource,
                 o(s.originDevice), s.protocol))
+        // a newer bundle from the same device closes a session imported while it was still running
+        if (o(s.originDevice) != "" && s.endedMs != null)
+            db.execute("UPDATE survey_session SET ended_ms=?, status=? WHERE id=? AND origin_device=? AND ended_ms IS NULL",
+                listOf(s.endedMs, s.status.name, s.id, o(s.originDevice)))
     }
 
     fun endSession(id: String, endedMs: Long, status: SessionStatus) {
@@ -553,6 +557,11 @@ class SqlStore(private val db: SqlDriver) {
             listOf(s.id, s.role.name, s.mode.name, s.peerNode, s.localNode, s.startedMs, s.endedMs, s.intervalS, s.durationS, s.endReason,
                 s.source.name, o(s.originDevice), s.preset, s.deliveryMode?.name, s.participation?.name, s.refCode,
                 s.airUtilTxStart, s.chUtilStart, s.airUtilTxEnd, s.chUtilEnd, s.plannedEndMs))
+        // a newer bundle from the same device ends a test imported while it was still running, so scoring uses its real end
+        if (o(s.originDevice) != "" && s.endedMs != null)
+            db.execute("""UPDATE test_session SET ended_ms=?, end_reason=?, air_util_tx_end=?, ch_util_end=?
+                WHERE id=? AND role=? AND origin_device=? AND ended_ms IS NULL""",
+                listOf(s.endedMs, s.endReason, s.airUtilTxEnd, s.chUtilEnd, s.id, s.role.name, o(s.originDevice)))
     }
 
     fun endTestSession(id: String, endedMs: Long, reason: String) {
@@ -599,6 +608,9 @@ class SqlStore(private val db: SqlDriver) {
     )
 
     // ---- active probes ----
+    /** A probe that was never transmitted (STOP or RX-only before it reached the radio) leaves no point behind. */
+    fun deleteProbe(id: String) { db.execute("DELETE FROM probe WHERE id=?", listOf(id)) }
+
     fun insertProbe(p: meshsurvey.core.probe.ProbeResult) {
         db.execute("""INSERT OR REPLACE INTO probe(id,session_id,radio_node,kind,sent_ms,lat,lon,accuracy_m,target,outcome,detail,heard_json,match_key)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",

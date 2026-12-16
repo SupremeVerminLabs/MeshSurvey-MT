@@ -173,10 +173,11 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     fun recheckQueuedSends() { link?.recheckPermits() }
 
     /** [still]: the sender's own condition, asked with the rest right before the bytes are written (e.g. its session still runs). */
-    private fun permit(packetId: Long, what: String, still: () -> Boolean = { true }): TxPermit {
+    private fun permit(packetId: Long, what: String, still: () -> Boolean = { true }, onCancel: () -> Unit = {}): TxPermit {
         val epoch = txEpoch
         return TxPermit({ txEpoch == epoch && transmitBlock() == null && still() }) {
             appTransmissions--
+            onCancel()
             listeners.forEach { it.onDebugText("$what cancelled before it reached the radio"); it.onTransmitCancelled(packetId) }
         }
     }
@@ -454,7 +455,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
      * A MeshCore command that transmits: a #wardriving ping (channel message starting "MS:"), a zero-hop discovery or a
      * zero-hop trace. RX-only, Stop and [still] are asked again before the frame is written.
      */
-    fun sendMcRadiating(frame: ByteArray, what: String, still: () -> Boolean = { true }): Boolean {
+    fun sendMcRadiating(frame: ByteArray, what: String, still: () -> Boolean = { true }, onCancelled: () -> Unit = {}): Boolean {
         val l = link ?: return false
         if (state != RadioState.READY || protocol != MeshProtocol.MESHCORE) return false
         val code = frame.firstOrNull()?.toInt()?.and(0xff) ?: return false
@@ -463,7 +464,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
             require(frame.size > 7 && frame.copyOfRange(7, frame.size).decodeToString().startsWith(MeshCoreTx.PING_PREFIX)) { "only MeshSurvey pings are sent" }
         }
         transmitBlock()?.let { reason -> listeners.forEach { it.onDebugText("transmission refused: $reason") }; return false }
-        return if (l.sendMeshCore(frame, permit(-1, what, still))) { appTransmissions++; true } else false
+        return if (l.sendMeshCore(frame, permit(-1, what, still, onCancelled))) { appTransmissions++; true } else false
     }
 
     // ---------------- RadioLink.Listener ----------------

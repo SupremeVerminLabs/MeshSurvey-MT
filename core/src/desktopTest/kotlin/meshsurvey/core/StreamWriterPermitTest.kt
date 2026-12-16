@@ -50,6 +50,21 @@ class StreamWriterPermitTest {
     private fun contains(hay: ByteArray, needle: ByteArray) =
         (0..hay.size - needle.size).any { i -> needle.indices.all { hay[i + it] == needle[it] } }
 
+    @Test fun aSendWhoseWriteFailsIsReportedAsNotSent() {
+        val broken = object : OutputStream() { override fun write(b: Int) { throw java.io.IOException("cable pulled") } }
+        val link = TestStreamLink(broken)
+        val connected = CountDownLatch(1)
+        link.start(object : RadioLink.Listener {
+            override fun onLinkState(state: LinkState, detail: String) { if (state == LinkState.CONNECTED) connected.countDown() }
+            override fun onFromRadio(bytes: ByteArray) {}
+        })
+        assertTrue(connected.await(5, TimeUnit.SECONDS))
+        val cancelled = CountDownLatch(1)
+        assertTrue(link.send(byteArrayOf(9, 9, 9), TxPermit({ true }) { cancelled.countDown() }))
+        assertTrue(cancelled.await(5, TimeUnit.SECONDS), "a ping that never left must not be scored as sent")
+        link.close()
+    }
+
     @Test fun permitIsCheckedAgainWhenTheWriterReachesTheSend() {
         val release = CountDownLatch(1); val entered = CountDownLatch(1)
         val out = GatedOut(release, entered)

@@ -65,6 +65,20 @@ class SessionDeleteTest {
         assertEquals(listOf("old"), st.orphanContributions("server").map { it.sessionId })
     }
 
+    @Test fun reImportingANewerBundleClosesSessionsImportedWhileRunning() {
+        val st = SqlStore(testDriver())
+        st.insertSession(session("b", SessionStatus.ACTIVE).copy(originDevice = "devB"))           // first import, mid-test
+        st.insertTestSession(tts("tb", 1_200).copy(endedMs = null, originDevice = "devB"))
+        st.insertSession(session("b", SessionStatus.ENDED).copy(originDevice = "devB"))            // second import, after
+        st.insertTestSession(tts("tb", 1_200).copy(endedMs = 1_800, endReason = "stopped", originDevice = "devB"))
+        assertEquals(SessionStatus.ENDED, st.sessions().single().status)
+        assertEquals(2_000L, st.sessions().single().endedMs)
+        assertEquals(1_800L, st.testSessions().single().endedMs)
+        assertEquals("stopped", st.testSessions().single().endReason)
+        st.insertTestSession(tts("tb", 1_200).copy(endedMs = 9_999, originDevice = "devB"))     // an end already known stays
+        assertEquals(1_800L, st.testSessions().single().endedMs)
+    }
+
     @Test fun deletingOneRadiosSessionKeepsTheOtherRadiosTestsFromTheSameHours() {
         val st = SqlStore(testDriver())
         st.insertSession(session("a", SessionStatus.ENDED).copy(receiverNode = 0xA))   // both radios logged 1000..2000
