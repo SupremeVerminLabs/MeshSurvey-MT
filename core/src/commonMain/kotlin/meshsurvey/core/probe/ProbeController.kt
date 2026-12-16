@@ -590,11 +590,7 @@ class ProbeController(
         if (!mc && st.traceTarget == null) nextIsFlood = true
     }
 
-    private fun distanceM(a: Fix, b: Fix): Double {
-        val dLat = (b.lat - a.lat) * 111_320.0
-        val dLon = (b.lon - a.lon) * 111_320.0 * cos((a.lat + b.lat) / 2 * kotlin.math.PI / 180)
-        return kotlin.math.sqrt(dLat * dLat + dLon * dLon)
-    }
+    private fun distanceM(a: Fix, b: Fix) = meshsurvey.core.util.Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
 
     /** Does square [sq] hold a heard flood or discovery probe of this radio's protocol, sent within [SMART_RECENT_MS]? */
     private fun recentlyHeard(sq: Pair<Long, Long>, lat: Double): Boolean {
