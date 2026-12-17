@@ -353,7 +353,9 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
             relief = relief?.let { img -> { drawImage(img, dstSize = IntSize(w.roundToInt(), h.roundToInt())) } },
         )
         // Counts and the visible window, top left.
-        Column(Modifier.padding(start = if (phone) 14.dp else 22.dp, top = if (phone) 16.dp else 18.dp)) {
+        // Stops short of the search box, so with larger text the counts wrap instead of running under it.
+        Column(Modifier.fillMaxWidth().padding(start = if (phone) 14.dp else 22.dp, top = if (phone) 16.dp else 18.dp,
+            end = findReach(phone, w) + 10.dp)) {
             val shadow = Shadow(Color.Black, Offset(0f, 1f), 6f)
             Text(NetText.counts(visible), color = NetPal.fg, fontFamily = NetMono, fontWeight = FontWeight.Bold,
                 fontSize = if (phone) 12.sp else 14.sp, style = TextStyle(shadow = shadow))
@@ -408,10 +410,14 @@ private fun rememberRelief(data: NetData, terrain: Boolean, w: Float, h: Float, 
     return image?.second
 }
 
+/** Width of the search box, and of the space it takes from the right edge of the graph. */
+private fun findWidth(phone: Boolean, w: Float) = if (phone) 135.dp else if (w <= 900 - 306) 152.dp else 202.dp
+private fun findReach(phone: Boolean, w: Float) = findWidth(phone, w) + if (phone) 13.dp else 18.dp
+
 @Composable
 private fun Find(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boolean, w: Float, h: Float, modifier: Modifier) {
     val net = data.network
-    val width = if (phone) 135.dp else if (w <= 900 - 306) 152.dp else 202.dp
+    val width = findWidth(phone, w)
     val results = remember(ui.query, data.all) { NetText.search(ui.query, data.all) }
     val pick: (Findable) -> Unit = { f ->
         val next = ui.copy(settings = ui.settings.copy(focus = false))
