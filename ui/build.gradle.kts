@@ -47,3 +47,11 @@ android {
     sourceSets["main"].resources.srcDirs("src/jvmShared/resources")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
+
+// Show assertion details and the Network view tests' notes in the CI log, where the report files can't be downloaded.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
+}
