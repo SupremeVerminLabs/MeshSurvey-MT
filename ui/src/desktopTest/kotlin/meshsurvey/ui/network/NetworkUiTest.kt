@@ -75,7 +75,8 @@ class NetworkUiTest {
     }
 
     private class Recorder(val name: String, val scale: Float = 1f) {
-        val frames = ArrayList<BufferedImage>()
+        /** Kept as PNG bytes, so a long recording fits in the test's memory. */
+        val frames = ArrayList<ByteArray>()
         fun add(img: ImageBitmap) {
             val a = img.toAwtImage()
             val w = (a.width * scale).toInt(); val h = (a.height * scale).toInt()
@@ -84,7 +85,7 @@ class NetworkUiTest {
                 setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
                 drawImage(a, 0, 0, w, h, null); dispose()
             }
-            frames += b
+            frames += java.io.ByteArrayOutputStream().also { ImageIO.write(b, "png", it) }.toByteArray()
         }
         /** Animated GIF, [delayCs] hundredths of a second per frame, looping. */
         fun write(dir: File, delayCs: Int = 12) {
@@ -93,7 +94,8 @@ class NetworkUiTest {
                 ImageIO.createImageOutputStream(os).use { ios ->
                     writer.output = ios
                     writer.prepareWriteSequence(null)
-                    for ((i, f) in frames.withIndex()) {
+                    for ((i, bytes) in frames.withIndex()) {
+                        val f = ImageIO.read(bytes.inputStream())
                         val param = writer.defaultWriteParam
                         val meta = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(f), param)
                         val root = meta.getAsTree(meta.nativeMetadataFormatName) as IIOMetadataNode
