@@ -29,7 +29,7 @@ class ToolCatalogTest {
     @Test fun searchFindsByNameKeywordAndGroup() {
         assertEquals(listOf("compare", "before-after", "antenna-aim", "link-plan", "deployments"), ToolCatalog.search("antenna").map { it.id })
         assertEquals(listOf("pings"), ToolCatalog.search("TRACE route").map { it.id }.filter { it == "pings" })
-        assertTrue(ToolCatalog.search("plan").map { it.id }.containsAll(listOf("prediction", "history")))
+        assertTrue(ToolCatalog.search("plan").map { it.id }.containsAll(listOf("prediction", "link-plan")))
         assertEquals(ToolCatalog.tools, ToolCatalog.search("  "))
     }
 
@@ -48,6 +48,17 @@ class ToolCatalogTest {
         kotlin.test.assertTrue(own2)
         kotlin.test.assertEquals(listOf("rf-calc", "chat"), mine.map { it.id })
         kotlin.test.assertEquals(3, ToolCatalog.favourites(ToolCatalog.tools.map { it.id }, limit = 3).first.size)
+    }
+
+    @Test fun eachGroupLeadsWithWhatNewUsersReachForFirst() {
+        fun first(g: ToolCatalog.Group) = ToolCatalog.tools.first { it.group == g }.id
+        assertEquals("readiness", first(ToolCatalog.Group.SURVEY))
+        assertEquals("compare", first(ToolCatalog.Group.COMPARE))
+        assertEquals("offline-maps", first(ToolCatalog.Group.PLAN))
+        assertEquals("diagnostics", first(ToolCatalog.Group.DIAGNOSE))
+        assertEquals("lab", ToolCatalog.tools.last().id)            // experiments last
+        // the suggested favourites all work with one radio, or none
+        ToolCatalog.DEFAULT_FAVOURITES.forEach { id -> assertTrue(ToolCatalog.Need.TWO_RADIOS_SAME_PROTOCOL !in tool(id).needs, id) }
     }
 
     @Test fun everyToolIdIsUnique() {

@@ -781,7 +781,7 @@ fun MapScreen(model: UiModel) {
             // Phone: pinch zooms, so the rail is centre/follow, hold, fit and legend as icons (long press shows the name).
             // Short screens (landscape): the rail scrolls rather than running under the bottom panel.
             if (phone) Column(Modifier.align(Alignment.TopEnd)
-                .padding(end = 12.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp, bottom = panelH + 12.dp)
+                .padding(end = 12.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp, bottom = panelH + 28.dp)
                 .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (Field.on) 4.dp else 10.dp)) {
                 // centre: tap centres; a second tap within 3 s, or a long press, turns Follow on (lit while following)
                 var lastCentre by remember { mutableStateOf(0L) }
@@ -881,12 +881,13 @@ fun MapScreen(model: UiModel) {
                 // Toolkit 4: last ping's top three. "Move" cycles left, right and bottom so it can sit clear of what you need.
                 val spot = when (model.lastPingSpot) {
                     1 -> Modifier.align(Alignment.CenterEnd).padding(end = if (phone) 104.dp else 64.dp)
-                    2 -> Modifier.align(Alignment.BottomCenter).padding(bottom = if (phone) panelH + 56.dp else 72.dp)
+                    2 -> Modifier.align(Alignment.BottomCenter).padding(bottom = if (phone) panelH + 72.dp else 72.dp)
                     else -> Modifier.align(Alignment.CenterStart).padding(start = 8.dp)
                 }
                 LastPingCard(model, spot)
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(8.dp)) {
+            // Phone: lifted clear of the map credit line in the bottom corner, which used to cover the mode bar
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = if (phone) 24.dp else 8.dp)) {
                 if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
                 if (data?.testsTruncated == true) Text("Showing the newest 50,000 map tests. Narrow the time filter for older tests.",
@@ -918,7 +919,7 @@ fun MapScreen(model: UiModel) {
                 val bar = meshsurvey.core.map.MapViewMath.scaleBar(mpp, 110f * androidx.compose.ui.platform.LocalDensity.current.density)
                 val dp = (bar.px / androidx.compose.ui.platform.LocalDensity.current.density).dp
                 // Phone: the bottom panel is nearly as wide as the screen at 360 dp, so the scale bar sits above it.
-                Column(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = if (phone) panelH + 16.dp else 20.dp)
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = if (phone) panelH + 32.dp else 20.dp)
                     .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.End) {
                     Text(meshsurvey.core.map.MapViewMath.label(bar.meters, false) + "  ·  " + meshsurvey.core.map.MapViewMath.imperial(bar.meters),

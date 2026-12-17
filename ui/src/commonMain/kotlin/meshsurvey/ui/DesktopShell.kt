@@ -61,6 +61,9 @@ val SIDEBAR_AUTO_COLLAPSE = 900.dp
 /** Windows: Map + live receptions side by side needs at least this much room for the content (beside the sidebar). */
 val SPLIT_MIN_WIDTH = 960.dp
 
+/** Field Edition sidebar entries, most used first. The rest open from Tools. */
+val FIELD_SIDEBAR = listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY, Tab.MONITOR, Tab.DUAL)
+
 /**
  * Windows navigation: a left sidebar in place of the bottom tab row. Expanded it shows icons with labels; collapsed only
  * icons (a tooltip names each). Collapsing is remembered; narrow windows start collapsed. Below the tabs: the optional
@@ -75,9 +78,10 @@ fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: B
     // (the Field Edition always shows it, as Compare, so its demo can be found without two radios)
     val shown = Tab.entries.filter { it != Tab.DUAL || readyCount >= 2 || tab == Tab.DUAL || meshsurvey.core.toolkit.BuildVariant.fieldEdition }
         .filter { (it != Tab.HOME && it != Tab.CHAT && it != Tab.ADMIN && it != Tab.RF && it != Tab.FLEET && it != Tab.OBSERVER && it != Tab.ROUTES && it != Tab.TOPOLOGY && it != Tab.ACTIVE_PREVIEW && it != Tab.SOLAR && it != Tab.DEPLOYMENTS && it != Tab.DIAGNOSTICS && it != Tab.OFFLINE_MAPS && it != Tab.NETSIM && it != Tab.FIRMWARE) || meshsurvey.core.toolkit.BuildVariant.fieldEdition }
-        // Field Edition: the six main destinations first (Dashboard, Map, Comms, Radios, History), then the rest
+        // Field Edition: the main destinations only (Dashboard, Map, Comms, Radios, History, Live packets, Compare), as in
+        // other mesh apps; every other screen is in Tools, and shows here too while it is open so you can see where you are.
         .let { l -> if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition) l else
-            listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY).filter { it in l } + l.filter { it !in setOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY) } }
+            FIELD_SIDEBAR.filter { it in l } + listOf(tab).filter { it in l && it !in FIELD_SIDEBAR } }
     val width by animateDpAsState(if (collapsed) 76.dp else 212.dp)
     val split = model.splitView && splitAllowed
     val fieldRail = Field.on
@@ -311,12 +315,17 @@ private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
     }
 }
 
+/** Tools that open a screen the Field Edition sidebar already lists, so favourites don't show them twice. */
+private val SIDEBAR_TARGETS = setOf(meshsurvey.core.toolkit.ToolCatalog.Target.MAP, meshsurvey.core.toolkit.ToolCatalog.Target.LIVE,
+    meshsurvey.core.toolkit.ToolCatalog.Target.HISTORY, meshsurvey.core.toolkit.ToolCatalog.Target.CHAT, meshsurvey.core.toolkit.ToolCatalog.Target.COMPARE)
+
 /** Field Edition sidebar: your favourite tools (or the suggestions) one click away; the Dashboard shows the same list. */
 @Composable
 private fun SidebarFavourites(model: UiModel, collapsed: Boolean) {
     model.favouritesVersion
-    val (favs, _) = meshsurvey.core.toolkit.ToolCatalog.favourites(
+    val (all, _) = meshsurvey.core.toolkit.ToolCatalog.favourites(
         meshsurvey.core.toolkit.ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")), limit = 5)
+    val favs = all.filter { it.target !in SIDEBAR_TARGETS } // already a sidebar entry above (Live packets, History, ...)
     if (collapsed || favs.isEmpty()) return
     Text("FAVOURITES", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 2.dp))
     favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) {

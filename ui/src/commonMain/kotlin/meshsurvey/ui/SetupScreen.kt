@@ -54,7 +54,8 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
                 if (!LocalCompact.current) Text("02 / UP TO 4 RADIOS", fontFamily = MonoFamily, fontSize = 11.sp, letterSpacing = 1.sp, color = Pal.muted)
                 Text("RADIOS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
             } else Text("Radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Settings") }
+            // Field Edition: Settings is the gear in the status bar above, so no second Settings button here
+            if (!Field.on) OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Settings") }
         }
         if (Field.on) {
             FieldRadios(model, radios, onConnect = { connectOpen = true })
@@ -108,8 +109,8 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
 private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.SurveyEngine>, onConnect: () -> Unit) {
     val max = 4
     GearPanel("R1", "RADIOS · ${radios.size} OF $max CONNECTED") {
-        Text("Connect up to $max radios at once, MeshCore and Meshtastic together. Tap a card to make it the radio the other screens use.",
-            fontSize = 13.sp, color = Pal.muted)
+        Text(if (radios.size > 1) "Tap a card to make it the radio the other screens use."
+            else "Up to $max radios at once, MeshCore and Meshtastic together.", fontSize = 13.sp, color = Pal.muted)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val narrow = maxWidth < 600.dp
         val cardMod = if (narrow) Modifier.fillMaxWidth() else Modifier
@@ -128,24 +129,25 @@ private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.Surv
                     }
                 }
             }
-            repeat((max - radios.size).coerceAtLeast(0)) { i -> EmptySlot(radios.size + i + 1, cardMod, onConnect) }
+            // one free place is enough to show; the count says how many more fit
+            if (radios.size < max) EmptySlot(radios.isEmpty(), max - radios.size, cardMod, onConnect)
         }
         }
     }
 }
 
-/** A free place for a radio: a dashed outline with a connect button. */
+/** The next free place for a radio: a dashed outline with a connect button. */
 @Composable
-private fun EmptySlot(n: Int, modifier: Modifier, onConnect: () -> Unit) {
+private fun EmptySlot(first: Boolean, left: Int, modifier: Modifier, onConnect: () -> Unit) {
     val line = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    Column(modifier.widthIn(min = 280.dp, max = 400.dp).heightIn(min = 142.dp).drawBehind {
+    Column(modifier.widthIn(min = 280.dp, max = 400.dp).heightIn(min = 120.dp).drawBehind {
             drawRect(line, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(),
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))))
         }.clickable(onClickLabel = "Connect a radio", onClick = onConnect).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("SLOT $n · EMPTY", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = Pal.muted)
-        Text("No radio here yet.", fontSize = 13.sp, color = Pal.muted)
-        OutlinedButton(onClick = onConnect, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Connect a radio") }
+        Text(if (first) "NO RADIO YET" else "ADD A RADIO", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = Pal.muted)
+        Text(if (first) "Bluetooth, USB or network. One radio is enough to start." else "Room for $left more.", fontSize = 13.sp, color = Pal.muted)
+        OutlinedButton(onClick = onConnect, modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (first) "Connect a radio" else "Connect another radio") }
     }
 }
 
