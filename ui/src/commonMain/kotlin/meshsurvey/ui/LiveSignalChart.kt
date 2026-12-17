@@ -106,6 +106,7 @@ fun LiveSignalChart(model: UiModel, rows: List<Pair<String, Observation>>) {
             OutlinedButton(onClick = {
                 model.platform.saveText("meshsurvey-live-signal.csv", "text/csv", LiveSignal.csv(points)) { p -> msg = p?.let { "Saved $it" } ?: "Not saved" }
             }, enabled = points.isNotEmpty()) { Text("Data (CSV)") }
+            OutlinedButton(onClick = { model.aiLookOver = AiAsk() }, enabled = points.isNotEmpty()) { Text("Ask AI to explain") }
         }
         msg?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
     }

@@ -144,6 +144,8 @@ fun DiagnosticsScreen(model: UiModel) {
                 OutlinedButton(onClick = {
                     model.platform.saveText("meshsurvey-diagnostics.txt", "text/plain", report) { p -> msg = p?.let { "Saved $it" } ?: "Not saved" }
                 }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Save as text") }
+                OutlinedButton(onClick = { model.aiLookOver = AiAsk { withIds -> Diagnostics.report(input, withIds) } },
+                    modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Ask AI to explain") }
                 OutlinedButton(onClick = { model.diagnosticsDemo = !demo }, modifier = Modifier.heightIn(min = Dimens.touch)) {
                     Text(if (demo) "Leave the demo" else "Show a demo")
                 }
