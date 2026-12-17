@@ -120,7 +120,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     " · edit preset, region, power, role", open, { open = it }) {
                 RadioSettingsSection(model)
                 }
-                Fold("Position source", (model.gpsOption?.label ?: "off") + " · " + gpsLabel(engine.fix.collectAsState().value, engine, model), open, { open = it }) {
+                Fold("Position source", (model.gpsOption?.label?.let { "$it · " } ?: "") + gpsLabel(engine.fix.collectAsState().value, engine, model), open, { open = it }) {
                 Text(model.gpsStatus, fontSize = 13.sp)
                 (listOf(RADIO_GPS_OPTION) + platform.gpsOptions()).forEach { g ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +156,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Fold("Equipment profile", engine.profiles.collectAsState().value.firstOrNull { it.id == engine.activeProfileId.collectAsState().value }?.name ?: "none", open, { open = it }) {
                 EquipmentSection(model)
                 }
-                Fold("Transmissions (RX-only)", (if (model.station.shared.rxOnly.collectAsState().value) "RX-only" else "tests allowed") + " · ${engine.appTx.collectAsState().value.count} sent", open, { open = it }) {
+                Fold("Sending (RX only)", (if (model.station.shared.rxOnly.collectAsState().value) "RX only: this app never sends" else "tests you start may send") + " · ${engine.appTx.collectAsState().value.count} sent", open, { open = it }) {
                 val rxOnly by model.station.shared.rxOnly.collectAsState()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("RX-only mode", modifier = Modifier.weight(1f))
