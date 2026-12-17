@@ -91,6 +91,7 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${radioLabel(radio.state)} ${radio.detail}" + (engine.reconnectInS?.let { " · reconnecting in $it s" } ?: ""), fontSize = 13.sp)
+        ConnectProgressView(radio.progress)
         val receivers by model.station.receivers.collectAsState()
         val max = meshsurvey.core.engine.Station.SUGGESTED_RADIOS
         val live = receivers.count { it.connectionWanted.value && !model.station.isSimulated(it) }
