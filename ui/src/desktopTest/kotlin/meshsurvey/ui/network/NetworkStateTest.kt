@@ -24,6 +24,15 @@ class NetworkStateTest {
         assertTrue(ui.flow); assertFalse(ui.orbit); assertEquals("Pause flow", ui.spinLabel)
     }
 
+    @Test fun theLiveViewOpensInGalaxyOrbitingUnlessMotionIsReduced() {
+        val ui = NetUi.opening(reducedMotion = false)
+        assertEquals(View.GALAXY, ui.settings.view); assertEquals(Hue.COMMUNITY, ui.settings.hue)
+        assertTrue(ui.orbit); assertTrue(ui.flow); assertEquals("Pause orbit", ui.spinLabel)
+        val calm = NetUi.opening(reducedMotion = true)
+        assertEquals(View.GALAXY, calm.settings.view); assertFalse(calm.orbit); assertFalse(calm.flow)
+        assertEquals(View.WEB, Settings().view)                     // the kit's default stays Web for its own checks
+    }
+
     @Test fun isolateShowsOnlyPeersAndComesBack() {
         val ui = start().isolate()
         assertEquals("37 nodes  /  36 links", NetText.counts(ui.vis()))
