@@ -62,7 +62,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Network links"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records"), DIAGNOSTICS("Diagnostics report"), OFFLINE_MAPS("Offline maps"), NETSIM("Network simulator"), FIRMWARE("Firmware updates") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Repeater web"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records"), DIAGNOSTICS("Diagnostics report"), OFFLINE_MAPS("Offline maps"), NETSIM("Network simulator"), FIRMWARE("Firmware updates") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
@@ -149,6 +149,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var shownRoute by mutableStateOf<meshsurvey.core.plan.Route?>(null)
     var routesDemo by mutableStateOf(false)
     var topologyDemo by mutableStateOf(false)
+    /** Repeater web: Network scope (the whole web one receiver heard) instead of My radio, and which receiver it shows. */
+    var networkScope by mutableStateOf(false)
+    var networkReceiver by mutableStateOf<String?>(null)
     var activePreviewDemo by mutableStateOf(false)
     var deploymentsDemo by mutableStateOf(false)
     var diagnosticsDemo by mutableStateOf(false)

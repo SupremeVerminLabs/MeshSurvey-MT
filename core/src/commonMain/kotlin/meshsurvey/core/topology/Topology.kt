@@ -31,9 +31,17 @@ object Topology {
         val bestSnr: Double?,
         /** Where it came from, in words: "receptions", "traceroute", "discovery", "trace", "ping echo", "relay byte". */
         val sources: Set<String>,
+        /** Strongest RSSI your radio measured on a direct reception for this direction (dBm), when known. */
+        val bestRssi: Int? = null,
     )
 
-    data class Graph(val nodes: List<Node>, val links: List<Link>, val unresolvedRelays: Int, val ambiguousRelays: Int) {
+    data class Graph(
+        val nodes: List<Node>, val links: List<Link>, val unresolvedRelays: Int, val ambiguousRelays: Int,
+        /** Traceroutes left out because their hops weren't all numbered once each, so the order wasn't certain. */
+        val unorderedTraces: Int = 0,
+        /** Traceroute hops that couldn't be named; the chain is broken there instead of bridged. */
+        val brokenTraceHops: Int = 0,
+    ) {
         fun node(id: String) = nodes.firstOrNull { it.id == id }
         /** Hops from your radio over any kind of link, either direction; null where not connected. */
         fun hops(): Map<String, Int> {
@@ -50,18 +58,19 @@ object Topology {
     fun mt(num: Long) = "mt:!" + num.toString(16).padStart(8, '0')
     private fun yourRadio(protocol: String, num: Long?) = if (num != null && protocol == "meshtastic") mt(num) else "radio:$protocol"
 
-    private class Acc(var count: Int = 0, var first: Long = Long.MAX_VALUE, var last: Long = 0, var snr: Double? = null, val src: MutableSet<String> = mutableSetOf())
+    private class Acc(var count: Int = 0, var first: Long = Long.MAX_VALUE, var last: Long = 0, var snr: Double? = null, var rssi: Int? = null, val src: MutableSet<String> = mutableSetOf())
 
     fun build(obs: List<Observation>, probes: List<ProbeResult>, known: List<KnownNode>, sinceMs: Long = 0): Graph {
         val acc = LinkedHashMap<Triple<String, String, Kind>, Acc>()
         val yours = HashSet<String>()
         val mentioned = HashSet<String>()
-        fun add(from: String, to: String, kind: Kind, ms: Long, snr: Double?, src: String) {
+        fun add(from: String, to: String, kind: Kind, ms: Long, snr: Double?, src: String, rssi: Int? = null) {
             if (from == to || ms < sinceMs) return
             mentioned += from; mentioned += to
             val a = acc.getOrPut(Triple(from, to, kind)) { Acc() }
             a.count++; a.first = minOf(a.first, ms); a.last = maxOf(a.last, ms); a.src += src
             if (snr != null && snr > -40 && (a.snr == null || snr > a.snr!!)) a.snr = snr
+            if (rssi != null && rssi in -150..0 && (a.rssi == null || rssi > a.rssi!!)) a.rssi = rssi
         }
         // Known Meshtastic nodes by last byte, to resolve relay bytes; MeshCore keys by prefix.
         val mtKnown = known.filter { it.protocol == "meshtastic" }.mapNotNull { k -> k.nodeId.removePrefix("!").toLongOrNull(16)?.let { it to k } }
@@ -70,15 +79,15 @@ object Topology {
             val hits = mcKnown.filter { it.nodeId.lowercase().startsWith(prefix.lowercase()) }
             return "mc:" + (if (hits.size == 1) hits[0].nodeId.lowercase().take(12) else prefix.lowercase())
         }
-        var unresolved = 0; var ambiguous = 0
+        var unresolved = 0; var ambiguous = 0; var unorderedTraces = 0; var brokenTraceHops = 0
 
         for (o in obs) {
             if (o.rxMs < sinceMs) continue
             val me = yourRadio(o.protocol, o.receiverNode).also { yours += it }
             val h = o.heardId ?: continue
             when {
-                h.startsWith("mt:!") -> add(h.lowercase(), me, Kind.OBSERVED, o.rxMs, o.snr, "receptions")
-                h.startsWith("mc:") -> add(mcId(h.removePrefix("mc:")), me, Kind.OBSERVED, o.rxMs, o.snr, "receptions")
+                h.startsWith("mt:!") -> add(h.lowercase(), me, Kind.OBSERVED, o.rxMs, o.snr, "receptions", o.rssi)
+                h.startsWith("mc:") -> add(mcId(h.removePrefix("mc:")), me, Kind.OBSERVED, o.rxMs, o.snr, "receptions", o.rssi)
                 h.startsWith("mt:~") -> {
                     val b = h.removePrefix("mt:~").toIntOrNull(16) ?: h.removePrefix("mt:~").toIntOrNull()
                     val cands = if (b == null) emptyList() else mtKnown.filter { (n, _) -> (n and 0xff).toInt() == b && mt(n) != me && n != o.fromNode }
@@ -103,9 +112,20 @@ object Topology {
             when (p.kind) {
                 ProbeKind.MT_TRACEROUTE -> {
                     // Hops in order away from you; each step's SNR was measured by the next node and reported back.
-                    val chain = listOf(me) + p.heard.sortedBy { it.hops ?: Int.MAX_VALUE }.mapNotNull { id(it.id) }
-                    val snrs = listOf<Double?>(null) + p.heard.sortedBy { it.hops ?: Int.MAX_VALUE }.filter { id(it.id) != null }.map { it.snr }
-                    for (i in 1 until chain.size) add(chain[i - 1], chain[i], Kind.REPORTED, p.sentMs, snrs[i], "traceroute")
+                    // Split into hops only when the order is certain: every hop numbered, each number once. A hop that is
+                    // missing or can't be named breaks the chain, so two radios are never joined across a gap.
+                    val heard = p.heard
+                    val numbered = heard.all { it.hops != null } && heard.map { it.hops }.toSet().size == heard.size
+                    if (!numbered) { unorderedTraces++; continue }
+                    var prev: String? = me
+                    var expected = 1
+                    for (h in heard.sortedBy { it.hops }) {
+                        val cur = id(h.id)
+                        if (h.hops != expected) prev = null
+                        if (prev != null && cur != null) add(prev, cur, Kind.REPORTED, p.sentMs, h.snr, "traceroute")
+                        if (cur == null) brokenTraceHops++
+                        prev = cur; expected = h.hops!! + 1
+                    }
                 }
                 ProbeKind.MC_DISCOVER, ProbeKind.MC_TRACE -> p.heard.forEach { hd ->
                     val r = id(hd.id) ?: return@forEach
@@ -130,9 +150,9 @@ object Topology {
             }
             Node(id, if (id.startsWith("radio:")) "Your radio" else k?.name, k?.lat, k?.lon, id in yours, k?.kind)
         }.sortedWith(compareByDescending<Node> { it.isYours }.thenBy { it.label.lowercase() })
-        val links = acc.map { (k, a) -> Link(k.first, k.second, k.third, a.count, a.first, a.last, a.snr, a.src.toSet()) }
+        val links = acc.map { (k, a) -> Link(k.first, k.second, k.third, a.count, a.first, a.last, a.snr, a.src.toSet(), a.rssi) }
             .sortedByDescending { it.lastMs }
-        return Graph(nodes, links, unresolved, ambiguous)
+        return Graph(nodes, links, unresolved, ambiguous, unorderedTraces, brokenTraceHops)
     }
 
     /** Made-up network for the demo: your radio, two routers, a repeater chain and a guessed relay. Times end at [nowMs]. */

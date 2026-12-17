@@ -60,6 +60,30 @@ class TopologyTest {
         assertTrue(Topology.build(emptyList(), listOf(p.copy(outcome = ProbeOutcome.NONE)), emptyList()).links.isEmpty())
     }
 
+    @Test fun tracerouteNeverBridgesAnUnknownOrMissingHop() {
+        fun trace(vararg heard: ProbeHeard) = ProbeResult("p", "s", me, ProbeKind.MT_TRACEROUTE, 10_000, null, null, null, "!0d000013",
+            ProbeOutcome.HEARD, null, heard.toList(), "1")
+        // hop 2 can't be named: you -> 3 stays, 3 -> 13 must not be invented across the gap
+        val gap = Topology.build(emptyList(), listOf(trace(ProbeHeard("mt:!0d000003", snr = 4.0, hops = 1),
+            ProbeHeard("?unknown", snr = 1.0, hops = 2), ProbeHeard("mt:!0d000013", snr = -2.0, hops = 3))), emptyList())
+        assertEquals(setOf(Topology.mt(me) to "mt:!0d000003"), gap.links.map { it.from to it.to }.toSet())
+        assertEquals(1, gap.brokenTraceHops)
+        // hop 2 missing from the report entirely: no 3 -> 13 link either
+        val missing = Topology.build(emptyList(), listOf(trace(ProbeHeard("mt:!0d000003", hops = 1), ProbeHeard("mt:!0d000013", hops = 3))), emptyList())
+        assertEquals(setOf(Topology.mt(me) to "mt:!0d000003"), missing.links.map { it.from to it.to }.toSet())
+        // order not certain (a hop without a number, or a number twice): nothing is split into hops
+        val unnumbered = Topology.build(emptyList(), listOf(trace(ProbeHeard("mt:!0d000003", hops = 1), ProbeHeard("mt:!0d000013"))), emptyList())
+        assertTrue(unnumbered.links.isEmpty()); assertEquals(1, unnumbered.unorderedTraces)
+        val twice = Topology.build(emptyList(), listOf(trace(ProbeHeard("mt:!0d000003", hops = 1), ProbeHeard("mt:!0d000013", hops = 1))), emptyList())
+        assertTrue(twice.links.isEmpty())
+    }
+
+    @Test fun directReceptionsKeepTheirStrongestRssi() {
+        val g = Topology.build(listOf(obs(1_000, 0x0d000003, "mt:!0d000003"), obs(2_000, 0x0d000003, "mt:!0d000003").copy(rssi = -82)),
+            emptyList(), emptyList())
+        assertEquals(-82, g.links.single().bestRssi)
+    }
+
     @Test fun meshcoreAnswersGiveBothDirectionsAndResolveUniquePrefixes() {
         val k = listOf(known("a1b2c3d4e5f60718", "Hilltop", "meshcore"))
         val p = ProbeResult("p", "s", null, ProbeKind.MC_DISCOVER, 10_000, null, null, null, null, ProbeOutcome.HEARD, null,
