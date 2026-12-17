@@ -26,6 +26,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.getOrNull
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.IIOImage
