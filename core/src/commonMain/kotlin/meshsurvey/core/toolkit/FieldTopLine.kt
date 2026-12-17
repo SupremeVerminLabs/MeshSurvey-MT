@@ -41,7 +41,7 @@ object FieldTopLine {
         add(Part("logging", if (i.logging) "Logging" else "Not logging", if (i.logging) Tone.GOOD else Tone.WARN))
         add(when (i.tx) {
             Tx.RX_ONLY -> Part("tx", "RX only", Tone.GOOD)
-            Tx.ARMED -> Part("tx", "TX armed", Tone.WARN)
+            Tx.ARMED -> Part("tx", "TX allowed", Tone.NORMAL)
             Tx.SENDING -> Part("tx", "Sending on " + i.sendingOn.joinToString().ifBlank { "this app" }, Tone.ALERT)
         })
     }

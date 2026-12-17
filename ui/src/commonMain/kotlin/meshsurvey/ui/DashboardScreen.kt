@@ -227,7 +227,6 @@ internal fun FieldRadioCard(model: UiModel, e: SurveyEngine, selected: Boolean =
 private fun Activity(model: UiModel) {
     val fix by model.engine.fix.collectAsState()
     val rxOnly by model.station.shared.rxOnly.collectAsState()
-    val expTx by model.station.shared.experimentalTx.collectAsState()
     val g = gpsState(fix, model.engine)
     GearPanel("D3", "STATUS") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,7 +234,7 @@ private fun Activity(model: UiModel) {
                 meshsurvey.core.status.StatusText.Gps.FRESH, meshsurvey.core.status.StatusText.Gps.FIXED -> "OK"
                 meshsurvey.core.status.StatusText.Gps.STALE -> "OLD"; else -> "NONE" },
                 if (g == meshsurvey.core.status.StatusText.Gps.MISSING) Pal.bad else if (g == meshsurvey.core.status.StatusText.Gps.STALE) Pal.warn else Pal.ok)
-            GearReadout("Sending", if (rxOnly) "RX ONLY" else if (expTx) "ALLOWED" else "BASIC", if (rxOnly) Pal.ok else if (expTx) Pal.warn else MaterialTheme.colorScheme.onSurface)
+            GearReadout("Sending", if (rxOnly) "RX ONLY" else "ALLOWED", if (rxOnly) Pal.ok else MaterialTheme.colorScheme.onSurface)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { model.tabRequest = Tab.MAP; model.openReadiness = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Ready to survey?") }
