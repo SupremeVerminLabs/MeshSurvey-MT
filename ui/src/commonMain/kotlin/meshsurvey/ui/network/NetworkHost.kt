@@ -49,7 +49,7 @@ import kotlin.math.floor
 fun NetworkScreen(model: UiModel, phone: Boolean, onBack: () -> Unit) {
     val demo = model.topologyDemo
     val reduced = model.platform.reducedMotion
-    var ui by remember { mutableStateOf(NetUi(flow = !reduced)) }
+    var ui by remember { mutableStateOf(NetUi.opening(reduced)) }
     if (phone) PlatformBackHandler(enabled = ui.sheet == null, onBack = onBack)
 
     val save: (ByteArray, String, (String?) -> Unit) -> Unit = { bytes, name, done -> model.platform.saveBytes(name, "image/png", bytes, done) }

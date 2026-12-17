@@ -24,6 +24,12 @@ data class NetUi(
 ) {
     val galaxy get() = settings.view == View.GALAXY
 
+    companion object {
+        /** How the live Network view opens: Galaxy, orbiting unless the device asks for reduced motion. */
+        fun opening(reducedMotion: Boolean) =
+            NetUi(settings = Settings(view = View.GALAXY), orbit = !reducedMotion, flow = !reducedMotion)
+    }
+
     /** Label of the play/pause button. */
     val spinLabel get() = if (galaxy) when { orbit -> "Pause orbit"; flow -> "Pause flow"; else -> "Orbit" }
         else if (flow) "Pause flow" else "Show flow"
