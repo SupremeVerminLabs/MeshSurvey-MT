@@ -226,7 +226,9 @@ class NetworkUiTest {
         onNodeWithText("BACK TO NODE").performClick(); frames(1)
         val graph = onNodeWithTag("netGraph").fetchSemanticsNode().size
         fun frame() = net.visible(ui.settings).project(ui.settings, ui.camera, graph.width.toFloat(), graph.height.toFloat(), false)
-        val mid = frame().arcs.first { it.e.id == nf.id }.at(.5f)
+        // A visible stretch of the curve: not under a node and not closer to another curve, as a person would click it.
+        val fr = frame(); val arc = fr.arcs.first { it.e.id == nf.id }
+        val mid = (10..90).map { arc.at(it / 100f) }.first { q -> fr.hitNode(q.x, q.y, 4f) == null && fr.hitLink(q.x, q.y, 4f)?.id == nf.id }
         onNodeWithTag("netGraph").performMouseInput { click(Offset(mid.x, mid.y)) }; frames(3)
         assertEquals(nf.id, ui.settings.picked, "curve click picks the same link"); note("08 canvas: clicked the curve at ${mid.x},${mid.y}")
         val trace = net.links.first { it.trace && !it.neighbor }
