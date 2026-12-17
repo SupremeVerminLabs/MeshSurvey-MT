@@ -115,8 +115,22 @@ class NetworkUiTest {
         }
     }
 
-    private fun ComposeUiTest.has(text: String, substring: Boolean = false) =
-        onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.has(text: String, substring: Boolean = false): Boolean {
+        val found = onAllNodesWithText(text, substring = substring, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        if (!found) println("NETWORK-UI missing '$text'; on screen: " + texts().joinToString(" | "))
+        return found
+    }
+
+    private fun ComposeUiTest.texts(): List<String> {
+        val out = ArrayList<String>()
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.forEach { out += it.text }
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.let { out += "[" + it.text + "]" }
+            n.children.forEach(::walk)
+        }
+        walk(onRoot(useUnmergedTree = true).fetchSemanticsNode())
+        return out
+    }
 
     @Test fun desktopInteractionRecording() = runDesktopComposeUiTest(1280, 800) {
         val data = NetData.demo()
@@ -139,7 +153,8 @@ class NetworkUiTest {
         // 07: Pine Ridge's numbers.
         val pine = visible().stats.getValue(NetworkDemo.PINE_RIDGE)
         assertEquals(Stats(36, 22, 14, 1927, 6), pine)
-        assertTrue(has("PINE RIDGE"), "Pine Ridge title"); assertTrue(has("36") && has("22") && has("14") && has("86"), "Pine Ridge stats shown")
+        assertTrue(has("PINE RIDGE"), "Pine Ridge title")
+        for (v in listOf("36", "22", "14", "86")) assertTrue(has(v), "Pine Ridge stat $v shown")
         assertTrue(has("6s ago", substring = true), "age 6s")
         note("07 Pine Ridge: peers 36, in 22, out 14, battery ${net.byId.getValue(NetworkDemo.PINE_RIDGE).battery}%, age 6s shown")
 
@@ -293,7 +308,7 @@ class NetworkUiTest {
         frames(3)
         for (mode in listOf("Galaxy", "Terrain", "Web")) { onNodeWithText(mode).performClick(); frames(4) }
         onNodeWithContentDescription("Display settings").performClick(); frames(3)
-        assertEquals(Sheet.SETTINGS, ui.sheet); assertTrue(has("NETWORK DETAILS"))
+        assertEquals(Sheet.SETTINGS, ui.sheet, "settings sheet open"); assertTrue(has("NETWORK DETAILS"), "settings sheet title")
         onNodeWithContentDescription("Close details").performClick(); frames(2)
         assertEquals(null, ui.sheet)
         val graph = onNodeWithTag("netGraph").fetchSemanticsNode().size
