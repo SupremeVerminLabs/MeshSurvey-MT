@@ -105,17 +105,20 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
     var terrain by remember(receiver.key) { mutableStateOf<Pair<MapPlane, TerrainSet>?>(null) }
     val seconds = ui.settings.seconds
     val filter = ui.settings.filter
+    // Fill the map applies to live Galaxy only, so Web and Terrain keep to measured links.
+    val fill = ui.settings.fill && ui.settings.view == View.GALAXY && receiver.protocol == "meshtastic"
     val current by rememberUpdatedState(ui)
     val apply by rememberUpdatedState(setUi)
 
-    LaunchedEffect(receiver.key, seconds, filter, terrain) {
+    LaunchedEffect(receiver.key, seconds, filter, terrain, fill) {
         var lastStamp: String? = null
         var builtAt = 0L
         while (isActive) {
             val now = clock.wallMs()
             val since = now - seconds * 1000
             val listed = withContext(Dispatchers.Default) {
-                runCatching { NetworkFeed.direct(liveEngines, since, now).filter { it.receiverNode == receiver.node && receiver.protocol == "meshtastic" } }
+                runCatching { (if (fill) NetworkFeed.listed(liveEngines, since, now) else NetworkFeed.direct(liveEngines, since, now))
+                    .filter { it.receiverNode == receiver.node && receiver.protocol == "meshtastic" } }
                     .getOrDefault(emptyList())
             }
             val stamp = withContext(Dispatchers.Default) {
@@ -124,7 +127,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
             if (stamp != lastStamp || now - builtAt >= 60_000) {
                 val t = terrain?.second
                 val g = withContext(Dispatchers.Default) {
-                    runCatching { NetworkFeed.load(store, receiver, now, seconds, filter, cache, current.settings.selected, t?.let { ts -> { la: Double, lo: Double -> ts.elevation(la, lo) } }, listed) }
+                    runCatching { NetworkFeed.load(store, receiver, now, seconds, filter, cache, current.settings.selected, t?.let { ts -> { la: Double, lo: Double -> ts.elevation(la, lo) } }, listed, fill) }
                         .getOrElse { LiveGraph.Empty(receiver, "Couldn't read the recorded packets: ${it.message ?: it::class.simpleName}.", "") }
                 }
                 graph = g
@@ -157,11 +160,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
             } else null
             val notes = buildList {
                 if (g.guessed > 0) add("${g.guessed} guessed relay link${if (g.guessed == 1) "" else "s"} stay in My radio")
+                val hop = g.network.links.count { it.guessed }
+                if (hop > 0) add("$hop dashed grey link${if (hop == 1) " is a guess" else "s are guesses"} from hop counts (Fill the map), not measured")
                 if (g.unnamed > 0) add("${g.unnamed} link${if (g.unnamed == 1) "" else "s"} left out: an end couldn't be named for certain")
             }
             val data = NetData(g.network, anchor, g.all, demo = false, receiverName = receiver.name, omitted = g.omitted,
                 batteryKnown = g.batteryKnown, relief = relief, reliefKey = Triple(receiver.key, plane, t != null),
-                displayId = NetworkFeed::shortId, note = notes.joinToString(". ").ifEmpty { null })
+                displayId = NetworkFeed::shortId, note = notes.joinToString(". ").ifEmpty { null },
+                canFill = receiver.protocol == "meshtastic")
             NetworkView(data, ui, setUi, phone, Modifier.fillMaxWidth().weight(1f), reduced, savePng = save, savedAt = savedAt)
         }
     }

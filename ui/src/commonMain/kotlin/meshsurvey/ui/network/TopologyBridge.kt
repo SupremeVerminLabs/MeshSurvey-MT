@@ -17,10 +17,12 @@ fun Topology.Graph.asNetwork(
     nowMs: Long, validIdentity: (String)->Boolean, anchor: (Topology.Node)->Anchor?,
     layout: (List<String>,List<Link>)->Map<String,Placement> = ::settle,
     battery: Map<String,Int> = emptyMap(), measuredRssi: Map<PairId,Int> = emptyMap(),
-    selected: String? = null
+    selected: String? = null,
+    /** Fill the map: also keep "hop count" guesses (marked [Link.guessed]); relay-byte guesses are never drawn. */
+    fill: Boolean = false,
 ): BridgeResult {
     val valid=nodes.filter { validIdentity(it.id) }.associateBy { it.id }
-    val safe=links.filter { it.kind!=Topology.Kind.INFERRED && it.from in valid && it.to in valid &&
+    val safe=links.filter { (it.kind!=Topology.Kind.INFERRED || (fill && it.isHopGuess)) && it.from in valid && it.to in valid &&
         it.from!=it.to && it.lastMs<=nowMs }
     val degree=mutableMapOf<String,MutableSet<String>>()
     for(e in safe) {
@@ -40,7 +42,7 @@ fun Topology.Graph.asNetwork(
             rows.any { "receptions" in it.sources } }?.sumOf { it.count }
         Link(id,obs.isNotEmpty(),trace,packets,items.mapNotNull{it.bestSnr}.maxOrNull(),measuredRssi[id],
             (nowMs-items.maxOf {it.lastMs})/1000L,items.flatMap { it.sources }.distinct().sorted().joinToString(),
-            items.any { it.kind==Topology.Kind.REPORTED && "discovery" in it.sources })
+            items.any { it.kind==Topology.Kind.REPORTED && "discovery" in it.sources }, guessed=items.all { it.isHopGuess })
     }
     val positions=layout(ids.sorted(),edges)
     val radios=ids.map { id ->
@@ -57,8 +59,11 @@ fun Topology.Graph.asNetwork(
         }
         Radio(id,n.label,role,battery[id]?.takeIf { it in 0..100 },p.community,p.web,p.galaxy,fix?.point,fix?.height ?: 0f)
     }
-    return BridgeResult(Network(radios,edges),links.count { it.kind==Topology.Kind.INFERRED },all.size-ids.size)
+    return BridgeResult(Network(radios,edges),links.count { it.kind==Topology.Kind.INFERRED && !it.isHopGuess },all.size-ids.size)
 }
+
+/** A Fill the map guess (from hop counts), as opposed to a relay-byte guess. */
+val Topology.Link.isHopGuess get() = kind==Topology.Kind.INFERRED && sources==setOf("hop count")
 
 /** Bounded layout for live data. No fixture coordinates, ID-based communities or geography assumptions.
  * Cache by topology and reuse prior positions for incremental updates in the host. */

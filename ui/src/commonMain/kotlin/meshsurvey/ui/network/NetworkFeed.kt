@@ -112,13 +112,22 @@ object NetworkFeed {
         else Topology.directFrom(e.nodes.value.values, me, sinceMs, nowMs)
     }
 
+    /** [direct] plus the farther nodes of the same node lists (with their hop counts), for Fill the map. Reads only. */
+    fun listed(engines: List<meshsurvey.core.engine.SurveyEngine>, sinceMs: Long, nowMs: Long): List<Topology.Direct> = engines.flatMap { e ->
+        val st = e.radioStatus.value
+        val me = st.info.myNodeNum
+        if (st.state != meshsurvey.core.radio.RadioState.READY || st.info.protocol != meshsurvey.core.radio.MeshProtocol.MESHTASTIC ||
+            me == null || e.source() != Source.LOCAL_RF) emptyList()
+        else Topology.listedFrom(e.nodes.value.values, me, sinceMs, nowMs)
+    }
+
     /** Newest node-list time per connected radio, for [receivers]. */
     fun connected(direct: List<Topology.Direct>): Map<Long, Long> =
         direct.groupBy { it.receiverNode }.mapValues { (_, v) -> v.maxOf { it.lastMs } }
 
     /** Changes when the node list's direct neighbours, their SNR or last-heard times change. */
     fun directStamp(direct: List<Topology.Direct>) = "${direct.size}:${direct.maxOfOrNull { it.lastMs } ?: 0}:" +
-        direct.sumOf { (it.heardId.hashCode() + (it.snr ?: 0.0).hashCode()) * 31 + it.lastMs.hashCode() }
+        direct.sumOf { (it.heardId.hashCode() + (it.snr ?: 0.0).hashCode() + it.hops) * 31 + it.lastMs.hashCode() }
 
     /** Changes whenever something new is recorded for this receiver in the window; cheap enough to poll every few seconds. */
     fun stamp(store: SqlStore, r: Receiver, sinceMs: Long, nowMs: Long): String {
@@ -137,6 +146,7 @@ object NetworkFeed {
     fun load(
         store: SqlStore, r: Receiver, nowMs: Long, windowS: Long, filter: Evidence, cache: LayoutCache,
         selected: String?, elevation: ((Double, Double) -> Double?)?, direct: List<Topology.Direct> = emptyList(),
+        fill: Boolean = false,
     ): LiveGraph {
         val since = nowMs - windowS * 1000
         val listed = direct.filter { r.protocol == "meshtastic" && it.receiverNode == r.node && it.lastMs in since..nowMs }
@@ -144,21 +154,21 @@ object NetworkFeed {
         val obs = records(store, r, since, nowMs)
         val probes = probesOf(store, r, since, nowMs)
         val window = windowLabel(windowS)
-        if (obs.isEmpty() && probes.isEmpty() && listed.isEmpty())
+        if (obs.isEmpty() && probes.isEmpty() && listed.none { it.hops == 0 || fill })
             return LiveGraph.Empty(r, "${r.name} recorded nothing in the last $window. The web fills in as your radio hears other radios. Nothing is sent.", stamp)
-        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed)
-        return fromGraph(graph, r, nowMs, windowS, filter, cache, selected, elevation, stamp)
+        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed, fill)
+        return fromGraph(graph, r, nowMs, windowS, filter, cache, selected, elevation, stamp, fill)
     }
 
     /** The part of [load] after reading the database; also used by tests with a hand-made graph. */
     fun fromGraph(
         graph: Topology.Graph, r: Receiver, nowMs: Long, windowS: Long, filter: Evidence, cache: LayoutCache,
-        selected: String?, elevation: ((Double, Double) -> Double?)?, stamp: String = "",
+        selected: String?, elevation: ((Double, Double) -> Double?)?, stamp: String = "", fill: Boolean = false,
     ): LiveGraph {
         val window = windowLabel(windowS)
         val valid = { id: String -> validIdentity(id, r.protocol) }
-        val guessed = graph.links.count { it.kind == Topology.Kind.INFERRED }
-        val drawable = graph.links.filter { it.kind != Topology.Kind.INFERRED }
+        val guessed = graph.links.count { it.kind == Topology.Kind.INFERRED && !it.isHopGuess }
+        val drawable = graph.links.filter { it.kind != Topology.Kind.INFERRED || (fill && it.isHopGuess) }
         val unnamed = drawable.count { !valid(it.from) || !valid(it.to) }
         val named = drawable.filter { valid(it.from) && valid(it.to) && it.from != it.to }
         if (named.isEmpty()) return LiveGraph.Empty(r, when {
@@ -189,7 +199,7 @@ object NetworkFeed {
             val lat = n.lat ?: return@asNetwork null; val lon = n.lon ?: return@asNetwork null
             val h = heights?.of(elevation?.invoke(lat, lon))?.takeIf { it.isFinite() } ?: 0.0
             Anchor(p.toXY(lat, lon), h.toFloat())
-        }, layout = cache::layout, measuredRssi = rssi, selected = selected)
+        }, layout = cache::layout, measuredRssi = rssi, selected = selected, fill = fill)
         // Evidence colour shows every source the pair has in the window, even when the filter summarised only one of them.
         val net = bridge.network.copy(links = bridge.network.links.map { l ->
             val k = l.id.from to l.id.to

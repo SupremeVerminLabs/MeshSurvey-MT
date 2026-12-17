@@ -14,6 +14,7 @@ import meshsurvey.core.store.SqlStore
 import meshsurvey.core.topology.Topology
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -50,6 +51,39 @@ class NetworkFeedTest {
         val e = NetworkFeed.load(s, Receiver("meshtastic", r1, "My radio", 0), now, 86400, Evidence.ALL, LayoutCache(), null, null)
         assertIs<LiveGraph.Empty>(e)
         assertTrue("recorded nothing" in e.reason)
+    }
+
+    @Test fun fillTheMapDrawsHopCountGuessesDashedOnlyWhenOn() {
+        val s = store()
+        val listed = listOf(
+            Topology.Direct(r1, "mt:!0d000003", now - 60_000, 6.0, "Tower", null, null, "ROUTER"),
+            Topology.Direct(r1, "mt:!0d000010", now - 60_000, null, "Far One", null, null, "CLIENT", hops = 1),
+            Topology.Direct(r1, "mt:!0d000011", now - 60_000, null, "Far Two", null, null, "CLIENT", hops = 2),
+        )
+        val r = NetworkFeed.receivers(s, now - 24 * hour, now, NetworkFeed.connected(listed)).first { it.node == r1 }
+        val me = Topology.mt(r1)
+        // off: only the radio's direct neighbour, as before
+        val off = assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.ALL, LayoutCache(), null, null, listed))
+        assertEquals(setOf(me, "mt:!0d000003"), off.network.byId.keys)
+        assertTrue(off.network.links.none { it.guessed })
+        // on: the farther nodes join, each through a node one hop closer, marked as guesses with no packets or signal
+        val on = assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.ALL, LayoutCache(), null, null, listed, fill = true))
+        assertEquals(setOf(me, "mt:!0d000003", "mt:!0d000010", "mt:!0d000011"), on.network.byId.keys)
+        val one = on.network.links.single { it.id == PairId("mt:!0d000010", "mt:!0d000003") }
+        val two = on.network.links.single { it.id == PairId("mt:!0d000011", "mt:!0d000010") }
+        for (l in listOf(one, two)) {
+            assertTrue(l.guessed); assertFalse(l.neighbor || l.trace); assertNull(l.packets); assertNull(l.snr)
+            assertEquals("Guessed", NetText.evidence(l)); assertEquals(Swatches.UNKNOWN, Swatches.edge(l, Ink.EVIDENCE))
+            assertTrue(NetText.linkDesc(l, "My radio").startsWith("A guess from Fill the map"))
+        }
+        assertFalse(on.network.links.single { it.id.from == "mt:!0d000003" }.guessed)   // the measured one stays measured
+        assertEquals(0, on.guessed)                                                     // not counted as relay guesses
+        // guesses are neither heard nor traced, so the evidence filters leave them out
+        val heard = assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.NEIGHBORS, LayoutCache(), null, null, listed, fill = true))
+        assertTrue(heard.network.links.none { it.guessed })
+        // only farther nodes and the switch off: nothing to draw
+        assertIs<LiveGraph.Empty>(NetworkFeed.load(s, r, now, 3600, Evidence.ALL, LayoutCache(), null, null, listed.drop(1)))
+        assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.ALL, LayoutCache(), null, null, listed.drop(1), fill = true))
     }
 
     @Test fun aRadioThatJustConnectedShowsItsDirectNeighboursFromItsNodeList() {
