@@ -55,3 +55,4 @@ tasks.withType<Test>().configureEach {
         showStandardStreams = true
     }
 }
+tasks.withType<Test>().configureEach { maxHeapSize = "2g" }
