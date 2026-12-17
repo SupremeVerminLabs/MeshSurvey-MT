@@ -55,7 +55,7 @@ object Screens {
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
-                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false, val netsimDemo: Boolean = false, val firmwareDemo: Boolean = false,
+                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false, val netsimDemo: Boolean = false, val firmwareDemo: Boolean = false, val ai: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -202,6 +202,8 @@ object Screens {
             Shot("fe-phone-sitefinder-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, siteFinder = true, siteDialog = true),
             Shot("fe-phone-linkplan-tall-coyote", 412, 2000, 1f, Tab.MAP, ThemeMode.COYOTE, linkPlan = true),
             Shot("fe-phone-ready-tall-ranger", 412, 1500, 1f, Tab.MAP, ThemeMode.RANGER, ready = true),
+            Shot("fe-phone-ai-look-over-tall-ranger", 412, 1500, 1f, Tab.MONITOR, ThemeMode.RANGER, ai = true),
+            Shot("fe-desktop-ai-look-over-night", 1280, 800, 1f, Tab.DIAGNOSTICS, ThemeMode.NIGHT, ai = true),
             Shot("fe-desktop-predcheck-coyote", 1280, 900, 1f, Tab.MAP, ThemeMode.COYOTE, prediction = true, predCheck = true),
             Shot("fe-desktop-predswipe-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, prediction = true, predSwipe = true),
             Shot("fe-desktop-lastping-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, lastPing = true),
@@ -297,6 +299,7 @@ object Screens {
                         if (s.siteDialog) m.openSiteFinder = true
                         if (s.linkPlan) { m.linkPlan = syntheticLink(world.centerLat, world.centerLon); m.openLinkPlan = true }
                         if (s.ready) m.openReadiness = true
+                        if (s.ai) m.aiLookOver = meshsurvey.ui.AiAsk()
                         if (s.predCheck) m.openPredCheck = true
                         m.predSwipe = s.predSwipe
                         m.showWelcome = s.welcome

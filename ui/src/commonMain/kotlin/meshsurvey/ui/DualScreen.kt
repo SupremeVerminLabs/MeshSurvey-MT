@@ -279,8 +279,7 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(together, { run.together.value = !together }, { Text("Radios are side by side (within about 10 m)") })
         }
-        if (!together) Text("Needed before a leader is named: the app logs one position for both radios, so it cannot tell how far apart they are. " +
-            "Counts and signal readings are shown either way.", fontSize = 11.sp, color = Pal.muted)
+        if (!together) Text("Tick this to name a leader. Counts and signal show either way.", fontSize = 11.sp, color = Pal.muted)
 
         var view by remember(run) { mutableStateOf<DualView?>(null) }
         LaunchedEffect(run, together, stopped) {

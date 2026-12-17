@@ -22,8 +22,8 @@ class FieldTopLineTest {
 
     @Test fun rxOnlyArmedAndSendingAreDistinct() {
         val t = listOf(Tx.RX_ONLY, Tx.ARMED, Tx.SENDING).map { FieldTopLine.parts(base.copy(tx = it)).first { p -> p.key == "tx" } }
-        assertEquals(listOf("RX only", "TX armed", "Sending on this app"), t.map { it.text })
-        assertEquals(listOf(Tone.GOOD, Tone.WARN, Tone.ALERT), t.map { it.tone })
+        assertEquals(listOf("RX only", "TX allowed", "Sending on this app"), t.map { it.text })
+        assertEquals(listOf(Tone.GOOD, Tone.NORMAL, Tone.ALERT), t.map { it.tone })
     }
 
     @Test fun staleGpsAndNoRadioWarnInWords() {
