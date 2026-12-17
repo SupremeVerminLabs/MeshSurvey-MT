@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +27,7 @@ private fun DrawScope.halo(p:Offset, r:Float, c:Color, strength:Float) {
 fun DrawScope.paintNetwork(
     frame: Frame, s: Settings, phone: Boolean, seconds: Float, showFlow: Boolean,
     camera: Camera = Camera(), labels: TextMeasurer? = null,
+    hover: String? = null, reserved: List<Rect> = emptyList(),
     relief: (DrawScope.() -> Unit)? = null
 ) {
     val galaxy = s.view==View.GALAXY
@@ -86,7 +87,7 @@ fun DrawScope.paintNetwork(
             }
             for (p in frame.points) {
                 val pos=Offset(p.x,p.y)
-                val hot=p.n.id==s.selected || s.picked?.let { p.n.id==it.from || p.n.id==it.to }==true
+                val hot=p.n.id==s.selected || p.n.id==hover || s.picked?.let { p.n.id==it.from || p.n.id==it.to }==true
                 val c=rgb(p.rgb)
                 val alpha=if(hot || s.picked==null) 1f else .45f
                 if(galaxy || p.r>7f || hot) halo(pos,p.r*(if(galaxy) 4.5f else 2.8f),c,if(galaxy) .67f else .32f)
@@ -96,19 +97,22 @@ fun DrawScope.paintNetwork(
                 if(galaxy) drawCircle(rgb(0xf9fbfc),p.r*.55f,pos,alpha)
             }
         }
-        if(labels!=null) paintNames(frame,s,labels,phone,camera.zoom)
+        if(labels!=null) paintNames(frame,s,labels,phone,camera.zoom,hover,reserved)
     }
 }
 
-private fun DrawScope.paintNames(f: Frame,s: Settings,text: TextMeasurer,phone: Boolean,zoom: Float) {
+/** [reserved] boxes (dp, viewport coordinates) are kept clear for floating controls; they don't count toward the label cap. */
+private fun DrawScope.paintNames(f: Frame,s: Settings,text: TextMeasurer,phone: Boolean,zoom: Float,
+                                 hover: String? = null, reserved: List<Rect> = emptyList()) {
     val scale = density
     val boxes=mutableListOf<Rect>()
+    val blocked=reserved.map { Rect(it.left*scale,it.top*scale,it.right*scale,it.bottom*scale) }
     val cap=when(s.view) { View.GALAXY -> if(phone) 3 else 7; View.TERRAIN -> if(phone) 6 else 14; View.WEB -> if(phone) 10 else 26 }
     fun hot(p:Point)=p.n.id==s.selected || s.picked?.let { it.from==p.n.id || it.to==p.n.id }==true
     val degree=mutableMapOf<String,Int>()
     for(a in f.arcs) for(id in listOf(a.e.id.from,a.e.id.to)) degree[id]=(degree[id] ?: 0)+1
-    for(p in f.points.sortedByDescending { if(hot(it)) Int.MAX_VALUE else degree[it.n.id] ?: 0 }) {
-        val selected=hot(p)
+    for(p in f.points.sortedByDescending { if(hot(it)) Int.MAX_VALUE else if(it.n.id==hover) Int.MAX_VALUE-1 else degree[it.n.id] ?: 0 }) {
+        val selected=hot(p) || p.n.id==hover
         if(!selected && boxes.size>=cap*zoom) break
         val layout=text.measure(p.n.name.take(40),style=TextStyle(
             fontSize=(if(phone) 11 else if(selected) 14 else 12).sp,
@@ -120,7 +124,8 @@ private fun DrawScope.paintNames(f: Frame,s: Settings,text: TextMeasurer,phone: 
         val d=(p.r+6)*scale
         for(t in listOf(Offset(x-w/2,y-d-h),Offset(x-w/2,y+d),Offset(x+d,y-h/2),Offset(x-d-w,y-h/2))) {
             val r=Rect(t,Size(w,h))
-            if(r.left<0 || r.top<0 || r.right>size.width || r.bottom>size.height || boxes.any { it.overlaps(r.inflate(3*scale)) }) continue
+            if(r.left<0 || r.top<0 || r.right>size.width || r.bottom>size.height || boxes.any { it.overlaps(r.inflate(3*scale)) } ||
+                blocked.any { it.overlaps(r.inflate(3*scale)) }) continue
             if(!selected && f.points.any { it!=p && r.inflate(it.r*scale).contains(Offset(it.x*scale,it.y*scale)) }) continue
             drawRoundRect(if(selected) rgb(0xf2efda) else rgb(0x06101d).copy(alpha=.87f),t,r.size,CornerRadius(3*scale))
             drawText(layout,color=rgb(if(selected) 0x111b25 else 0xdce6eb),topLeft=t+Offset(5*scale,2.5f*scale))
@@ -136,26 +141,91 @@ fun NetworkCanvas(
     data: Visible, settings: Settings, camera: Camera, phone: Boolean,
     seconds: Float, showFlow: Boolean, onPick: (String?,PairId?)->Unit,
     onDrag: (Float,Float)->Unit, modifier: Modifier = Modifier,
+    hover: String? = null, reserved: List<Rect> = emptyList(),
+    onHover: (String?)->Unit = {},
+    onZoom: (factor: Float, x: Float, y: Float)->Unit = { _,_,_ -> },
+    onShiftDrag: (Float,Float)->Unit = onDrag,
     relief: (DrawScope.()->Unit)? = null
 ) {
     val density=LocalDensity.current.density
     val measurer=rememberTextMeasurer(cacheSize=180)
     val pick by rememberUpdatedState(onPick)
     val drag by rememberUpdatedState(onDrag)
+    val shiftDrag by rememberUpdatedState(onShiftDrag)
+    val hovered by rememberUpdatedState(onHover)
+    val zoom by rememberUpdatedState(onZoom)
     val last=remember { arrayOfNulls<Frame>(1) }
-    Canvas(modifier.pointerInput(density) {
-        detectDragGestures { change,delta -> change.consume();drag(delta.x/density,delta.y/density) }
-    }.pointerInput(density,phone) {
-        detectTapGestures { pos ->
-            val frame=last[0] ?: return@detectTapGestures
-            val x=pos.x/density; val y=pos.y/density
+    Canvas(modifier.pointerInput(density,phone) {
+        // One loop for mouse, pen and touch: a press that moves less than 4 dp is a tap, more is a drag.
+        // Two fingers pinch to zoom about their midpoint. The wheel zooms about the cursor. Hover only without a button down.
+        val slop=4f*density
+        fun hit(p: Offset): Pair<String?,PairId?> {
+            val frame=last[0] ?: return null to null
+            val x=p.x/density; val y=p.y/density
             val node=frame.hitNode(x,y,if(phone) 7f else 4f)
             val link=if(node==null) frame.hitLink(x,y,if(phone) 7f else 4f) else null
-            pick(node?.n?.id, link?.id)
+            return node?.n?.id to link?.id
+        }
+        awaitPointerEventScope {
+            var start: Offset?=null
+            var dragging=false
+            var pinch: Float?=null
+            var lastHover: String?=null
+            while(true) {
+                val event=awaitPointerEvent()
+                val down=event.changes.filter { it.pressed }
+                when(event.type) {
+                    PointerEventType.Scroll -> {
+                        val c=event.changes.first()
+                        val dy=c.scrollDelta.y
+                        if(dy!=0f) { zoom(exp(-dy*.1f),c.position.x/density,c.position.y/density); c.consume() }
+                    }
+                    PointerEventType.Exit -> if(start==null && lastHover!=null) { lastHover=null; hovered(null) }
+                    else -> {}
+                }
+                if(down.size>=2) {
+                    val a=down[0].position; val b=down[1].position
+                    val d=(a-b).getDistance().coerceAtLeast(1f)
+                    val mid=(a+b)/2f
+                    val was=pinch
+                    if(was!=null) {
+                        val pa=down[0].previousPosition; val pb=down[1].previousPosition
+                        val pmid=(pa+pb)/2f
+                        zoom(d/was,mid.x/density,mid.y/density)
+                        val m=mid-pmid
+                        if(m.x!=0f || m.y!=0f) drag(m.x/density,m.y/density)
+                    }
+                    pinch=d; dragging=true
+                    down.forEach { it.consume() }
+                    continue
+                }
+                pinch=null
+                val c=event.changes.firstOrNull() ?: continue
+                when {
+                    c.pressed && !c.previousPressed && start==null -> { start=c.position; dragging=false }
+                    c.pressed && start!=null -> {
+                        if(!dragging && (c.position-start!!).getDistance()>slop) dragging=true
+                        if(dragging) {
+                            val delta=c.position-c.previousPosition
+                            if(event.keyboardModifiers.isShiftPressed) shiftDrag(delta.x/density,delta.y/density)
+                            else drag(delta.x/density,delta.y/density)
+                            c.consume()
+                        }
+                    }
+                    !c.pressed && c.previousPressed -> {
+                        if(start!=null && !dragging) { val (n,l)=hit(c.position); pick(n,l) }
+                        start=null; dragging=false
+                    }
+                    !c.pressed && event.type==PointerEventType.Move && c.type==PointerType.Mouse -> {
+                        val n=hit(c.position).first
+                        if(n!=lastHover) { lastHover=n; hovered(n) }
+                    }
+                }
+            }
         }
     }) {
         val f=data.project(settings,camera,size.width/density,size.height/density,phone)
         last[0]=f
-        paintNetwork(f,settings,phone,seconds,showFlow,camera,measurer,relief)
+        paintNetwork(f,settings,phone,seconds,showFlow,camera,measurer,hover,reserved,relief)
     }
 }

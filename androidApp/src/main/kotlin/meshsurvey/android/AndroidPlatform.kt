@@ -231,6 +231,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
         "MeshSurvey (Android; terrain for coverage prediction)"))
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 6)
+    override val reducedMotion: Boolean get() = runCatching {
+        android.provider.Settings.Global.getFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }.getOrDefault(false)
 
     override fun pickMbtiles(done: (String?) -> Unit) {
         // SQLite cannot open a content:// URI, so the chosen file is copied into app storage.

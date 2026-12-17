@@ -183,13 +183,16 @@ fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: 
         Point(n,width/2+c.dx+x*c.zoom,height/2+c.dy+y*c.zoom,z,radius,stem*c.zoom,Swatches.node(n,st,s.hue))
     }.sortedWith(compareBy<Point> { it.n.id == s.selected }.thenBy { it.z })
     val byId=points.associateBy { it.n.id }
+    val pairs=links.map { it.id }.toSet()
     val arcs=links.map { e ->
         val a=byId.getValue(e.id.from)
         val b=byId.getValue(e.id.to)
         val u=b.x-a.x
         val v=b.y-a.y
         val k=when(s.view) { View.WEB -> .038f; View.GALAXY -> .125f; View.TERRAIN -> 0f }
-        val bow=if(s.view==View.TERRAIN) XY(0f,-min(hypot(u,v)*.2f,height*.14f)) else XY(-v*k,u*k)
+        // Terrain arcs all bow straight up, so A->B and B->A would coincide: give a reciprocal pair a small sideways offset.
+        val side=if(s.view==View.TERRAIN && PairId(e.id.to,e.id.from) in pairs) 3.5f/hypot(u,v).coerceAtLeast(1f) else 0f
+        val bow=if(s.view==View.TERRAIN) XY(-v*side,-min(hypot(u,v)*.2f,height*.14f)+u*side) else XY(-v*k,u*k)
         Arc(e,XY(a.x,a.y),XY(u,v),bow,Swatches.edge(e,s.ink),s.picked?.let { it==e.id } ?: e.touches(s.selected))
     }.sortedBy { it.hot }
     return Frame(points,arcs)

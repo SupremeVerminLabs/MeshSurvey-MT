@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -52,12 +53,34 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Field Edition "Network links": which links between radios are known, drawn by how they are known (heard directly by your
+ * Field Edition "Repeater web", My radio scope: which links between radios are known, drawn by how they are known (heard directly by your
  * radio, reported by a traceroute or a repeater, or guessed from a relay byte), with direction and times. Reads recorded packet
  * headers and probe results on this device only; never message text; sends nothing.
  */
 @Composable
 fun TopologyScreen(model: UiModel) {
+    // Repeater web: My radio keeps the hop map, evidence filters, ranges and link list; Network shows the whole web one receiver heard.
+    Column(Modifier.fillMaxSize()) {
+        ScopeBar(model.networkScope) { model.networkScope = it }
+        if (model.networkScope) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                meshsurvey.ui.network.NetworkScreen(model, phone = maxWidth < 760.dp, onBack = { model.networkScope = false })
+            }
+        } else Box(Modifier.fillMaxWidth().weight(1f)) { MyRadioLinks(model) }
+    }
+}
+
+@Composable
+private fun ScopeBar(network: Boolean, onPick: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF101A25)).padding(horizontal = Dimens.gutter, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        GearPill("My radio", !network) { onPick(false) }
+        GearPill("Network", network) { onPick(true) }
+    }
+}
+
+@Composable
+private fun MyRadioLinks(model: UiModel) {
     val demo = model.topologyDemo
     val store = model.station.store
     val now = model.station.clock.wallMs()
@@ -79,7 +102,7 @@ fun TopologyScreen(model: UiModel) {
             Column(Modifier.weight(1f)) {
                 Text("10 / " + if (demo) "DEMO · MADE-UP LINKS" else "PACKET HEADERS AND PROBES · NOTHING SENT", fontFamily = MonoFamily,
                     fontSize = 12.sp, color = Pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("NETWORK LINKS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
+                Text("REPEATER WEB", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 2)
             }
             if (demo) GearLamp("SIMULATED", StageInk.tx)
         }

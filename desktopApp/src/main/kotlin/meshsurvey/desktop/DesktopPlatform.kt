@@ -192,7 +192,8 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         val d = FileDialog(null as Frame?, "Save", FileDialog.SAVE).apply { file = suggestedName; isVisible = true }
         val f = d.file?.let { File(d.directory, it) }
         if (f == null) { done(null); return }
-        thread { f.writeBytes(bytes); post(Runnable { done(f.absolutePath) }) }
+        // A failed write (full disk, no permission) reports "not saved" rather than a path to a missing file.
+        thread { val ok = runCatching { f.writeBytes(bytes) }.isSuccess; post(Runnable { done(if (ok) f.absolutePath else null) }) }
     }
 
     override fun saveLines(suggestedName: String, mime: String, write: ((String) -> Unit) -> Unit, done: (String?) -> Unit) {
