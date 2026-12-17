@@ -61,4 +61,28 @@ class TcpLinkTest {
         assertTrue(debug.contains("boot log line"))
         rc.disconnect(); server.close()
     }
+
+    @Test fun addressesAreReadTheWayPeopleTypeThem() {
+        assertEquals("192.168.1.20" to null, TcpLink.parseAddress(" 192.168.1.20 "))
+        assertEquals("meshtastic.local" to 4403, TcpLink.parseAddress("meshtastic.local:4403"))
+        assertEquals("192.168.1.20" to null, TcpLink.parseAddress("http://192.168.1.20/"))
+        assertEquals("192.168.4.1" to 5000, TcpLink.parseAddress("http://192.168.4.1:5000/settings"))
+        assertEquals("fe80::1" to 5000, TcpLink.parseAddress("[fe80::1]:5000"))
+        assertEquals("fe80::1" to null, TcpLink.parseAddress("fe80::1"))
+        assertTrue(runCatching { TcpLink.parseAddress("  ") }.isFailure)
+        assertTrue(runCatching { TcpLink.parseAddress("host:99999") }.isFailure)
+    }
+
+    @Test fun refusedPortGivesAPlainReason() {
+        val free = ServerSocket(0).use { it.localPort }   // closed again: nothing listens there now
+        val mainQ = LinkedBlockingQueue<Runnable>()
+        val rc = RadioClient(ManualClock())
+        val details = ArrayList<String>()
+        rc.addListener(object : RadioListener { override fun onRadioState(state: RadioState, detail: String) { details += detail } })
+        rc.connect(TcpLink.forAddress("127.0.0.1:$free") { mainQ.put(it) })
+        val deadline = System.currentTimeMillis() + 5000
+        while (rc.state != RadioState.FAILED && System.currentTimeMillis() < deadline) mainQ.poll(100, TimeUnit.MILLISECONDS)?.run()
+        assertEquals(RadioState.FAILED, rc.state)
+        assertTrue(details.last().contains("refused a connection on port $free"), details.last())
+    }
 }

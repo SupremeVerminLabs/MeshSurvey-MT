@@ -106,6 +106,8 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             val found = LinkedHashMap<String, String>()
             /** Address -> protocol, when the scan saw which service the radio advertises. */
             val seenAs = HashMap<String, meshsurvey.core.radio.MeshProtocol>()
+            /** Addresses heard in this search. */
+            val seen = HashSet<String>()
             // Android 12+: reading paired devices needs Nearby Devices. Without it this throws, which used to abort the whole
             // search, so USB and TCP radios were not listed either.
             try { bt.bondedDevices?.forEach { found[it.address] = (it.name ?: "?") + " (paired)" } } catch (_: SecurityException) {}
@@ -113,9 +115,15 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             val cb = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, r: ScanResult) {
                     val uuids = r.scanRecord?.serviceUuids.orEmpty().map { it.uuid }
-                    val p = if (BleLink.NUS_SERVICE in uuids) meshsurvey.core.radio.MeshProtocol.MESHCORE else meshsurvey.core.radio.MeshProtocol.MESHTASTIC
-                    seenAs[r.device.address] = p
-                    found.putIfAbsent(r.device.address, (r.device.name ?: r.scanRecord?.deviceName ?: p.label) + " ${r.rssi} dBm")
+                    // Decided by the service the radio advertises, never by its name (a RAK board can run either firmware).
+                    val p = when {
+                        BleLink.NUS_SERVICE in uuids -> meshsurvey.core.radio.MeshProtocol.MESHCORE
+                        BleLink.SERVICE in uuids -> meshsurvey.core.radio.MeshProtocol.MESHTASTIC
+                        else -> seenAs[r.device.address]   // a scan reply without the service list: keep what an earlier one said
+                    }
+                    if (p != null) seenAs[r.device.address] = p
+                    seen += r.device.address
+                    found.putIfAbsent(r.device.address, (r.device.name ?: r.scanRecord?.deviceName ?: p?.label ?: "Radio") + " ${r.rssi} dBm")
                 }
             }
             try {
@@ -131,11 +139,12 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
                     meshsurvey.core.radio.MeshProtocol.MESHCORE -> "MeshCore companion radio (pings from the Pings screen). Close the MeshCore app first. " +
                         "Android asks to pair: enter the PIN shown on the radio (123456 on radios without a screen)."
                     meshsurvey.core.radio.MeshProtocol.MESHTASTIC -> "Close the official Meshtastic app first: a node accepts one Bluetooth client at a time."
-                    null -> "Paired, but not seen in this search: it may be off, out of range, or connected to another app. " +
+                    null -> if (addr in seen) "Meshtastic or MeshCore, detected when connecting." else
+                        "Paired, but not seen in this search: it may be off, out of range, or connected to another app. " +
                         "Meshtastic or MeshCore, detected when connecting."
                 }
-                list += ConnectionOption("ble:$addr", LinkKind.BLE, if (seenAs[addr] == meshsurvey.core.radio.MeshProtocol.MESHCORE) "$label · MeshCore" else label,
-                    note = note, foundNow = seenAs.containsKey(addr))
+                list += ConnectionOption("ble:$addr", LinkKind.BLE, seenAs[addr]?.let { "$label · ${it.label}" } ?: label,
+                    note = note, foundNow = addr in seen, protocol = seenAs[addr])
             }
         }
         val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -149,7 +158,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override fun openLink(option: ConnectionOption, host: String?): RadioLink = when (option.kind) {
-        LinkKind.BLE -> BleLink(app, option.id.removePrefix("ble:"), option.label)
+        LinkKind.BLE -> BleLink(app, option.id.removePrefix("ble:"), option.label, advertised = option.protocol)
         LinkKind.SERIAL -> {
             val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
             val driver = UsbSerialProber.getDefaultProber().findAllDrivers(usb).getOrNull(option.id.removePrefix("usb:").toInt())
@@ -162,9 +171,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             UsbSerialLink(usb, driver.ports.first(), option.label)
         }
         LinkKind.TCP -> {
-            val h = host?.trim().orEmpty().ifEmpty { throw IllegalArgumentException("Enter the node's host name or IP") }
-            val parts = h.split(":")
-            TcpLink(parts[0], parts.getOrNull(1)?.toIntOrNull() ?: 4403, post = post)
+            TcpLink.forAddress(host.orEmpty(), post)
         }
         LinkKind.SIMULATED -> throw IllegalStateException("handled by shared UI")
     }

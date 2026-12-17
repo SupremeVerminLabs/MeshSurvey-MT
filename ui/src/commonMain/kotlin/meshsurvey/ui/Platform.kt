@@ -22,6 +22,8 @@ data class ConnectionOption(
     val needsPin: Boolean = false,
     /** The radio was found just now (seen in this Bluetooth scan, USB device plugged in, serial port present): listed first. */
     val foundNow: Boolean = false,
+    /** Firmware family the radio advertised in this search (Bluetooth service), when known; checked again on connect. */
+    val protocol: meshsurvey.core.radio.MeshProtocol? = null,
 )
 
 data class GpsOption(val id: String, val label: String, val needsManual: Boolean = false, val note: String? = null)
