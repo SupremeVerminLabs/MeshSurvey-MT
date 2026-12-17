@@ -514,11 +514,10 @@ class SurveyEngine(
             val left = presets.openFor(radio.info.myNodeNum)?.takeIf { freshConnect && it.autoRestore && it.status == PresetChangeStatus.ACTIVE }
             freshConnect = false
             configEditor.onConfig(radio.info)
-            if (left != null && presets.openFor(radio.info.myNodeNum)?.let { autoRestoreOk(it) } == true) {
-                val err = presets.restore()
-                event(if (err == null) "The radio was still on test preset ${left.targetPreset}: restoring ${left.originalPreset ?: "its original preset"}"
-                      else "Could not restore the original preset: $err")
-            }
+            // Nothing is written to a radio just because it connected (Vermin: overwriting a node unasked is one of the worst
+            // failures). A test preset left from an earlier connection is shown; the user restores it with Restore.
+            if (left != null) event("The radio is still on test preset ${left.targetPreset}. Tap \"Restore original now\" on the banner to put back " +
+                "${left.originalPreset ?: "its original preset"}; nothing was changed on connect.")
             radio.info.myNodeNum?.let { n -> radioGps.restoreQuality(store.getMeta("gps_quality:$n")) }
         }
         if ((state == RadioState.DISCONNECTED || state == RadioState.FAILED) && !switching && linkFactory != null && reconnectAtMono == null)

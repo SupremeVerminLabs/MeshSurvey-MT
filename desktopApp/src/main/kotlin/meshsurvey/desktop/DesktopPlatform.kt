@@ -312,6 +312,9 @@ class SerialLink(private val portName: String) : StreamLinkBase(post) {
         p.setComPortParameters(115200, 8, SerialPort.ONE_STOP_BIT, SerialPort.NO_PARITY)
         p.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 0, 0)
         if (!p.openPort()) throw IllegalStateException("Could not open $portName (in use by another app, or no permission)")
+        // nRF52 boards (RAK, many MeshCore companions) use native USB serial, which sends nothing until the computer
+        // raises DTR. DTR first, then RTS: on ESP32 boards both high together does not reset the board.
+        runCatching { p.setDTR(); p.setRTS() }
         port = p
         return p.inputStream to p.outputStream
     }

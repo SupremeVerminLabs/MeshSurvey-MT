@@ -24,6 +24,7 @@ class BleHelperProcess(
     private val out = proc.outputStream.bufferedWriter()
 
     init {
+        live += this
         thread(isDaemon = true, name = "ble-helper-stdout") {
             try { proc.inputStream.bufferedReader().forEachLine { onLine(it.trimEnd()) } } catch (_: IOException) {}
             onExit(runCatching { proc.waitFor(); proc.exitValue() }.getOrNull())
@@ -43,6 +44,27 @@ class BleHelperProcess(
         send("quit")
         runCatching { out.close() }
         if (!proc.waitFor(2, TimeUnit.SECONDS)) proc.destroyForcibly()
+        live -= this
+    }
+
+    companion object {
+        /** Helpers still running. On exit each is asked to let go of its radio, so Windows does not keep holding it. */
+        private val live: MutableSet<BleHelperProcess> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        init {
+            // Also covers an exit that skips the window's close (the update installer, a crash, Ctrl+C): the helper drops
+            // the Bluetooth link before the app is gone. Its own stdin closing would do the same, but only if it is not stuck.
+            runCatching { Runtime.getRuntime().addShutdownHook(Thread({ closeAll() }, "ble-helper-shutdown")) }
+        }
+
+        /** Releases every radio held by a helper, all at once; returns within about 3 s. */
+        fun closeAll() {
+            val all = live.toList()
+            if (all.isEmpty()) return
+            val threads = all.map { h -> thread(name = "ble-helper-exit") { runCatching { h.send("disconnect"); h.close() } } }
+            val until = System.currentTimeMillis() + 3_000
+            threads.forEach { it.join((until - System.currentTimeMillis()).coerceAtLeast(1)) }
+        }
     }
 }
 
@@ -61,8 +83,11 @@ object BleHelperScan {
         if (p.size < 4 || (p[0] != "dev" && p[0] != "devmc")) return null
         val mc = p[0] == "devmc"
         val paired = p[3] == "1"
-        val proto = when { mc -> MeshProtocol.MESHCORE; paired && p[2] == "-" -> null; else -> MeshProtocol.MESHTASTIC }
-        return BleDevice(p[1], p.getOrNull(4)?.trim().orEmpty().ifEmpty { if (mc) "MeshCore" else "Meshtastic" }, p[2].toIntOrNull(), paired, proto)
+        val name = p.getOrNull(4)?.trim().orEmpty()
+        // Decided by the advertised service; a paired radio not heard now keeps MeshCore's own "MeshCore-…" name as a hint.
+        val proto = when { mc -> MeshProtocol.MESHCORE; paired && p[2] == "-" && name.startsWith("MeshCore", ignoreCase = true) -> MeshProtocol.MESHCORE
+            paired && p[2] == "-" -> null; else -> MeshProtocol.MESHTASTIC }
+        return BleDevice(p[1], name.ifEmpty { if (mc) "MeshCore radio (no name)" else "Meshtastic" }, p[2].toIntOrNull(), paired, proto)
     }
 
     fun adapterMessage(state: String): String? = when (state) {
@@ -144,8 +169,16 @@ class HelperBleLink(
     override val detectedProtocol: MeshProtocol get() = proto
     /** When pairing/connecting was requested; the link fails if the helper has not answered within [CONNECT_TIMEOUT_MS]. */
     private var connectStartedMs: Long? = null
+    /** Windows' old pairing was removed once in this attempt (a reflashed radio forgot it); a second refusal fails the link. */
+    private var repaired = false
 
     companion object {
+        const val STALE_PAIRING_RETRY = "the radio refused Windows' old pairing (it may have been reflashed); removing it and " +
+            "pairing again. Enter the radio's PIN if asked (shown on its screen; 123456 on radios without one)."
+        /** What to try when the radio still refuses the pairing. */
+        fun staleAdvice(afterRepair: Boolean) = (if (afterRepair) "Pairing again did not help. " else "") +
+            "Make sure no phone or other computer is connected to the radio (a MeshCore radio takes one connection at a time), " +
+            "then remove the radio in Windows Settings > Bluetooth & devices, restart the radio and connect again with its PIN."
         const val CONNECT_TIMEOUT_MS = 160_000L
         /** Writes waiting for the helper beyond this are refused (a stuck helper must not grow an unbounded queue). */
         const val MAX_QUEUED = 64
@@ -239,14 +272,21 @@ class HelperBleLink(
             l.startsWith("ready") -> {
                 helperProtocol = l.split(" ").getOrNull(2)?.toIntOrNull() ?: 1
                 connectStartedMs = System.currentTimeMillis()
-                val p = pin?.trim()?.filter(Char::isDigit)?.ifEmpty { null }
-                when {
-                    p != null -> { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address $p") }
-                    // no PIN entered: pair, and ask the user only if the radio really wants one
-                    askPin != null -> { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address -") }
-                    else -> { ls.onLinkState(LinkState.CONNECTING, "$description: connecting"); h.send("connect $address") }
-                }
+                pairOrConnect(ls, h)
             }
+            // The radio refused Windows' stored pairing: remove it and pair again, once.
+            l.startsWith("error connect stalebond") -> {
+                val why = l.removePrefix("error connect stalebond").trim()
+                if (!repaired && canPair()) {
+                    repaired = true
+                    connectStartedMs = System.currentTimeMillis()
+                    ls.onLinkState(LinkState.CONNECTING, "$description: $STALE_PAIRING_RETRY")
+                    h.send("unpair $address")
+                } else ls.onLinkState(LinkState.FAILED, "Bluetooth: $why. ${staleAdvice(repaired)}")
+            }
+            l == "unpaired" -> pairOrConnect(ls, h)
+            l.startsWith("error unpair") -> ls.onLinkState(LinkState.FAILED,
+                "Bluetooth: could not remove Windows' old pairing with this radio (${l.removePrefix("error unpair").trim()}). ${staleAdvice(false)}")
             l == "pin-request" -> {
                 ls.onLinkState(LinkState.CONNECTING, "$description: enter the PIN shown on the radio's screen")
                 val ask = askPin
@@ -272,6 +312,19 @@ class HelperBleLink(
             l == "txdone" -> { txInFlight = false; clearHeld(); pumpTx() }
             l == "lost" -> { connected = false; dropQueuedTx(); ls.onLinkState(LinkState.DISCONNECTED, "Bluetooth link lost") }
             l.startsWith("error ") || l.startsWith("log ") -> ls.onDebugText("Bluetooth: " + l.substringAfter(' '))
+        }
+    }
+
+    private fun canPair() = askPin != null || pin?.any(Char::isDigit) == true
+
+    /** Pairs first when a PIN is known or can be asked for, otherwise connects straight away. */
+    private fun pairOrConnect(ls: RadioLink.Listener, h: BleHelperProcess) {
+        val p = pin?.trim()?.filter(Char::isDigit)?.ifEmpty { null }
+        when {
+            p != null -> { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address $p") }
+            // no PIN entered: pair, and ask the user only if the radio really wants one
+            askPin != null -> { ls.onLinkState(LinkState.CONNECTING, "$description: pairing"); h.send("pair $address -") }
+            else -> { ls.onLinkState(LinkState.CONNECTING, "$description: connecting"); h.send("connect $address") }
         }
     }
 

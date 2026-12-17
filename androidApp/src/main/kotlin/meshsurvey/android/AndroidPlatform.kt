@@ -110,7 +110,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             val seen = HashSet<String>()
             // Android 12+: reading paired devices needs Nearby Devices. Without it this throws, which used to abort the whole
             // search, so USB and TCP radios were not listed either.
-            try { bt.bondedDevices?.forEach { found[it.address] = (it.name ?: "?") + " (paired)" } } catch (_: SecurityException) {}
+            try { bt.bondedDevices?.forEach { found[it.address] = (it.name?.trim()?.ifEmpty { null } ?: "Radio") + " (paired)" } } catch (_: SecurityException) {}
             val scanner = try { bt.bluetoothLeScanner } catch (_: SecurityException) { null }
             val cb = object : ScanCallback() {
                 override fun onScanResult(callbackType: Int, r: ScanResult) {
@@ -123,7 +123,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
                     }
                     if (p != null) seenAs[r.device.address] = p
                     seen += r.device.address
-                    found.putIfAbsent(r.device.address, (r.device.name ?: r.scanRecord?.deviceName ?: p?.label ?: "Radio") + " ${r.rssi} dBm")
+                    // A freshly flashed MeshCore radio can advertise with no name, or just "MeshCore-": still listed, by its service.
+                    val nm = listOfNotNull(r.device.name, r.scanRecord?.deviceName).map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals("MeshCore-", true) }
+                    found.putIfAbsent(r.device.address, (nm ?: p?.let { "${it.label} radio (no name)" } ?: "Radio") + " ${r.rssi} dBm")
                 }
             }
             try {
@@ -134,6 +136,9 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             } catch (e: SecurityException) {
                 list += ConnectionOption("ble:perm", LinkKind.BLE, "Bluetooth permission missing", available = false, note = e.message)
             } finally { try { scanner?.stopScan(cb) } catch (_: Exception) {} }
+            // MeshCore companion firmware names itself "MeshCore-<name>": a paired radio that did not advertise in this search is
+            // still labelled by it (the connect step reads the radio's own services and corrects a stale name).
+            found.forEach { (addr, label) -> if (seenAs[addr] == null && label.startsWith("MeshCore", ignoreCase = true)) seenAs[addr] = meshsurvey.core.radio.MeshProtocol.MESHCORE }
             found.forEach { (addr, label) ->
                 val note = when (seenAs[addr]) {
                     meshsurvey.core.radio.MeshProtocol.MESHCORE -> "MeshCore companion radio (pings from the Pings screen). Close the MeshCore app first. " +

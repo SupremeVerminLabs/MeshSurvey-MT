@@ -134,4 +134,14 @@ private fun runApp(home: File, observer: Boolean) {
             MeshSurveyApp(station, platform, runTickLoop = true)
         }
     }
+    // The window is gone. Let go of every radio now, even one still waiting to restore its preset, then end the process:
+    // a leftover background thread must not keep MeshSurvey running unseen with the radio still held (Vermin's RAK stayed
+    // connected to the PC after closing, so the phone could not reach it).
+    releaseRadiosAndExit(station)
+}
+
+private fun releaseRadiosAndExit(station: Station) {
+    station.receivers.value.forEach { e -> runCatching { e.radio.disconnect() } }
+    meshsurvey.core.radio.BleHelperProcess.closeAll()
+    exitProcess(0)
 }

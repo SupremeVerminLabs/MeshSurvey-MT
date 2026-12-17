@@ -18,7 +18,12 @@
 //                                  Pairing runs on its own thread so these answers can be read meanwhile.
 //   pin <digits> / pin-cancel   -> answer to "pin-request" (ignored when nothing is waiting)
 //   connect <address>           -> "connected <mtu> meshtastic|meshcore" | "error connect <reason>"
-//                                  (Meshtastic service first; otherwise the Nordic UART service = MeshCore companion radio)
+//                                  (Meshtastic service first; otherwise the Nordic UART service = MeshCore companion radio).
+//                                  "error connect stalebond <reason>": Windows had this radio paired but the radio refused the
+//                                  encrypted link, which is what a reflashed radio that forgot its pairing does (nRF52
+//                                  MeshCore radios such as RAK boards wipe their pairings when flashed). The app may unpair
+//                                  and pair again once.
+//   unpair <address>            -> "unpaired" | "error unpair <reason>" (removes Windows' pairing with this radio)
 //   tx <hex>                    -> "txdone" once the write finished, after "error tx <reason>" if it failed (protocol 2:
 //                                  the app keeps at most one tx in this pipe, so STOP / RX-only can still drop the rest)
 //   txr <id> <hex>              -> like tx, for a send that makes the radio transmit (protocol 3); <id> increases. If a
@@ -221,6 +226,19 @@ static void closeDevice() {
     if (device) { try { device.Close(); } catch (...) {} device = nullptr; }
 }
 
+// Plain words for a failed Bluetooth request. "Unreachable" usually means the radio answered nobody: switched off, out of
+// range, or busy with another phone or computer (a MeshCore radio takes one connection at a time).
+static std::string gattStatus(GattCommunicationStatus st) {
+    switch (st) {
+        case GattCommunicationStatus::Unreachable:
+            return "the radio did not answer (unreachable): it may be connected to a phone or another computer (MeshCore radios take "
+                   "one connection at a time; close the MeshCore app or turn that phone's Bluetooth off), switched off, or out of range";
+        case GattCommunicationStatus::AccessDenied: return "the radio refused access (status 3, usually a pairing problem)";
+        case GattCommunicationStatus::ProtocolError: return "Bluetooth protocol error (status 2, usually a pairing problem)";
+        default: return "status " + std::to_string((int)st);
+    }
+}
+
 // Waits for a WinRT async operation, but never forever: a radio that stops answering (or Windows waiting for a pairing
 // that never comes) must turn into an error message, not a helper stuck in "connecting".
 template <typename Op> static auto waitOp(Op const& op, int seconds, const char* what) {
@@ -398,6 +416,22 @@ static void mcFindNusChars(const GattDeviceService& svc, const std::function<std
     }
 }
 
+static void cmdUnpair(uint64_t addr) {
+    closeDevice();
+    try {
+        auto dev = waitOp(BluetoothLEDevice::FromBluetoothAddressAsync(addr), 15, "finding the device");
+        if (!dev) { emit("error unpair device not found"); return; }
+        auto pairing = dev.DeviceInformation().Pairing();
+        if (!pairing.IsPaired()) { emit("unpaired"); dev.Close(); return; }
+        auto r = waitOp(pairing.UnpairAsync(), 20, "removing the pairing");
+        auto st = r.Status();
+        dev.Close();
+        if (st == DeviceUnpairingResultStatus::Unpaired || st == DeviceUnpairingResultStatus::AlreadyUnpaired) emit("unpaired");
+        else emit("error unpair status " + std::to_string((int)st));
+    } catch (const hresult_error& e) { emit("error unpair " + err(e)); }
+    catch (const std::exception& e) { emit(std::string("error unpair ") + e.what()); }
+}
+
 static void cmdConnect(uint64_t addr) {
     closeDevice();
     std::string fail;
@@ -422,14 +456,14 @@ static void cmdConnect(uint64_t addr) {
             emit("log connect: reading services");
             auto sr = waitOp(device.GetGattServicesForUuidAsync(SERVICE, BluetoothCacheMode::Uncached), 20, "reading services");
             tMtLookup = elapsed();
-            if (sr.Status() != GattCommunicationStatus::Success) fail = "could not read services (status " + std::to_string((int)sr.Status()) + ")";
+            if (sr.Status() != GattCommunicationStatus::Success) fail = "could not read services: " + gattStatus(sr.Status());
             else if (sr.Services().Size() == 0) {
                 emit("log meshcore: device found at " + std::to_string(tFound) + " ms (" + (pairedAtStart ? "paired" : "not paired") +
                      "), session opened at " + std::to_string(tSession) + " ms, no Meshtastic service at " + std::to_string(tMtLookup) + " ms");
                 mcWaitSessionActive(at);
                 auto nr = waitOp(device.GetGattServicesForUuidAsync(NUS_SERVICE, BluetoothCacheMode::Uncached), 20, "reading services");
-                if (nr.Status() != GattCommunicationStatus::Success || nr.Services().Size() == 0)
-                    fail = "not a Meshtastic or MeshCore radio (neither service found)";
+                if (nr.Status() != GattCommunicationStatus::Success) fail = "could not read services: " + gattStatus(nr.Status());
+                else if (nr.Services().Size() == 0) fail = "not a Meshtastic or MeshCore radio (neither service found)";
                 else {
                     emit("log meshcore: Nordic UART service found (" + at() + ")");
                     auto svc = nr.Services().GetAt(0);
@@ -452,9 +486,22 @@ static void cmdConnect(uint64_t addr) {
         }
         if (fail.empty() && meshcore) {
             emit("log connect: MeshCore radio; subscribing");
-            auto st = waitOp(nusTx.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue::Notify), 20,
-                             "subscribing (the radio may need pairing: PIN on its screen, or 123456)");
-            if (st != GattCommunicationStatus::Success) fail = "could not subscribe to the radio (status " + std::to_string((int)st) + "); pair it first (PIN on its screen, or 123456)";
+            // MeshCore radios only accept an encrypted, PIN-paired link here, so this is where a broken pairing shows.
+            GattCommunicationStatus st = GattCommunicationStatus::Unreachable;
+            std::string why;
+            try {
+                st = waitOp(nusTx.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue::Notify), 20,
+                            "subscribing (the radio may need pairing: PIN on its screen, or 123456)");
+                if (st != GattCommunicationStatus::Success) why = gattStatus(st);
+            } catch (const hresult_error& e) { why = err(e); }
+            catch (const std::exception& e) { why = e.what(); }
+            emit("log meshcore: subscribe " + (why.empty() ? std::string("ok") : why) + " (" + at() + ", " + (pairedAtStart ? "paired" : "not paired") + " at start)");
+            if (!why.empty()) {
+                // Windows sent its stored pairing keys and the radio refused them: the radio forgot the pairing (reflashed or
+                // its pairings were cleared). Only a new pairing fixes this; the app may unpair and pair again once.
+                fail = pairedAtStart ? "stalebond could not subscribe to the radio: " + why
+                                     : "could not subscribe to the radio: " + why + "; pair it first (PIN on its screen, or 123456)";
+            }
             else {
                 emit("log meshcore: subscribed (" + at() + ")");
                 // Each notification is one MeshCore companion frame.
@@ -603,6 +650,10 @@ int main() {
         else if (cmd == "connect") {
             std::string a; in >> a; uint64_t addr;
             if (!parseAddr(a, addr)) emit("error connect bad address"); else cmdConnect(addr);
+        }
+        else if (cmd == "unpair") {
+            std::string a; in >> a; uint64_t addr;
+            if (!parseAddr(a, addr)) emit("error unpair bad address"); else cmdUnpair(addr);
         }
         else if (cmd == "tx") { std::string h; in >> h; cmdTx(h); emit("txdone"); }
         else if (cmd == "txr") { unsigned long long id = 0; std::string h; in >> id >> h; cmdTx(h, id == 0 ? ~0ULL : id); emit("txdone"); }

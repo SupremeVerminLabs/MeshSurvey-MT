@@ -5,7 +5,7 @@ Speaks the same line protocol (see desktopApp/native/windows-ble/meshsurvey-ble.
 minimal Meshtastic node: answers want_config with my_info + config_complete. It is NOT a Bluetooth
 implementation and proves nothing about real radios.
 
-Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash | random-pin | slow-tx | legacy
+Usage: fake-ble-helper.py [mode]   modes: normal | adapter-off | bad-pin | drop-after-config | crash | random-pin | slow-tx | legacy | stalebond
   slow-tx: every "tx"/"txr" waits 0.4 s inside the helper before its write (like a helper busy with another Bluetooth
            operation), and each write is echoed as "log got-tx <hex>"
   slow-tx-v2: the same, speaking protocol 2 (no "txr"/"cancel"), like helpers built on 2026-11-30 before protocol 3
@@ -83,6 +83,7 @@ if mode == "crash":
     sys.exit(3)
 connected = False
 waiting_pin = False
+unpaired = False
 RANDOM_PIN = "482913"
 cancel_upto = 0
 commands = queue.Queue()
@@ -135,9 +136,14 @@ while True:
             out("paired")
         else:
             out("error pair status 19 (wrong PIN, or the radio rejected pairing)")
+    elif cmd == "connect" and mode == "stalebond" and not unpaired:
+        out("error connect stalebond could not subscribe to the radio: access denied (usually a pairing problem)")
     elif cmd == "connect":
         connected = True
         out("connected 247")
+    elif cmd == "unpair":
+        unpaired = True                 # Windows forgot its old pairing; the next connect works
+        out("unpaired")
     elif cmd == "tx" and not connected:
         out("error tx not connected")
         if mode != "legacy":

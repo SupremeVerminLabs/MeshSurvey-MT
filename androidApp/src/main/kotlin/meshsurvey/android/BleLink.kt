@@ -245,7 +245,10 @@ class BleLink(
             // Android keeps the service list of a paired radio. A radio re-flashed from Meshtastic to MeshCore (or back) keeps its
             // Bluetooth address, so the old list can show the wrong firmware. When the list disagrees with what the radio
             // advertised just now, or shows both, throw it away once and read the services again from the radio itself.
-            val stale = (hasMt && hasMc) || (advertised == MeshProtocol.MESHCORE && !hasMc) || (advertised == MeshProtocol.MESHTASTIC && !hasMt)
+            // A radio not seen in this search (connected to a computer, or paired but quiet) gave no hint at all; its remembered
+            // list is then checked once too, or a radio re-flashed to MeshCore still shows as Meshtastic (Vermin's RAK, 1.19).
+            val stale = (hasMt && hasMc) || (advertised == MeshProtocol.MESHCORE && !hasMc) || (advertised == MeshProtocol.MESHTASTIC && !hasMt) ||
+                (advertised == null && !hasMc)
             if (stale && !cacheRefreshed) {
                 cacheRefreshed = true
                 listener?.onDebugText("Bluetooth service list does not match what the radio advertised; reading it again from the radio")

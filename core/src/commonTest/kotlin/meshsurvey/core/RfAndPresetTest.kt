@@ -181,7 +181,12 @@ class PresetChangeTest {
         assertEquals(RadioState.DISCONNECTED, engine.radio.state)
     }
 
-    @Test fun aTestPresetLeftFromAnEarlierConnectionIsRestoredOnTheNextConnect() {
+    @Test fun connectingSendsNoSettingsChangesToTheRadio() {
+        val (_, link, _) = setup()
+        assertEquals(0, link.adminMessagesReceived)                       // only reads on connect, never a write
+    }
+
+    @Test fun aTestPresetLeftFromAnEarlierConnectionIsShownOnTheNextConnectAndRestoredOnlyOnRequest() {
         val (engine, link, clock) = setup()
         val original = link.loraRaw.copyOf()
         engine.presets.apply(engine.presets.plan(8), autoRestore = true)
@@ -189,23 +194,29 @@ class PresetChangeTest {
         link.close()                                                     // unplugged mid-test: nothing could be sent
         run(engine, clock, 2)
         assertEquals(8, link.currentPreset)
+        val writesBefore = link.adminMessagesReceived
         engine.connect(link)                                             // plugged in again later
+        run(engine, clock, 15)
+        assertEquals(writesBefore, link.adminMessagesReceived)            // connecting wrote nothing
+        assertEquals(8, link.currentPreset)
+        assertTrue(engine.events.value.any { it.contains("still on test preset") })
+        assertNull(engine.presets.restore())                             // the user taps Restore
         run(engine, clock, 15)
         assertTrue(link.loraRaw.contentEquals(original))
         assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last().status)
     }
 
-    @Test fun aTestPresetStillApplyingAtDisconnectIsRestoredOnTheNextConnect() {
+    @Test fun aTestPresetStillApplyingAtDisconnectIsNotOverwrittenOnTheNextConnect() {
         val (engine, link, clock) = setup()
-        val original = link.loraRaw.copyOf()
         engine.presets.apply(engine.presets.plan(8), autoRestore = true)
         engine.disconnect()                                              // before the radio confirmed the change
         run(engine, clock, 5)
         assertEquals(8, link.currentPreset)                              // the radio took the test preset anyway
+        val writesBefore = link.adminMessagesReceived
         engine.connect(link)
         run(engine, clock, 15)
-        assertTrue(link.loraRaw.contentEquals(original))
-        assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last { it.nodeNum == engine.radio.info.myNodeNum }.status)
+        assertEquals(writesBefore, link.adminMessagesReceived)
+        assertEquals(8, link.currentPreset)
     }
 
     @Test fun withTwoRadiosEachShowsItsOwnOpenPresetChange() {
