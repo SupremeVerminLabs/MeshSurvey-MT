@@ -274,17 +274,17 @@ private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boo
             NetGlyph(NetIcon.SAVE, if (saving) NetPal.dim else NetPal.fg)
         }
     }
-    val title: @Composable (TextUnit) -> Unit = { size ->
+    val title: @Composable (TextUnit, Modifier) -> Unit = { size, m ->
         Text("REPEATER WEB", color = NetPal.fg, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = size,
-            letterSpacing = .65.sp, maxLines = 1, softWrap = false)
+            letterSpacing = .65.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = m)
     }
     if (phone) {
         Column(Modifier.fillMaxWidth().height(111.dp).background(NetPal.header).bottomLine().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NetGlyph(NetIcon.LOGO, NetPal.hi, 26.dp)
-                title(23.sp)
-                Spacer(Modifier.weight(1f))
+                // The title gives way first, so the mode lamp and the save button keep their size with larger text.
+                title(23.sp, Modifier.weight(1f))
                 lamp()
                 save()
             }
@@ -301,7 +301,7 @@ private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boo
             }
             Box(if (narrow) Modifier else Modifier.drawBehind {
                 drawLine(Color(0xFF3E4A56), Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx())
-            }.padding(start = if (compact) 12.dp else 20.dp, top = 4.dp, bottom = 4.dp)) { title(if (compact) 20.sp else 23.sp) }
+            }.padding(start = if (compact) 12.dp else 20.dp, top = 4.dp, bottom = 4.dp)) { title(if (compact) 20.sp else 23.sp, Modifier) }
             Spacer(Modifier.weight(1f))
             modes(Modifier, false)
             Spacer(Modifier.weight(1f))
