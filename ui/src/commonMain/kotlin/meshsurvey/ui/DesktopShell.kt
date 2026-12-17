@@ -315,12 +315,17 @@ private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
     }
 }
 
+/** Tools that open a screen the Field Edition sidebar already lists, so favourites don't show them twice. */
+private val SIDEBAR_TARGETS = setOf(meshsurvey.core.toolkit.ToolCatalog.Target.MAP, meshsurvey.core.toolkit.ToolCatalog.Target.LIVE,
+    meshsurvey.core.toolkit.ToolCatalog.Target.HISTORY, meshsurvey.core.toolkit.ToolCatalog.Target.CHAT, meshsurvey.core.toolkit.ToolCatalog.Target.COMPARE)
+
 /** Field Edition sidebar: your favourite tools (or the suggestions) one click away; the Dashboard shows the same list. */
 @Composable
 private fun SidebarFavourites(model: UiModel, collapsed: Boolean) {
     model.favouritesVersion
     val (favs, _) = meshsurvey.core.toolkit.ToolCatalog.favourites(
         meshsurvey.core.toolkit.ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")), limit = 5)
+        .filter { it.target !in SIDEBAR_TARGETS } // already a sidebar entry above (Live packets, History, ...)
     if (collapsed || favs.isEmpty()) return
     Text("FAVOURITES", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 2.dp))
     favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) {
