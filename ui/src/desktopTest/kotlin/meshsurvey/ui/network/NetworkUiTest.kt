@@ -224,7 +224,7 @@ class NetworkUiTest {
         onNodeWithTag("netGraph").performMouseInput { moveTo(center); scroll(-4f) }; frames(2)
         val zoomed = ui.camera.zoom
         assertTrue(zoomed > 1f, "wheel zoomed"); note("03 wheel: zoom ${"%.2f".format(zoomed)}")
-        onNodeWithTag("netGraph").performMouseInput { press(center); moveBy(Offset(60f, 30f)); moveBy(Offset(60f, 30f)); release() }; frames(2)
+        onNodeWithTag("netGraph").performMouseInput { moveTo(center); press(); moveBy(Offset(60f, 30f)); moveBy(Offset(60f, 30f)); release() }; frames(2)
         assertNotEquals(0f, ui.camera.dx); note("03 drag: dx ${"%.1f".format(ui.camera.dx)} dy ${"%.1f".format(ui.camera.dy)}")
         val target = frame().points.filter { it.x in 40f..(graph.width - 340f) && it.y in 120f..(graph.height - 120f) }
             .first { it.n.id != ui.settings.selected }
@@ -238,7 +238,7 @@ class NetworkUiTest {
         onNodeWithText("Galaxy").performClick(); frames(2)
         assertEquals(Hue.COMMUNITY, ui.settings.hue)
         val before = ui.camera
-        onNodeWithTag("netGraph").performMouseInput { press(center); moveBy(Offset(80f, 0f)); moveBy(Offset(0f, 50f)); release() }; frames(2)
+        onNodeWithTag("netGraph").performMouseInput { moveTo(center); press(); moveBy(Offset(80f, 0f)); moveBy(Offset(0f, 50f)); release() }; frames(2)
         assertNotEquals(before.yaw, ui.camera.yaw); assertNotEquals(before.pitch, ui.camera.pitch)
         note("04 drag: yaw ${"%.2f".format(before.yaw)}→${"%.2f".format(ui.camera.yaw)}, pitch ${"%.2f".format(before.pitch)}→${"%.2f".format(ui.camera.pitch)}")
         onNodeWithText(ui.spinLabel).performClick(); frames(1)
@@ -327,6 +327,39 @@ class NetworkUiTest {
             "cpus ${Runtime.getRuntime().availableProcessors()}, ${System.getProperty("os.name")} ${System.getProperty("os.arch")}")
         assertTrue(ui.camera.yaw > .25f + 5f, "orbit advanced through the frames")
         File(out, "network-frametimes.txt").writeText(log.toString())
+    }
+
+    /** 16: a second topology with other IDs and counts, through the real bridge and view: nothing is hardcoded to the demo. */
+    @Test fun secondTopologyHasItsOwnAnswers() {
+        val rnd = kotlin.random.Random(7)
+        val ids = (0 until 41).map { "mt:!" + (0x2a000000 + it * 977).toString(16).padStart(8, '0') }
+        val nodes = ids.mapIndexed { i, id -> meshsurvey.core.topology.Topology.Node(id, "Site ${'A' + i % 26}${i / 26}", null, null, i == 0) }
+        val links = buildList {
+            for (i in 1 until ids.size) add(meshsurvey.core.topology.Topology.Link(ids[rnd.nextInt(i)], ids[i], meshsurvey.core.topology.Topology.Kind.OBSERVED,
+                1 + rnd.nextInt(40), 0, 1_000_000L - rnd.nextLong(0, 600_000), -3.0 + rnd.nextInt(12), setOf("receptions")))
+            repeat(23) { val a = rnd.nextInt(ids.size); val b = (a + 1 + rnd.nextInt(ids.size - 1)) % ids.size
+                add(meshsurvey.core.topology.Topology.Link(ids[a], ids[b], meshsurvey.core.topology.Topology.Kind.REPORTED, 2, 0, 900_000L, null, setOf("traceroute"))) }
+        }
+        val g = meshsurvey.core.topology.Topology.Graph(nodes, links, 0, 0)
+        val bridged = g.asNetwork(1_000_000L, { true }, { null }, selected = ids[0])
+        val net = bridged.network
+        assertTrue(net.nodes.size != 150 && net.links.size != 495)
+        val data = NetData(net, ids[0], net.nodes.map { Findable(it.id, it.name, it.id.removePrefix("mt:"), true, false) }, demo = false, receiverName = "Site A0")
+        runDesktopComposeUiTest(1280, 800) {
+            var ui by mutableStateOf(NetUi(flow = false).choose(ids[0], net))
+            mainClock.autoAdvance = false
+            setContent { NetworkView(data, ui, { ui = it }, phone = false) }
+            fun settle() = repeat(3) { mainClock.advanceTimeBy(80); waitForIdle() }
+            settle()
+            val v = net.visible(ui.settings)
+            assertTrue(has("${v.nodes.size} nodes  /  ${v.links.size} links"))
+            val peers = v.stats.getValue(ids[0]).peers
+            onNodeWithText("ISOLATE PEERS").performClick(); settle()
+            assertEquals(peers + 1, net.visible(ui.settings).nodes.size)
+            assertTrue(has("LIVE"), "real data is labelled live, not simulated")
+            png(onRoot().captureToImage(), "second-topology-windows.png")
+            note("16 second topology: ${net.nodes.size} nodes, ${net.links.size} links; Site A0 has $peers peers, isolate shows ${peers + 1}")
+        }
     }
 
     /** 05: terrain counts on the demo, and the labelled flat-grid fallback when no relief is cached. */

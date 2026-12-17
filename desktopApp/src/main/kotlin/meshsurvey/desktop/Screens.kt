@@ -55,7 +55,7 @@ object Screens {
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
-                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false, val netsimDemo: Boolean = false, val firmwareDemo: Boolean = false, val ai: Boolean = false,
+                            val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val networkScope: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false, val netsimDemo: Boolean = false, val firmwareDemo: Boolean = false, val ai: Boolean = false,
                             /** Map zoom after centring (null = 13). */
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
@@ -173,6 +173,10 @@ object Screens {
             Shot("fe-phone-map-route-night", 412, 892, 2f, Tab.MAP, ThemeMode.NIGHT, routesDemo = true, routeOnMap = true, zoom = 13.0),
             Shot("fe-phone-topology-demo-night", 412, 892, 2f, Tab.TOPOLOGY, ThemeMode.NIGHT, topologyDemo = true),
             Shot("fe-desktop-topology-demo-ranger", 1280, 900, 1f, Tab.TOPOLOGY, ThemeMode.RANGER, topologyDemo = true),
+            // Repeater web, Network scope inside the real app: the demo, and real mode with this simulated station's own records
+            Shot("fe-phone-network-demo", 412, 892, 2f, Tab.TOPOLOGY, ThemeMode.NIGHT, topologyDemo = true, networkScope = true),
+            Shot("fe-desktop-network-demo", 1280, 900, 1f, Tab.TOPOLOGY, ThemeMode.RANGER, topologyDemo = true, networkScope = true),
+            Shot("fe-desktop-network-live", 1280, 900, 1f, Tab.TOPOLOGY, ThemeMode.RANGER, networkScope = true),
             Shot("fe-phone-activepreview-demo-coyote", 412, 892, 2f, Tab.ACTIVE_PREVIEW, ThemeMode.COYOTE, activePreviewDemo = true),
             Shot("fe-desktop-activepreview-demo-night", 1280, 900, 1f, Tab.ACTIVE_PREVIEW, ThemeMode.NIGHT, activePreviewDemo = true),
             Shot("fe-phone-solar-ranger", 412, 892, 2f, Tab.SOLAR, ThemeMode.RANGER),
@@ -260,6 +264,7 @@ object Screens {
                         m.fleetDemo = s.fleetDemo
                         m.observerDemo = s.observerDemo
                         m.topologyDemo = s.topologyDemo
+                        m.networkScope = s.networkScope
                         m.activePreviewDemo = s.activePreviewDemo
                         m.deploymentsDemo = s.deploymentsDemo
                         m.diagnosticsDemo = s.diagnosticsDemo
