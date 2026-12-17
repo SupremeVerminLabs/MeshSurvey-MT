@@ -700,7 +700,7 @@ private fun MobileBar(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible
     val sub = subject(data, ui.settings, v)
     Row(Modifier.fillMaxWidth().background(NetPal.mobile).topLine().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.weight(1f).clickable { set(ui.copy(sheet = Sheet.DETAILS)) }, verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.weight(1f).clickable { set(ui.copy(sheet = Sheet.DETAILS)) }.testTag("netMobileDetails"), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Column(Modifier.weight(1f)) {
                 if (sub != null) {
