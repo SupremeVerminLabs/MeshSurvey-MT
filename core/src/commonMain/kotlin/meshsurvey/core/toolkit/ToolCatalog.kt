@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -104,6 +104,10 @@ object ToolCatalog {
             "A check-up of radio settings, logging, GPS, noise and nearby nodes, written up as text to copy or save when asking for help.",
             Target.DIAGNOSTICS, keywords = listOf("diagnostics", "report", "help", "support", "check-up", "troubleshoot", "problem",
                 "not working", "debug", "share")),
+        Tool("ai-look-over", "Ask AI to explain", Group.DIAGNOSE, Air.OFFLINE,
+            "Text you can paste into any AI assistant: your hardware, what you heard and the readings that look odd. Nothing is sent.",
+            Target.AI_LOOK_OVER, keywords = listOf("ai", "explain", "chatgpt", "assistant", "odd", "weird", "readings", "interpret",
+                "what does this mean", "look it over")),
         Tool("firmware", "Firmware updates", Group.DIAGNOSE, Air.OFFLINE,
             "See what firmware a radio runs, check for newer releases, and install a checked file over USB, each install confirmed first.",
             Target.FIRMWARE, keywords = listOf("firmware", "update", "upgrade", "flash", "version", "uf2", "bootloader", "release", "install")),

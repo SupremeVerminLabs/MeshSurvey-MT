@@ -7,6 +7,7 @@ internal object FieldIconData {
     /** id to (stroked outline, filled dots or ""). Ids match the Tools list ids, plus navigation and app-logo-small. */
     val paths: Map<String, Pair<String, String>> = mapOf(
         "active-preview" to ("M 2 12 Q 6 4 12 4 t 10 8 Q 18 20 12 20 T 2 12 Z M 10 8.5 l 5 3.5 l -5 3.5 Z" to ""),
+        "ai-look-over" to ("M 6 5 h 8 q 3 0 3 3 v 6 q 0 3 -3 3 H 9 l -5 4 V 8 q 0 -3 2 -3 Z M 20 1 v 5 M 17.5 3.5 h 5" to "M 8.5 11 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z M 12.5 11 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z"),
         "antenna-aim" to ("M 4 4 a 9.2 9.2 0 0 0 13 13 Z M 10.5 10.5 L 14 7 M 6.5 15.5 L 4 22 h 9 M 14 2 a 8 8 0 0 1 8 8" to ""),
         "app-logo-small" to ("M 12 1.5 L 21.25 6.75 v 10.5 L 12 22.5 l -9.25 -5.25 V 6.75 Z M 6 16 l 3.5 -4.5 l 2.25 2.75 L 15 10 l 3.5 6 M 12 5 v 1.75 M 8 6.8 L 9 8 M 16 6.8 L 15 8" to ""),
         "before-after" to ("M 12 2 v 20 M 8 5 H 4 q -2 0 -2 2 v 10 q 0 2 2 2 h 4 M 16 5 h 4 q 2 0 2 2 v 10 q 0 2 -2 2 h -4 M 16 15 l 6 -6" to ""),
