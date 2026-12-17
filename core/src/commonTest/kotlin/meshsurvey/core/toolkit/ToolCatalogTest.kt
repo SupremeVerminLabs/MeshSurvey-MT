@@ -55,7 +55,8 @@ class ToolCatalogTest {
         assertEquals("readiness", first(ToolCatalog.Group.SURVEY))
         assertEquals("compare", first(ToolCatalog.Group.COMPARE))
         assertEquals("offline-maps", first(ToolCatalog.Group.PLAN))
-        assertEquals("diagnostics", first(ToolCatalog.Group.DIAGNOSE))
+        assertEquals("topology", first(ToolCatalog.Group.DIAGNOSE))        // Repeater web, with the Network view
+        assertTrue("topology" in ToolCatalog.DEFAULT_FAVOURITES)
         assertEquals("lab", ToolCatalog.tools.last().id)            // experiments last
         // the suggested favourites all work with one radio, or none
         ToolCatalog.DEFAULT_FAVOURITES.forEach { id -> assertTrue(ToolCatalog.Need.TWO_RADIOS_SAME_PROTOCOL !in tool(id).needs, id) }
