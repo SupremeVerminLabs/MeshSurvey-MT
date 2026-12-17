@@ -100,6 +100,10 @@ object ToolCatalog {
             "What Active would send on a trip or route, and why it would hold a ping; try pacing and how long a square stays covered.",
             Target.ACTIVE_PREVIEW, keywords = listOf("active", "preview", "smart pinging", "deferred", "held", "skipped", "pacing",
                 "conservative", "liberal", "airtime", "schedule", "countdown")),
+        Tool("topology", "Repeater web", Group.DIAGNOSE, Air.OFFLINE,
+            "Which radios hear which, with direction and times. Switch to Network for the whole web in 2D, 3D or over terrain.",
+            Target.TOPOLOGY, keywords = listOf("topology", "network", "links", "neighbours", "neighbors", "traceroute", "hops", "graph",
+                "who hears who", "relay", "repeater web", "network links", "web", "3d")),
         Tool("diagnostics", "Diagnostics report", Group.DIAGNOSE, Air.OFFLINE,
             "A check-up of radio settings, logging, GPS, noise and nearby nodes, written up as text to copy or save when asking for help.",
             Target.DIAGNOSTICS, keywords = listOf("diagnostics", "report", "help", "support", "check-up", "troubleshoot", "problem",
@@ -115,10 +119,6 @@ object ToolCatalog {
             "Every node your radio knows, problems first: silent, low battery, busy channel. Back up, compare and restore your own nodes' settings.",
             Target.FLEET, setOf(Need.RADIO), listOf("fleet", "health", "repeater", "router", "battery", "silent", "backup", "restore",
                 "compare settings", "config", "dashboard")),
-        Tool("topology", "Repeater web", Group.DIAGNOSE, Air.OFFLINE,
-            "Which radios hear which: links heard directly, reported by traceroutes and repeaters, or guessed, with direction and times.",
-            Target.TOPOLOGY, keywords = listOf("topology", "network", "links", "neighbours", "neighbors", "traceroute", "hops", "graph",
-                "who hears who", "relay", "repeater web", "network links", "web", "3d")),
         Tool("noise-floor", "Noise floor", Group.DIAGNOSE, Air.RX_ONLY,
             "Your MeshCore radio's own noise level over time, against its usual quiet level. Nothing is sent over the air.",
             Target.NODE_ADMIN, setOf(Need.RADIO), listOf("noise", "interference", "rf", "quiet", "floor", "solo")),
@@ -168,10 +168,10 @@ object ToolCatalog {
 
     /**
      * Suggested until the user marks favourites of their own: what a new user reaches for first. The before-you-go check,
-     * live packets, maps for places without signal, and the review after a drive. (Compare needs two radios and RF maths is
+     * live packets, the repeater web (who hears whom, with the Network view), maps for places without signal, and the review after a drive. (Compare needs two radios and RF maths is
      * for planners, so both stay one tap away in Tools.)
      */
-    val DEFAULT_FAVOURITES = listOf("readiness", "live", "offline-maps", "trip-review")
+    val DEFAULT_FAVOURITES = listOf("readiness", "live", "topology", "offline-maps", "trip-review")
 
     /** The favourites bar: the user's own favourites in the order they chose them, else the suggestions; at most [limit]. */
     fun favourites(pinned: List<String>, limit: Int = 8): Pair<List<Tool>, Boolean> {
