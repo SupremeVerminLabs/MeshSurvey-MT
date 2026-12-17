@@ -70,6 +70,52 @@ class TopologyTest {
         assertEquals("Tower (saved)", named.node("mt:!0d000003")?.name)
     }
 
+    @Test fun fillTheMapGuessesALinkOneHopCloserOnlyWhenAskedAndNeverCountsIt() {
+        val nowMs = 100_000_000L
+        val list = listOf(
+            rec(0x0d000001, 0, 99_000, name = "Porch"),                     // a client heard directly
+            rec(0x0d000002, 0, 99_000, name = "Ridge", role = 2),           // a router heard directly
+            rec(0x0d000010, 1, 99_000, name = "One"),                       // one hop: through the router (relaying role first)
+            rec(0x0d000011, 2, 99_000, name = "Two"),                       // two hops: through the only one-hop node
+            rec(0x0d000012, 3, 99_100, name = "Three"),
+            rec(0x0d000013, 5, 99_000, name = "Five"),                      // nobody at four: the nearest closer level (three)
+            rec(0x0d000014, 1, 99_000, mqtt = true),                        // over MQTT: left out
+            rec(0x0d000015, null, 99_000),                                  // hops unknown: left out
+            rec(0x0d000016, 9, 99_000),                                     // farther than 7 hops: left out
+        )
+        val listed = Topology.listedFrom(list, me, 50_000_000, nowMs)
+        assertEquals(listOf(0, 0, 1, 2, 3, 5), listed.map { it.hops })
+        assertEquals(listOf("mt:!0d000001", "mt:!0d000002"), Topology.directFrom(list, me, 50_000_000, nowMs).map { it.heardId })
+        val guesses = Topology.hopGuesses(listed).associate { it.from to it.to }
+        assertEquals(mapOf("mt:!0d000010" to "mt:!0d000002", "mt:!0d000011" to "mt:!0d000010", "mt:!0d000012" to "mt:!0d000011",
+            "mt:!0d000013" to "mt:!0d000012"), guesses)
+
+        // off: farther nodes only name things; nothing guessed is added
+        val off = Topology.build(emptyList(), emptyList(), emptyList(), 50_000_000, listed)
+        assertTrue(off.links.none { it.kind == Kind.INFERRED })
+        assertEquals(setOf("mt:!0d000001", "mt:!0d000002"), off.links.map { it.from }.toSet())
+        // on: each farther node gets one guessed "hop count" link, with no count and no signal
+        val on = Topology.build(emptyList(), emptyList(), emptyList(), 50_000_000, listed, fill = true)
+        val hop = on.links.filter { it.kind == Kind.INFERRED }
+        assertEquals(4, hop.size)
+        assertTrue(hop.all { it.sources == setOf("hop count") && it.count == 0 && it.bestSnr == null })
+        assertEquals("Three", on.node("mt:!0d000012")?.name)
+        assertEquals(99_100_000L, hop.single { it.from == "mt:!0d000012" }.lastMs)
+    }
+
+    @Test fun fillTheMapPicksTheNearestCloserNodeAndFallsBackToYourRadio() {
+        val nowMs = 100_000_000L
+        val near = listOf(
+            rec(0x0d000001, 0, 99_000, lat = 38.90, lon = -120.80),
+            rec(0x0d000002, 0, 99_000, lat = 38.95, lon = -120.70),
+            rec(0x0d000010, 1, 99_000, lat = 38.951, lon = -120.701),      // next to the second
+        )
+        assertEquals("mt:!0d000002", Topology.hopGuesses(Topology.listedFrom(near, me, 0, nowMs)).single().to)
+        // nobody listed closer at all: drawn to your radio
+        val alone = Topology.hopGuesses(Topology.listedFrom(listOf(rec(0x0d000020, 2, 99_000)), me, 0, nowMs)).single()
+        assertEquals(Topology.mt(me), alone.to); assertEquals(2, alone.hops)
+    }
+
     @Test fun relayBytesAreGuessedOnlyWhenOneNodeFits() {
         val k = listOf(known("!0d000005", "Valley Relay"), known("!0e000077", "A"), known("!0f000077", "B"))
         val g = Topology.build(listOf(obs(1, 0x0d000099, "mt:~05"), obs(2, 0x0d000099, "mt:~77"), obs(3, 0x0d000099, "mt:~42")), emptyList(), k)
