@@ -352,6 +352,34 @@ class NetworkUiTest {
         File(out, "network-frametimes.txt").writeText(log.toString())
     }
 
+    /** 14: the narrow layout with 130 % text: every control still on screen and inside the window. */
+    @Test fun narrowLayoutWithLargerText() = runDesktopComposeUiTest(360, 780) {
+        val data = NetData.demo()
+        var ui by mutableStateOf(NetUi(settings = Settings(selected = NetworkDemo.PINE_RIDGE), flow = false))
+        mainClock.autoAdvance = false
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides Density(1f, 1.3f)) {
+                NetworkView(data, ui, { ui = it }, phone = true)
+            }
+        }
+        repeat(3) { mainClock.advanceTimeBy(80); waitForIdle() }
+        val tags = listOf("netModeWeb", "netModeGalaxy", "netModeTerrain", "netFind", "netGraph", "netMobileDetails")
+        for (t in tags) {
+            val b = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+            assertTrue(b.width > 0 && b.left >= 0f && b.right <= 360.5f && b.bottom <= 780.5f, "$t inside the window: $b")
+        }
+        for (d in listOf("Save picture", "Zoom in", "Zoom out", "Fit", "Display settings")) {
+            val b = onNodeWithContentDescription(d).fetchSemanticsNode().boundsInRoot
+            assertTrue(b.width >= 32f && b.right <= 360.5f && b.bottom <= 780.5f, "$d inside the window and big enough: $b")
+        }
+        png(onRoot().captureToImage(), "narrow-large-text-phone.png")
+        onNodeWithContentDescription("Display settings").performClick(); repeat(3) { mainClock.advanceTimeBy(80); waitForIdle() }
+        for (label in listOf("Node color", "Node size", "Link color", "Show links", "Heard within"))
+            assertTrue(onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.right <= 360.5f, "$label inside the sheet")
+        png(onRoot().captureToImage(), "narrow-large-text-sheet.png")
+        note("14 narrow 360x780 at 130 % text: modes, search, graph, buttons and the settings sheet stay inside the window")
+    }
+
     /** 16: a second topology with other IDs and counts, through the real bridge and view: nothing is hardcoded to the demo. */
     @Test fun secondTopologyHasItsOwnAnswers() {
         val rnd = kotlin.random.Random(7)
