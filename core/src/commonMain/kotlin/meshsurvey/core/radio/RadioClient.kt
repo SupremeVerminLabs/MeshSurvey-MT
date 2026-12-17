@@ -122,6 +122,9 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     private var mcContacts = 0
     private var mcFramesSeen = false   // any MeshCore frame from the radio in this session
     private enum class McStage { NONE, SELF_INFO, CONTACTS, READY }
+    // Start of the current connection step, for [progress] (a new step or a new try restarts the clock).
+    private var stepKey = ""
+    private var stepSinceMs = 0L
 
     val protocol: MeshProtocol get() = info.protocol
 
@@ -211,6 +214,43 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     }
 
     val isReady get() = state == RadioState.READY
+
+    /**
+     * Where the connection stands while the radio is not ready: step, count, and whether the radio is still answering (for a
+     * progress bar). Null when ready, disconnected or failed. Reads state only; nothing is sent to the radio.
+     */
+    fun progress(now: Long = clock.monotonicMs()): ConnectProgress? {
+        if (state != RadioState.CONNECTING && state != RadioState.DOWNLOADING_CONFIG) return null
+        val stepS = ((now - stepSinceMs) / 1000).toInt().coerceAtLeast(0)
+        val heard = if (lastRxMs > stepSinceMs) lastRxMs else stepSinceMs
+        val quietS = ((now - heard) / 1000).toInt().coerceAtLeast(0)
+        val mc = protocol == MeshProtocol.MESHCORE && !probing
+        val steps = if (mc) 4 else 3
+        class S(val step: Int, val label: String, val count: Int?, val attempt: Int, val max: Int, val slowS: Int, val stuckS: Int,
+                val slowHint: String?, val stuckHint: String?, val workingHint: String? = null)
+        val s = when {
+            state == RadioState.CONNECTING -> S(1, "Opening the connection", null, 1, 1, 12, 45,
+                if (link?.kind == LinkKind.BLE) ConnectProgress.PAIRING_HINT else null, ConnectProgress.HELD_HINT)
+            probing -> S(2, "Identifying the radio", null, probeTries, 3, 3, 8, null, ConnectProgress.HELD_HINT)
+            mc && mcStage == McStage.CONTACTS -> S(4, "Reading known nodes", mcContacts, 1, 1, 5, 12,
+                ConnectProgress.BIG_LIST_HINT, ConnectProgress.CONTACTS_HINT, ConnectProgress.BIG_LIST_HINT.takeIf { mcContacts > 0 })
+            mc -> S(3, "Reading its settings", null, mcTries, 3, 4, 8, null,
+                if (mcTries >= 3) ConnectProgress.HELD_HINT else ConnectProgress.RETRY_HINT)
+            else -> S(3, "Reading settings and nodes", configItems, configAttempts.coerceAtLeast(1), 3, 6, 15, null,
+                if (configAttempts >= 3) ConnectProgress.HELD_HINT else ConnectProgress.RETRY_HINT)
+        }
+        val health = when {
+            quietS >= s.stuckS -> ConnectProgress.Health.STUCK
+            quietS >= s.slowS -> ConnectProgress.Health.SLOW
+            else -> ConnectProgress.Health.WORKING
+        }
+        val hint = when (health) {
+            ConnectProgress.Health.WORKING -> s.workingHint
+            ConnectProgress.Health.SLOW -> s.slowHint
+            ConnectProgress.Health.STUCK -> s.stuckHint
+        }
+        return ConnectProgress(s.step, steps, s.label, s.count, s.attempt, s.max, stepS, quietS, health, hint)
+    }
     /** Monotonic time of the last frame of any kind from the radio (link liveness; no RF involved). */
     val lastFromRadioMono: Long get() = lastRxMs
 
@@ -761,6 +801,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     private fun updateInfo(i: RadioInfo) { info = i; listeners.forEach { it.onRadioInfo(i) } }
 
     private fun setState(s: RadioState, detail: String) {
+        val key = "$s/$probing/$probeTries/$mcStage/$mcTries/$configAttempts"
+        if (key != stepKey) { stepKey = key; stepSinceMs = clock.monotonicMs() }
         state = s
         listeners.forEach { it.onRadioState(s, detail) }
     }
