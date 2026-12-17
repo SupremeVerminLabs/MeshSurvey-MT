@@ -72,6 +72,10 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     // (the Windows split view folds it away too: the receptions pane beside the map is narrow)
     val short = (phone && maxHeight < 420.dp) || embedded
     var statusOpen by remember { mutableStateOf(false) }
+    // the live signal chart: on unless switched off (remembered), and folded away in the narrow split view and short screens
+    var chart by remember { mutableStateOf(model.station.store.getMeta("live.chart") != "0") }
+    fun setChart(on: Boolean) { chart = on; model.station.store.setMeta("live.chart", if (on) "1" else "0") }
+    val chartShown = chart && !short
     Column(Modifier.fillMaxSize().padding(if (phone) 12.dp else if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (tight) 2.dp else 6.dp)) {
         val compactCard = LocalCompact.current
         if (!short || statusOpen) Card(Modifier.fillMaxWidth()) {
@@ -119,6 +123,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
         if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") })
             androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") })
+            if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Signal chart") })
             if (short) androidx.compose.material3.FilterChip(statusOpen, { statusOpen = !statusOpen }, { Text("Status") })
             if (activeReceivers(model).size > 1) {
                 androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
@@ -131,7 +136,11 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
                 Text(if (allRadios) "Only ${engine.radioLabel()}" else "All radios")
             }
             TextButton(onClick = { showEvents = !showEvents }) { Text(if (showEvents) "Packets" else "Event log (${events.size})") }
+            if (!short) TextButton(onClick = { setChart(!chart) }) { Text(if (chart) "Hide signal chart" else "Signal chart") }
             if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
+        }
+        if (chartShown && !showEvents) Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(10.dp)) { LiveSignalChart(model, merged.map { (e, o) -> e.radioLabel() to o }) }
         }
         if (showEvents) {
             LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = MonoFamily,
