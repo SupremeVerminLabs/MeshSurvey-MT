@@ -41,7 +41,9 @@ enum class Edition { LITE, ADVANCED }
 const val TICK_GAP_MS = 5_000L
 const val CLOCK_JUMP_MS = 2_000L
 
-data class RadioStatus(val state: RadioState = RadioState.DISCONNECTED, val detail: String = "", val info: RadioInfo = RadioInfo())
+data class RadioStatus(val state: RadioState = RadioState.DISCONNECTED, val detail: String = "", val info: RadioInfo = RadioInfo(),
+    /** Step, count and still-answering while connecting (null when ready, disconnected or failed). */
+    val progress: meshsurvey.core.radio.ConnectProgress? = null)
 
 /**
  * The single object a UI talks to. Platform code must:
@@ -405,6 +407,8 @@ class SurveyEngine(
             try { switchTo(f()) } catch (e: Exception) { scheduleReconnect("reconnect failed: ${e.message}") }
         }
         radio.tick()
+        // the connecting progress bar: seconds waited and "looks stuck" change even when the radio sends nothing
+        radio.progress().let { p -> if (p != _radio.value.progress) _radio.value = _radio.value.copy(progress = p) }
         if (radio.appTransmissions != appTxSeen) {
             val n = radio.appTransmissions - appTxSeen
             appTxSeen = radio.appTransmissions
@@ -523,7 +527,7 @@ class SurveyEngine(
         if ((state == RadioState.DISCONNECTED || state == RadioState.FAILED) && !switching && linkFactory != null && reconnectAtMono == null)
             scheduleReconnect(detail)
         ab.onRadioState(state)
-        _radio.value = RadioStatus(state, detail, radio.info)
+        _radio.value = RadioStatus(state, detail, radio.info, radio.progress())
     }
 
     override fun onRadioInfo(info: RadioInfo) { _radio.value = _radio.value.copy(info = info) }

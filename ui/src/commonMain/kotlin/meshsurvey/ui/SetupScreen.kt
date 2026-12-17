@@ -70,6 +70,7 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
                             fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(st.info.preset, st.info.linkKind?.label, st.detail.takeIf { st.state != RadioState.READY })
                             .joinToString(" · "), fontSize = 12.sp, color = Pal.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        ConnectProgressView(st.progress, Modifier.padding(top = 2.dp), compact = true)
                     }
                     TextButton(onClick = { model.engine = e; model.disconnectSelected() }) { Text("Disconnect") }
                 }
@@ -120,6 +121,7 @@ private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.Surv
                     FieldRadioCard(model, e, selected = e === model.engine && radios.size > 1, modifier = cardMod) {
                         // why it failed, right on the card (it used to show only "FAILED")
                         val rs by e.radioStatus.collectAsState()
+                        ConnectProgressView(rs.progress, Modifier.widthIn(max = 420.dp), compact = true)
                         if (rs.state == RadioState.FAILED && rs.detail.isNotBlank())
                             Text(rs.detail, fontSize = 12.sp, color = Pal.bad, modifier = Modifier.widthIn(max = 420.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

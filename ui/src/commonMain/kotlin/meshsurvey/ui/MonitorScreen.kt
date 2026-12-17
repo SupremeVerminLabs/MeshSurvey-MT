@@ -86,6 +86,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
                         fontSize = if (compactCard) 13.sp else 15.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     TextButton(onClick = { details = !details }) { Text(if (details) "Less" else "Details") }
                 }
+                ConnectProgressView(radio.progress, compact = compactCard)
                 val m0 by engine.radioMetrics.collectAsState()
                 if (phone) Text(listOfNotNull(info.preset, info.myNodeNum?.let { MeshEnums.nodeId(it) }, "logged ${stats.logged}",
                     "with position ${stats.withPosition}", m0?.batteryText?.let { "power $it" }).joinToString(" · "), fontSize = if (compactCard) 11.sp else 13.sp,

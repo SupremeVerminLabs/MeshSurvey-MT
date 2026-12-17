@@ -242,7 +242,7 @@ private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boo
     val modes: @Composable (Modifier, Boolean) -> Unit = { m, fill ->
         Row(m.clip(NetCut).background(NetPal.modes).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            listOf(View.WEB to "Web", View.GALAXY to "Galaxy", View.TERRAIN to "Terrain").forEach { (v, name) ->
+            listOf(View.GALAXY to "Galaxy", View.WEB to "Web", View.TERRAIN to "Terrain").forEach { (v, name) ->
                 val on = ui.settings.view == v
                 Row((if (fill) Modifier.weight(1f) else Modifier).height(if (phone) 40.dp else 38.dp).clip(NetCut)
                     .background(if (on) NetPal.hi else Color.Transparent)
