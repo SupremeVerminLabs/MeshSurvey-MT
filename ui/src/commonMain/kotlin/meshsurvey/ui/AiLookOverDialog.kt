@@ -67,9 +67,9 @@ fun AiLookOverDialog(model: UiModel, ask: AiAsk, onClose: () -> Unit) {
         val i = st.info
         if (st.state != RadioState.DISCONNECTED || recent.isNotEmpty()) hardware += listOfNotNull(
             i.hwModel?.let { MeshEnums.hwModelName(it).replace('_', ' ') } ?: "Unknown radio",
-            i.protocol.tag + (i.firmware?.let { " $it" } ?: ""),
-            i.preset, i.region, i.linkKind?.name?.lowercase()?.replace('_', ' '),
-            if (model.station.isSimulated(e)) "demo radio, made-up data" else null,
+            i.protocol.tag.replaceFirstChar { it.uppercase() } + (i.firmware?.let { " $it" } ?: ""),
+            i.preset, i.region,
+            if (model.station.isSimulated(e)) "demo radio, made-up data" else i.linkKind?.name?.lowercase()?.replace('_', ' '),
             if (ids) "shown as $label" else null,
         ).joinToString(", ")
     } }

@@ -69,7 +69,7 @@ fun LiveSignalChart(model: UiModel, rows: List<Pair<String, Observation>>) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Measure.entries.forEach { m -> GearPill(m.label, m == measure) { measure = m } }
             Text(buildString {
-                append("${sum.count} in 15 min")
+                append("${sum.count} packet${if (sum.count == 1) "" else "s"}")
                 sum.median?.let { append(" · median ${sigFmt(it)} ${measure.unit}") }
                 sum.best?.let { append(" · best ${sigFmt(it)}") }
             }, fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, modifier = Modifier.align(Alignment.CenterVertically))
@@ -82,8 +82,13 @@ fun LiveSignalChart(model: UiModel, rows: List<Pair<String, Observation>>) {
             val (lo, hi) = LiveSignal.range(points, measure)
             Text("${hi.toInt()}", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted,
                 modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
-            Text("${lo.toInt()} ${measure.unit}", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp, top = 28.dp))
+            // the low end sits just above the bars; the reference line is named at its right end
+            Text("${lo.toInt()}", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 96.dp))
+            val ref = if (measure == Measure.SNR) 0.0 else -120.0
+            if (ref in lo..hi) Text(if (measure == Measure.SNR) "0 dB" else "-120 dBm", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted,
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 4.dp,
+                    top = (111f * (1f - ((ref - lo) / (hi - lo)).toFloat())).coerceIn(16f, 96f).dp))
             Text("now", fontFamily = MonoFamily, fontSize = 10.sp, color = Pal.muted, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -93,7 +98,7 @@ fun LiveSignalChart(model: UiModel, rows: List<Pair<String, Observation>>) {
                     Text(r, fontSize = 12.sp)
                 }
             }
-            Text(if (points.isEmpty()) "Packets show here as your radio hears them." else "Solid dot: heard directly. Ring: relayed. Bars: packets per minute.",
+            Text(if (points.isEmpty()) "Packets show here as your radio hears them." else "Solid dot: heard directly. Ring: relayed. Dashed line: " + (if (measure == Measure.SNR) "signal as strong as the noise" else "a weak signal") + ". Bars: packets per minute.",
                 fontSize = 11.sp, color = Pal.muted)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -124,9 +129,10 @@ private fun DrawScope.drawSignal(points: List<LiveSignal.Point>, radios: List<St
     val grid = ink.copy(alpha = 0.10f)
     for (i in 1..4) drawLine(grid, Offset(plot.left + plot.width * i / 5, plot.top), Offset(plot.left + plot.width * i / 5, plot.bottom), 1f,
         pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f)))
-    // the 0 dB line (SNR) or -120 dBm (RSSI): below it a packet is near what the radio can still decode
+    // the 0 dB line (SNR: signal as strong as the noise; LoRa still decodes well below it) or -120 dBm (RSSI: a weak signal)
     val ref = if (m == Measure.SNR) 0.0 else -120.0
-    if (ref in lo..hi) drawLine(ink.copy(alpha = 0.30f), Offset(plot.left, y(ref)), Offset(plot.right, y(ref)), 1f)
+    if (ref in lo..hi) drawLine(ink.copy(alpha = 0.35f), Offset(plot.left, y(ref)), Offset(plot.right, y(ref)), 1f,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f)))
     for (p in points) {
         val v = p.value(m) ?: continue
         val c = radioColors[radios.indexOf(p.radio).coerceAtLeast(0) % radioColors.size]
