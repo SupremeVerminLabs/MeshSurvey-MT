@@ -67,7 +67,7 @@ enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
 val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition) label else when (this) {
-    Tab.DUAL -> "Compare"; Tab.CHAT -> "Comms"; Tab.SETUP -> "Radios"; Tab.MONITOR -> "Live packets"; else -> label
+    Tab.DUAL -> "Compare"; Tab.CHAT -> "Comms"; Tab.SETUP -> "Radios"; Tab.MONITOR -> "Live packets"; Tab.TEST -> "Link test"; else -> label
 }
 /**
  * Child screens: Back returns to where they were opened from. In the Field Edition, Comms (chat) is one of the six main
