@@ -161,6 +161,7 @@ fun NetworkView(
     val set by rememberUpdatedState(onUi)
     val visible = remember(net, ui.settings) { net.visible(ui.settings) }
     var elapsed by remember { mutableFloatStateOf(0f) }
+    var spin by remember { mutableFloatStateOf(0f) }
     val seconds = clock ?: elapsed
     // Animation: one frame loop while orbiting or flowing; stops when both are off, the clock is frozen or motion is reduced.
     LaunchedEffect(ui.orbit, ui.flow, ui.settings.view, clock, reducedMotion) {
@@ -172,8 +173,14 @@ fun NetworkView(
             last = next
             val s = state
             if (s.flow) elapsed += dt
-            if (s.orbit && s.galaxy) set(s.copy(camera = s.camera.copy(yaw = s.camera.yaw + .21f * dt)))
+            if (s.orbit && s.galaxy) spin += dt
         }
+    }
+    // The orbit's turn is applied after recomposition, to the newest state: a frame runs before recomposition, so writing
+    // the remembered state from the loop would undo a click (view, selection, sheet) made since the last frame.
+    if (spin > 0f) SideEffect {
+        val d = spin; spin = 0f
+        if (ui.orbit && ui.galaxy) set(ui.copy(camera = ui.camera.copy(yaw = ui.camera.yaw + .21f * d)))
     }
     // The short notice under the header, gone after 2.9 s.
     LaunchedEffect(ui.noticeSerial) { if (ui.notice != null) { delay(2900); set(state.copy(notice = null)) } }
