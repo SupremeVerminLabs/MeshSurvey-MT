@@ -74,6 +74,8 @@ interface PlatformServices {
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */
     val predictionWorkers: Int get() = 2
+    /** The system asks for less motion (Android: animations turned off). Moving views then start still. */
+    val reducedMotion: Boolean get() = false
     /**
      * Lets the UI answer Bluetooth PIN requests during pairing (Windows; Android shows its own system dialog). [prompt]
      * gets the radio's name and an answer callback (null = cancel) and returns a function that closes the prompt.

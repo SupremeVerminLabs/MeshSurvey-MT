@@ -1,0 +1,102 @@
+{
+  "kotlin-compiler-embeddable.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.0.21/kotlin-compiler-embeddable-2.0.21.jar",
+    "9fa8cdd1de0dccffe154c997d423ec6b5f53cd6d9177e3a77a9b0de03fb1bc81"
+  ],
+  "kotlin-stdlib.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21.jar",
+    "f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09"
+  ],
+  "kotlin-script-runtime.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-script-runtime/2.0.21/kotlin-script-runtime-2.0.21.jar",
+    "9c111f8d08ade455566272d561921adc2b2cb6b7a4ccee38d9829c5e3a1ca6a3"
+  ],
+  "kotlin-compose-compiler-plugin-embeddable.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compose-compiler-plugin-embeddable/2.0.21/kotlin-compose-compiler-plugin-embeddable-2.0.21.jar",
+    "49a532c3e863881794295741f80fbfb7941e68b1863cf94c4685e00b4d6eace0"
+  ],
+  "kotlin-reflect.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-reflect/1.6.10/kotlin-reflect-1.6.10.jar",
+    "3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203"
+  ],
+  "kotlinx-coroutines-core-jvm.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar",
+    "ad89c2892235e670f222d819cb3d81188143cb19a05b59df9889ae4269f5c70a"
+  ],
+  "kotlinx-serialization-json-jvm.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar",
+    "b1e9138499ed8d20375edda3f2b1c95f3103a258eff6af9edc5ea07100f2b29c"
+  ],
+  "kotlinx-serialization-core-jvm.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar",
+    "f0adde45864144475385cf4aa7e0b7feb27f61fcf9472665ed98cc971b06b1eb"
+  ],
+  "annotations.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/annotations/13.0/annotations-13.0.jar",
+    "ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478"
+  ],
+  "trove4j.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/intellij/deps/trove4j/1.0.20200330/trove4j-1.0.20200330.jar",
+    "c5fd725bffab51846bf3c77db1383c60aaaebfe1b7fe2f00d23fe1b7df0a439d"
+  ],
+  "ui-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui-desktop/1.7.3/ui-desktop-1.7.3.jar",
+    "d8a43d211a85104da5a82459307825454b4038095700bc240057666d70f1aac6"
+  ],
+  "ui-unit-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui-unit-desktop/1.7.3/ui-unit-desktop-1.7.3.jar",
+    "598b52e257ed674145694b9790a7383a90fed2ec7154ba09ace4aa983c65b1a2"
+  ],
+  "ui-geometry-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui-geometry-desktop/1.7.3/ui-geometry-desktop-1.7.3.jar",
+    "4b86c961c0b4bce7995329fd57d4339ede11cb75d7ec90bc1b9913396addb30f"
+  ],
+  "ui-graphics-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui-graphics-desktop/1.7.3/ui-graphics-desktop-1.7.3.jar",
+    "9109d77cc262f90408169b1ca0ba2d15135b6034e377a80bbf3ec0234954e852"
+  ],
+  "ui-text-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui-text-desktop/1.7.3/ui-text-desktop-1.7.3.jar",
+    "80e07e4ca739f7b6122f63e9a17e6853b947220ecb1180f8dcaf419d0e468996"
+  ],
+  "ui-util-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/ui/ui-util-desktop/1.7.3/ui-util-desktop-1.7.3.jar",
+    "161dcc73b929da61cee50045e96fb02f1633c36f18a2ef38b5c2c44c38606b52"
+  ],
+  "foundation-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/foundation/foundation-desktop/1.7.3/foundation-desktop-1.7.3.jar",
+    "e1dc2e97eca6acf5bb16fc587b7d92b09c89e3b7cec0589ea169a970d1c9fe48"
+  ],
+  "foundation-layout-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/foundation/foundation-layout-desktop/1.7.3/foundation-layout-desktop-1.7.3.jar",
+    "d2c867c13ff6632f9880e67dabab2e930007b008b9b22950fc2cc075008eceb6"
+  ],
+  "runtime-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/runtime/runtime-desktop/1.7.3/runtime-desktop-1.7.3.jar",
+    "76e3250547b9ca3cb1a49c272933b25cb3bccbc9ba12775dd6161a63d9aa7cf1"
+  ],
+  "material3-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/material3/material3-desktop/1.7.3/material3-desktop-1.7.3.jar",
+    "7642434d7d79bf14886f2f0d1739e0a2e4428effa8a69e57c82b1540c19ace12"
+  ],
+  "animation-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/animation/animation-desktop/1.7.3/animation-desktop-1.7.3.jar",
+    "474e6bd2a6ac2362e5dabd780f93b852768640aa16403b0fc505da88177f97b3"
+  ],
+  "animation-core-desktop.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/compose/animation/animation-core-desktop/1.7.3/animation-core-desktop-1.7.3.jar",
+    "2b347abf6c48626153a02b70eef6bbe1d3c9527515d6f9f7eceaea3c398533bb"
+  ],
+  "skiko-awt.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/skiko/skiko-awt/0.8.18/skiko-awt-0.8.18.jar",
+    "637f5de1a208f1368ac51b5a286a4827cec828cd62dda332dc3400b8543e243d"
+  ],
+  "skiko-awt-runtime-linux-x64.jar": [
+    "https://repo.maven.apache.org/maven2/org/jetbrains/skiko/skiko-awt-runtime-linux-x64/0.8.18/skiko-awt-runtime-linux-x64-0.8.18.jar",
+    "8d63d92c66cf94fb6a8b1528090039d7341fa28a506f1df1132b5b4bb4adfdd2"
+  ],
+  "collection.jar": [
+    "https://dl.google.com/dl/android/maven2/androidx/collection/collection-jvm/1.4.0/collection-jvm-1.4.0.jar",
+    "d5cf7b72647c7995071588fe870450ff9c8f127f253d2d4851e161b800f67ae0"
+  ]
+}

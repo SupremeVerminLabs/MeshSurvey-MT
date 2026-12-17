@@ -19,7 +19,15 @@ kotlin {
         }
         val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources") }
         // tests of the JVM code (terrain store, HTTP), run on the desktop JVM in CI
-        val desktopTest by getting { dependencies { implementation(kotlin("test")) } }
+        val desktopTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                // Drives the real Network view with mouse, keys and text and captures it offscreen (NetworkUiTest)
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+                implementation(compose.desktop.currentOs)
+            }
+        }
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)
@@ -39,3 +47,12 @@ android {
     sourceSets["main"].resources.srcDirs("src/jvmShared/resources")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
+
+// Show assertion details and the Network view tests' notes in the CI log, where the report files can't be downloaded.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
+}
+tasks.withType<Test>().configureEach { maxHeapSize = "2g" }

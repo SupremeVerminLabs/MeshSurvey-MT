@@ -1,0 +1,196 @@
+package meshsurvey.ui.network
+
+import kotlin.math.*
+
+enum class View { WEB, GALAXY, TERRAIN }
+enum class Hue { ROLE, BATTERY, RECENCY, COMMUNITY }
+enum class Area { PEERS, PACKETS, BATTERY, UNIFORM }
+enum class Ink { EVIDENCE, SNR, RSSI, AGE }
+enum class Evidence { ALL, NEIGHBORS, TRACES, BOTH }
+enum class Role { ROUTER, REPEATER, BASE, CLIENT, MUTE, UNKNOWN }
+data class XY(val x: Float, val y: Float)
+data class XYZ(val x: Float, val y: Float, val z: Float)
+data class Radio(
+    val id: String, val name: String, val role: Role,
+    val battery: Int?, val group: Int?, val flat: XY, val space: XYZ,
+    val map: XY?, val height: Float = 0f
+)
+data class PairId(val from: String, val to: String)
+data class Link(
+    val id: PairId, val neighbor: Boolean, val trace: Boolean,
+    val packets: Int?, val snr: Double?, val rssi: Int?, val seconds: Long,
+    val source: String = "", val reportedOther: Boolean = false
+) {
+    val both get() = neighbor && trace
+    fun touches(key: String?) = key == id.from || key == id.to
+    fun matches(f: Evidence) = when (f) {
+        Evidence.ALL -> true
+        Evidence.NEIGHBORS -> neighbor
+        Evidence.TRACES -> trace
+        Evidence.BOTH -> both
+    }
+}
+data class Network(val nodes: List<Radio>, val links: List<Link>) {
+    val byId = nodes.associateBy { it.id }
+    init {
+        require(byId.size == nodes.size)
+        require(links.distinctBy { it.id }.size == links.size) { "Aggregate by directed pair first" }
+        require(links.all { it.id.from in byId && it.id.to in byId && it.id.from != it.id.to &&
+            it.seconds >= 0 && (it.packets ?: 0) >= 0 })
+    }
+    fun find(q: String) = nodes.filter { it.name.contains(q.trim(), true) || it.id.contains(q.trim(), true) }
+}
+data class Settings(
+    val view: View = View.WEB, val color: Hue? = null, val size: Area = Area.PEERS,
+    val ink: Ink = Ink.EVIDENCE, val filter: Evidence = Evidence.ALL, val seconds: Long = 86400,
+    val selected: String? = null, val focus: Boolean = false, val picked: PairId? = null
+) {
+    val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
+    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false,
+        view = if (view == View.TERRAIN && r.map == null) View.WEB else view)
+}
+data class Stats(val peers: Int, val incoming: Int, val outgoing: Int, val packets: Long, val age: Long?)
+data class Visible(val nodes: List<Radio>, val links: List<Link>, val stats: Map<String, Stats>,
+                   val missingFixes: Int, val incident: List<Link>)
+fun Network.visible(s: Settings): Visible {
+    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) }
+    val missing = eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet().filter { byId.getValue(it).map == null }.toSet()
+    val usable = if (s.view == View.TERRAIN) eligible.filter { it.id.from !in missing && it.id.to !in missing } else eligible
+    val inc = usable.groupBy { it.id.to }
+    val out = usable.groupBy { it.id.from }
+    val metrics = byId.keys.associateWith { key ->
+        val a = inc[key].orEmpty()
+        val b = out[key].orEmpty()
+        val peers = (a.map { it.id.from } + b.map { it.id.to }).toSet()
+        Stats(peers.size, a.size, b.size, a.sumOf { it.packets?.toLong() ?: 0L }, (a + b).minOfOrNull { it.seconds })
+    }
+    val incident = usable.filter { it.touches(s.selected) }.sortedBy { it.seconds }
+    val lines = if (s.focus && s.selected != null) incident else usable
+    val ids = lines.flatMap { listOf(it.id.from, it.id.to) }.toSet()
+    return Visible(nodes.filter { (it.id in ids || it.id == s.selected) && (s.view != View.TERRAIN || it.map != null) },
+        lines, metrics, missing.size, incident)
+}
+object Swatches {
+    const val UNKNOWN = 0x8190a3
+    val role = listOf(0xff885a,0xffcc63,0x49e3bc,0x60baff,0xb697ff,UNKNOWN)
+    val groups = listOf(0x88d8ff,0xd28dff,0xf98eaa,0x4bf3d0,0xf2b252,0xafed67,0x81a6ff,0xff8860)
+    val level = listOf(0x51e5b1,0xf7cb68,0xff826b,UNKNOWN)
+    val sources = listOf(0x4edfdc,0xff865e,0xe6cafc,0x8aa8fb)
+    fun band(value: Number?, hi: Int, mid: Int) = when {
+        value == null || !value.toDouble().isFinite() -> UNKNOWN
+        value.toDouble() >= hi -> level[0]
+        value.toDouble() >= mid -> level[1]
+        else -> level[2]
+    }
+    fun node(n: Radio, st: Stats, h: Hue) = when(h) {
+        Hue.ROLE -> role[n.role.ordinal]
+        Hue.BATTERY -> band(n.battery,65,30)
+        Hue.RECENCY -> band(st.age?.let { -it },-900,-3600)
+        Hue.COMMUNITY -> n.group?.let { groups[it.mod(8)] } ?: UNKNOWN
+    }
+    fun edge(e: Link, k: Ink) = when(k) {
+        Ink.SNR -> band(e.snr,0,-10)
+        Ink.RSSI -> band(e.rssi,-100,-120)
+        Ink.AGE -> band(-e.seconds,-900,-3600)
+        Ink.EVIDENCE -> sources[when {e.both -> 2; e.trace -> 1; e.neighbor -> 0; else -> 3}]
+    }
+    fun radius(n: Radio, st: Stats, a: Area): Float = when(a) {
+        Area.PEERS -> 2.2 + st.peers.toDouble().pow(.81)*.77
+        Area.PACKETS -> 2.4 + sqrt(st.packets.toDouble())*.235
+        Area.BATTERY -> 2.5 + (n.battery ?: 0)*.094
+        Area.UNIFORM -> 5.0
+    }.toFloat()
+}
+data class Camera(val zoom: Float=1f, val dx: Float=0f, val dy: Float=0f,
+                  val yaw: Float=.25f, val pitch: Float=.12f) {
+    // Cursor is relative to viewport center, in dp.
+    fun scale(factor: Float, x: Float=0f, y: Float=0f, terrain: Boolean=false): Camera {
+        val z = (zoom*factor).coerceIn(if (terrain) 1f else .42f,5.5f)
+        return copy(zoom=z, dx=(dx-x)*z/zoom+x, dy=(dy-y)*z/zoom+y)
+    }
+    fun drag(x: Float, y: Float, rotate: Boolean) = if (rotate)
+        copy(yaw=yaw+x*.009f,pitch=(pitch+y*.009f).coerceIn(-1.5f,1.5f))
+        else copy(dx=dx+x,dy=dy+y)
+}
+data class Point(val n: Radio, val x: Float,val y: Float,val z: Float,val r: Float,val stem: Float,val rgb: Int)
+data class Arc(val e: Link,val start: XY,val delta: XY,val bow: XY,val rgb: Int,val hot: Boolean) {
+    fun at(t: Float) = XY(start.x + delta.x*t + bow.x*4*t*(1-t), start.y + delta.y*t + bow.y*4*t*(1-t))
+    val volume get() = (ln1p((e.packets ?: 0).toDouble())/5.65).toFloat().coerceAtMost(1.6f)
+    fun phase(time: Float, seed: Int) = (time*(.071f+volume*.165f)+seed*.61803f)%1f
+}
+data class Frame(val points: List<Point>, val arcs: List<Arc>) {
+    fun hitNode(x: Float,y: Float,pad: Float=6f): Point? {
+        var best: Point?=null
+        var dist=pad
+        for (p in points) {
+            val d=hypot(x-p.x,y-p.y)-p.r
+            if (d<=dist) { best=p; dist=d }
+        }
+        return best
+    }
+    fun hitLink(x: Float,y: Float,pad: Float=6f): Link? {
+        var result: Link?=null
+        var best=pad*pad
+        for (a in arcs) {
+            var p=a.start
+            for (step in 1..32) {
+                val q=a.at(step/32f)
+                val u=q.x-p.x
+                val v=q.y-p.y
+                val f=(((x-p.x)*u+(y-p.y)*v)/(u*u+v*v).coerceAtLeast(.00001f)).coerceIn(0f,1f)
+                val ex=x-p.x-u*f
+                val ey=y-p.y-v*f
+                if (ex*ex+ey*ey<best) { best=ex*ex+ey*ey; result=a.e }
+                p=q
+            }
+        }
+        return result
+    }
+}
+fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: Boolean): Frame {
+    val points=nodes.map { n ->
+        var z=0f
+        var stem=0f
+        val x: Float
+        val y: Float
+        val factor: Float
+        when(s.view) {
+            View.WEB -> {
+                x=n.flat.x*width*(if(phone) .429f else .438f)
+                y=n.flat.y*height*(if(phone) .382f else .392f)
+                factor=1f
+            }
+            View.GALAXY -> {
+                val (a,b,d)=n.space
+                val u=a*cos(c.yaw)-d*sin(c.yaw)
+                val v=a*sin(c.yaw)+d*cos(c.yaw)
+                z=v*cos(c.pitch)-b*sin(c.pitch)
+                val scale=min(width*.485f,height*.45f)*(1+.18f*z)
+                x=u*scale; y=(b*cos(c.pitch)+v*sin(c.pitch))*scale
+                factor=.72f+.23f*z
+            }
+            View.TERRAIN -> {
+                val (a,b)=requireNotNull(n.map)
+                x=a*width*(if(phone) .415f else .43f)*(1+.17f*b)
+                stem=min(62f,height*.036f+stats.getValue(n.id).peers*.95f)
+                y=(.08f+.35f*b-.11f*n.height)*height-stem
+                z=b*.25f
+                factor=.78f
+            }
+        }
+        val st=stats.getValue(n.id)
+        val radius=Swatches.radius(n,st,s.size)*(if(phone) .74f else 1f)*c.zoom.pow(.35f).coerceIn(.65f,1.55f)*factor
+        Point(n,width/2+c.dx+x*c.zoom,height/2+c.dy+y*c.zoom,z,radius,stem*c.zoom,Swatches.node(n,st,s.hue))
+    }.sortedWith(compareBy<Point> { it.n.id == s.selected }.thenBy { it.z })
+    val byId=points.associateBy { it.n.id }
+    val arcs=links.map { e ->
+        val a=byId.getValue(e.id.from)
+        val b=byId.getValue(e.id.to)
+        val u=b.x-a.x
+        val v=b.y-a.y
+        val k=when(s.view) { View.WEB -> .038f; View.GALAXY -> .125f; View.TERRAIN -> 0f }
+        val bow=if(s.view==View.TERRAIN) XY(0f,-min(hypot(u,v)*.2f,height*.14f)) else XY(-v*k,u*k)
+        Arc(e,XY(a.x,a.y),XY(u,v),bow,Swatches.edge(e,s.ink),s.picked?.let { it==e.id } ?: e.touches(s.selected))
+    }.sortedBy { it.hot }
+    return Frame(points,arcs)
+}
