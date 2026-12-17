@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,12 +72,20 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
 ) {
     val store = model.station.store
     val clock = model.station.clock
+    // Connected radios' node lists: their direct (zero-hop) neighbours show as soon as the radio connects.
+    val engines by model.station.receivers.collectAsState()
+    val liveEngines by rememberUpdatedState(engines)
     var receivers by remember { mutableStateOf<List<Receiver>?>(null) }
     LaunchedEffect(Unit) {
         while (isActive) {
             val now = clock.wallMs()
-            receivers = withContext(Dispatchers.Default) { runCatching { NetworkFeed.receivers(store, now - 86_400_000L, now) }.getOrDefault(emptyList()) }
-            delay(30_000)
+            val since = now - 86_400_000L
+            receivers = withContext(Dispatchers.Default) {
+                runCatching { NetworkFeed.receivers(store, since, now, NetworkFeed.connected(NetworkFeed.direct(liveEngines, since, now))) }
+                    .getOrDefault(emptyList())
+            }
+            // a radio that just connected replays its node list over a few seconds, so look again soon while nothing shows
+            delay(if (receivers.isNullOrEmpty()) 5_000 else 30_000)
         }
     }
     val list = receivers
@@ -105,11 +114,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
         while (isActive) {
             val now = clock.wallMs()
             val since = now - seconds * 1000
-            val stamp = withContext(Dispatchers.Default) { runCatching { NetworkFeed.stamp(store, receiver, since, now) }.getOrNull() }
+            val listed = withContext(Dispatchers.Default) {
+                runCatching { NetworkFeed.direct(liveEngines, since, now).filter { it.receiverNode == receiver.node && receiver.protocol == "meshtastic" } }
+                    .getOrDefault(emptyList())
+            }
+            val stamp = withContext(Dispatchers.Default) {
+                runCatching { NetworkFeed.stamp(store, receiver, since, now) + ":" + NetworkFeed.directStamp(listed) }.getOrNull()
+            }
             if (stamp != lastStamp || now - builtAt >= 60_000) {
                 val t = terrain?.second
                 val g = withContext(Dispatchers.Default) {
-                    runCatching { NetworkFeed.load(store, receiver, now, seconds, filter, cache, current.settings.selected, t?.let { ts -> { la: Double, lo: Double -> ts.elevation(la, lo) } }) }
+                    runCatching { NetworkFeed.load(store, receiver, now, seconds, filter, cache, current.settings.selected, t?.let { ts -> { la: Double, lo: Double -> ts.elevation(la, lo) } }, listed) }
                         .getOrElse { LiveGraph.Empty(receiver, "Couldn't read the recorded packets: ${it.message ?: it::class.simpleName}.", "") }
                 }
                 graph = g
