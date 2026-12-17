@@ -70,6 +70,15 @@ class HelperBleTest {
         h.close()
     }
 
+    @Test fun oldWindowsPairingIsRemovedAndTheRadioPairedAgainOnce() {
+        if (!available()) return
+        val h = Harness()
+        h.ex.submit { h.rc.connect(HelperBleLink(cmd("stalebond"), "AA:BB:CC:DD:EE:02", "RAK4631 base", "123456", h.post)) }.get()
+        assertTrue(h.waitFor { h.rc.state == RadioState.READY }, "states: ${h.states}")
+        assertTrue(h.states.any { it.second.contains("old pairing") }, "states: ${h.states}")
+        h.close()
+    }
+
     @Test fun wrongPinFailsWithAUsefulMessage() {
         if (!available()) return
         val h = Harness()
@@ -241,5 +250,13 @@ class OsLocationTest {
         val mt = meshsurvey.core.radio.BleHelperScan.parseDevice("dev AA:BB:CC:DD:EE:01 -61 0 Meshtastic_ee01")!!
         kotlin.test.assertEquals(meshsurvey.core.radio.MeshProtocol.MESHTASTIC, mt.protocol)
         kotlin.test.assertNull(meshsurvey.core.radio.BleHelperScan.parseDevice("dev AA:BB:CC:DD:EE:02 - 1 RAK4631 base")!!.protocol)
+    }
+
+    @Test fun aMeshCoreRadioWithNoNameIsStillListedAsMeshCore() {
+        val blank = meshsurvey.core.radio.BleHelperScan.parseDevice("devmc AA:BB:CC:DD:EE:04 -66 0 ")!!
+        kotlin.test.assertEquals(meshsurvey.core.radio.MeshProtocol.MESHCORE, blank.protocol)
+        kotlin.test.assertEquals("MeshCore radio (no name)", blank.name)
+        val pairedQuiet = meshsurvey.core.radio.BleHelperScan.parseDevice("dev AA:BB:CC:DD:EE:05 - 1 MeshCore-RAK")!!
+        kotlin.test.assertEquals(meshsurvey.core.radio.MeshProtocol.MESHCORE, pairedQuiet.protocol)
     }
 }
