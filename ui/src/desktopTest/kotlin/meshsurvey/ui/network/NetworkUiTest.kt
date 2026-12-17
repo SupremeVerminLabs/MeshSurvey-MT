@@ -372,6 +372,9 @@ class NetworkUiTest {
             val b = onNodeWithContentDescription(d).fetchSemanticsNode().boundsInRoot
             assertTrue(b.width >= 32f && b.right <= 360.5f && b.bottom <= 780.5f, "$d inside the window and big enough: $b")
         }
+        val counts = onNode(hasText("150 nodes", substring = true)).fetchSemanticsNode().boundsInRoot
+        val find = onNodeWithTag("netFind").fetchSemanticsNode().boundsInRoot
+        assertTrue(!counts.overlaps(find), "the counts stay clear of the search box: $counts, $find")
         png(onRoot().captureToImage(), "narrow-large-text-phone.png")
         onNodeWithContentDescription("Display settings").performClick(); repeat(3) { mainClock.advanceTimeBy(80); waitForIdle() }
         for (label in listOf("Node color", "Node size", "Link color", "Show links", "Heard within"))
