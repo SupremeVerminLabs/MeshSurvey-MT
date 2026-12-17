@@ -37,6 +37,39 @@ class TopologyTest {
         assertEquals(mapOf(Topology.mt(me) to 0, "mt:!0d000003" to 1), g.hops())
     }
 
+    private fun rec(num: Long, hops: Int?, heardS: Long?, snr: Float? = 4.5f, name: String? = null, lat: Double? = null, lon: Double? = null,
+                    mqtt: Boolean = false, role: Int? = null) =
+        meshsurvey.core.proto.NodeRecord(num, null, name, null, null, role, lat, lon, heardS, snr, hops, mqtt)
+
+    @Test fun nodeListDirectNeighboursAreObservedWithoutAPacketCount() {
+        val nowMs = 100_000_000L
+        val list = listOf(
+            rec(0x0d000003, 0, 99_000, 6.25f, "Water Tower", 38.9, -120.8, role = 2),  // heard directly, in the window
+            rec(0x0d000004, 1, 99_000),                    // one hop away: not a direct neighbour
+            rec(0x0d000005, null, 99_000),                 // hops unknown: left out
+            rec(0x0d000006, 0, 99_000, mqtt = true),       // over MQTT, not radio
+            rec(0x0d000007, 0, 10_000),                    // heard before the window
+            rec(0x0d000008, 0, null),                      // never heard
+            rec(0x0d000009, 0, 100_100, 1.0f, "Creek"),    // radio clock 100 s ahead: read as now
+            rec(0x0d00000a, 0, 101_000),                   // 1000 s ahead: not trusted
+            rec(me, 0, 99_000),                            // the radio itself
+            rec(0xffffffffL, 0, 99_000),                   // broadcast
+        )
+        val direct = Topology.directFrom(list, me, sinceMs = 50_000_000, nowMs = nowMs)
+        assertEquals(listOf("mt:!0d000003", "mt:!0d000009"), direct.map { it.heardId })
+        assertEquals(nowMs, direct[1].lastMs)
+        val g = Topology.build(emptyList(), emptyList(), emptyList(), 50_000_000, direct)
+        val l = g.links.first { it.from == "mt:!0d000003" }
+        assertEquals(Topology.mt(me), l.to); assertEquals(Kind.OBSERVED, l.kind); assertEquals(setOf("node list"), l.sources)
+        assertEquals(6.25, l.bestSnr); assertEquals(99_000_000L, l.lastMs); assertEquals(0, l.count)
+        val n = g.node("mt:!0d000003")!!
+        assertEquals("Water Tower", n.name); assertEquals(38.9, n.lat); assertEquals(meshsurvey.core.proto.MeshEnums.role(2), n.kind)
+        assertTrue(g.node(Topology.mt(me))!!.isYours)
+        // a stored name wins over the node list's
+        val named = Topology.build(emptyList(), emptyList(), listOf(known("!0d000003", "Tower (saved)")), 50_000_000, direct)
+        assertEquals("Tower (saved)", named.node("mt:!0d000003")?.name)
+    }
+
     @Test fun relayBytesAreGuessedOnlyWhenOneNodeFits() {
         val k = listOf(known("!0d000005", "Valley Relay"), known("!0e000077", "A"), known("!0f000077", "B"))
         val g = Topology.build(listOf(obs(1, 0x0d000099, "mt:~05"), obs(2, 0x0d000099, "mt:~77"), obs(3, 0x0d000099, "mt:~42")), emptyList(), k)

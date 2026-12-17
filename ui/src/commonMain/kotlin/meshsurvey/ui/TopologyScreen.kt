@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import meshsurvey.core.store.ObsFilter
 import meshsurvey.core.topology.Topology
@@ -88,11 +92,25 @@ private fun MyRadioLinks(model: UiModel) {
     var kinds by remember { mutableStateOf(Kind.values().toSet()) }
     var picked by remember { mutableStateOf<String?>(null) }
     var graph by remember { mutableStateOf<Topology.Graph?>(null) }
+    // Connected radios' node lists add their direct (zero-hop) neighbours, so the web isn't empty right after connecting.
+    val engines by model.station.receivers.collectAsState()
+    val liveEngines by rememberUpdatedState(engines)
     LaunchedEffect(demo, rangeH) {
         graph = null; picked = null
-        graph = if (demo) Topology.demo(now) else withContext(Dispatchers.Default) {
-            val since = now - rangeH * 3_600_000L
-            Topology.build(store.observations(ObsFilter(fromMs = since)), store.probes(sinceMs = since), store.knownNodes(), since)
+        if (demo) { graph = Topology.demo(now); return@LaunchedEffect }
+        var built: String? = null
+        while (isActive) {
+            val at = model.station.clock.wallMs()
+            val since = at - rangeH * 3_600_000L
+            val direct = withContext(Dispatchers.Default) { meshsurvey.ui.network.NetworkFeed.direct(liveEngines, since, at) }
+            val key = meshsurvey.ui.network.NetworkFeed.directStamp(direct)
+            if (key != built) {
+                graph = withContext(Dispatchers.Default) {
+                    Topology.build(store.observations(ObsFilter(fromMs = since)), store.probes(sinceMs = since), store.knownNodes(), since, direct)
+                }
+                built = key
+            }
+            delay(10_000)
         }
     }
 
@@ -140,7 +158,7 @@ private fun MyRadioLinks(model: UiModel) {
                         Text("${g.node(l.from)?.label ?: l.from} → ${g.node(l.to)?.label ?: l.to}", style = Condensed, fontSize = 15.sp,
                             modifier = Modifier.weight(1f), maxLines = 2)
                     }
-                    Text("${kindName(l.kind)} · ${l.count}× · last ${linkAgo(now - l.lastMs)} · first ${linkAgo(now - l.firstMs)}" +
+                    Text("${kindName(l.kind)} · ${if (l.sources == setOf("node list")) "" else "${l.count}× · "}last ${linkAgo(now - l.lastMs)} · first ${linkAgo(now - l.firstMs)}" +
                         (l.bestSnr?.let { " · best ${fmt(it, 1)} dB at ${g.node(l.to)?.label ?: "the far end"}" } ?: "") +
                         " · from ${l.sources.joinToString()}", fontSize = 12.sp, color = Pal.muted)
                 }

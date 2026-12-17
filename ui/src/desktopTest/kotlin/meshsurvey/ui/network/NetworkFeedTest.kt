@@ -52,6 +52,47 @@ class NetworkFeedTest {
         assertTrue("recorded nothing" in e.reason)
     }
 
+    @Test fun aRadioThatJustConnectedShowsItsDirectNeighboursFromItsNodeList() {
+        val s = store()   // nothing recorded yet
+        val direct = listOf(
+            Topology.Direct(r1, "mt:!0d000003", now - 5 * 60_000, 6.25, "Tower (list)", null, null, "ROUTER"),
+            Topology.Direct(r1, "mt:!0d00000c", now - 60_000, -2.5, "Creek", 38.88, -120.9, "CLIENT"),
+            Topology.Direct(r2, "mt:!0d000004", now - 60_000, 1.0, null, null, null, null),   // the other radio's: left out
+        )
+        val rs = NetworkFeed.receivers(s, now - 24 * hour, now, NetworkFeed.connected(direct))
+        assertEquals(setOf(r1, r2), rs.map { it.node }.toSet())
+        val r = rs.first { it.node == r1 }
+        val g = assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.ALL, LayoutCache(), null, null, direct))
+        val me = Topology.mt(r1)
+        assertEquals(setOf(me, "mt:!0d000003", "mt:!0d00000c"), g.network.byId.keys)
+        val tower = g.network.links.single { it.id == PairId("mt:!0d000003", me) }
+        assertNull(tower.packets)                       // one node-list entry is not a packet count
+        assertEquals(6.25, tower.snr); assertNull(tower.rssi); assertEquals(300L, tower.seconds)
+        assertTrue(tower.neighbor && !tower.trace); assertEquals("node list", tower.source)
+        assertEquals("Water Tower", g.network.byId.getValue("mt:!0d000003").name)   // the stored name wins
+        assertEquals("Creek", g.network.byId.getValue("mt:!0d00000c").name)
+        assertTrue(NetText.linkDesc(tower, "My radio").startsWith("From your radio's node list"))
+        // shown under Neighbors, not under Traceroutes
+        assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.NEIGHBORS, LayoutCache(), null, null, direct))
+        assertIs<LiveGraph.Empty>(NetworkFeed.load(s, r, now, 3600, Evidence.TRACES, LayoutCache(), null, null, direct))
+        // outside the window it drops out like any other link
+        assertIs<LiveGraph.Empty>(NetworkFeed.load(s, r, now, 60, Evidence.ALL, LayoutCache(), null, null, direct.take(1)))
+        // a new entry or a changed SNR changes the stamp, so the screen rebuilds
+        assertNotEquals(NetworkFeed.directStamp(direct.take(1)), NetworkFeed.directStamp(direct.take(2)))
+        assertNotEquals(NetworkFeed.directStamp(direct.take(1)), NetworkFeed.directStamp(listOf(direct[0].copy(snr = 3.0))))
+    }
+
+    @Test fun nodeListAddsToRecordedPacketsWithoutChangingTheirCount() {
+        val s = store()
+        s.insertObservation(obs(now - hour, r1, "mt:!0d000003", 2.0, -101))
+        val direct = listOf(Topology.Direct(r1, "mt:!0d000003", now - 60_000, 7.0, null, null, null, null))
+        val g = assertIs<LiveGraph.Ready>(NetworkFeed.load(s, receiver(s, r1), now, 86400, Evidence.ALL, LayoutCache(), null, null, direct))
+        val tower = g.network.links.single()
+        assertEquals(1, tower.packets)                   // the node list adds the link, not a packet
+        assertEquals(7.0, tower.snr); assertEquals(60L, tower.seconds); assertEquals(-101, tower.rssi)
+        assertEquals("node list, receptions", tower.source)
+    }
+
     @Test fun passiveReceptionsBuildTheGraphAndNewOnesChangeItWithoutReopening() {
         val s = store()
         s.insertObservation(obs(now - 2 * hour, r1, "mt:!0d000003", 6.5, -94))
