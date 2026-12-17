@@ -13,6 +13,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -129,7 +130,7 @@ class NetworkUiTest {
             n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.let { out += "[" + it.text + "]" }
             n.children.forEach(::walk)
         }
-        walk(onRoot(useUnmergedTree = true).fetchSemanticsNode())
+        onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().forEach(::walk)
         return out
     }
 
@@ -147,7 +148,7 @@ class NetworkUiTest {
                 })
         }
         val rec = Recorder("interaction-windows.gif", .75f)
-        fun frames(n: Int = 2) = repeat(n) { mainClock.advanceTimeBy(80); waitForIdle(); rec.add(onRoot().captureToImage()) }
+        fun frames(n: Int = 2) = repeat(n) { mainClock.advanceTimeBy(80); waitForIdle(); rec.add(onAllNodes(isRoot())[0].captureToImage()) }
         fun visible() = net.visible(ui.settings)
         frames(4)
 
@@ -305,7 +306,7 @@ class NetworkUiTest {
         mainClock.autoAdvance = false
         setContent { NetworkView(data, ui, { ui = it }, phone = true) }
         val rec = Recorder("interaction-phone.gif")
-        fun frames(n: Int = 2) = repeat(n) { mainClock.advanceTimeBy(80); waitForIdle(); rec.add(onRoot().captureToImage()) }
+        fun frames(n: Int = 2) = repeat(n) { mainClock.advanceTimeBy(80); waitForIdle(); rec.add(onAllNodes(isRoot())[0].captureToImage()) }
         frames(3)
         for (mode in listOf("Galaxy", "Terrain", "Web")) { onNodeWithTag("netMode$mode").performClick(); frames(4) }
         onNodeWithContentDescription("Display settings").performClick(); frames(3)
@@ -317,7 +318,8 @@ class NetworkUiTest {
         val p = f.points.first { it.n.id != ui.settings.selected && it.x in 40f..(graph.width - 40f) && it.y in 80f..(graph.height - 80f) }
         onNodeWithTag("netGraph").performMouseInput { click(Offset(p.x, p.y)) }; frames(3)
         assertEquals(p.n.id, ui.settings.selected); note("phone tap selects ${p.n.name}")
-        onNode(hasText(p.n.name) and hasClickAction()).performClick(); frames(3)
+        assertTrue(has(p.n.name.uppercase()), "mobile bar names the tapped radio")
+        onNodeWithTag("netMobileDetails").performClick(); frames(3)
         assertEquals(Sheet.DETAILS, ui.sheet); frames(2)
         rec.write(out); note("recording ${rec.name}: ${rec.frames.size} frames")
         File(out, "network-ui-phone.txt").writeText(log.toString())
