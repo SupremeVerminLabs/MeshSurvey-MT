@@ -67,9 +67,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun openLink(option: ConnectionOption, host: String?): RadioLink = when (option.kind) {
         LinkKind.SERIAL -> SerialLink(option.id.removePrefix("serial:"))
         LinkKind.TCP -> {
-            val h = host?.trim().orEmpty().ifEmpty { throw IllegalArgumentException("Enter the node's host name or IP") }
-            val (hn, port) = h.split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 4403) }
-            TcpLink(hn, port, post = post)
+            TcpLink.forAddress(host.orEmpty(), post)
         }
         LinkKind.BLE -> {
             val cmd = WindowsBle.command() ?: throw IllegalArgumentException(WindowsBle.unavailableReason())
@@ -98,7 +96,9 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
                     val extra = listOfNotNull(d.rssi?.let { "$it dBm" }, if (d.paired) "paired" else null).joinToString(", ")
                     val proto = d.protocol?.label ?: "protocol found on connect"
                     ConnectionOption("ble:${d.address}", LinkKind.BLE, "${d.name} (${d.address}, $proto${if (extra.isEmpty()) "" else ", $extra"})",
-                        needsPin = true, foundNow = true, note = if (d.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE)
+                        // A paired radio that did not advertise in this search (no signal reading) is usually off or out of range:
+                        // it is listed apart from the radios heard just now.
+                        needsPin = true, foundNow = d.rssi != null, note = if (d.protocol == meshsurvey.core.radio.MeshProtocol.MESHCORE)
                             "MeshCore companion radio (pings from the Pings screen). PIN is shown on its screen, or 123456 by default. Not yet verified with a real radio."
                         else "Windows Bluetooth (verified with a T-Beam Supreme).")
                 }

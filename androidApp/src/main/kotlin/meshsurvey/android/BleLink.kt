@@ -29,7 +29,13 @@ import java.util.UUID
  * All GATT operations are serialised through a queue on the main looper.
  */
 @SuppressLint("MissingPermission")
-class BleLink(private val ctx: Context, private val address: String, private val name: String) : RadioLink {
+class BleLink(
+    private val ctx: Context,
+    private val address: String,
+    private val name: String,
+    /** The service the radio advertised in the last search (null = not seen). Wins over a stale service list Android kept. */
+    private val advertised: MeshProtocol? = null,
+) : RadioLink {
     companion object {
         val SERVICE: UUID = UUID.fromString("6ba1b218-15a8-461f-9fa8-5dcae273eafd")
         val TO_RADIO: UUID = UUID.fromString("f75c76d2-129e-4dad-a1dd-7866124401e7")
@@ -66,6 +72,8 @@ class BleLink(private val ctx: Context, private val address: String, private val
     private var readPending = false
     private var lastReadMs = 0L
     private var connectAttempts = 0
+    /** Android's remembered service list was thrown away once for this connection (see [refreshServiceCache]). */
+    private var cacheRefreshed = false
 
     override fun start(listener: RadioLink.Listener) {
         this.listener = listener
@@ -197,6 +205,14 @@ class BleLink(private val ctx: Context, private val address: String, private val
         done()
     }
 
+    /**
+     * Clears Android's remembered service list for this radio (BluetoothGatt.refresh, not public API but present on every
+     * Android version this app supports). false if the call is not available; the remembered list is then used as is.
+     */
+    private fun refreshServiceCache(g: BluetoothGatt): Boolean = try {
+        g.javaClass.getMethod("refresh").invoke(g) as? Boolean ?: false
+    } catch (_: Exception) { false }
+
     private val cb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) { h.post {
             if (g != gatt) return@post
@@ -224,15 +240,28 @@ class BleLink(private val ctx: Context, private val address: String, private val
             val mt = Triple(s?.getCharacteristic(TO_RADIO), s?.getCharacteristic(FROM_RADIO), s?.getCharacteristic(FROM_NUM))
             val nus = g.getService(NUS_SERVICE)
             val rx = nus?.getCharacteristic(NUS_RX); val tx = nus?.getCharacteristic(NUS_TX)
+            val hasMt = mt.first != null && mt.second != null && mt.third != null
+            val hasMc = rx != null && tx != null
+            // Android keeps the service list of a paired radio. A radio re-flashed from Meshtastic to MeshCore (or back) keeps its
+            // Bluetooth address, so the old list can show the wrong firmware. When the list disagrees with what the radio
+            // advertised just now, or shows both, throw it away once and read the services again from the radio itself.
+            val stale = (hasMt && hasMc) || (advertised == MeshProtocol.MESHCORE && !hasMc) || (advertised == MeshProtocol.MESHTASTIC && !hasMt)
+            if (stale && !cacheRefreshed) {
+                cacheRefreshed = true
+                listener?.onDebugText("Bluetooth service list does not match what the radio advertised; reading it again from the radio")
+                if (refreshServiceCache(g)) { h.postDelayed({ if (!closed && g == gatt) g.discoverServices() }, 600); return@post }
+            }
+            // Both present: go by what the radio advertised; otherwise Meshtastic first, as before.
+            val useMc = hasMc && (!hasMt || advertised == MeshProtocol.MESHCORE)
             when {
-                mt.first != null && mt.second != null && mt.third != null -> {
+                hasMt && !useMc -> {
                     protocol = MeshProtocol.MESHTASTIC
                     toRadio = mt.first; fromRadio = mt.second; fromNum = mt.third; notifyChar = fromNum
                     enqueue(Op.Subscribe)
                     connectedSignalled = true
                     listener?.onLinkState(LinkState.CONNECTED, description) // RadioClient now writes want_config
                 }
-                rx != null && tx != null -> {
+                useMc -> {
                     protocol = MeshProtocol.MESHCORE
                     toRadio = rx; fromRadio = null; fromNum = null; notifyChar = tx
                     listener?.onDebugText("MeshCore radio (Bluetooth UART service); enabling notifications. If Android asks to pair, " +
