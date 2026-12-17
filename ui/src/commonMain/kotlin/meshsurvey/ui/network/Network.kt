@@ -19,7 +19,9 @@ data class PairId(val from: String, val to: String)
 data class Link(
     val id: PairId, val neighbor: Boolean, val trace: Boolean,
     val packets: Int?, val snr: Double?, val rssi: Int?, val seconds: Long,
-    val source: String = "", val reportedOther: Boolean = false
+    val source: String = "", val reportedOther: Boolean = false,
+    /** Fill the map: drawn from hop counts only, through a node one hop closer that was picked, not measured. */
+    val guessed: Boolean = false,
 ) {
     val both get() = neighbor && trace
     fun touches(key: String?) = key == id.from || key == id.to
@@ -43,7 +45,9 @@ data class Network(val nodes: List<Radio>, val links: List<Link>) {
 data class Settings(
     val view: View = View.WEB, val color: Hue? = null, val size: Area = Area.PEERS,
     val ink: Ink = Ink.EVIDENCE, val filter: Evidence = Evidence.ALL, val seconds: Long = 86400,
-    val selected: String? = null, val focus: Boolean = false, val picked: PairId? = null
+    val selected: String? = null, val focus: Boolean = false, val picked: PairId? = null,
+    /** Fill the map (live Galaxy only): also draw the node list's farther nodes, linked by guesses from hop counts. */
+    val fill: Boolean = false,
 ) {
     val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
     fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false,
@@ -92,7 +96,7 @@ object Swatches {
         Ink.SNR -> band(e.snr,0,-10)
         Ink.RSSI -> band(e.rssi,-100,-120)
         Ink.AGE -> band(-e.seconds,-900,-3600)
-        Ink.EVIDENCE -> sources[when {e.both -> 2; e.trace -> 1; e.neighbor -> 0; else -> 3}]
+        Ink.EVIDENCE -> if (e.guessed) UNKNOWN else sources[when {e.both -> 2; e.trace -> 1; e.neighbor -> 0; else -> 3}]
     }
     fun radius(n: Radio, st: Stats, a: Area): Float = when(a) {
         Area.PEERS -> 2.2 + st.peers.toDouble().pow(.81)*.77

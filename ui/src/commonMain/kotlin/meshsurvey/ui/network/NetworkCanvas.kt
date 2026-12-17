@@ -61,12 +61,13 @@ fun DrawScope.paintNetwork(
                 val width=(.58f+a.volume*1.22f)*(if(phone) .77f else 1f)
                 val dim=if(e.seconds>=3600) .43f else 1f
                 val strength=when { a.hot -> .91f; s.picked!=null -> .12f; galaxy -> .60f; terrain -> .47f; else -> .34f }
-                val alpha=dim*strength
+                val alpha=dim*strength*(if(e.guessed) .7f else 1f)
+                val dash=if(e.guessed) PathEffect.dashPathEffect(floatArrayOf(5f,4f)) else null
                 path.reset()
                 path.moveTo(start.x,start.y)
                 path.quadraticTo(start.x+u/2+2*a.bow.x,start.y+v/2+2*a.bow.y,start.x+u,start.y+v)
-                if(galaxy) drawPath(path,c,alpha*.16f,Stroke(width*3),blendMode=BlendMode.Plus)
-                drawPath(path,c,alpha,Stroke(when { galaxy -> width*.79f; a.hot -> width+1.1f; else -> width }),
+                if(galaxy && !e.guessed) drawPath(path,c,alpha*.16f,Stroke(width*3),blendMode=BlendMode.Plus)
+                drawPath(path,c,alpha,Stroke(when { galaxy -> width*.79f; a.hot -> width+1.1f; else -> width },pathEffect=dash),
                     blendMode=if(galaxy) BlendMode.Plus else BlendMode.SrcOver)
                 if(a.hot && hypot(u,v)>40) {
                     val p=a.at(.61f).offset()

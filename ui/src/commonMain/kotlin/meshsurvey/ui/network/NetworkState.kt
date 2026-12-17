@@ -89,7 +89,11 @@ data class NetUi(
     fun isolate() = if (settings.picked != null) copy(settings = settings.copy(picked = null), sheet = null)
         else copy(settings = settings.copy(focus = !settings.focus), camera = Camera(), sheet = null)
 
-    fun reset(anchor: String?) = copy(settings = Settings(view = settings.view, selected = anchor), camera = Camera())
+    fun reset(anchor: String?) = copy(settings = Settings(view = settings.view, selected = anchor, fill = settings.fill), camera = Camera())
+
+    /** Fill the map on or off; the camera is fitted again because the web grows or shrinks. */
+    fun fill(on: Boolean) = copy(settings = settings.copy(fill = on, picked = null), camera = Camera())
+        .say(if (on) "Filled from hop counts. Dashed grey links are guesses." else "Showing measured links only.")
 
     fun escape() = copy(sheet = null, query = "", settings = settings.copy(focus = false, picked = null))
 
@@ -141,10 +145,12 @@ object NetText {
         Ink.AGE -> listOf("≤15m", "15–60m", ">1h").mapIndexed { i, s -> s to Swatches.level[i] }
     }
 
-    fun evidence(e: Link) = when { e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; else -> "Observed" }
+    fun evidence(e: Link) = when { e.guessed -> "Guessed"; e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; else -> "Observed" }
 
     /** The paragraph under a link's numbers. */
-    fun linkDesc(e: Link, receiver: String) = if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
+    fun linkDesc(e: Link, receiver: String) = if (e.guessed) "A guess from Fill the map: $receiver's node list gives the hop count, " +
+            "and this node one hop closer was picked to draw it through. Not measured, and the real route may differ."
+        else if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
         else if (e.source == "node list") "From your radio's node list: last heard directly, signal measured at $receiver. Not a packet count."
         else "Signal measured at $receiver. " + if (e.both) "Also reported in a traceroute." else ""
 

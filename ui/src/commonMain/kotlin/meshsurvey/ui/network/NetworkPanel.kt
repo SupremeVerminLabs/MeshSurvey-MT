@@ -121,6 +121,8 @@ data class NetData(
     val reliefKey: Any? = null,
     val displayId: (String) -> String = { it },
     val note: String? = null,
+    /** Live Meshtastic data: Galaxy offers Fill the map. */
+    val canFill: Boolean = false,
 ) {
     companion object {
         fun demo() = NetworkDemo.network.let { net ->
@@ -366,12 +368,24 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
                 fontSize = if (phone) 10.sp else 11.sp, letterSpacing = .5.sp, modifier = Modifier.padding(top = 4.dp),
                 style = TextStyle(shadow = shadow))
         }
-        // Playback, lower left.
-        Row(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp)
-            .height(40.dp).clip(NetCut).background(NetPal.floating).clickable { set(state.spin()) }.padding(horizontal = 13.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NetGlyph(if (ui.spinPlaying) NetIcon.PAUSE else NetIcon.PLAY, NetPal.floatingInk, 16.dp)
-            Text(ui.spinLabel, color = NetPal.floatingInk, fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp)
+        // Playback, and in live Galaxy the Fill the map switch, lower left.
+        Row(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
+            Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating).clickable { set(state.spin()) }.padding(horizontal = 13.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NetGlyph(if (ui.spinPlaying) NetIcon.PAUSE else NetIcon.PLAY, NetPal.floatingInk, 16.dp)
+                Text(ui.spinLabel, color = NetPal.floatingInk, fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp)
+            }
+            if (ui.galaxy && data.canFill) {
+                val on = ui.settings.fill
+                Row(Modifier.height(40.dp).clip(NetCut).background(if (on) NetPal.hi else NetPal.floating)
+                    .clickable { set(state.fill(!on)) }.testTag("netFill")
+                    .semantics { contentDescription = if (on) "Fill the map is on" else "Fill the map" }.padding(horizontal = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (on) "FILLED · GUESSES DASHED" else "FILL THE MAP", color = if (on) NetPal.onInk else NetPal.floatingInk,
+                        fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp, maxLines = 1)
+                }
+            }
         }
         // Zoom in, out and fit, lower right.
         Column(Modifier.align(Alignment.BottomEnd).padding(end = if (phone) 12.dp else 16.dp, bottom = if (phone) 12.dp else 16.dp),
@@ -472,8 +486,8 @@ private fun Legend(v: Visible, s: Settings, phone: Boolean, compact: Boolean, na
         if (s.hue == Hue.ROLE && v.nodes.none { it.role == Role.UNKNOWN }) key.dropLast(1) else key
     }
     val lines = NetText.linkKey(s.ink).let { key ->
-        if (s.ink == Ink.EVIDENCE && v.links.any { !it.neighbor && !it.trace }) key + ("Observed" to Swatches.sources[3]) else key
-    }
+        if (s.ink == Ink.EVIDENCE && v.links.any { !it.neighbor && !it.trace && !it.guessed }) key + ("Observed" to Swatches.sources[3]) else key
+    }.let { key -> if (s.ink == Ink.EVIDENCE && v.links.any { it.guessed }) key + ("Guessed (hop count)" to Swatches.UNKNOWN) else key }
     val font = if (phone || narrow) 11.sp else if (compact) 12.sp else 13.sp
     val gap = if (phone) 12.dp else if (narrow) 10.dp else if (compact) 12.dp else 20.dp
     val key: @Composable (String, Int, Boolean) -> Unit = { text, c, stroke ->
