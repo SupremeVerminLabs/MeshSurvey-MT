@@ -144,7 +144,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         /** Shown when a USB radio answered neither the MeshCore identity request nor the Meshtastic config request. */
         const val NO_REPLY_ON_USB = "No MeshCore or Meshtastic reply on this USB port. If this is a MeshCore radio, it may run " +
             "Bluetooth-only companion firmware (a \"companion_radio_ble\" build has no USB companion interface): connect it " +
-            "over Bluetooth instead. Otherwise close other apps using this port and try again."
+            "over Bluetooth instead. A MeshCore repeater or room server build has no companion connection at all, so MeshSurvey " +
+            "cannot connect to it. Otherwise close other apps using this port and try again."
     }
 
     /**
@@ -625,7 +626,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         probeUnansweredOnUsb = l.kind == LinkKind.SERIAL
         l.setProtocol(MeshProtocol.MESHTASTIC)
         configAttempts = 0
-        requestConfig("no MeshCore reply; requesting Meshtastic configuration")
+        requestConfig("no MeshCore companion reply; trying Meshtastic (not confirmed yet)")
     }
 
     // ---------------- MeshCore (listen-only) ----------------

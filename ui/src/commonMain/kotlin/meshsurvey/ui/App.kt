@@ -244,8 +244,10 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     val observerWatch = meshsurvey.core.toolkit.ObserverWatch(station.clock.wallMs())
     /** Bumped when favourite tools change, so the dashboard and sidebar redraw. */
     var favouritesVersion by mutableStateOf(0)
-    /** A radio asking for its Bluetooth PIN during pairing (Windows). */
-    var pinRequest by mutableStateOf<PinRequest?>(null)
+    /** Radios asking for their Bluetooth PIN during pairing (Windows), oldest first; several can wait when radios connect together. */
+    val pinRequests = androidx.compose.runtime.mutableStateListOf<PinRequest>()
+    /** The PIN request shown now. */
+    val pinRequest: PinRequest? get() = pinRequests.firstOrNull()
     /** The Settings dialog is open. Opened from the top bar (every tab but the map), the map's own button, or Radios. */
     var settingsOpen by mutableStateOf(false)
     /** Settings group to show open when the Settings dialog opens (screen renders). */
@@ -444,8 +446,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     androidx.compose.runtime.DisposableEffect(platform) {
         platform.setPinPrompt { radio, answer ->
             val req = PinRequest(radio, answer)
-            model.pinRequest = req
-            val close: () -> Unit = { if (model.pinRequest === req) model.pinRequest = null }
+            model.pinRequests.add(req)
+            val close: () -> Unit = { model.pinRequests.removeAll { it === req } }
             close
         }
         onDispose { platform.setPinPrompt(null) }
@@ -585,7 +587,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             }
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.aiLookOver?.let { ask -> AiLookOverDialog(model, ask) { model.aiLookOver = null } }
-            model.pinRequest?.let { req -> PinDialog(req) { model.pinRequest = null } }
+            model.pinRequest?.let { req -> PinDialog(req) { model.pinRequests.removeAll { it === req } } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
             // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)
             // (process-wide flag: turning an Android phone rebuilds the screen and must not replay it)

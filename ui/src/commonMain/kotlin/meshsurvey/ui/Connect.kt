@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,9 @@ import kotlinx.coroutines.launch
 import meshsurvey.core.radio.LinkKind
 import meshsurvey.core.radio.RadioLink
 import meshsurvey.core.radio.RadioState
+
+private const val IN_RANGE = "In range now"
+private const val NOT_SEEN = "Not seen in this search"
 
 /** Radio connection chooser, used by the start panel and Settings. */
 @Composable
@@ -53,6 +57,37 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
         }
     }
     LaunchedEffect(Unit) { scan() }
+    val ticked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+
+    /** Connects one radio; null when it started, otherwise the reason it could not. */
+    fun connectOption(o: ConnectionOption): String? = try {
+        // First radio uses the empty slot; any further radio gets its own engine and becomes the selected one.
+        // Simulated radios always get their own engine on the separate simulation database.
+        val target = when {
+            o.kind == LinkKind.SIMULATED -> model.station.addSimulatedReceiver()
+            !engine.connectionWanted.value && !model.station.isSimulated(engine) -> engine
+            else -> model.station.receivers.value.firstOrNull { !it.connectionWanted.value && !model.station.isSimulated(it) }
+                ?: model.station.addReceiver()
+        }
+        val engine = target
+        val h = if (o.needsPin) pin else host
+        val peer = model.peerSendsTests
+        val simFactory: () -> RadioLink = {
+            SimSupport.link(engine.clock, { engine.fix.value }, peer, { engine.referenceState.value.session?.refCode })
+        }
+        val realFactory: () -> RadioLink = { platform.openLink(o, h) }
+        if (o.kind != LinkKind.SIMULATED) realFactory() // validate now so errors show immediately
+        engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory)
+        model.connectedOption[engine] = o.id
+        // the always-on observer reconnects this USB radio when the computer starts it
+        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.fieldEdition)
+            runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
+        model.engine = engine
+        if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {
+            if (o.kind == LinkKind.SIMULATED) model.gpsOptionsSim() else platform.defaultGps()?.let { model.startGps(it) }
+        }
+        null
+    } catch (e: Exception) { e.message ?: e.toString() }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${radioLabel(radio.state)} ${radio.detail}" + (engine.reconnectInS?.let { " · reconnecting in $it s" } ?: ""), fontSize = 13.sp)
@@ -82,47 +117,40 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
         fun inUse(o: ConnectionOption) = model.connectedOption.any { (e, id) -> id == o.id && e.connectionWanted.value && o.kind != LinkKind.SIMULATED }
         val ready = options.filter { it.foundNow && it.available && !inUse(it) }
         val connected = options.filter { inUse(it) }
-        val other = options - ready.toSet() - connected.toSet()
-        listOf("Ready to connect" to ready, "Connected" to connected, "Other options" to other).forEach { (title, group) ->
+        // Radios remembered from earlier (paired) but not heard in this search: usually switched off or out of range.
+        val notSeen = options.filter { it.kind == LinkKind.BLE && it.available && !it.foundNow && !inUse(it) }
+        val other = options - ready.toSet() - connected.toSet() - notSeen.toSet()
+        // Radios ticked to connect together from this one search (Bluetooth and USB; a network node needs its own host).
+        fun tickable(o: ConnectionOption) = o.available && o.foundNow && !inUse(o) && (o.kind == LinkKind.BLE || o.kind == LinkKind.SERIAL)
+        val picked = ticked.filter { id -> options.any { it.id == id && tickable(it) } }
+        if (options.count(::tickable) > 1) Text("Tick several radios to connect them all from this one search.",
+            fontSize = 12.sp, color = Pal.muted)
+        if (picked.isNotEmpty()) Button(onClick = {
+            val chosen = options.filter { it.id in picked }
+            val errors = chosen.mapNotNull { o -> connectOption(o)?.let { "${o.label}: $it" } }
+            ticked.clear()
+            msg = errors.joinToString("\n").ifEmpty { null }
+            if (errors.size < chosen.size) onConnected()
+        }) { Text(if (picked.size == 1) "Connect 1 ticked radio" else "Connect ${picked.size} ticked radios") }
+        listOf(IN_RANGE to ready, "Connected" to connected, NOT_SEEN to notSeen, "Other ways to connect" to other).forEach { (title, group) ->
             if (group.isEmpty()) return@forEach
             Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp,
-                color = if (title == "Ready to connect") Pal.ok else Pal.muted, modifier = Modifier.padding(top = 6.dp))
+                color = if (title == IN_RANGE) Pal.ok else Pal.muted, modifier = Modifier.padding(top = 6.dp))
+            if (title == NOT_SEEN) Text("Paired with this device before, but not heard in this search: most likely switched off, " +
+                "out of range, or connected to another app.", fontSize = 11.sp, color = Pal.muted)
             group.forEach { o ->
+            val stale = o in notSeen
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (tickable(o)) Checkbox(o.id in ticked, { on -> if (on) ticked.add(o.id) else ticked.remove(o.id) })
                 Column(Modifier.weight(1f)) {
-                    Text("${o.kind.label}: ${o.label}", color = if (o.available) Color.Unspecified else Color.Gray)
+                    Text("${o.kind.label}: ${o.label}", color = if (o.available && !stale) Color.Unspecified else Color.Gray)
                     o.note?.let { Text(it, fontSize = 11.sp, color = Pal.muted) }
                 }
                 val used = inUse(o)
                 Button(enabled = o.available && !used, onClick = {
-                    try {
-                        // First radio uses the empty slot; any further radio gets its own engine and becomes the selected one.
-                        // Simulated radios always get their own engine on the separate simulation database.
-                        val target = when {
-                            o.kind == LinkKind.SIMULATED -> model.station.addSimulatedReceiver()
-                            !engine.connectionWanted.value && !model.station.isSimulated(engine) -> engine
-                            else -> model.station.receivers.value.firstOrNull { !it.connectionWanted.value && !model.station.isSimulated(it) }
-                                ?: model.station.addReceiver()
-                        }
-                        val engine = target
-                        val h = if (o.needsPin) pin else host
-                        val peer = model.peerSendsTests
-                        val simFactory: () -> RadioLink = {
-                            SimSupport.link(engine.clock, { engine.fix.value }, peer, { engine.referenceState.value.session?.refCode })
-                        }
-                        val realFactory: () -> RadioLink = { platform.openLink(o, h) }
-                        if (o.kind != LinkKind.SIMULATED) realFactory() // validate now so errors show immediately
-                        engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory); msg = null
-                        model.connectedOption[engine] = o.id
-                        // the always-on observer reconnects this USB radio when the computer starts it
-                        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.fieldEdition)
-                            runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
-                        model.engine = engine
-                        if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {
-                            if (o.kind == LinkKind.SIMULATED) model.gpsOptionsSim() else platform.defaultGps()?.let { model.startGps(it) }
-                        }
-                        onConnected()
-                    } catch (e: Exception) { msg = e.message ?: e.toString() }
+                    ticked.remove(o.id)
+                    msg = connectOption(o)
+                    if (msg == null) onConnected()
                 }) { Text(when { used -> "Connected"; wanted -> "Connect another"; else -> "Connect" }) }
             }
             }
