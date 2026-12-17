@@ -166,7 +166,7 @@ class NetworkUiTest {
         assertEquals(red.id, ui.settings.selected); assertEquals("", ui.query)
         for (mode in listOf("Galaxy", "Terrain", "Web")) {
             onNodeWithTag("netMode$mode").performClick(); frames(4)
-            assertEquals(View.valueOf(mode.uppercase()), ui.settings.view)
+            assertEquals(View.valueOf(mode.uppercase()), ui.settings.view, "after clicking $mode (notice ${ui.notice})")
             val s = ui.settings.selected
             note("06 $mode: selected ${s?.let { net.byId[it]?.name }}")
         }
