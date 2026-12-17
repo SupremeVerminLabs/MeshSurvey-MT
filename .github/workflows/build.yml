@@ -35,6 +35,16 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: core-test-report, path: core/build/reports/tests/ }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: network-view-captures, path: "ui/build/network-captures/\nui/build/network-proof/\nui/build/reports/tests/" }
+      - name: Network view results and captures (base64, for review tools that cannot download artifacts)
+        if: always()
+        run: |
+          cat ui/build/network-captures/*.txt || true
+          for f in ui/build/network-captures/*.png ui/build/network-captures/*.gif; do [ -f "$f" ] || continue; echo "SCREEN-BEGIN $(basename $f)"; base64 -w 1000 "$f"; echo "SCREEN-END"; done
+      - name: Network kit standalone checks against the app's own copies (kit runner, pinned and checksum-verified compiler jars)
+        run: python3 tools/network-kit/tools/verify.py --sources ui/src/commonMain/kotlin/meshsurvey/ui/network
 
   screens:
     # Renders the real UI off-screen with simulated data (phone and desktop sizes, dark and light) for review.

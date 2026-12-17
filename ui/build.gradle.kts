@@ -19,7 +19,15 @@ kotlin {
         }
         val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources") }
         // tests of the JVM code (terrain store, HTTP), run on the desktop JVM in CI
-        val desktopTest by getting { dependencies { implementation(kotlin("test")) } }
+        val desktopTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                // Drives the real Network view with mouse, keys and text and captures it offscreen (NetworkUiTest)
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+                implementation(compose.desktop.currentOs)
+            }
+        }
         commonMain.dependencies {
             api(project(":core"))
             implementation(compose.runtime)

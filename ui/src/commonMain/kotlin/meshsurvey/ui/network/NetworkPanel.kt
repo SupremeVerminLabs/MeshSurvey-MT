@@ -15,6 +15,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -260,7 +263,7 @@ private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boo
     }
     val save: @Composable () -> Unit = {
         Box(Modifier.size(40.dp).clip(NetCut).background(NetPal.square)
-            .clickable(enabled = onSave != null && !saving) { onSave?.invoke() }, contentAlignment = Alignment.Center) {
+            .clickable(enabled = onSave != null && !saving) { onSave?.invoke() }.semantics { contentDescription = "Save picture" }, contentAlignment = Alignment.Center) {
             NetGlyph(NetIcon.SAVE, if (saving) NetPal.dim else NetPal.fg)
         }
     }
@@ -333,7 +336,7 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
         view.w = w; view.h = h; view.relief = relief
         NetworkCanvas(
             data = visible, settings = ui.settings, camera = ui.camera, phone = phone,
-            seconds = seconds, showFlow = ui.flow, modifier = Modifier.fillMaxSize(),
+            seconds = seconds, showFlow = ui.flow, modifier = Modifier.fillMaxSize().testTag("netGraph"),
             hover = ui.hover, reserved = netReserved(w, h, phone),
             onPick = { id, edge -> set(state.tap(id, edge, net, phone = phone)) },
             onDrag = { x, y -> set(state.drag(x, y, shift = false)) },
@@ -364,9 +367,10 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
         // Zoom in, out and fit, lower right.
         Column(Modifier.align(Alignment.BottomEnd).padding(end = if (phone) 12.dp else 16.dp, bottom = if (phone) 12.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (phone) 4.dp else 5.dp)) {
-            listOf(NetIcon.PLUS to { set(state.zoomIn()) }, NetIcon.MINUS to { set(state.zoomOut()) }, NetIcon.AIM to { set(state.fit()) })
-                .forEach { (icon, act) ->
-                    Box(Modifier.size(40.dp).clip(NetCut).background(NetPal.floating).clickable(onClick = act),
+            listOf(Triple(NetIcon.PLUS, "Zoom in") { set(state.zoomIn()) }, Triple(NetIcon.MINUS, "Zoom out") { set(state.zoomOut()) },
+                Triple(NetIcon.AIM, "Fit") { set(state.fit()) })
+                .forEach { (icon, label, act) ->
+                    Box(Modifier.size(40.dp).clip(NetCut).background(NetPal.floating).clickable(onClick = act).semantics { contentDescription = label },
                         contentAlignment = Alignment.Center) { NetGlyph(icon, NetPal.floatingInk) }
                 }
         }
@@ -418,7 +422,7 @@ private fun Find(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boolean,
                     cursorBrush = SolidColor(NetPal.hi),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { results.firstOrNull()?.let(pick) }),
-                    modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+                    modifier = Modifier.fillMaxWidth().testTag("netFind").onPreviewKeyEvent { e ->
                         if (e.type == KeyEventType.KeyDown && e.key == Key.Enter) { results.firstOrNull()?.let(pick); true } else false
                     })
             }
@@ -534,7 +538,7 @@ private fun <T> Choice(label: String, options: List<Pair<T, String>>, value: T, 
         Text(label, color = NetPal.label, fontSize = 13.sp, fontFamily = NetSans, modifier = Modifier.weight(1f))
         Box(if (phone) Modifier.fillMaxWidth(.56f / .9f).widthIn(max = 260.dp) else Modifier.width(150.dp)) {
             Row(Modifier.fillMaxWidth().height(if (phone) 40.dp else 34.dp).clip(RoundedCornerShape(3.dp)).background(NetPal.select)
-                .border(1.dp, NetPal.selectLine, RoundedCornerShape(3.dp)).clickable { open = true }.padding(horizontal = 9.dp),
+                .border(1.dp, NetPal.selectLine, RoundedCornerShape(3.dp)).clickable { open = true }.semantics { contentDescription = label }.padding(horizontal = 9.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(options.firstOrNull { it.first == value }?.second ?: "", color = NetPal.selectInk, fontSize = 13.sp,
                     fontFamily = NetSans, maxLines = 1, modifier = Modifier.weight(1f))
@@ -703,7 +707,7 @@ private fun MobileBar(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible
             }
             NetGlyph(NetIcon.CHEV, NetPal.fg, 16.dp)
         }
-        Box(Modifier.size(44.dp).clip(NetCut).background(NetPal.square).clickable { set(ui.copy(sheet = Sheet.SETTINGS)) },
+        Box(Modifier.size(44.dp).clip(NetCut).background(NetPal.square).clickable { set(ui.copy(sheet = Sheet.SETTINGS)) }.semantics { contentDescription = "Display settings" },
             contentAlignment = Alignment.Center) { NetGlyph(NetIcon.RADIOS, NetPal.fg) }
     }
 }
@@ -723,7 +727,7 @@ private fun Sheet(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, mo
             Row(Modifier.fillMaxWidth().background(NetPal.sheetBar).bottomLine().padding(horizontal = 15.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 H3("Network details"); Spacer(Modifier.weight(1f))
-                Box(Modifier.size(40.dp).clip(NetCut).background(NetPal.square).clickable { set(ui.copy(sheet = null)) },
+                Box(Modifier.size(40.dp).clip(NetCut).background(NetPal.square).clickable { set(ui.copy(sheet = null)) }.semantics { contentDescription = "Close details" },
                     contentAlignment = Alignment.Center) { NetGlyph(NetIcon.CLOSE, NetPal.fg) }
             }
             Column(Modifier.verticalScroll(scroll)) {
