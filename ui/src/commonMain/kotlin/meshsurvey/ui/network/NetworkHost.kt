@@ -170,9 +170,9 @@ private fun SourceBar(model: UiModel, receivers: List<Receiver>, current: Receiv
     Row(Modifier.fillMaxWidth().background(NetPal.header).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("HEARD BY", color = NetPal.dim, fontFamily = NetMono, fontSize = 11.sp)
-        Box(Modifier.weight(1f, fill = false)) {
+        Box(Modifier.weight(1f)) {
             val label = when {
-                demo -> "Demo radios (made up)"
+                demo -> "Demo radios"
                 current == null -> "No receiver yet"
                 else -> current.name
             }
@@ -187,7 +187,6 @@ private fun SourceBar(model: UiModel, receivers: List<Receiver>, current: Receiv
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
         Text(if (demo) "Close demo" else "Show a demo", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold,
             fontSize = 15.sp, modifier = Modifier.heightIn(min = 40.dp).border(1.dp, NetPal.line, NetCut)
                 .clickable { model.topologyDemo = !demo }.padding(horizontal = 12.dp, vertical = 10.dp))

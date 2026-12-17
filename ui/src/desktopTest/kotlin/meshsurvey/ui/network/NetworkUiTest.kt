@@ -162,20 +162,20 @@ class NetworkUiTest {
         // 06: find Redwood by typing, choose the result, go through every view, then filter.
         onNodeWithTag("netFind").performTextInput("redwooD"); frames(3)
         val red = net.find("redwooD").single()
-        onNode(hasText(red.name) and hasClickAction()).performClick(); frames(3)
+        onNodeWithTag("netResult" + NetText.search("redwooD", data.all).indexOfFirst { it.id == red.id }).performClick(); frames(3)
         assertEquals(red.id, ui.settings.selected); assertEquals("", ui.query)
         for (mode in listOf("Galaxy", "Terrain", "Web")) {
-            onNodeWithText(mode).performClick(); frames(4)
+            onNodeWithTag("netMode$mode").performClick(); frames(4)
             assertEquals(View.valueOf(mode.uppercase()), ui.settings.view)
             val s = ui.settings.selected
             note("06 $mode: selected ${s?.let { net.byId[it]?.name }}")
         }
         assertEquals(red.id, ui.settings.selected, "Redwood kept through the views")
         // A missing-fix node searched from Terrain switches to Web with an explanation.
-        onNodeWithText("Terrain").performClick(); frames(2)
+        onNodeWithTag("netModeTerrain").performClick(); frames(2)
         val unplaced = net.nodes.first { it.map == null }
         onNodeWithTag("netFind").performTextInput(unplaced.name); frames(2)
-        onNode(hasText(unplaced.name) and hasClickAction()).performClick(); frames(3)
+        onNodeWithTag("netResult" + NetText.search(unplaced.name, data.all).indexOfFirst { it.id == unplaced.id }).performClick(); frames(3)
         assertEquals(View.WEB, ui.settings.view); assertEquals(unplaced.id, ui.settings.selected)
         assertNotNull(ui.notice, "explanation shown"); note("06 unplaced ${unplaced.name} from Terrain: switched to Web, notice \"${ui.notice}\"")
         // Same label, different radios stay apart.
@@ -183,7 +183,7 @@ class NetworkUiTest {
         assertEquals(2, dup.find(net.nodes[1].name).count { it.name == net.nodes[1].name }, "duplicate label kept as two radios")
 
         // 11: link filters and windows through the real dropdowns.
-        onNodeWithText("Web").performClick(); frames(1)
+        onNodeWithTag("netModeWeb").performClick(); frames(1)
         fun pick(label: String, option: String) {
             onNodeWithContentDescription(label).performClick(); frames(1)
             onNode(hasText(option) and hasClickAction()).performClick(); frames(2)
@@ -251,7 +251,7 @@ class NetworkUiTest {
         assertEquals(1f, ui.camera.zoom); assertEquals(0f, ui.camera.dx)
 
         // 04: Galaxy depth rotation by drag in both axes, orbit, pause, resume, community colour, a manual colour kept across views.
-        onNodeWithText("Galaxy").performClick(); frames(2)
+        onNodeWithTag("netModeGalaxy").performClick(); frames(2)
         assertEquals(Hue.COMMUNITY, ui.settings.hue)
         val before = ui.camera
         onNodeWithTag("netGraph").performMouseInput { moveTo(center); press(); moveBy(Offset(80f, 0f)); moveBy(Offset(0f, 50f)); release() }; frames(2)
@@ -264,7 +264,7 @@ class NetworkUiTest {
         val y1 = ui.camera.yaw; frames(6); assertEquals(y1, ui.camera.yaw, "paused")
         onNodeWithText("Orbit").performClick(); frames(4); assertTrue(ui.orbit)
         pick("Node color", "Battery")
-        onNodeWithText("Web").performClick(); frames(2)
+        onNodeWithTag("netModeWeb").performClick(); frames(2)
         assertEquals(Hue.BATTERY, ui.settings.hue, "manual colour kept across views"); note("04 manual Battery colour kept in Web")
 
         // 09/10: every node colour, size and link colour, with the legend following.
@@ -307,7 +307,7 @@ class NetworkUiTest {
         val rec = Recorder("interaction-phone.gif")
         fun frames(n: Int = 2) = repeat(n) { mainClock.advanceTimeBy(80); waitForIdle(); rec.add(onRoot().captureToImage()) }
         frames(3)
-        for (mode in listOf("Galaxy", "Terrain", "Web")) { onNodeWithText(mode).performClick(); frames(4) }
+        for (mode in listOf("Galaxy", "Terrain", "Web")) { onNodeWithTag("netMode$mode").performClick(); frames(4) }
         onNodeWithContentDescription("Display settings").performClick(); frames(3)
         assertEquals(Sheet.SETTINGS, ui.sheet, "settings sheet open"); assertTrue(has("NETWORK DETAILS"), "settings sheet title")
         onNodeWithContentDescription("Close details").performClick(); frames(2)

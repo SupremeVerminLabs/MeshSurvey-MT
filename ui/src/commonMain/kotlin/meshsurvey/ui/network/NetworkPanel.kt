@@ -237,7 +237,7 @@ private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boo
                 val on = ui.settings.view == v
                 Row((if (fill) Modifier.weight(1f) else Modifier).height(if (phone) 40.dp else 38.dp).clip(NetCut)
                     .background(if (on) NetPal.hi else Color.Transparent)
-                    .clickable { if (!on) set(ui.view(v, net, data.anchor, reduced)) }
+                    .clickable { if (!on) set(ui.view(v, net, data.anchor, reduced)) }.testTag("netMode$name")
                     .padding(horizontal = if (phone) 5.dp else if (compact) 10.dp else 17.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (phone) 7.dp else 9.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +433,7 @@ private fun Find(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boolean,
             results.forEachIndexed { i, f ->
                 val node = net.byId[f.id]
                 val color = node?.let { n -> Swatches.node(n, net.visible(ui.settings).stats[n.id] ?: Stats(0, 0, 0, 0, null), ui.settings.hue) }
-                Row(Modifier.fillMaxWidth().background(if (i == 0) NetPal.resultOn else Color.Transparent).clickable { pick(f) }
+                Row(Modifier.fillMaxWidth().background(if (i == 0) NetPal.resultOn else Color.Transparent).clickable { pick(f) }.testTag("netResult$i")
                     .bottomLine().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Dot(color ?: Swatches.UNKNOWN)
