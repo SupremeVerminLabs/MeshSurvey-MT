@@ -2,7 +2,7 @@
 
 Update the two platform columns independently. Record the build ID, environment and evidence paths in the last column. PASS requires observed behavior in the integrated app. Static reference images and standalone JVM checks establish the target only.
 
-## Results, branch network-view, commit @SHA@ (CI run @RUN@)
+## Results, branch network-view, commit 41e2254 (CI run 50004266328, all four jobs green)
 
 How to read the cells:
 
