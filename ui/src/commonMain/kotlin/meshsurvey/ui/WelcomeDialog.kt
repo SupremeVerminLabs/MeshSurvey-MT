@@ -36,8 +36,10 @@ fun WelcomeDialog(model: UiModel) {
     val radios = if (phone) "Radios at the bottom of the screen" else "Setup on the left"
     val tools = if (phone) "Tools at the bottom of the screen" else "Tools on the left"
     val pages = listOf(
-        "Welcome to the Field Edition" to listOf(
-            "This is a test build. It keeps its own data, apart from the stable MeshSurvey app, and shares nothing to the community map.",
+        (if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) "Welcome to the Field Edition" else "Welcome to MeshSurvey") to listOf(
+            if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha)
+                "This is a test build. It keeps its own data, apart from the stable MeshSurvey app, and shares nothing to the community map."
+            else "MeshSurvey maps where your mesh radios can hear each other, so you can see coverage and find dead spots.",
             "Nothing is sent over the air until you press a button that says it sends. Listening is the default."),
         "Connect a radio" to listOf(
             "Open $radios. You can connect up to 4 radios at once, MeshCore and Meshtastic together.",
@@ -47,8 +49,8 @@ fun WelcomeDialog(model: UiModel) {
             "The line at the top says what is happening right now: radios, GPS, saving and sending.",
             "After a ping, a small card shows the three strongest answers. Move or hide it from the card."),
         "Find a tool" to listOf(
-            "Open $tools. Tools are grouped into Survey, Compare, Plan and Diagnose, and each one says whether it works offline, only listens, or sends.",
-            "Before a drive, try Diagnose > Ready to survey?. It checks the radio, GPS, saving and the map in one place."),
+            "Open $tools. Tools are grouped into Survey, Talk, Compare, Plan and Diagnose, and each one says whether it works offline, only listens, or sends.",
+            "Before a drive, open Ready to survey? at the top of Survey. It checks the radio, GPS, saving and the map in one place."),
     )
     var page by remember { mutableStateOf(0) }
     val (title, lines) = pages[page]

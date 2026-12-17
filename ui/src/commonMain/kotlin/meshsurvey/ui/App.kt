@@ -713,10 +713,9 @@ private fun TopBar(model: UiModel, onSettings: (() -> Unit)?) {
             if (simulated) Chip("SIMULATED", ChipColors.alarm)
             val rxOnly by model.station.shared.rxOnly.collectAsState()
             // Always visible: whether this app may transmit. Tap to change (with an explanation in Settings).
-            val expTx by model.station.shared.experimentalTx.collectAsState()
             var confirmTx by remember { mutableStateOf(false) }
             // Turning RX-only ON is immediate (safe); turning it OFF asks first (review TX-06). Experimental TX shows on the chip.
-            val txLabel = (if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed") + (if (!rxOnly && expTx) " · exp" else "")
+            val txLabel = if (rxOnly) "RX-only" else if (compact) "TX on" else "TX allowed"
             if (Field.on) FieldChip(txLabel, if (rxOnly) ChipColors.good else ChipColors.busy, null,
                 Modifier.align(Alignment.CenterVertically).then(if (compact) Modifier.minimumInteractiveComponentSize() else Modifier)
                     .clickable { if (rxOnly) confirmTx = true else model.station.setRxOnly(true) })
@@ -760,7 +759,6 @@ private fun CompactTopBar(model: UiModel, onSettings: () -> Unit) {
     val pal = LocalPalette.current
     val simulated = engine.source() == Source.SIMULATED || fix?.source == FixSource.SIMULATED
     val rxOnly by model.station.shared.rxOnly.collectAsState()
-    val expTx by model.station.shared.experimentalTx.collectAsState()
     val tx by engine.appTx.collectAsState()
     val receivers = activeReceivers(model)
     var details by remember { mutableStateOf(false) }
@@ -780,8 +778,8 @@ private fun CompactTopBar(model: UiModel, onSettings: () -> Unit) {
                     Lamp(radioColor(st.state), (if (receivers.size > 1) "${'A' + i}" else "RADIO") + if (e === engine && receivers.size > 1) "▸" else "")
                 } }
                 Lamp(gpsColor(gpsState(fix, engine), model), fix?.accuracyM?.let { "±${it.toInt()}m" } ?: if (fix == null) "NO GPS" else "GPS")
-                Lamp(if (rxOnly) ChipColors.good else ChipColors.busy, if (rxOnly) "RX" else if (expTx) "TX·EXP" else "TX")
-                if (simulated) Lamp(ChipColors.alarm, "SIM")
+                Lamp(if (rxOnly) ChipColors.good else ChipColors.busy, if (rxOnly) "RX ONLY" else "TX OK")
+                if (simulated) Lamp(ChipColors.alarm, "DEMO")
                 if (tx.count > 0) Text("↑${tx.count}", fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted)
             }
             DropdownMenu(details, { details = false }) {
@@ -799,12 +797,12 @@ private fun CompactTopBar(model: UiModel, onSettings: () -> Unit) {
                 DropdownMenuItem(text = { Text(gpsLabel(fix, engine, model)) }, onClick = { details = false })
                 DropdownMenuItem(text = {
                     Column {
-                        Text(if (rxOnly) "Receive only" else "Transmit allowed" + if (expTx) " · experimental on" else "", fontWeight = FontWeight.SemiBold)
+                        Text(if (rxOnly) "Receive only" else "Tests you start may transmit", fontWeight = FontWeight.SemiBold)
                         Text(if (rxOnly) "Tap to allow tests you start to transmit" else "Tap to switch to receive only", fontSize = 12.sp, color = Pal.muted)
                     }
                 }, onClick = { details = false; if (rxOnly) confirmTx = true else model.station.setRxOnly(true) })
                 if (tx.count > 0) DropdownMenuItem(text = { Text("This app sent ${tx.count} packets") }, onClick = { details = false })
-                if (simulated) DropdownMenuItem(text = { Text("Simulated data: not from a real radio or GPS", color = ChipColors.alarm) }, onClick = { details = false })
+                if (simulated) DropdownMenuItem(text = { Text("Demo data: not from a real radio or GPS", color = ChipColors.alarm) }, onClick = { details = false })
             }
         }
         TopStop(model)
