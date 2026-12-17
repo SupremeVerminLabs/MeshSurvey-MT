@@ -323,9 +323,9 @@ private val SIDEBAR_TARGETS = setOf(meshsurvey.core.toolkit.ToolCatalog.Target.M
 @Composable
 private fun SidebarFavourites(model: UiModel, collapsed: Boolean) {
     model.favouritesVersion
-    val (favs, _) = meshsurvey.core.toolkit.ToolCatalog.favourites(
+    val (all, _) = meshsurvey.core.toolkit.ToolCatalog.favourites(
         meshsurvey.core.toolkit.ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")), limit = 5)
-        .filter { it.target !in SIDEBAR_TARGETS } // already a sidebar entry above (Live packets, History, ...)
+    val favs = all.filter { it.target !in SIDEBAR_TARGETS } // already a sidebar entry above (Live packets, History, ...)
     if (collapsed || favs.isEmpty()) return
     Text("FAVOURITES", fontSize = 11.sp, color = Pal.muted, modifier = Modifier.padding(start = 24.dp, top = 6.dp, bottom = 2.dp))
     favs.forEach { t -> SideItem(t.name, false, false, onClick = { openTool(model, t) }) {
