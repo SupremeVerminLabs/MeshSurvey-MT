@@ -145,6 +145,7 @@ object NetText {
 
     /** The paragraph under a link's numbers. */
     fun linkDesc(e: Link, receiver: String) = if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
+        else if (e.source == "node list") "From your radio's node list: last heard directly, signal measured at $receiver. Not a packet count."
         else "Signal measured at $receiver. " + if (e.both) "Also reported in a traceroute." else ""
 
     /** Search over every node the graph knows, drawn or not; at most six, as on the reference. */

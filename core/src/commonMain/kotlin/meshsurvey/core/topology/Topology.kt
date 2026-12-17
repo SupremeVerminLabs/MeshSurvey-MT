@@ -9,7 +9,8 @@ import meshsurvey.core.probe.ProbeResult
 /**
  * Network topology review (Field Edition "later experiments"): which radio links are known, kept apart by how they are known.
  *  - OBSERVED: your radio heard that node directly (a zero-hop reception, or a MeshCore packet whose last hop is named), or a
- *    repeater re-sent your own ping.
+ *    repeater re-sent your own ping, or the Meshtastic radio's own node list says it last heard the node with no hops (source
+ *    "node list": one entry with the radio's last SNR and time, never counted as packets).
  *  - REPORTED: another radio said so: a Meshtastic traceroute's hops, or a MeshCore repeater answering discovery or a trace with
  *    the signal it got from you.
  *  - INFERRED: a Meshtastic relayed packet names only the last byte of its relay; when exactly one known node ends in that byte,
@@ -29,7 +30,7 @@ object Topology {
         val count: Int, val firstMs: Long, val lastMs: Long,
         /** Best SNR measured at [to] for this direction, when known. */
         val bestSnr: Double?,
-        /** Where it came from, in words: "receptions", "traceroute", "discovery", "trace", "ping echo", "relay byte". */
+        /** Where it came from, in words: "receptions", "traceroute", "discovery", "trace", "ping echo", "relay byte", "node list". */
         val sources: Set<String>,
         /** Strongest RSSI your radio measured on a direct reception for this direction (dBm), when known. */
         val bestRssi: Int? = null,
@@ -60,7 +61,31 @@ object Topology {
 
     private class Acc(var count: Int = 0, var first: Long = Long.MAX_VALUE, var last: Long = 0, var snr: Double? = null, var rssi: Int? = null, val src: MutableSet<String> = mutableSetOf())
 
-    fun build(obs: List<Observation>, probes: List<ProbeResult>, known: List<KnownNode>, sinceMs: Long = 0): Graph {
+    /**
+     * A node the connected Meshtastic radio's node list says it last heard directly (hops away 0), with the SNR and time the radio
+     * gave. Lets the web show the radio's direct neighbours as soon as it connects, before anything is recorded or traced.
+     */
+    data class Direct(
+        val receiverNode: Long, val heardId: String, val lastMs: Long, val snr: Double?,
+        val name: String?, val lat: Double?, val lon: Double?, val kind: String?,
+    )
+
+    /**
+     * The direct neighbours in a Meshtastic node list ([nodes] as the radio sent them; [myNum] is that radio). Only nodes heard
+     * with no hops, not over MQTT, with a last-heard time inside [sinceMs]..[nowMs] (a radio clock up to 5 minutes ahead is
+     * read as now). Reads the list only: nothing is sent.
+     */
+    fun directFrom(nodes: Collection<meshsurvey.core.proto.NodeRecord>, myNum: Long, sinceMs: Long, nowMs: Long): List<Direct> =
+        nodes.mapNotNull { n ->
+            if (n.num == myNum || n.num !in 1..0xfffffffeL || n.hopsAway != 0 || n.viaMqtt) return@mapNotNull null
+            val heardMs = n.lastHeard?.takeIf { it > 0 }?.times(1000) ?: return@mapNotNull null
+            if (heardMs < sinceMs || heardMs > nowMs + 300_000) return@mapNotNull null
+            val fix = n.lat != null && n.lon != null && meshsurvey.core.util.Geo.validLatLon(n.lat, n.lon)
+            Direct(myNum, mt(n.num), minOf(heardMs, nowMs), n.snr?.toDouble()?.takeIf { it.isFinite() }, n.longName ?: n.shortName,
+                if (fix) n.lat else null, if (fix) n.lon else null, n.role?.let { meshsurvey.core.proto.MeshEnums.role(it) })
+        }
+
+    fun build(obs: List<Observation>, probes: List<ProbeResult>, known: List<KnownNode>, sinceMs: Long = 0, direct: List<Direct> = emptyList()): Graph {
         val acc = LinkedHashMap<Triple<String, String, Kind>, Acc>()
         val yours = HashSet<String>()
         val mentioned = HashSet<String>()
@@ -68,7 +93,8 @@ object Topology {
             if (from == to || ms < sinceMs) return
             mentioned += from; mentioned += to
             val a = acc.getOrPut(Triple(from, to, kind)) { Acc() }
-            a.count++; a.first = minOf(a.first, ms); a.last = maxOf(a.last, ms); a.src += src
+            if (src != "node list") a.count++   // a node-list entry is not an event: it adds the link, never to its count
+            a.first = minOf(a.first, ms); a.last = maxOf(a.last, ms); a.src += src
             if (snr != null && snr > -40 && (a.snr == null || snr > a.snr!!)) a.snr = snr
             if (rssi != null && rssi in -150..0 && (a.rssi == null || rssi > a.rssi!!)) a.rssi = rssi
         }
@@ -99,6 +125,12 @@ object Topology {
                 }
             }
         }
+
+        for (d in direct) {
+            val me = yourRadio("meshtastic", d.receiverNode).also { yours += it }
+            add(d.heardId.lowercase(), me, Kind.OBSERVED, d.lastMs, d.snr, "node list")
+        }
+        val listed = direct.associateBy { it.heardId.lowercase() }
 
         for (p in probes) {
             if (p.outcome != ProbeOutcome.HEARD || p.sentMs < sinceMs) continue
@@ -148,7 +180,9 @@ object Topology {
                 id.startsWith("mc:") -> mcKnown.firstOrNull { it.nodeId.lowercase().startsWith(id.removePrefix("mc:")) }
                 else -> null
             }
-            Node(id, if (id.startsWith("radio:")) "Your radio" else k?.name, k?.lat, k?.lon, id in yours, k?.kind)
+            val d = listed[id]
+            Node(id, if (id.startsWith("radio:")) "Your radio" else k?.name ?: d?.name, k?.lat ?: d?.lat, k?.lon ?: d?.lon, id in yours,
+                k?.kind ?: d?.kind)
         }.sortedWith(compareByDescending<Node> { it.isYours }.thenBy { it.label.lowercase() })
         val links = acc.map { (k, a) -> Link(k.first, k.second, k.third, a.count, a.first, a.last, a.snr, a.src.toSet(), a.rssi) }
             .sortedByDescending { it.lastMs }

@@ -35,7 +35,9 @@ fun Topology.Graph.asNetwork(
         val obs=items.filter { it.kind==Topology.Kind.OBSERVED }
         val trace=items.any { it.kind==Topology.Kind.REPORTED && it.sources.any { tag -> tag=="trace" || tag=="traceroute" } }
         // A mixed aggregate cannot tell how many events were packets versus control responses.
-        val packets=obs.takeIf { rows -> rows.isNotEmpty() && rows.all { it.sources==setOf("receptions") } }?.sumOf { it.count }
+        // A node-list entry adds no count, so receptions plus the node list still count packets; with no receptions there is none.
+        val packets=obs.takeIf { rows -> rows.isNotEmpty() && rows.all { it.sources.all { s -> s=="receptions" || s=="node list" } } &&
+            rows.any { "receptions" in it.sources } }?.sumOf { it.count }
         Link(id,obs.isNotEmpty(),trace,packets,items.mapNotNull{it.bestSnr}.maxOrNull(),measuredRssi[id],
             (nowMs-items.maxOf {it.lastMs})/1000L,items.flatMap { it.sources }.distinct().sorted().joinToString(),
             items.any { it.kind==Topology.Kind.REPORTED && "discovery" in it.sources })

@@ -50,8 +50,11 @@ object NetworkFeed {
         else -> "${seconds / 60} minutes"
     }
 
-    /** The radios this device recorded something with in the window, newest first. */
-    fun receivers(store: SqlStore, sinceMs: Long, nowMs: Long): List<Receiver> {
+    /**
+     * The radios this device recorded something with in the window, newest first, plus [connected] Meshtastic radios (node
+     * number to the newest time in their node list) so a radio that just connected shows its direct neighbours at once.
+     */
+    fun receivers(store: SqlStore, sinceMs: Long, nowMs: Long, connected: Map<Long, Long> = emptyMap()): List<Receiver> {
         val seen = LinkedHashMap<Pair<String, Long?>, Long>()
         for (o in store.observations(ObsFilter(fromMs = sinceMs, toMs = nowMs, sources = setOf(Source.LOCAL_RF), limit = 20_000, newestFirst = true))) {
             val k = o.protocol to o.receiverNode
@@ -60,6 +63,10 @@ object NetworkFeed {
         for (p in store.probes(sinceMs = sinceMs, untilMs = nowMs)) {
             val k = p.kind.protocol.tag to p.radioNode
             seen[k] = maxOf(seen[k] ?: 0L, p.sentMs)
+        }
+        for ((num, last) in connected) {
+            val k = "meshtastic" to num
+            seen[k] = maxOf(seen[k] ?: 0L, last)
         }
         val names = store.knownNodes("meshtastic").associate { it.nodeId.lowercase() to it.name }
         return seen.entries.sortedByDescending { it.value }.map { (k, last) ->
@@ -93,6 +100,26 @@ object NetworkFeed {
     private fun probesOf(store: SqlStore, r: Receiver, sinceMs: Long, nowMs: Long) =
         store.probes(sinceMs = sinceMs, untilMs = nowMs).filter { it.radioNode == r.node && it.kind.protocol.tag == r.protocol }
 
+    /**
+     * Direct neighbours from the node lists of the connected, real (not simulated) Meshtastic radios in [engines]. Reads what
+     * each radio already sent on connect; nothing is asked of the radio. Safe to call off the UI thread.
+     */
+    fun direct(engines: List<meshsurvey.core.engine.SurveyEngine>, sinceMs: Long, nowMs: Long): List<Topology.Direct> = engines.flatMap { e ->
+        val st = e.radioStatus.value
+        val me = st.info.myNodeNum
+        if (st.state != meshsurvey.core.radio.RadioState.READY || st.info.protocol != meshsurvey.core.radio.MeshProtocol.MESHTASTIC ||
+            me == null || e.source() != Source.LOCAL_RF) emptyList()
+        else Topology.directFrom(e.nodes.value.values, me, sinceMs, nowMs)
+    }
+
+    /** Newest node-list time per connected radio, for [receivers]. */
+    fun connected(direct: List<Topology.Direct>): Map<Long, Long> =
+        direct.groupBy { it.receiverNode }.mapValues { (_, v) -> v.maxOf { it.lastMs } }
+
+    /** Changes when the node list's direct neighbours, their SNR or last-heard times change. */
+    fun directStamp(direct: List<Topology.Direct>) = "${direct.size}:${direct.maxOfOrNull { it.lastMs } ?: 0}:" +
+        direct.sumOf { (it.heardId.hashCode() + (it.snr ?: 0.0).hashCode()) * 31 + it.lastMs.hashCode() }
+
     /** Changes whenever something new is recorded for this receiver in the window; cheap enough to poll every few seconds. */
     fun stamp(store: SqlStore, r: Receiver, sinceMs: Long, nowMs: Long): String {
         val f = ObsFilter(fromMs = sinceMs, toMs = nowMs, receiverNode = r.node, protocol = r.protocol, sources = setOf(Source.LOCAL_RF))
@@ -109,16 +136,17 @@ object NetworkFeed {
      */
     fun load(
         store: SqlStore, r: Receiver, nowMs: Long, windowS: Long, filter: Evidence, cache: LayoutCache,
-        selected: String?, elevation: ((Double, Double) -> Double?)?,
+        selected: String?, elevation: ((Double, Double) -> Double?)?, direct: List<Topology.Direct> = emptyList(),
     ): LiveGraph {
         val since = nowMs - windowS * 1000
-        val stamp = stamp(store, r, since, nowMs)
+        val listed = direct.filter { r.protocol == "meshtastic" && it.receiverNode == r.node && it.lastMs in since..nowMs }
+        val stamp = stamp(store, r, since, nowMs) + ":" + directStamp(listed)
         val obs = records(store, r, since, nowMs)
         val probes = probesOf(store, r, since, nowMs)
         val window = windowLabel(windowS)
-        if (obs.isEmpty() && probes.isEmpty())
+        if (obs.isEmpty() && probes.isEmpty() && listed.isEmpty())
             return LiveGraph.Empty(r, "${r.name} recorded nothing in the last $window. The web fills in as your radio hears other radios. Nothing is sent.", stamp)
-        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since)
+        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed)
         return fromGraph(graph, r, nowMs, windowS, filter, cache, selected, elevation, stamp)
     }
 
