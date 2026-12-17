@@ -17,13 +17,13 @@ internal fun kitDir(): File {
     error("tools/network-kit not found above ${System.getProperty("user.dir")}")
 }
 
-private fun rows(name: String) = File(kitDir(), "reference/$name.tsv").readLines().filter { it.isNotBlank() }.map { it.split('\t') }
+private fun dataRows(name: String) = File(kitDir(), "reference/$name.tsv").readLines().filter { it.isNotBlank() }.map { it.split('\t') }
 
 /** Regression checks added beside the kit's own tests (which run unchanged in NetworkKitTest). */
 class NetworkDataTest {
     @Test fun demoNetworkIsTheKitSample() {
         val demo = NetworkDemo.network
-        val nodes = rows("nodes")
+        val nodes = dataRows("nodes")
         assertEquals(150, demo.nodes.size); assertEquals(495, demo.links.size)
         for (c in nodes) {
             val n = demo.byId.getValue(c[0])
@@ -34,7 +34,7 @@ class NetworkDataTest {
             assertEquals(if (c[10] == "-") null else XY(c[10].toFloat(), c[11].toFloat()), n.map)
             assertTrue(abs(c[12].toFloat() - n.height) < 1e-6f, "height of ${n.name}")
         }
-        val edges = rows("edges")
+        val edges = dataRows("edges")
         for ((i, c) in edges.withIndex()) {
             val e = demo.links[i]
             assertEquals(PairId(c[0], c[1]), e.id)
@@ -45,7 +45,7 @@ class NetworkDataTest {
     }
 
     @Test fun demoReliefHeightsMatchTheReference() {
-        for (c in rows("nodes")) if (c[10] != "-")
+        for (c in dataRows("nodes")) if (c[10] != "-")
             assertTrue(abs(DemoRelief.elev(c[10].toDouble(), c[11].toDouble()) - c[12].toDouble()) < 1e-9, "elev at ${c[1]}")
     }
 
