@@ -189,7 +189,8 @@ class NetworkUiTest {
         onNodeWithTag("netModeWeb").performClick(); frames(1)
         fun pick(label: String, option: String) {
             onNodeWithContentDescription(label).performClick(); frames(4)
-            onNode(hasText(option) and hasClickAction()).performClick(); frames(4)
+            // The menu entry, not the field: when the option is the current value the field shows the same text; the menu is the later root.
+            onAllNodes(hasText(option) and hasClickAction()).let { it[it.fetchSemanticsNodes().size - 1] }.performClick(); frames(4)
         }
         val expect = listOf(Triple("Show links", "Neighbors", 354), Triple("Show links", "Traceroutes", 271), Triple("Show links", "Both sources", 130),
             Triple("Show links", "All evidence", 495), Triple("Heard within", "1 hour", 403), Triple("Heard within", "15 minutes", 83),
