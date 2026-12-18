@@ -378,10 +378,16 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
         tiles.offlineOnly = offlineMode
         station.store.getMeta("base_map")?.let { n -> BaseMap.entries.firstOrNull { it.name == n } }?.let { tiles.use(it) }
         showRelief = station.store.getMeta("map_relief")?.let { it == "1" } ?: meshsurvey.core.toolkit.BuildVariant.fieldEdition
-        // Fresh installs open the map with community coverage shown (view only; nothing is uploaded). Saved Off, Custom and legacy-sheet
-        // choices keep the layer off until the user turns it on, so an upgrade never starts contacting a server the user chose earlier.
-        val cs = contributions.settings
-        if (cs.destination == meshsurvey.core.community.Destination.COMMUNITY && cs.downloadMap) mapFilter = mapFilter.copy(showCommunity = true)
+        // The map opens with community coverage shown (view only; nothing is uploaded), unless the user turned the layer off. Saved Off,
+        // Custom and legacy-sheet choices keep it off until the user turns it on, so an upgrade never starts contacting a server the
+        // user chose earlier. See CommunityLayer.
+        mapFilter = mapFilter.copy(showCommunity = meshsurvey.core.community.CommunityLayer.startsOn(
+            station.store.getMeta(meshsurvey.core.community.CommunityLayer.META_KEY), contributions.settings))
+    }
+    /** Turns the map's Community squares layer on or off and remembers the choice between launches. */
+    fun setCommunityLayer(on: Boolean) {
+        mapFilter = mapFilter.copy(showCommunity = on)
+        station.store.setMeta(meshsurvey.core.community.CommunityLayer.META_KEY, meshsurvey.core.community.CommunityLayer.saved(on))
     }
     /** Session waiting for the end-of-session "contribute?" prompt. */
     var promptSession by mutableStateOf<String?>(null)
