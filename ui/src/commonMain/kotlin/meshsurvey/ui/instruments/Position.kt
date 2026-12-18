@@ -120,13 +120,13 @@ fun PositionCheck(reference: PositionScatter.Point?, referenceLabel: String, ser
                 !s.available -> add("${s.label}: ${s.note ?: "not available"}")
                 t.ageMs == null -> add("${s.label}: no fix in the last ${windows[window]} s" + (s.note?.let { " · $it" } ?: ""))
                 else -> {
-                    add("${s.label}: newest fix ${t.ageMs / 1000} s old · ${t.offsetM!!.m1()} m from the centre")
+                    add("${s.label}: newest fix ${t.ageMs!! / 1000} s old · ${t.offsetM!!.m1()} m from the centre")
                     add("Reported accuracy " + (t.accuracyM?.let { "±${it.m1()} m" } ?: "unknown (the source didn't say)"))
                 }
             }
         }
         lines.forEach { Text(it, fontSize = 13.sp, modifier = Modifier.testTag("pos.selected")) }
-        if (s != null && t != null && t.ageMs != null && t.ageMs > STALE_MS)
+        if (s != null && s.available && (t?.ageMs ?: 0L) > STALE_MS)
             Text("The newest fix is over ${STALE_MS / 1000} s old, so this source may have gone quiet.", fontSize = 12.sp, color = warn,
                 modifier = Modifier.testTag("pos.stale"))
         if (t?.looksLikeMovement == true)
