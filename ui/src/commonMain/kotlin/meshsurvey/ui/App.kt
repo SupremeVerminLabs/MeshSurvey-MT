@@ -301,6 +301,11 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var showOrbitIntro by mutableStateOf(!meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("intro.orbit") != "seen")
     fun orbitIntroStarted() = station.store.setMeta("intro.orbit", "seen")
     fun replayOrbitIntro() { showOrbitIntro = true }
+    /** Settings > Quick checks: sample frames to vote Looks right or Something's off. Votes stay on this device. */
+    var quickChecksOpen by mutableStateOf(false)
+    fun quickCheckResults() = meshsurvey.ui.quick.QuickChecks.decode(station.store.getMeta("qc.results"))
+    fun saveQuickCheck(r: meshsurvey.ui.quick.QuickChecks.Result) = station.store.setMeta("qc.results",
+        meshsurvey.ui.quick.QuickChecks.encode(meshsurvey.ui.quick.QuickChecks.record(quickCheckResults(), r)))
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
@@ -606,6 +611,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 LaunchedEffect(Unit) { model.orbitIntroStarted() }
                 FirstOrbit(platform.reducedMotion) { model.showOrbitIntro = false }
             }
+            if (model.quickChecksOpen) QuickChecksOverlay(model) { model.quickChecksOpen = false }
            }
           }
         }
@@ -613,6 +619,20 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
 }
 
 private object IntroOnce { var shown = false }
+
+/** Settings > Quick checks over the whole window. Back closes it. */
+@Composable
+private fun QuickChecksOverlay(model: UiModel, onClose: () -> Unit) {
+    var saved by remember { mutableStateOf(model.quickCheckResults()) }
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    PlatformBackHandler(true) { onClose() }
+    meshsurvey.ui.quick.QuickChecksPage(model.engine.appVersion, model.platform.platformName, model.platform.reducedMotion,
+        LocalUiVariant.current == UiVariant.ANDROID, saved,
+        onSave = { model.saveQuickCheck(it); saved = model.quickCheckResults() },
+        now = { model.station.clock.wallMs() },
+        onCopy = { clip.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+        onClose = onClose)
+}
 
 /**
  * Always-visible mark of the pre-alpha toolkit build (its own data, no uploads, no updates), so a screenshot or a glance can

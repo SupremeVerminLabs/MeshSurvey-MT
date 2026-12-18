@@ -328,6 +328,13 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
                 }
                 }
+                Fold("Quick checks", "${meshsurvey.ui.quick.QuickChecks.done(model.quickCheckResults(), engine.appVersion)} of " +
+                    "${meshsurvey.ui.quick.QuickChecks.all.size} checked on this build", open, { open = it }) {
+                Text("A minute or two of sample pictures to look at. For each, tap Looks right or Something's off, with a note if you " +
+                    "like. Build, screen size and frame rate are filled in for you. Nothing here touches a radio.", fontSize = 12.sp)
+                Button(onClick = { model.settingsOpen = false; model.quickChecksOpen = true },
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Start quick checks") }
+                }
                 Fold("Updates", updatesSummary(model), open, { open = it }) { UpdatesSection(model) }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +
