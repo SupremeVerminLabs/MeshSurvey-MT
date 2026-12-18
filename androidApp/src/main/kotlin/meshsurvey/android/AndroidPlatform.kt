@@ -271,6 +271,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     }
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    override fun offlineTileSaved(url: String) = tiles.savedState(url)
     override suspend fun saveOfflineTile(areaId: Long, url: String) = tiles.saveOffline(areaId, url)
     override fun deleteOfflineArea(areaId: Long) = tiles.deleteOffline(areaId)
     override fun formatTime(ms: Long) = Formats.time(ms)
