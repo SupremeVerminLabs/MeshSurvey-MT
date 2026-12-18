@@ -33,6 +33,18 @@ class NetworkStateTest {
         assertEquals(View.WEB, Settings().view)                     // the kit's default stays Web for its own checks
     }
 
+    @Test fun galaxyOpensFilledAndShowOnlyObservedPathsHidesTheGuesses() {
+        val ui = NetUi.opening(reducedMotion = false)
+        assertTrue(ui.settings.fill)                                // filled from hop counts by default
+        assertTrue(NetUi.opening(reducedMotion = true).settings.fill)
+        val observed = ui.fill(false)                                // ticking "Show only observed paths"
+        assertFalse(observed.settings.fill); assertEquals(View.GALAXY, observed.settings.view)
+        assertEquals("Showing only observed paths.", observed.notice)
+        assertTrue(observed.fill(true).settings.fill)                // unticking brings the guesses back
+        assertTrue(ui.reset(null).settings.fill)                     // a reset keeps the choice
+        assertFalse(Settings().fill)                                 // the kit's own default stays measured only
+    }
+
     @Test fun isolateShowsOnlyPeersAndComesBack() {
         val ui = start().isolate()
         assertEquals("37 nodes  /  36 links", NetText.counts(ui.vis()))

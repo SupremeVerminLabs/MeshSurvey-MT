@@ -74,7 +74,7 @@ class NetworkFeedTest {
         for (l in listOf(one, two)) {
             assertTrue(l.guessed); assertFalse(l.neighbor || l.trace); assertNull(l.packets); assertNull(l.snr)
             assertEquals("Guessed", NetText.evidence(l)); assertEquals(Swatches.UNKNOWN, Swatches.edge(l, Ink.EVIDENCE))
-            assertTrue(NetText.linkDesc(l, "My radio").startsWith("A guess from Fill the map"))
+            assertTrue(NetText.linkDesc(l, "My radio").startsWith("A guess from hop counts"))
         }
         assertFalse(on.network.links.single { it.id.from == "mt:!0d000003" }.guessed)   // the measured one stays measured
         assertEquals(0, on.guessed)                                                     // not counted as relay guesses
