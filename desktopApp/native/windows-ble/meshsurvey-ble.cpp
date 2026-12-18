@@ -1,4 +1,4 @@
-// meshsurvey-ble: a small Windows Bluetooth LE (and location) bridge for MeshSurvey Lite (MIT licence).
+// meshsurvey-ble: a small Windows Bluetooth LE (and location) bridge for MeshSurvey Lite (Supreme Vermin Labs Community License 1.0, see LICENSE).
 //
 // Java on Windows has no Bluetooth LE API, so the desktop app starts this helper as a child
 // process and talks to it over stdin/stdout, one text line per message. Only the Windows
