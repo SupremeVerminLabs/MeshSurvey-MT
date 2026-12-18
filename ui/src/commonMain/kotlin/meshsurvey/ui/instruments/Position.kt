@@ -1,14 +1,14 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package meshsurvey.ui.instruments
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -102,13 +102,13 @@ fun PositionCheck(reference: PositionScatter.Point?, referenceLabel: String, ser
             contentDescription = "Recent fixes around the reference, north up, rings every ${step.m1()} metres"
         }) { drawScatter(traces, selected, step) }
         Text("North up · rings every ${step.m1()} m · centre: $referenceLabel", fontSize = 11.sp, color = muted, modifier = Modifier.testTag("pos.rings"))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             series.forEachIndexed { i, s ->
                 FilterChip(selected == i, { selected = i }, { Text(s.label) }, Modifier.heightIn(min = Dimens.touch).testTag("pos.source.$i"),
                     enabled = s.available)
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             windows.forEachIndexed { i, w ->
                 FilterChip(window == i, { window = i }, { Text("Last $w s") }, Modifier.heightIn(min = Dimens.touch).testTag("pos.window.$w"))
             }
