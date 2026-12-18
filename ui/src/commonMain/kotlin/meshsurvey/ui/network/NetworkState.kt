@@ -27,7 +27,7 @@ data class NetUi(
     companion object {
         /** How the live Network view opens: Galaxy, orbiting unless the device asks for reduced motion. */
         fun opening(reducedMotion: Boolean) =
-            NetUi(settings = Settings(view = View.GALAXY), orbit = !reducedMotion, flow = !reducedMotion)
+            NetUi(settings = Settings(view = View.GALAXY, fill = true), orbit = !reducedMotion, flow = !reducedMotion)
     }
 
     /** Label of the play/pause button. */
@@ -99,7 +99,7 @@ data class NetUi(
 
     /** Fill the map on or off; the camera is fitted again because the web grows or shrinks. */
     fun fill(on: Boolean) = copy(settings = settings.copy(fill = on, picked = null), camera = Camera())
-        .say(if (on) "Filled from hop counts. Dashed grey links are guesses." else "Showing measured links only.")
+        .say(if (on) "Filled from hop counts. Dashed grey links are guesses." else "Showing only observed paths.")
 
     fun escape() = copy(sheet = null, query = "", settings = settings.copy(focus = false, picked = null))
 
@@ -154,7 +154,7 @@ object NetText {
     fun evidence(e: Link) = when { e.guessed -> "Guessed"; e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; else -> "Observed" }
 
     /** The paragraph under a link's numbers. */
-    fun linkDesc(e: Link, receiver: String) = if (e.guessed) "A guess from Fill the map: $receiver's node list gives the hop count, " +
+    fun linkDesc(e: Link, receiver: String) = if (e.guessed) "A guess from hop counts: $receiver's node list gives the hop count, " +
             "and this node one hop closer was picked to draw it through. Not measured, and the real route may differ."
         else if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
         else if (e.source == "node list") "From your radio's node list: last heard directly, signal measured at $receiver. Not a packet count."
