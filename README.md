@@ -38,7 +38,7 @@ is blank because the renderer runs offline. Photos of the app with real radios: 
 than that one? Which preset is busy here? Did that repeater move the needle?* MeshSurvey logs what your radios hear,
 maps it, and puts it side by side with propagation predictions, other radios, other antennas and other days.
 
-For **stock Meshtastic radios** (MeshCore listen-only support is in progress). Windows and Android. Open source (MIT).
+For **stock Meshtastic radios** (MeshCore listen-only support is in progress). Windows and Android. Free and source-available: use, change and share it, but not sell it (see [License](#license)).
 
 > "Meshtastic" is a trademark of Meshtastic LLC and "MeshCore" belongs to its authors; this project is not affiliated with
 > either.
@@ -138,4 +138,17 @@ GeoJSON. On-device prediction: NTIA Irregular Terrain Model (github.com/NTIA/itm
 US) over NASA SRTM terrain (AWS Open Data terrain tiles or USGS EarthExplorer). Inspired by MeshMapper for MeshCore.
 
 ## License
-MIT. See [LICENSE](LICENSE).
+MeshSurvey is under the **Supreme Vermin Labs Community License 1.0** ([LICENSE](LICENSE)). In short:
+
+* Free to download and use, at home or at work, with no time limit.
+* The source code is open to read, learn from, change and reuse.
+* You may share it and your changed versions free of charge, keeping the licence and credit to Supreme Vermin Labs with a
+  link back here. Changed versions need their own name and icon.
+* Selling the app or a changed version (including paid downloads, subscriptions, paid features or ads) needs written
+  permission from Supreme Vermin Labs. Charging for your own work with it, such as installing radios or surveying, is fine.
+* The MeshSurvey name, logo and artwork are reserved to Supreme Vermin Labs.
+* Parts made by others keep their own licences; [NOTICE](NOTICE) lists them.
+
+This is a source-available licence, not an OSI-approved open source licence. Versions released before this change were
+published under the MIT licence and stay MIT for anyone who got them. To ask about commercial use, open an issue here.
+Contributions to this repository are accepted on the terms in section 6 of the licence.

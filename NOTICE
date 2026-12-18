@@ -1,0 +1,91 @@
+NOTICE
+
+MeshSurvey is made available under the Supreme Vermin Labs Community License 1.0
+(see LICENSE). That license covers the files in this repository except the ones
+listed below, which keep their own licenses. Nothing in LICENSE limits the
+rights that these licenses give you.
+
+Versions published before LICENSE changed to the Supreme Vermin Labs Community
+License were released under the MIT License, and those rights stay with
+everyone who received them.
+
+------------------------------------------------------------------------------
+Branding reserved to Supreme Vermin Labs (see LICENSE, section 3)
+------------------------------------------------------------------------------
+The name and logo as used by Supreme Vermin Labs, and these files:
+  branding/
+  androidApp/src/main/res/mipmap-*/  (app icons)
+  desktopApp/icons/                  (app icons)
+  ui/src/jvmShared/resources/meshsurvey/devices/concept/  (owner concept art)
+
+------------------------------------------------------------------------------
+Files in this repository under other licenses
+------------------------------------------------------------------------------
+  ui/src/jvmShared/resources/meshsurvey/devices/*.png  (not the concept/ folder)
+      Board and radio pictures from the Meshtastic Web Flasher
+      (https://github.com/meshtastic/web-flasher), copyright the Meshtastic
+      contributors, GNU General Public License version 3. The license text and a
+      notice sit next to the files (LICENSE-GPL-3.0.txt, NOTICE.txt). They are
+      separate picture files, not part of the app's code; the no-resale term in
+      LICENSE does not apply to them.
+
+  ui/src/jvmShared/resources/meshsurvey/fonts/
+      Barlow Condensed by Jeremy Tribby and IBM Plex Mono by IBM,
+      SIL Open Font License 1.1 (license texts in the same folder).
+      tools/network-kit/reference/barlow-condensed-LICENSE.txt covers the copy
+      used by the reference page there.
+
+  core/src/commonMain/kotlin/meshsurvey/core/predict/Itm.kt
+      A Kotlin translation of NTIA's Irregular Terrain Model reference code
+      (https://github.com/NTIA/itm, C++ v1.4), written by employees of the
+      National Telecommunications and Information Administration. Not subject to
+      copyright in the United States; elsewhere NTIA grants a royalty-free right
+      to make and share derivative works. The translation's changes are noted in
+      the file. NTIA makes no warranty for the model or its results.
+
+  data/resources/places/places.tsv.gz
+      Place names from GeoNames (https://www.geonames.org) via the cities.json
+      package, Creative Commons Attribution 4.0
+      (https://creativecommons.org/licenses/by/4.0/). Converted to one line per
+      place; see data/resources/places/README.md.
+
+------------------------------------------------------------------------------
+Libraries the apps are built with (not stored in this repository)
+------------------------------------------------------------------------------
+  Kotlin standard library, kotlinx.coroutines, kotlinx.serialization
+      JetBrains and contributors, Apache License 2.0
+  Compose Multiplatform, Jetpack Compose and AndroidX Activity
+      JetBrains, Google and contributors, Apache License 2.0
+  sqlite-jdbc (org.xerial)
+      Taro L. Saito and contributors, Apache License 2.0 (SQLite: public domain)
+  jSerialComm (com.fazecast), Windows app
+      Fazecast, used under the Apache License 2.0 (it is also offered under LGPL-3.0)
+  usb-serial-for-android (com.github.mik3y), Android app
+      Google Inc., Mike Wakerly and contributors, MIT License
+  JCodec (org.jcodec), MP4 clips
+      JCodecProject, BSD 2-Clause License
+
+  Test-only tools such as JUnit (Eclipse Public License 1.0) are not shipped in the apps.
+
+The full text of the Apache License 2.0 is at
+https://www.apache.org/licenses/LICENSE-2.0
+
+------------------------------------------------------------------------------
+Online services the apps can use (nothing of theirs is stored here)
+------------------------------------------------------------------------------
+  Street map tiles: © OpenStreetMap contributors (data under the Open Database
+      License), used under the OpenStreetMap tile usage policy.
+  Satellite, topo and relief maps: USGS The National Map (US Government work,
+      public domain).
+  Elevation for predictions: Terrain Tiles on the AWS Registry of Open Data
+      (Tilezen / Mapzen; includes SRTM data from NASA and USGS). Attribution list:
+      https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+------------------------------------------------------------------------------
+Protocols and trademarks
+------------------------------------------------------------------------------
+  The apps talk to radios using the publicly documented Meshtastic protocol
+  (field and port numbers only; no Meshtastic source code is copied).
+  "Meshtastic" is a trademark of Meshtastic LLC. This project is not affiliated
+  with Meshtastic LLC. Radio maker names and logos (RAK Wireless, Heltec,
+  LILYGO, B&Q Consulting, Seeed Studio and others) belong to their makers.

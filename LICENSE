@@ -1,16 +1,94 @@
-MIT License
+Supreme Vermin Labs Community License, version 1.0
 
-Copyright (c) 2026 MeshSurvey contributors
+Copyright (c) 2026 Supreme Vermin Labs and MeshSurvey contributors
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This is a source-available license. The source code is public and free to use,
+study, change and share, but the Software may not be sold without permission.
+It is not an OSI-approved open source license.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+"Software" means the code, documentation and other files in this repository
+that are not listed in NOTICE as coming from someone else.
+
+1. What you may do, free of charge
+
+Subject to the conditions in section 2, the copyright holders give you a
+worldwide, royalty-free, non-exclusive license, with no time limit, to:
+
+  a. download, install and use the Software for any purpose, including at work;
+  b. read and study the source code and learn from it;
+  c. change the Software, and reuse parts of it in your own projects;
+  d. copy and share the Software and your changed versions with others.
+
+2. Conditions
+
+  a. Attribution. Every copy or changed version that you share, and every
+     project that reuses a substantial part of the Software, must keep the
+     copyright notice above and this license text, and must state plainly that
+     it is based on MeshSurvey by Supreme Vermin Labs, with a link to
+     https://github.com/SupremeVerminLabs/MeshSurvey-MT.
+     A changed version must also say that it was changed.
+
+  b. Same terms. You may share the Software, changed versions and reused
+     substantial parts only under this license, unless Supreme Vermin Labs has
+     given you written permission to use other terms.
+
+  c. No resale. You may not Sell the Software or a changed version of it
+     without prior written permission from Supreme Vermin Labs.
+
+     "Sell" means asking for money or any other payment for:
+       - a copy or download of it;
+       - access to it, including running it as a hosted service;
+       - a license key, subscription, unlock or paid feature in it; or
+       - a product or bundle whose value comes mainly from it.
+     Showing paid advertising in a changed version also counts as selling it.
+
+     These are not selling:
+       - using the Software inside a business or organization;
+       - charging for your own work, such as installing radios, surveying
+         coverage, training or support, as long as the Software itself is
+         given free;
+       - giving the Software away free together with hardware or other things
+         that you sell, as long as people can also get the Software free.
+
+3. Names, logos and artwork
+
+This license gives no rights to the name "Supreme Vermin Labs", or to the
+MeshSurvey name, logos, icons, app artwork or other branding owned by
+Supreme Vermin Labs (see NOTICE), except to say truthfully that your version
+is based on MeshSurvey. A changed version that you share must use its own
+name and icon, so that nobody mistakes it for the original.
+
+4. Parts that come from others
+
+Some files in this repository, and some libraries the apps are built with,
+come from other people and keep their own licenses. They are listed in
+NOTICE. Their own licenses apply to them instead of this one, and nothing in
+this license limits the rights those licenses give you.
+
+5. Earlier versions
+
+This license applies to the version of the Software that contains this file
+and to later versions. Versions published without this file were released
+under the MIT License, and everyone who received them keeps those rights.
+
+6. Rights kept by Supreme Vermin Labs
+
+Supreme Vermin Labs keeps every right that this license does not give you,
+including the right to sell the Software, earn money from it and license it
+on other terms. By contributing to the original repository, you agree that
+Supreme Vermin Labs may use your contribution under this license and under
+any other terms, including commercial ones.
+
+To ask for written permission, open an issue in the original repository:
+https://github.com/SupremeVerminLabs/MeshSurvey-MT
+
+7. If you break these terms
+
+If you break any of these terms, your license ends. If you stop and put the
+problem right within 30 days of being told about it, your license comes back,
+but only the first time this happens.
+
+8. No warranty
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

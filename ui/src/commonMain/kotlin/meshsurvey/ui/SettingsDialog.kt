@@ -346,6 +346,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Text("MeshSurvey ${engine.edition} ${engine.appVersion} on ${platform.platformName} · device id ${engine.deviceId} · database schema v${engine.store.schemaVersion()}", fontSize = 12.sp)
                 Text("Passive by default: this app only transmits when you start a controlled test to a device you registered. " +
                     "Map colours show measurements only; nothing is interpolated.", fontSize = 12.sp, color = Pal.muted)
+                LicenseCreditsBlock()
                 }
     }
     if (phone) androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
