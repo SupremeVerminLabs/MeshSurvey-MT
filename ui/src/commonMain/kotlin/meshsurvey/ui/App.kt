@@ -308,6 +308,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     fun replayOrbitIntro() { showOrbitIntro = true }
     /** Settings > Quick checks: sample frames to vote Looks right or Something's off. Votes stay on this device. */
     var quickChecksOpen by mutableStateOf(false)
+    /** Settings > Node builder preview (pre-alpha): a part model loaded from this device. Never touches a radio. */
+    var nodeBuilderOpen by mutableStateOf(false)
     fun quickCheckResults() = meshsurvey.ui.quick.QuickChecks.decode(station.store.getMeta("qc.results"))
     fun saveQuickCheck(r: meshsurvey.ui.quick.QuickChecks.Result) = station.store.setMeta("qc.results",
         meshsurvey.ui.quick.QuickChecks.encode(meshsurvey.ui.quick.QuickChecks.record(quickCheckResults(), r)))
@@ -623,6 +625,11 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 FirstOrbit(model.reducedMotion) { model.showOrbitIntro = false }
             }
             if (model.quickChecksOpen) QuickChecksOverlay(model) { model.quickChecksOpen = false }
+            if (model.nodeBuilderOpen) {
+                PlatformBackHandler(true) { model.nodeBuilderOpen = false }
+                meshsurvey.ui.builder.NodeBuilderPreviewPage({ done -> model.platform.openFiles(done) },
+                    LocalUiVariant.current == UiVariant.ANDROID) { model.nodeBuilderOpen = false }
+            }
            }
           }
         }
