@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -50,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import meshsurvey.core.hardware.Assembly
+import meshsurvey.core.hardware.BuilderPart
 import meshsurvey.core.hardware.Glb
 import meshsurvey.core.hardware.GlbModel
 import meshsurvey.core.hardware.PartCamera
@@ -69,23 +72,37 @@ import kotlin.math.roundToInt
 /** A part read from disk: its model, its sidecar if one came with it, the checks, and the slot A placement. */
 class LoadedPart(val fileName: String, val model: GlbModel, val sidecar: PartSidecar?, val report: PartReport, val mount: PartCheck.Mount?,
                  val notes: List<String>) {
-    val alone: PartScene = PartPreview.alone(model, sidecar)
-    val onSlot: PartScene? = if (sidecar != null && mount != null) PartPreview.onSlot(model, sidecar, mount) else null
+    val sku: String get() = sidecar?.sku ?: fileName.substringBeforeLast('.')
+    val isBase: Boolean get() = sidecar?.isBase == true
+    val builder: BuilderPart? get() = sidecar?.let { BuilderPart(model, it) }
+    val alone: PartScene by lazy { PartPreview.alone(model, sidecar) }
+    val onSlot: PartScene? by lazy { if (sidecar != null && mount != null) PartPreview.onSlot(model, sidecar, mount) else null }
 
     companion object {
-        /** Reads the .glb (and .json, when picked with it). Throws with a plain message when the files can't be used. */
-        fun from(files: List<PickedFile>): LoadedPart {
-            val glb = files.firstOrNull { it.name.endsWith(".glb", ignoreCase = true) }
-                ?: throw IllegalArgumentException("Pick the part's .glb file, with its .json if it has one.")
-            val json = files.firstOrNull { it.name.endsWith(".json", ignoreCase = true) }
+        /**
+         * Reads every .glb picked, each with the .json of the same name when there is one (a lone .json goes with a lone .glb).
+         * Throws with a plain message when nothing can be used.
+         */
+        fun all(files: List<PickedFile>): List<LoadedPart> {
+            val glbs = files.filter { it.name.endsWith(".glb", ignoreCase = true) }
+            if (glbs.isEmpty()) throw IllegalArgumentException("Pick the parts' .glb files, each with its .json.")
+            val jsons = files.filter { it.name.endsWith(".json", ignoreCase = true) }
+            fun stem(f: PickedFile) = f.name.substringBeforeLast('.').lowercase()
+            return glbs.map { glb ->
+                val json = jsons.firstOrNull { stem(it) == stem(glb) } ?: jsons.singleOrNull()?.takeIf { glbs.size == 1 }
+                one(glb, json)
+            }
+        }
+
+        private fun one(glb: PickedFile, json: PickedFile?): LoadedPart {
             val model = Glb.read(glb.read())
             val side = json?.let { PartSidecar.parse(it.read().decodeToString()) }
             val notes = buildList {
-                if (side == null) add("No .json picked: sizes are shown as loaded, with nothing to check them against, and no slot placement.")
+                if (side == null) add("No .json picked for ${glb.name}: sizes are shown as loaded, with nothing to check them against, and no slot placement.")
                 val stem = glb.name.substringBeforeLast('.')
                 if (side != null && !stem.equals(side.sku, ignoreCase = true)) add("The .json is for ${side.sku} but the model file is ${glb.name}.")
             }
-            val mount = side?.let { PartCheck.mount(model, it, "A") }
+            val mount = side?.takeIf { !it.isBase }?.let { PartCheck.mount(model, it, "A") }
             return LoadedPart(glb.name, model, side, PartCheck.report(model, side), mount, notes)
         }
     }
@@ -93,28 +110,41 @@ class LoadedPart(val fileName: String, val model: GlbModel, val sidecar: PartSid
 
 private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: Float)
 
+private enum class View { ALONE, SLOT_A, ASSEMBLY }
+
 /**
- * Settings > Node builder preview (pre-alpha). Loads one part's .glb and .json from this device, shows it alone or on
- * RAK19007 slot A over a placeholder board, turns with a drag, and lists sizes and importer warnings. Reads files only:
- * nothing here talks to a radio, and no part files ship with the app.
+ * Settings > Node builder preview (pre-alpha). Loads part .glb and .json files from this device. With a base sidecar
+ * (schema 2) among them, shows the modules on the base in their slots, using the slots each module's sidecar allows;
+ * otherwise one part alone or on RAK19007 slot A over a placeholder board. Turns with a drag and lists sizes and warnings.
+ * Reads files only: nothing here talks to a radio, and no part files ship with the app.
  */
 @Composable
 fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phone: Boolean, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var part by remember { mutableStateOf<LoadedPart?>(null) }
+    var parts by remember { mutableStateOf<List<LoadedPart>>(emptyList()) }
+    var shown by remember { mutableStateOf(0) }
+    var placed by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // slot -> module sku
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var slotView by remember { mutableStateOf(false) }
+    var view by remember { mutableStateOf(View.ALONE) }
     var az by remember { mutableStateOf(35.0) }
     var el by remember { mutableStateOf(30.0) }
     var dragging by remember { mutableStateOf(false) }
+
+    val base = parts.firstOrNull { it.isBase }
+    val modules = parts.filter { !it.isBase && it.sidecar != null }
 
     fun open() = pickFiles { files ->
         if (files.isEmpty()) return@pickFiles
         busy = true; message = null
         scope.launch {
-            withContext(Dispatchers.Default) { runCatching { LoadedPart.from(files) } }
-                .onSuccess { part = it; slotView = false; az = 35.0; el = 30.0 }
+            withContext(Dispatchers.Default) { runCatching { LoadedPart.all(files) } }
+                .onSuccess { loaded ->
+                    parts = loaded; shown = 0; az = 35.0; el = 30.0
+                    val b = loaded.firstOrNull { it.isBase }?.sidecar
+                    placed = if (b != null) Assembly.autoPlace(b, loaded.mapNotNull { p -> p.sidecar?.takeIf { !it.isBase } }) else emptyMap()
+                    view = if (b != null) View.ASSEMBLY else View.ALONE
+                }
                 .onFailure { message = "Couldn't load it: ${it.message ?: it}" }
             busy = false
         }
@@ -130,40 +160,84 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
                 TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 6.dp)) {
+                modifier = Modifier.padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) {
                 Button(onClick = { open() }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(if (busy) "Loading…" else if (part == null) "Open part files" else "Open another")
+                    Text(if (busy) "Loading…" else if (parts.isEmpty()) "Open part files" else "Open others")
                 }
-                val p = part
-                if (p != null) {
-                    FilterChip(selected = !slotView, onClick = { slotView = false }, label = { Text("Alone") })
-                    FilterChip(selected = slotView, onClick = { slotView = true }, enabled = p.onSlot != null,
+                if (parts.isNotEmpty()) {
+                    if (base != null) FilterChip(selected = view == View.ASSEMBLY, onClick = { view = View.ASSEMBLY },
+                        label = { Text("On ${base.sku}") })
+                    FilterChip(selected = view == View.ALONE, onClick = { view = View.ALONE }, label = { Text("One part") })
+                    val cur = parts.getOrNull(shown)
+                    if (base == null && cur?.onSlot != null) FilterChip(selected = view == View.SLOT_A, onClick = { view = View.SLOT_A },
                         label = { Text("On RAK19007 slot A") })
                 }
             }
-            val p = part
-            if (p == null) {
-                Text("Pick a part's .glb file and its .json together. The model is read at 1 unit = 1 metre and checked against " +
-                    "the sizes in the .json.", fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+            if (parts.isEmpty()) {
+                Text("Pick a part's .glb file and its .json together, or several parts at once. Include a base board's files " +
+                    "to see modules in its slots. Models are read at 1 unit = 1 metre and checked against the sizes in each .json.",
+                    fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                 message?.let { Text(it, color = Pal.bad, fontSize = 13.sp) }
                 return@Column
             }
-            val scene = if (slotView) p.onSlot ?: p.alone else p.alone
-            PartViewport(scene, az, el, dragging, gizmoMm = if (slotView) 10.0 else 6.0,
+            val cur = parts[shown.coerceIn(parts.indices)]
+            if (view == View.ALONE && parts.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                parts.forEachIndexed { i, p -> FilterChip(selected = i == shown, onClick = { shown = i; view = View.ALONE }, label = { Text(p.sku) }) }
+            }
+            if (view == View.ASSEMBLY && base != null) {
+                val bs = base.sidecar!!
+                modules.forEach { m ->
+                    val ms = m.sidecar!!
+                    val mine = placed.entries.firstOrNull { it.value == m.sku }?.key
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        Text(m.sku, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        FilterChip(selected = mine == null, onClick = { placed = placed.filterValues { it != m.sku } }, label = { Text("Off") })
+                        val slots = (ms.allowedSlots ?: emptyList()).ifEmpty { bs.slots.keys.toList() }
+                        slots.forEach { slot ->
+                            val why = Assembly.refuse(bs, ms, slot, placed)
+                            FilterChip(selected = mine == slot, enabled = why == null,
+                                onClick = { placed = placed.filterValues { it != m.sku } + (slot to m.sku) }, label = { Text(slot) })
+                        }
+                    }
+                }
+            }
+            val scene = remember(parts, view, shown, placed) {
+                when (view) {
+                    View.ASSEMBLY -> base?.builder?.let { b ->
+                        Assembly.scene(b, placed.mapNotNull { (slot, sku) -> modules.firstOrNull { it.sku == sku }?.builder?.let { slot to it } }.toMap())
+                    } ?: cur.alone
+                    View.SLOT_A -> cur.onSlot ?: cur.alone
+                    View.ALONE -> cur.alone
+                }
+            }
+            PartViewport(scene, az, el, dragging, gizmoMm = if (view == View.ALONE) 6.0 else 10.0,
                 onDrag = { dx, dy -> az -= dx * 0.4; el = (el + dy * 0.4).coerceIn(-89.0, 89.0) },
                 onDragging = { dragging = it },
                 modifier = Modifier.fillMaxWidth().weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(Triple("Angle", 35.0, 30.0), Triple("Top", 0.0, 89.0), Triple("Front", 0.0, 0.0), Triple("Under", 0.0, -89.0))
+                listOf(Triple("Angle", 35.0, 30.0), Triple("Top", 0.0, 89.0), Triple("Front", 0.0, 0.0), Triple("Under", 35.0, -35.0))
                     .forEach { (label, a, e) -> TextButton(onClick = { az = a; el = e }) { Text(label) } }
             }
             Column(Modifier.fillMaxWidth().heightIn(max = if (phone) 170.dp else 220.dp).verticalScroll(rememberScrollState())) {
                 message?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }
-                Text(p.fileName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                (p.notes + p.report.lines()).forEach { Text(it, fontSize = 12.sp) }
-                if (slotView) p.mount?.let { m ->
-                    Text("Slot A: turned ${m.yawDeg}° about +Y", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    m.notes.forEach { Text(it, fontSize = 12.sp, color = Pal.muted) }
+                if (view == View.ASSEMBLY && base != null) {
+                    Assembly.notes(base.sidecar!!, placed).forEach { Text(it, fontSize = 12.sp) }
+                    modules.filter { m -> placed.values.none { it == m.sku } }.forEach { m ->
+                        val ms = m.sidecar!!
+                        val reason = (ms.allowedSlots ?: listOf("A")).firstNotNullOfOrNull { Assembly.refuse(base.sidecar!!, ms, it, placed) }
+                        Text("${m.sku} is off the board${reason?.let { ": $it" } ?: ""}", fontSize = 12.sp, color = Pal.muted)
+                    }
+                    parts.filter { it.sidecar == null }.forEach { Text("${it.fileName} has no .json, so it can't be placed", fontSize = 12.sp, color = Pal.muted) }
+                    parts.forEach { p -> p.notes.forEach { Text(it, fontSize = 12.sp, color = Pal.muted) } }
+                } else {
+                    Text(cur.fileName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    (cur.notes + cur.report.lines()).forEach { Text(it, fontSize = 12.sp) }
+                    if (view == View.SLOT_A) cur.mount?.let { m ->
+                        Text("Slot A: turned ${m.yawDeg}° about +Y", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        m.notes.forEach { Text(it, fontSize = 12.sp, color = Pal.muted) }
+                    }
                 }
                 Text("Axes: X red, Y green, Z blue. Drag the picture to turn it.", fontSize = 12.sp, color = Pal.muted)
             }

@@ -52,6 +52,43 @@ class PartPreviewRenderTest {
         assertTrue(out.listFiles()!!.any { it.name.endsWith(".png") })
     }
 
+    /**
+     * Schema 2 assembly: base plus modules on their slots. With -Dpart.dir holding RAK19007, RAK4631 and RAK1906 it draws the
+     * core and sensor on top, then the sensor in each underside slot seen from below. In CI it draws a test base and box.
+     */
+    @Test
+    fun assemblyPictures() {
+        val dir = System.getProperty("part.dir")?.let(::File)
+        fun load(sku: String) = BuilderPart(Glb.read(File(dir, "$sku.glb").readBytes()), PartSidecar.parse(File(dir, "$sku.json").readText()))
+        val real = dir != null && File(dir, "RAK19007.json").exists()
+        val base = if (real) load("RAK19007") else BuilderPart(Glb.read(TestGlb.box(floatArrayOf(0f, -0.001f, -0.03f), floatArrayOf(0.06f, 0.001f, 0f))),
+            PartSidecar.parse(SAMPLE_BASE))
+        val modules = if (real) listOf("RAK4631", "RAK1906").filter { File(dir, "$it.json").exists() }.map(::load)
+            else listOf(BuilderPart(Glb.read(TestGlb.box(floatArrayOf(-0.005f, 0f, -0.0019f), floatArrayOf(0.005f, 0.0023f, 0.0083f))), PartSidecar.parse(SAMPLE_MODULE)))
+        val tag = if (real) base.sku else "testbase"
+        val bySku = modules.associateBy { it.sku }
+        val auto = Assembly.autoPlace(base.sidecar, modules.map { it.sidecar })
+        val shots = mutableListOf(Triple("top-iso", auto, 35.0 to 32.0), Triple("top-plan", auto, 0.0 to 89.0))
+        val sensor = modules.lastOrNull()
+        if (sensor != null) for (slot in Assembly.usableSlots(base.sidecar, sensor.sidecar).filter { base.sidecar.slots[it]?.side == "bottom" })
+            shots += Triple("under-$slot", mapOf(slot to sensor.sku), 35.0 to -32.0)
+        val report = mutableListOf<String>()
+        for ((name, placedSku, angle) in shots) {
+            val placed = placedSku.mapValues { bySku.getValue(it.value) }
+            val scene = Assembly.scene(base, placed)
+            val (az, el) = angle
+            val (centre, ppmm) = SoftRender.fit(scene, az, el, 1000, 760, 0.08)
+            val img = SoftRender.render(scene, PartCamera(centre, az, el, ppmm), 1000, 760, 2, gizmoMm = 10.0)
+            val notes = Assembly.notes(base.sidecar, placedSku)
+            save(img, "$tag-assembly-$name", listOf("${base.sku} with ${placedSku.entries.joinToString { "${it.value} in ${it.key}" }} · $name",
+                "Axes at the base origin: X red, Y green, Z blue (10 mm)") + notes, ppmm)
+            report += "$name: " + notes.joinToString("; ")
+        }
+        File(out, "$tag-assembly-report.txt").writeText(report.joinToString("\n") + "\n")
+        println("ASSEMBLY $tag\n" + report.joinToString("\n"))
+        assertTrue(auto.isNotEmpty())
+    }
+
     private data class Quad(val name: String, val az: Double, val el: Double, val zoom: Boolean)
 
     private fun save(img: PartImage, name: String, caption: List<String>, ppmm: Double) {
@@ -82,6 +119,10 @@ class PartPreviewRenderTest {
     }
 
     private companion object {
+        const val SAMPLE_BASE = """{"schemaVersion":2,"sku":"TESTBASE","slotType":"base","allowedSlots":[],"glb":{"metersPerUnit":1},
+            "slots":{"A":{"side":"top","status":"test","moduleToBaseMeters":[[-1,0,0,0.0392501],[0,1,0,0.0011711],[0,0,-1,-0.0018001],[0,0,0,1]]},
+            "C":{"side":"bottom","status":"test","moduleToBaseMeters":[[1,0,0,0.0392501],[0,-1,0,-0.0001246],[0,0,-1,-0.0018001],[0,0,0,1]]}}}"""
+        const val SAMPLE_MODULE = """{"schemaVersion":2,"sku":"TESTBOX","baseSku":"TESTBASE","allowedSlots":["A","C"],"glb":{"metersPerUnit":1}}"""
         const val SAMPLE_SIDECAR = """{"schemaVersion":1,"sku":"TESTBOX","name":"Test box","sizeMm":{"width":10,"depth":10,"pcbThickness":0.75},
             "cadEnvelopeMm":{"width":10,"depth":10.2,"height":2.3},"glb":{"metersPerUnit":1,"boundsMm":[[-5,0,-1.9],[5,2.3,8.3]]},
             "baseExample":{"sku":"RAK19007","slotCentersMm":{"A":[39.2501,1.8001,1.7911]},"mountTransformVerified":false,"allowedSlots":null}}"""

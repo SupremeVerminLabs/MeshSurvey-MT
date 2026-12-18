@@ -14,15 +14,32 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * The hardware pack's per-part sidecar (schema 1): what the part is, its catalog and CAD sizes in mm, how its .glb is scaled
- * and oriented, and an example base with socket centres. Only the fields the pilot uses are read; unknown ones are kept out.
+ * The hardware pack's per-part sidecar (schema 1 or 2): what the part is, its catalog and CAD sizes in mm, how its .glb is
+ * scaled and oriented, and an example base with socket centres. Schema 2 adds the slots a module may use and, on a base,
+ * each slot's module-to-base transform and the board outline. Only the fields the builder uses are read.
  */
 class PartSidecar(
     val sku: String, val name: String, val slotType: String?, val schemaVersion: Int?,
     val sizeMm: DoubleArray?, val envelopeMm: DoubleArray?, val metersPerUnit: Double, val boundsMm: Pair<DoubleArray, DoubleArray>?,
     val base: BaseExample?,
+    /** Schema 2: slots this module may use on [baseSku]; null when not reviewed. Empty on a base. */
+    val allowedSlots: List<String>? = null,
+    val baseSku: String? = null,
+    /** Schema 2, bases only: the slots by name. */
+    val slots: Map<String, BaseSlot> = emptyMap(),
+    /** Schema 2, bases only: board outline in base STEP mm (x, y), in order. */
+    val outlineStepMm: List<DoubleArray>? = null,
 ) {
     class BaseExample(val sku: String, val slotsStepMm: Map<String, DoubleArray>, val mountVerified: Boolean, val allowedSlots: List<String>?)
+
+    /**
+     * One socket on a base. [moduleToBase] is the 4 × 4 transform from a module's own glTF metres to the base's, row by row
+     * (rows multiply column vectors); null where no mate is supported yet, and such a slot stays unusable.
+     */
+    class BaseSlot(val name: String, val side: String?, val slotType: String?, val socketStepMm: DoubleArray?, val moduleToBase: DoubleArray?,
+                   val status: String?)
+
+    val isBase: Boolean get() = slotType == "base" || slots.isNotEmpty()
 
     companion object {
         fun parse(text: String): PartSidecar {
@@ -42,12 +59,24 @@ class PartSidecar(
                     it["mountTransformVerified"]?.jsonPrimitive?.booleanOrNull ?: false,
                     (it["allowedSlots"] as? JsonArray)?.map { s -> s.jsonPrimitive.content })
             }
+            val slots = (o["slots"] as? JsonObject)?.mapNotNull { (k, v) ->
+                val so = v as? JsonObject ?: return@mapNotNull null
+                val rows = (so["moduleToBaseMeters"] as? JsonArray)?.takeIf { it.size == 4 }?.map { r ->
+                    (r as? JsonArray)?.mapNotNull { n -> n.jsonPrimitive.doubleOrNull }?.takeIf { it.size == 4 } }
+                val m = rows?.takeIf { r -> r.all { it != null } }?.flatMap { it!! }?.toDoubleArray()?.takeIf { a -> a.all { it.isFinite() } }
+                k to BaseSlot(k, so["side"]?.jsonPrimitive?.contentOrNull, so["slotType"]?.jsonPrimitive?.contentOrNull,
+                    so.nums("socketStepMm"), m, so["status"]?.jsonPrimitive?.contentOrNull)
+            }?.toMap() ?: emptyMap()
+            val outline = (o["outlineStepXYmm"] as? JsonArray)?.mapNotNull { (it as? JsonArray)?.mapNotNull { n -> n.jsonPrimitive.doubleOrNull }
+                ?.takeIf { l -> l.size == 2 }?.toDoubleArray() }?.takeIf { it.size >= 3 }
+            val allowed = o["allowedSlots"]?.let { if (it is JsonArray) it.map { s -> s.jsonPrimitive.content } else null }
             return PartSidecar(
                 o["sku"]?.jsonPrimitive?.contentOrNull ?: "part", o["name"]?.jsonPrimitive?.contentOrNull ?: "",
                 o["slotType"]?.jsonPrimitive?.contentOrNull, o["schemaVersion"]?.jsonPrimitive?.doubleOrNull?.toInt(),
                 size?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("pcbThickness")) },
                 env?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("height")) },
-                glb?.get("metersPerUnit")?.jsonPrimitive?.doubleOrNull ?: 1.0, bounds, base)
+                glb?.get("metersPerUnit")?.jsonPrimitive?.doubleOrNull ?: 1.0, bounds, base,
+                allowed ?: base?.allowedSlots, o["baseSku"]?.jsonPrimitive?.contentOrNull ?: base?.sku, slots, outline)
         }
         private fun JsonObject.num(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull ?: Double.NaN
     }
@@ -84,7 +113,7 @@ object PartCheck {
         val checks = mutableListOf<String>(); val warnings = model.warnings.toMutableList()
         if (sidecar == null) warnings += "No sidecar loaded: sizes assume the model is in metres."
         if (sidecar != null) {
-            if (sidecar.schemaVersion != null && sidecar.schemaVersion != 1) warnings += "Sidecar schema ${sidecar.schemaVersion}; this build reads schema 1."
+            if (sidecar.schemaVersion != null && sidecar.schemaVersion !in 1..2) warnings += "Sidecar schema ${sidecar.schemaVersion}; this build reads schemas 1 and 2."
             sidecar.boundsMm?.let { (slo, shi) ->
                 val worst = (0..2).maxOf { max(abs(slo[it] - lo[it]), abs(shi[it] - hi[it])) }
                 if (worst <= TOLERANCE_MM) checks += "Bounds match the sidecar (largest difference ${PartReport.mm(worst)})"

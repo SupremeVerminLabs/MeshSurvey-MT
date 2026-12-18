@@ -117,3 +117,45 @@ class GlbTest {
         assertTrue(giz[5] < giz[1] - 5, "Y points up in a raised view")
     }
 }
+
+class AssemblyTest {
+    private val base = PartSidecar.parse("""{"schemaVersion":2,"sku":"BASE","slotType":"base","allowedSlots":[],
+        "glb":{"metersPerUnit":1,"boundsMm":[[0,-1,-30],[60,1,0]]},
+        "slots":{"A":{"side":"top","moduleToBaseMeters":[[-1,0,0,0.0392501],[0,1,0,0.0011711],[0,0,-1,-0.0018001],[0,0,0,1]]},
+                 "C":{"side":"bottom","moduleToBaseMeters":[[1,0,0,0.0392501],[0,-1,0,-0.0001246],[0,0,-1,-0.0018001],[0,0,0,1]]},
+                 "IO":{"side":"top","moduleToBaseMeters":null}}}""")
+    private fun module(sku: String, slots: String) = PartSidecar.parse("""{"schemaVersion":2,"sku":"$sku","baseSku":"BASE",
+        "allowedSlots":$slots,"glb":{"metersPerUnit":1}}""")
+
+    @Test
+    fun readsSlotTransformsAndRefusesWhatTheSidecarsDont() {
+        assertTrue(base.isBase)
+        assertEquals(3, base.slots.size)
+        assertEquals(null, base.slots["IO"]!!.moduleToBase)
+        val s1 = module("S1", """["A","C","IO"]"""); val s2 = module("S2", """["A","C"]""")
+        assertEquals(listOf("A", "C"), Assembly.usableSlots(base, s1))
+        assertEquals(mapOf("A" to "S1", "C" to "S2"), Assembly.autoPlace(base, listOf(s1, s2)))
+        assertTrue(Assembly.refuse(base, s2, "A", mapOf("A" to "S1"))!!.contains("taken"))
+        assertTrue(Assembly.refuse(base, s1, "IO", emptyMap())!!.contains("no supported mate"))
+        assertTrue(Assembly.refuse(base, module("S3", "null"), "A", emptyMap())!!.contains("reviewed"))
+        assertTrue(Assembly.refuse(base, module("S4", """["B"]"""), "A", emptyMap())!!.contains("isn't allowed"))
+        assertEquals(null, Assembly.refuse(base, s1, "C", emptyMap()))
+    }
+
+    @Test
+    fun slotTransformTurnsAndFlipsTheModule() {
+        val box = Glb.read(TestGlb.box(floatArrayOf(-0.005f, 0f, -0.0019f), floatArrayOf(0.005f, 0.0023f, 0.0083f)))
+        val b = BuilderPart(Glb.read(TestGlb.box(floatArrayOf(0f, -0.001f, -0.03f), floatArrayOf(0.06f, 0.001f, 0f))), base)
+        val m = BuilderPart(box, module("S1", """["A","C"]"""))
+        val top = Assembly.scene(b, mapOf("A" to m)); val under = Assembly.scene(b, mapOf("C" to m))
+        fun yRange(sc: PartScene, from: Int): Pair<Float, Float> {
+            var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE
+            for (i in from * 9 until sc.n * 9 step 3) { lo = minOf(lo, sc.pos[i + 1]); hi = maxOf(hi, sc.pos[i + 1]) }
+            return lo to hi
+        }
+        val baseTris = b.model.triangles
+        val (tLo, tHi) = yRange(top, baseTris); val (uLo, uHi) = yRange(under, baseTris)
+        assertTrue(tLo > 0.0011 && tHi < 0.0035, "top slot sits above the board: $tLo..$tHi")
+        assertTrue(uHi < -0.0001 && uLo > -0.0025, "bottom slot hangs under the board: $uLo..$uHi")
+    }
+}

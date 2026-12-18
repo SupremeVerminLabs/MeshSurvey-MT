@@ -57,6 +57,31 @@ class PartScene {
         }
     }
 
+    /**
+     * Adds [model] (file units × [scale] = metres) moved by [m], a 4 × 4 transform written row by row that multiplies column
+     * vectors (world = m × local). Used for modules on base slots.
+     */
+    fun addTransformed(model: GlbModel, scale: Double, m: DoubleArray) {
+        require(m.size == 16)
+        ensure(model.triangles)
+        val fallback = GlbMaterial("default", 0.6f, 0.6f, 0.6f, 1f, 0f, 0.6f)
+        for (p in model.primitives) {
+            val mat = model.materials.getOrNull(p.material) ?: fallback
+            val v = p.positions
+            fun at(i: Int, out: DoubleArray) {
+                val x = v[i * 3] * scale; val y = v[i * 3 + 1] * scale; val z = v[i * 3 + 2] * scale
+                for (r in 0..2) out[r] = m[r * 4] * x + m[r * 4 + 1] * y + m[r * 4 + 2] * z + m[r * 4 + 3]
+            }
+            val a = DoubleArray(3); val b = DoubleArray(3); val c = DoubleArray(3)
+            var t = 0
+            while (t < p.indices.size) {
+                at(p.indices[t], a); at(p.indices[t + 1], b); at(p.indices[t + 2], c)
+                tri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], mat)
+                t += 3
+            }
+        }
+    }
+
     /** Adds an axis-aligned box from [lo] to [hi] (metres), for placeholder boards and sockets. */
     fun addBox(lo: DoubleArray, hi: DoubleArray, m: GlbMaterial) {
         val x = doubleArrayOf(lo[0], hi[0]); val y = doubleArrayOf(lo[1], hi[1]); val z = doubleArrayOf(lo[2], hi[2])
