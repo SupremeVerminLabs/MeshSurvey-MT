@@ -91,7 +91,7 @@ object Outage {
     )
 
     fun run(nodes: List<NetSim.Node>, links: List<NetSim.Link>, source: Int, hopLimit: Int, removed: Int): Result {
-        val usable = links.filter { it.marginAB >= 0 || it.marginBA >= 0 }
+        val usable = links.filter { it.margin >= 0 || it.marginAB >= 0 || it.marginBA >= 0 }  // same rule as NetSim.analyse
         val before = NetSim.flood(nodes, usable, source, hopLimit)
         val after = if (removed == source) emptyMap() else NetSim.flood(nodes, usable, source, hopLimit, setOf(removed))
         val cutOff = before.keys.filter { it != removed && it !in after }.sortedWith(compareBy({ -(before[it] ?: 0) }, { it }))
@@ -153,7 +153,8 @@ object Split {
  * by the same clearance calculation the planner uses. Unknown terrain anywhere on the path stops it.
  */
 object RidgeSweep {
-    const val MAX_HEIGHT_M = 100.0
+    /** The planner's own limit on antenna height. */
+    const val MAX_HEIGHT_M = 300.0
 
     /** Smallest antenna height at B, in 0.1 m steps up to [maxM], that leaves 60 % of the first Fresnel zone clear; null if none does. */
     fun neededHeightB(r: LinkPlan.Result, maxM: Double = MAX_HEIGHT_M): Double? {
@@ -170,7 +171,7 @@ object RidgeSweep {
     /** The heights the study steps through: from the planned height to a little past the height that clears (or +20 m). */
     fun heights(r: LinkPlan.Result, needed: Double?, steps: Int = 41): List<Double> {
         val from = r.request.heightBM
-        val to = min(MAX_HEIGHT_M, max(from + 4.0, (needed ?: (from + 20.0)) + 2.0))
+        val to = max(from, min(MAX_HEIGHT_M, max(from + 4.0, (needed ?: (from + 20.0)) + 2.0)))
         return List(steps) { from + (to - from) * it / (steps - 1) }
     }
 

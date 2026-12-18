@@ -203,7 +203,7 @@ private fun DrawScope.drawOutage(nodes: List<NetSim.Node>, links: List<NetSim.Li
 
 /** The last packets in order: each one travels to the radio or radios that logged it. Left-out packets stay grey. */
 @Composable
-fun SplitStudy(cells: List<Split.Cell>, labelA: String, labelB: String, still: Boolean, modifier: Modifier = Modifier) {
+fun SplitStudy(cells: List<Split.Cell>, labelA: String, labelB: String, still: Boolean, modifier: Modifier = Modifier, downtime: String? = null) {
     val both = cells.count { it.kind == Split.Kind.BOTH }; val a = cells.count { it.kind == Split.Kind.A_ONLY }
     val b = cells.count { it.kind == Split.Kind.B_ONLY }; val gap = cells.count { it.kind == Split.Kind.LEFT_OUT }
     val stats = listOf(StudyStat("A only", a.toString(), tone = blue), StudyStat("Both", both.toString(), tone = lime),
@@ -212,7 +212,8 @@ fun SplitStudy(cells: List<Split.Cell>, labelA: String, labelB: String, still: B
         "Packet split of the last ${cells.size} packets: $both heard by both, $a only by A, $b only by B, $gap left out", modifier,
         height = 210.dp, loopMs = max(6_000L, cells.size * 900L),
         note = "The last ${cells.size} packets, matched by packet ID, played in the order they came. Left out means no fair match " +
-            "(for example one radio was disconnected or on other settings), so it counts for neither radio.") { u, tm ->
+            "(for example one radio was disconnected or on other settings), so it counts for neither radio." +
+            (downtime?.let { " Radio link downtime, kept apart from the packets: $it." } ?: "")) { u, tm ->
         drawSplit(cells, labelA, labelB, u, tm)
     }
 }

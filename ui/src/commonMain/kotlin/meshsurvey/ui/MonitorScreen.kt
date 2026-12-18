@@ -76,6 +76,10 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     var chart by remember { mutableStateOf(model.station.store.getMeta("live.chart") != "0") }
     fun setChart(on: Boolean) { chart = on; model.station.store.setMeta("live.chart", if (on) "1" else "0") }
     val chartShown = chart && !short
+    // the signal waterfall: direct copies of the last 15 minutes in 20 s slices, off until switched on (remembered)
+    var waterfall by remember { mutableStateOf(model.station.store.getMeta("live.waterfall") == "1") }
+    fun setWaterfall(on: Boolean) { waterfall = on; model.station.store.setMeta("live.waterfall", if (on) "1" else "0") }
+    val waterfallShown = waterfall && !short
     Column(Modifier.fillMaxSize().padding(if (phone) 12.dp else if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (tight) 2.dp else 6.dp)) {
         val compactCard = LocalCompact.current
         if (!short || statusOpen) Card(Modifier.fillMaxWidth()) {
@@ -125,6 +129,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") })
             androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") })
             if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Signal chart") })
+            if (!short) androidx.compose.material3.FilterChip(waterfall, { setWaterfall(!waterfall) }, { Text("Waterfall") })
             if (short) androidx.compose.material3.FilterChip(statusOpen, { statusOpen = !statusOpen }, { Text("Status") })
             if (activeReceivers(model).size > 1) {
                 androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
@@ -138,11 +143,13 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             }
             TextButton(onClick = { showEvents = !showEvents }) { Text(if (showEvents) "Packets" else "Event log (${events.size})") }
             if (!short) TextButton(onClick = { setChart(!chart) }) { Text(if (chart) "Hide signal chart" else "Signal chart") }
+            if (!short) TextButton(onClick = { setWaterfall(!waterfall) }) { Text(if (waterfall) "Hide waterfall" else "Waterfall") }
             if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
         }
         if (chartShown && !showEvents) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp)) { LiveSignalChart(model, merged.map { (e, o) -> e.radioLabel() to o }) }
         }
+        if (waterfallShown && !showEvents) LiveWaterfall(model)
         if (showEvents) {
             LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = MonoFamily,
                 modifier = if (phone) Modifier.padding(vertical = 4.dp) else Modifier) } }
@@ -278,4 +285,21 @@ private fun inspectFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngin
         pi.airtimeMs(o)?.let { "On the air" to "about ${it.toInt()} ms" },
         pi.distanceKm(o, n)?.let { "From the sender" to "${fmt(it, 1)} km in a straight line from its last reported position" },
     )
+}
+
+/** The signal waterfall card: reads the last 15 minutes from the log every 20 seconds (off the UI thread). */
+@Composable
+private fun LiveWaterfall(model: UiModel) {
+    val store = model.station.store
+    var w by remember { mutableStateOf<meshsurvey.ui.studies.Waterfall.Result?>(null) }
+    androidx.compose.runtime.LaunchedEffect(store) {
+        while (true) {
+            val now = model.station.clock.wallMs()
+            w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                meshsurvey.ui.studies.Waterfall.build(store.observations(meshsurvey.core.store.ObsFilter(fromMs = now - meshsurvey.ui.studies.Waterfall.WINDOW_MS, toMs = now)), now)
+            }
+            kotlinx.coroutines.delay(meshsurvey.ui.studies.Waterfall.SLICE_MS)
+        }
+    }
+    w?.let { meshsurvey.ui.studies.WaterfallStudy(it, model.platform.reducedMotion, Modifier.fillMaxWidth()) }
 }

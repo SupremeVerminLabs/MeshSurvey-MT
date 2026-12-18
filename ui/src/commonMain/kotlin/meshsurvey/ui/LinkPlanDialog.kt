@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -151,7 +152,7 @@ fun LinkPlanDialog(model: UiModel, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text(if (result == null) "Check this link" else "Check the new ends") }
                     msg?.let { Text(it, fontSize = 13.sp, color = Pal.warn) }
 
-                    result?.takeIf { !stale }?.let { r -> LinkPlanResult(r, cross) { cross = it } }
+                    result?.takeIf { !stale }?.let { r -> LinkPlanResult(r, cross, model.platform.reducedMotion) { cross = it } }
                 }
             }
         }
@@ -191,7 +192,7 @@ private fun EndPicker(title: String, current: LinkPlan.End?, choices: List<LinkP
 }
 
 @Composable
-private fun LinkPlanResult(r: LinkPlan.Result, cross: Double, onCross: (Double) -> Unit) {
+private fun LinkPlanResult(r: LinkPlan.Result, cross: Double, still: Boolean, onCross: (Double) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider()
         Text("${fmt(r.distanceM / 1000, 2)} km, heading ${fmt(r.bearingDeg, 0)}° true (${compass(r.bearingDeg)}) from ${r.request.a.label} " +
@@ -212,6 +213,18 @@ private fun LinkPlanResult(r: LinkPlan.Result, cross: Double, onCross: (Double) 
             Text("Brown is the ground with the earth's curve (k = ${fmt(r.request.k, 2)}), the line is the straight path between the " +
                 "antennas, the dashed line is the lower edge of the space the signal needs (60 % of the first Fresnel zone). Drag on the " +
                 "profile or the slider to read any point.", fontSize = 12.sp, color = Pal.muted)
+        }
+        // Ridge study: B's antenna raised step by step, each step worked out by the same clearance calculation as above.
+        if (r.chart != null || !r.complete) {
+            var ridge by remember(r) { mutableStateOf(false) }
+            TextButton(onClick = { ridge = !ridge }) { Text(if (ridge) "Hide the mast study" else "How high does ${r.request.b.label} need to be?") }
+            if (ridge) {
+                val sweep = remember(r) {
+                    val needed = meshsurvey.ui.studies.RidgeSweep.neededHeightB(r)
+                    needed to meshsurvey.ui.studies.RidgeSweep.heights(r, needed).map { meshsurvey.ui.studies.RidgeSweep.at(r, it) }
+                }
+                meshsurvey.ui.studies.RidgeStudy(r, sweep.second, sweep.first, still, Modifier.fillMaxWidth())
+            }
         }
         Text("Terrain only: trees, buildings, weather and the terrain's resolution are not in this model. A clear profile is a reason " +
             "to try the link, not a promise; a blocked one can still work by reflection, just weaker.", fontSize = 12.sp, color = Pal.muted)
