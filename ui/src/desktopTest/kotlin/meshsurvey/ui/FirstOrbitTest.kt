@@ -60,6 +60,7 @@ class FirstOrbitTest {
         assertEquals(1, h.done)
         onNodeWithTag("firstOrbit").assertDoesNotExist()
         assertEquals(0, h.taps)
+        println("FIRST-ORBIT turns and closes after ${FirstOrbitTiming.TURN_MS} ms")
     }
 
     @Test fun skipOrATapEndsItAtOnceWithoutPressingWhatsUnderneath() = runDesktopComposeUiTest(1280, 800) {
@@ -73,6 +74,7 @@ class FirstOrbitTest {
         onNodeWithTag("under").performClick()                      // the screen underneath works once it's gone
         step(50)
         assertEquals(1, skip.taps)
+        println("FIRST-ORBIT Skip closes it; the screen underneath was not pressed")
     }
 
     @Test fun aTapAnywhereSkipsToo() = runDesktopComposeUiTest(1280, 800) {
@@ -84,6 +86,7 @@ class FirstOrbitTest {
         assertEquals(0, h.taps)
         step(FirstOrbitTiming.TURN_MS)
         assertEquals(1, h.done)                                     // closed once, not again when the time runs out
+        println("FIRST-ORBIT a tap skips it once")
     }
 
     @Test fun reducedMotionShowsOneStillFrameThenCloses() = runDesktopComposeUiTest(412, 892) {
@@ -98,5 +101,6 @@ class FirstOrbitTest {
         step(FirstOrbitTiming.STILL_MS)
         assertEquals(1, h.done)
         onNodeWithTag("firstOrbit").assertDoesNotExist()
+        println("FIRST-ORBIT still frame for reduced motion, closes after ${FirstOrbitTiming.STILL_MS} ms")
     }
 }
