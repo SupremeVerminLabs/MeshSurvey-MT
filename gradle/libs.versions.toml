@@ -9,6 +9,7 @@ jserialcomm = "2.11.0"
 usb-serial = "3.8.1"
 activity-compose = "1.9.3"
 junit = "4.13.2"
+jcodec = "0.2.5"
 
 [libraries]
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -20,6 +21,8 @@ jserialcomm = { module = "com.fazecast:jSerialComm", version.ref = "jserialcomm"
 usb-serial = { module = "com.github.mik3y:usb-serial-for-android", version.ref = "usb-serial" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 junit = { module = "junit:junit", version.ref = "junit" }
+jcodec = { module = "org.jcodec:jcodec", version.ref = "jcodec" }
+jcodec-javase = { module = "org.jcodec:jcodec-javase", version.ref = "jcodec" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

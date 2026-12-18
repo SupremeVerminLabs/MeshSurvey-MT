@@ -137,4 +137,54 @@ class NetworkClipTest {
         assertTrue(differ > 500, "frames move ($differ samples differ)")
         println("NETWORK-CLIP galaxy flight: ${bytes.size / 1024} KB, $n frames, ${first.width}x${first.height}")
     }
+
+    @Test fun framesArePaddedToMp4SizesByRepeatingTheEdge() {
+        val px = intArrayOf(1, 2, 3, 4, 5, 6)                                   // 3 x 2
+        assertEquals(listOf(1, 2, 3, 3, 4, 5, 6, 6, 4, 5, 6, 6, 4, 5, 6, 6), NetworkClip.pad(px, 3, 2, 4, 4).toList())
+        assertTrue(NetworkClip.pad(px, 3, 2, 3, 2) === px)
+        assertEquals("network-galaxy.mp4".substringAfterLast('.'), NetworkClip.fileName(View.GALAXY, ClipFormat.MP4).substringAfterLast('.'))
+        assertEquals(ClipFormat.GIF, ClipSetup().format)                         // GIF stays the default
+    }
+
+    @Test fun aRealMp4ClipOfTheDemoWebPlaysBackFrameForFrame() = runBlocking {
+        val data = NetData.demo()
+        val ui = NetUi(settings = Settings(view = View.GALAXY, selected = NetworkDemo.PINE_RIDGE), flow = true)
+        val measurer = TextMeasurer(createFontFamilyResolver(), Density(1f), LayoutDirection.Ltr)
+        val frames = NetworkClip.plan(data, ui, 0f, ClipLength.FIVE, ClipMotion.FLIGHT)
+        var last = 0f
+        val bytes = NetworkClip.make(frames, NetworkClip.fps(ClipLength.FIVE), 960, 560, false, measurer, "2026-12-18 09:00", null,
+            progress = { assertTrue(it >= last); last = it }, format = ClipFormat.MP4)
+        assertEquals(1f, last)
+        assertEquals("ftyp", bytes.copyOfRange(4, 8).decodeToString())          // an MP4 file
+        val file = File(out, "clip-galaxy-flight.mp4").apply { writeBytes(bytes) }
+        val grab = org.jcodec.api.FrameGrab.createFrameGrab(org.jcodec.common.io.NIOUtils.readableChannel(file))
+        // The grabber may reuse its picture, so frames 0 and 50 are copied out as they go by.
+        var n = 0
+        var first: java.awt.image.BufferedImage? = null; var mid: java.awt.image.BufferedImage? = null
+        while (true) {
+            val pic = grab.nativeFrame ?: break
+            if (n == 0) first = org.jcodec.scale.AWTUtil.toBufferedImage(pic)
+            if (n == 50) mid = org.jcodec.scale.AWTUtil.toBufferedImage(pic)
+            n++
+        }
+        assertEquals(100, n)
+        first!!; mid!!
+        assertEquals(NetworkClip.MAX_WIDTH, first.width)
+        assertTrue(first.height in 510..512, "height ${first.height}")
+        // Close to what was drawn: compare the first frame with a fresh render of it.
+        val scale = NetworkClip.scaleFor(960)
+        val ref = NetworkExport.render(frames[0].data, frames[0].ui, 960, 560, false, measurer, "2026-12-18 09:00", frames[0].seconds, null, scale)
+        val refPx = IntArray(ref.width * ref.height).also { ref.readPixels(it) }
+        var err = 0L; var count = 0
+        for (y in 0 until ref.height step 2) for (x in 0 until ref.width step 2) {
+            val a = refPx[y * ref.width + x]; val b = first.getRGB(x, y)
+            err += abs((a shr 16 and 0xff) - (b shr 16 and 0xff)) + abs((a shr 8 and 0xff) - (b shr 8 and 0xff)) + abs((a and 0xff) - (b and 0xff))
+            count += 3
+        }
+        assertTrue(err.toDouble() / count < 16, "mean colour error ${err.toDouble() / count}")
+        var differ = 0
+        for (y in 0 until first.height step 4) for (x in 0 until first.width step 4) if (abs((first.getRGB(x, y) and 0xff) - (mid.getRGB(x, y) and 0xff)) > 24) differ++
+        assertTrue(differ > 500, "frames move ($differ samples differ)")
+        println("NETWORK-CLIP galaxy flight mp4: ${bytes.size / 1024} KB, $n frames, ${first.width}x${first.height}, mean error ${err.toDouble() / count}")
+    }
 }

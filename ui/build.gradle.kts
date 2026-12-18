@@ -15,9 +15,13 @@ kotlin {
         androidMain {
             kotlin.srcDir("src/jvmShared/kotlin")
             // BackHandler for the Android phone navigation (already used by the Android app module)
-            dependencies { implementation(libs.activity.compose) }
+            dependencies { implementation(libs.activity.compose); implementation(libs.jcodec) }
         }
-        val desktopMain by getting { kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources") }
+        val desktopMain by getting {
+            kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources")
+            // MP4 clips of the Network view (pure-Java H.264, also on Android above)
+            dependencies { implementation(libs.jcodec) }
+        }
         // tests of the JVM code (terrain store, HTTP), run on the desktop JVM in CI
         val desktopTest by getting {
             dependencies {
@@ -26,6 +30,8 @@ kotlin {
                 @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
                 implementation(compose.uiTest)
                 implementation(compose.desktop.currentOs)
+                // reads saved MP4 clips back frame by frame (NetworkClipTest)
+                implementation(libs.jcodec.javase)
             }
         }
         commonMain.dependencies {
