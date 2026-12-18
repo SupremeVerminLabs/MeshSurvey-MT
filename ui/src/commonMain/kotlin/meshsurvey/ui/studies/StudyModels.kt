@@ -229,6 +229,8 @@ object WinterDay {
         /** The sun hours asked for more than this short a day can give at the panel's rating, so the peak was capped. */
         val capped: Boolean,
         val peakW: Double,
+        /** Which solstice the day is: June 21 south of the equator, December 21 north of it. */
+        val southern: Boolean = false,
     ) {
         val dayLengthH get() = sunset - sunrise
         val lowestPct get() = if (usableWh <= 0) 0.0 else points.minOf { it.batteryWh } / usableWh * 100
@@ -247,8 +249,9 @@ object WinterDay {
     fun run(panelW: Double, efficiency: Double, sunH: Double, loadWhPerDay: Double, usableWh: Double,
             latitudeDeg: Double?, southern: Boolean, stepMin: Int = 10): Result {
         val lat = abs(latitudeDeg ?: ASSUMED_LATITUDE)
-        val doy = if (southern) 172 else 355   // the winter solstice for the hemisphere
-        val len = dayLengthH(lat, doy).coerceIn(0.0, 24.0)
+        // the winter solstice: with the latitude taken north of the equator, December 21 for either hemisphere (the June
+        // solstice at 34° S is the same short day as the December one at 34° N)
+        val len = dayLengthH(lat, 355).coerceIn(0.0, 24.0)
         val rise = 12 - len / 2; val set = 12 + len / 2
         val rated = max(0.0, panelW * efficiency)
         val want = rated * max(0.0, sunH)
@@ -276,7 +279,7 @@ object WinterDay {
         val keepsUp = harvest >= load
         var day = simulate(usableWh)
         if (keepsUp) repeat(3) { day = simulate(day.last().batteryWh) }
-        return Result(rise, set, lat, latitudeDeg == null, day, harvest, load, usableWh, keepsUp, capped, peak)
+        return Result(rise, set, lat, latitudeDeg == null, day, harvest, load, usableWh, keepsUp, capped, peak, southern)
     }
 }
 

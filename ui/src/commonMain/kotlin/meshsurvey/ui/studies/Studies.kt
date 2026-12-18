@@ -391,7 +391,7 @@ fun WinterSunStudy(r: WinterDay.Result, still: Boolean, modifier: Modifier = Mod
         StudyStat("Lowest", fmt(r.lowestPct, 0), "%", if (r.lowestPct < 20) red else lime),
     ), "studyWinterSun", "Winter sun: the darkest day hour by hour; battery lowest ${fmt(r.lowestPct, 0)} %", modifier, height = 220.dp,
         note = buildString {
-            append("The darkest month's sun hours you entered, spread over a ${fmt(r.dayLengthH, 1)} h winter day at ")
+            append("The darkest month's sun hours you entered, spread over the ${fmt(r.dayLengthH, 1)} h day of ${if (r.southern) "June 21" else "December 21"} at ")
             append(if (r.latitudeAssumed) "an assumed ${fmt(r.latitudeDeg, 0)}° latitude (no GPS fix)" else "your latitude (${fmt(r.latitudeDeg, 0)}°)")
             append(". Daylight is not sun hours: the day's energy comes from your sun hours, the day length only shapes it. ")
             if (r.capped) append("More sun hours than this short day can give at the panel's rating, so the peak is capped. ")
