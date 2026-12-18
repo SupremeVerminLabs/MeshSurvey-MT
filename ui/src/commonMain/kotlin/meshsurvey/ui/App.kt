@@ -294,6 +294,13 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Toolkit 4: sound and vibration when a radio's link drops or comes back (off unless turned on). */
     var linkCues by mutableStateOf(station.store.getMeta("toolkit.linkcues") == "1")
     fun updateLinkCues(on: Boolean) { linkCues = on; station.store.setMeta("toolkit.linkcues", if (on) "1" else "0") }
+    /**
+     * The first-launch galaxy (not in the Field Edition, which has its own start-up). Marked seen as soon as it starts, so it never
+     * plays twice, not even when turning a phone rebuilds the screen halfway through. Settings can play it again.
+     */
+    var showOrbitIntro by mutableStateOf(!meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("intro.orbit") != "seen")
+    fun orbitIntroStarted() = station.store.setMeta("intro.orbit", "seen")
+    fun replayOrbitIntro() { showOrbitIntro = true }
     var keepScreenOn by mutableStateOf(station.store.getMeta("keep_screen_on") == "1")
     fun updateKeepScreenOn(on: Boolean) { keepScreenOn = on; station.store.setMeta("keep_screen_on", if (on) "1" else "0") }
     private val reportedDrawErrors = HashSet<String>()
@@ -593,6 +600,12 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             // (process-wide flag: turning an Android phone rebuilds the screen and must not replay it)
             var introOn by remember { mutableStateOf(introAt != null || (allowAutoUpload && !IntroOnce.shown)) }
             if (Field.on && introOn) StartupIntro("${engine.edition} ${engine.appVersion}", introAt) { introOn = false; IntroOnce.shown = true }
+            // First launch: a short turning galaxy over the first screen, or one still frame when the system asks for less
+            // motion. Not in screen renders.
+            if (!Field.on && allowAutoUpload && model.showOrbitIntro) {
+                LaunchedEffect(Unit) { model.orbitIntroStarted() }
+                FirstOrbit(platform.reducedMotion) { model.showOrbitIntro = false }
+            }
            }
           }
         }
