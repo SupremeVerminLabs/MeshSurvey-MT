@@ -1,6 +1,8 @@
 package meshsurvey.core.hardware
 
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.Json
@@ -29,7 +31,18 @@ class PartSidecar(
     val slots: Map<String, BaseSlot> = emptyMap(),
     /** Schema 2, bases only: board outline in base STEP mm (x, y), in order. */
     val outlineStepMm: List<DoubleArray>? = null,
+    /** Schema 2 modules: what each allowed slot also takes up (a long board in A covers B) and its bus options. */
+    val placementBySlot: Map<String, SlotUse> = emptyMap(),
+    /** Schema 2: the pack's own review state, e.g. mechanical = visual-estimate, electrical = not-verified. */
+    val validation: Map<String, String> = emptyMap(),
+    val chip: String? = null,
 ) {
+    /** A module in one slot: every slot it covers (always including that slot) and the interfaces the pack lists for it. */
+    class SlotUse(val reserves: List<String>, val interfaces: List<String>)
+
+    /** Slots this module covers when it goes in [slot]. */
+    fun reserves(slot: String): List<String> = placementBySlot[slot]?.reserves?.let { if (slot in it) it else listOf(slot) + it } ?: listOf(slot)
+
     class BaseExample(val sku: String, val slotsStepMm: Map<String, DoubleArray>, val mountVerified: Boolean, val allowedSlots: List<String>?)
 
     /**
@@ -70,13 +83,20 @@ class PartSidecar(
             val outline = (o["outlineStepXYmm"] as? JsonArray)?.mapNotNull { (it as? JsonArray)?.mapNotNull { n -> n.jsonPrimitive.doubleOrNull }
                 ?.takeIf { l -> l.size == 2 }?.toDoubleArray() }?.takeIf { it.size >= 3 }
             val allowed = o["allowedSlots"]?.let { if (it is JsonArray) it.map { s -> s.jsonPrimitive.content } else null }
+            fun JsonElement?.strings() = (this as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+            val uses = (o["placementBySlot"] as? JsonObject)?.mapNotNull { (k, v) ->
+                val u = v as? JsonObject ?: return@mapNotNull null
+                k to SlotUse(u["reserves"].strings().ifEmpty { listOf(k) }, u["interfaces"].strings())
+            }?.toMap() ?: emptyMap()
+            val validation = (o["validation"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }?.toMap() ?: emptyMap()
             return PartSidecar(
                 o["sku"]?.jsonPrimitive?.contentOrNull ?: "part", o["name"]?.jsonPrimitive?.contentOrNull ?: "",
                 o["slotType"]?.jsonPrimitive?.contentOrNull, o["schemaVersion"]?.jsonPrimitive?.doubleOrNull?.toInt(),
                 size?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("pcbThickness")) },
                 env?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("height")) },
                 glb?.get("metersPerUnit")?.jsonPrimitive?.doubleOrNull ?: 1.0, bounds, base,
-                allowed ?: base?.allowedSlots, o["baseSku"]?.jsonPrimitive?.contentOrNull ?: base?.sku, slots, outline)
+                allowed ?: base?.allowedSlots, o["baseSku"]?.jsonPrimitive?.contentOrNull ?: base?.sku, slots, outline, uses, validation,
+                (o["chip"] as? JsonPrimitive)?.contentOrNull)
         }
         private fun JsonObject.num(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull ?: Double.NaN
     }

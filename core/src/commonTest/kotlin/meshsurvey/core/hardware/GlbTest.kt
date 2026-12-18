@@ -134,12 +134,62 @@ class AssemblyTest {
         assertEquals(null, base.slots["IO"]!!.moduleToBase)
         val s1 = module("S1", """["A","C","IO"]"""); val s2 = module("S2", """["A","C"]""")
         assertEquals(listOf("A", "C"), Assembly.usableSlots(base, s1))
-        assertEquals(mapOf("A" to "S1", "C" to "S2"), Assembly.autoPlace(base, listOf(s1, s2)))
-        assertTrue(Assembly.refuse(base, s2, "A", mapOf("A" to "S1"))!!.contains("taken"))
+        assertEquals(mapOf("A" to "S1", "C" to "S2"), Assembly.autoPlace(base, listOf(s1, s2)).mapValues { it.value.sku })
+        assertTrue(Assembly.refuse(base, s2, "A", mapOf("A" to s1))!!.contains("taken"))
         assertTrue(Assembly.refuse(base, s1, "IO", emptyMap())!!.contains("no supported mate"))
         assertTrue(Assembly.refuse(base, module("S3", "null"), "A", emptyMap())!!.contains("reviewed"))
         assertTrue(Assembly.refuse(base, module("S4", """["B"]"""), "A", emptyMap())!!.contains("isn't allowed"))
         assertEquals(null, Assembly.refuse(base, s1, "C", emptyMap()))
+    }
+
+    private val base4 = PartSidecar.parse("""{"schemaVersion":2,"sku":"BASE","slotType":"base","allowedSlots":[],"glb":{"metersPerUnit":1},
+        "slots":{"A":{"slotType":"sensor","moduleToBaseMeters":[[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]},
+                 "B":{"slotType":"sensor","moduleToBaseMeters":[[1,0,0,0],[0,1,0,0],[0,0,1,0.013],[0,0,0,1]]},
+                 "C":{"slotType":"sensor","moduleToBaseMeters":[[1,0,0,0],[0,-1,0,0],[0,0,-1,0],[0,0,0,1]]},
+                 "CORE":{"slotType":"core","moduleToBaseMeters":[[1,0,0,0.02],[0,1,0,0],[0,0,1,0],[0,0,0,1]]}}}""")
+    private val gnss = PartSidecar.parse("""{"schemaVersion":2,"sku":"GNSS","slotType":"sensor","baseSku":"BASE","allowedSlots":["A","C"],
+        "glb":{"metersPerUnit":1},"validation":{"electrical":"not-verified"},
+        "placementBySlot":{"A":{"reserves":["A","B"],"interfaces":["I2C","UART"]},"C":{"reserves":["C"],"interfaces":["I2C"]}}}""")
+    private fun sensor(sku: String) = PartSidecar.parse("""{"schemaVersion":2,"sku":"$sku","slotType":"sensor","baseSku":"BASE",
+        "allowedSlots":["A","B","C"],"glb":{"metersPerUnit":1}}""")
+    private fun core(sku: String) = PartSidecar.parse("""{"schemaVersion":2,"sku":"$sku","slotType":"core","baseSku":"BASE",
+        "allowedSlots":["CORE"],"glb":{"metersPerUnit":1}}""")
+
+    @Test
+    fun longBoardReservesTheNextSlotInEitherOrder() {
+        assertEquals(listOf("A", "B"), gnss.reserves("A")); assertEquals(listOf("C"), gnss.reserves("C"))
+        val t = sensor("T")
+        // GNSS first: B is covered
+        val withGnss = mapOf("A" to gnss)
+        assertEquals(mapOf("A" to "GNSS", "B" to "GNSS"), Assembly.occupancy(withGnss))
+        assertTrue(Assembly.refuse(base4, t, "B", withGnss)!!.contains("taken by GNSS"))
+        // sensor first: GNSS can't go in A, but C is fine
+        val withT = mapOf("B" to t)
+        assertTrue(Assembly.refuse(base4, gnss, "A", withT)!!.contains("also covers B"))
+        assertEquals(null, Assembly.refuse(base4, gnss, "C", withT))
+        // moving GNSS to C frees B
+        val (moved, bumped) = Assembly.place(base4, gnss, "C", withGnss)
+        assertTrue(bumped.isEmpty()); assertEquals(mapOf("C" to "GNSS"), Assembly.occupancy(moved))
+        assertEquals(null, Assembly.refuse(base4, t, "B", moved))
+        // placing GNSS in A over a sensor in B takes the sensor off
+        val (over, off) = Assembly.place(base4, gnss, "A", withT)
+        assertEquals(listOf("T"), off); assertEquals(setOf("A"), over.keys)
+        assertTrue(Assembly.notes(base4, over).any { it.contains("also covering B") && it.contains("I2C or UART") })
+        assertTrue(Assembly.notes(base4, over).any { it.contains("Fit only") })
+    }
+
+    @Test
+    fun coresSwapAndNeverStack() {
+        val c1 = core("C1"); val c2 = core("C2")
+        assertTrue(Assembly.fitReason(base4, c1, "A")!!.contains("isn't allowed"))
+        val odd = PartSidecar.parse("""{"schemaVersion":2,"sku":"ODD","slotType":"core","baseSku":"BASE","allowedSlots":["A"],"glb":{"metersPerUnit":1}}""")
+        assertTrue(Assembly.fitReason(base4, odd, "A")!!.contains("takes a sensor"))
+        assertTrue(Assembly.fitReason(base4, sensor("T"), "CORE") != null)
+        val one = mapOf("CORE" to c1)
+        assertTrue(Assembly.refuse(base4, c2, "CORE", one)!!.contains("taken by C1"))
+        val (swapped, off) = Assembly.place(base4, c2, "CORE", one)
+        assertEquals(listOf("C1"), off); assertEquals(mapOf("CORE" to "C2"), Assembly.occupancy(swapped))
+        assertEquals(setOf("CORE"), Assembly.autoPlace(base4, listOf(c1, c2)).keys)
     }
 
     @Test
