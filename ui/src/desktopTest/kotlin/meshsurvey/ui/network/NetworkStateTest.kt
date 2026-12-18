@@ -1,6 +1,5 @@
 package meshsurvey.ui.network
 
-import meshsurvey.core.topology.Topology.GuessRule as Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,15 +56,15 @@ class NetworkStateTest {
         assertEquals(0, singles.singles(false).settings.guessHops)
         assertEquals(7, singles.fill(true).settings.guessHops)       // unticking Show only observed paths fills everything again
         assertEquals("Showing observed paths and single hops.", singles.fill(true).fill(false).notice)
-        assertEquals(Rule.BEST, ui.settings.connect)
-        val byDistance = singles.connect(Rule.DISTANCE)
-        assertEquals(Rule.DISTANCE, byDistance.settings.connect); assertEquals("Guesses now connect by distance.", byDistance.notice)
-        val random = byDistance.connect(Rule.RANDOM)
+        assertEquals(GuessBy.BEST, ui.settings.connect)
+        val byDistance = singles.connect(GuessBy.DISTANCE)
+        assertEquals(GuessBy.DISTANCE, byDistance.settings.connect); assertEquals("Guesses now connect by distance.", byDistance.notice)
+        val random = byDistance.connect(GuessBy.RANDOM)
         assertEquals(1, random.shuffle().settings.seed); assertEquals("Shuffled the random guesses.", random.shuffle().notice)
         val kept = random.shuffle().reset(null).settings                // a reset keeps every guess choice
-        assertTrue(kept.singles); assertEquals(Rule.RANDOM, kept.connect); assertEquals(1, kept.seed); assertFalse(kept.fill)
+        assertTrue(kept.singles); assertEquals(GuessBy.RANDOM, kept.connect); assertEquals(1, kept.seed); assertFalse(kept.fill)
         val guess = Link(PairId("a", "b"), true, false, null, null, 0, 0, guessed = true)
-        assertTrue(NetText.linkDesc(guess, "My radio", Rule.DISTANCE).contains("one hop closer was picked by distance to draw it through"))
+        assertTrue(NetText.linkDesc(guess, "My radio", GuessBy.DISTANCE).contains("one hop closer was picked by distance to draw it through"))
         assertTrue(NetText.linkDesc(guess, "My radio").contains("one hop closer was picked to draw it through"))
     }
 

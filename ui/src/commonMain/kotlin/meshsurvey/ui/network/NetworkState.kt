@@ -1,6 +1,5 @@
 package meshsurvey.ui.network
 
-import meshsurvey.core.topology.Topology.GuessRule
 
 /** Which part of the phone sheet is open; the desktop shows both all the time. */
 enum class Sheet { DETAILS, SETTINGS }
@@ -110,7 +109,7 @@ data class NetUi(
         .say(if (on) "Added single hops. Dashed grey links to a direct neighbour are guesses." else "Showing only observed paths.")
 
     /** How guesses pick the node one hop closer. */
-    fun connect(rule: GuessRule) = copy(settings = settings.copy(connect = rule, picked = null))
+    fun connect(rule: GuessBy) = copy(settings = settings.copy(connect = rule, picked = null))
         .say("Guesses now connect " + NetText.ruleHow(rule) + ".")
 
     /** A new random pick for every guess (Connect by Random). */
@@ -166,18 +165,18 @@ object NetText {
         Ink.AGE -> listOf("≤15m", "15–60m", ">1h").mapIndexed { i, s -> s to Swatches.level[i] }
     }
 
-    val rules = listOf(GuessRule.BEST to "Best guess", GuessRule.DISTANCE to "Distance", GuessRule.SIGNAL to "Signal",
-        GuessRule.ROLE to "Repeater role", GuessRule.RANDOM to "Random")
-    fun ruleHow(r: GuessRule) = when (r) {
-        GuessRule.BEST -> "by best guess"; GuessRule.DISTANCE -> "by distance"; GuessRule.SIGNAL -> "by signal"
-        GuessRule.ROLE -> "by repeater role"; GuessRule.RANDOM -> "at random"
+    val rules = listOf(GuessBy.BEST to "Best guess", GuessBy.DISTANCE to "Distance", GuessBy.SIGNAL to "Signal",
+        GuessBy.ROLE to "Repeater role", GuessBy.RANDOM to "Random")
+    fun ruleHow(r: GuessBy) = when (r) {
+        GuessBy.BEST -> "by best guess"; GuessBy.DISTANCE -> "by distance"; GuessBy.SIGNAL -> "by signal"
+        GuessBy.ROLE -> "by repeater role"; GuessBy.RANDOM -> "at random"
     }
 
     fun evidence(e: Link) = when { e.guessed -> "Guessed"; e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; else -> "Observed" }
 
     /** The paragraph under a link's numbers. */
-    fun linkDesc(e: Link, receiver: String, rule: GuessRule = GuessRule.BEST) = if (e.guessed) "A guess from hop counts: $receiver's node list gives the hop count, " +
-            "and this node one hop closer was picked" + (if (rule == GuessRule.BEST) "" else " " + ruleHow(rule)) +
+    fun linkDesc(e: Link, receiver: String, rule: GuessBy = GuessBy.BEST) = if (e.guessed) "A guess from hop counts: $receiver's node list gives the hop count, " +
+            "and this node one hop closer was picked" + (if (rule == GuessBy.BEST) "" else " " + ruleHow(rule)) +
             " to draw it through. Not measured, and the real route may differ."
         else if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
         else if (e.source == "node list") "From your radio's node list: last heard directly, signal measured at $receiver. Not a packet count."
