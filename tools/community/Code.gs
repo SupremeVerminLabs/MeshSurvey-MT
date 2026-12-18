@@ -1,5 +1,5 @@
 /**
- * MeshSurvey community sheet — Google Apps Script (MIT licence). Schema 2.
+ * MeshSurvey community sheet — Google Apps Script (Supreme Vermin Labs Community License 1.0, see LICENSE). Schema 2.
  *
  * Paste into Extensions → Apps Script of a PRIVATE Google Sheet, run setup() and installTrigger() once, then
  * Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone). Instructions: docs/COMMUNITY.md.
