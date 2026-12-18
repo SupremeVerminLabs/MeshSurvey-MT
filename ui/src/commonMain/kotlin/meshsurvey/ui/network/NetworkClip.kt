@@ -15,6 +15,11 @@ import kotlin.math.sin
 enum class ClipLength(val seconds: Int?, val label: String) { FIVE(5, "5 s"), TEN(10, "10 s"), THIRTY(30, "30 s"), FREE(null, "Free") }
 
 /** How the camera moves in a fixed-length clip. */
+/** What the clip is saved as: a GIF loops everywhere, an MP4 is smaller and plays in phone galleries and on social media. */
+enum class ClipFormat(val label: String, val ext: String, val mime: String) {
+    GIF("GIF", "gif", "image/gif"), MP4("MP4", "mp4", "video/mp4")
+}
+
 enum class ClipMotion(val label: String) { NOW("As it moves now"), FLIGHT("Flight path") }
 
 /** One frame of a clip: the graph and screen state to draw, and the render time (which moves the flow lights). */
@@ -34,7 +39,21 @@ object NetworkClip {
 
     fun fps(length: ClipLength) = if (length == ClipLength.FIVE || length == ClipLength.TEN) 20 else 15
 
-    fun fileName(view: View) = NetworkExport.fileName(view).removeSuffix(".png") + ".gif"
+    fun fileName(view: View, format: ClipFormat = ClipFormat.GIF) = NetworkExport.fileName(view).removeSuffix(".png") + "." + format.ext
+
+    /** Pads a [w] x [h] frame to [pw] x [ph] by repeating its last column and row (MP4 needs sizes in steps of 16). */
+    fun pad(px: IntArray, w: Int, h: Int, pw: Int, ph: Int): IntArray {
+        if (w == pw && h == ph) return px
+        val out = IntArray(pw * ph)
+        for (y in 0 until ph) {
+            val src = minOf(y, h - 1) * w
+            val row = y * pw
+            px.copyInto(out, row, src, src + w)
+            val edge = px[src + w - 1]
+            for (x in w until pw) out[row + x] = edge
+        }
+        return out
+    }
 
     /** Whether "As it moves now" would move at all: the orbit (Galaxy) or the flow lights are running. */
     fun moving(ui: NetUi) = (ui.orbit && ui.galaxy) || ui.flow
@@ -75,13 +94,13 @@ object NetworkClip {
     fun scaleFor(width: Int) = min(1.5f, MAX_WIDTH.toFloat() / width.coerceAtLeast(1)).coerceAtLeast(.4f)
 
     /**
-     * Draws [frames] and encodes them as a looping GIF at [fps]. Drawing happens on the caller's thread (the UI thread, where the
+     * Draws [frames] and encodes them as a looping GIF, or an MP4 when [format] says so, at [fps]. Drawing happens on the caller's thread (the UI thread, where the
      * painter and fonts live), one frame at a time; colour matching and compression run on a background thread in between, so the
      * screen keeps responding. [progress] gets 0 to 1. Cancelling the calling coroutine stops it.
      */
     suspend fun make(
         frames: List<ClipFrame>, fps: Int, width: Int, height: Int, phone: Boolean, measurer: TextMeasurer, savedAt: String,
-        relief: ImageBitmap?, progress: (Float) -> Unit = {},
+        relief: ImageBitmap?, progress: (Float) -> Unit = {}, format: ClipFormat = ClipFormat.GIF,
     ): ByteArray {
         require(frames.isNotEmpty()) { "no frames" }
         val scale = scaleFor(width)
@@ -91,6 +110,21 @@ object NetworkClip {
             val px = IntArray(img.width * img.height)
             img.readPixels(px)
             return img to px
+        }
+        if (format == ClipFormat.MP4) {
+            val first = shot(frames[0])
+            val w = first.first.width; val h = first.first.height
+            val pw = (w + 15) / 16 * 16; val ph = (h + 15) / 16 * 16
+            val writer = mp4Writer(pw, ph, fps) ?: error("MP4 isn't available here")
+            try {
+                for ((i, f) in frames.withIndex()) {
+                    coroutineContext.ensureActive()
+                    val px = if (i == 0) first.second else shot(f).second
+                    withContext(Dispatchers.Default) { writer.frame(pad(px, w, h, pw, ph)) }
+                    progress((i + 1f) / frames.size)
+                }
+                return withContext(Dispatchers.Default) { writer.finish() }
+            } catch (e: Throwable) { writer.cancel(); throw e }
         }
         // One palette for the whole clip, from its start, a third in and two thirds in, so colours don't flicker.
         val samples = listOf(0, frames.size / 3, frames.size * 2 / 3).distinct().map { shot(frames[it]) }
