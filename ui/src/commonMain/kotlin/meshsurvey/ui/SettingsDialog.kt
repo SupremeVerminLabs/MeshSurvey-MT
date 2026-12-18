@@ -102,6 +102,16 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         Text("While MeshSurvey is in front. For drives with the phone on a mount; uses more battery.", fontSize = 11.sp, color = Pal.muted)
                     }
                 }
+                if (!meshsurvey.core.toolkit.BuildVariant.fieldEdition) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Start-up animation")
+                        Text("The short galaxy shown the first time MeshSurvey opens. A still picture when your system asks for less motion.",
+                            fontSize = 11.sp, color = Pal.muted)
+                    }
+                    androidx.compose.material3.TextButton({ model.settingsOpen = false; model.replayOrbitIntro() },
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Play again") }
+                }
                 }
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
