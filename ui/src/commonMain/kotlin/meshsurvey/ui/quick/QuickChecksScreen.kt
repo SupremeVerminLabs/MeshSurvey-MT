@@ -37,6 +37,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -125,7 +126,7 @@ fun QuickChecksPage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Quick checks", style = MaterialTheme.typography.titleLarge)
-                        Text("Sample data only. Nothing here touches a radio.", fontSize = 12.sp, color = Pal.muted)
+                        Text("Sample data only. Nothing here touches a radio.", fontSize = 12.sp, color = Ink.muted)
                     }
                     if (!summary) TextButton({ summary = true; noting = false }, Modifier.heightIn(min = 48.dp).testTag("qc.results")) { Text("Results") }
                     TextButton(onClose, Modifier.heightIn(min = 48.dp).testTag("qc.close")) { Text("Close") }
@@ -137,14 +138,14 @@ fun QuickChecksPage(
                     val c = QuickChecks.all[index]
                     val prior = QuickChecks.latest(saved, c.id, build)
                     Row(Modifier.padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${index + 1} of ${QuickChecks.all.size}", fontSize = 13.sp, color = Pal.muted, modifier = Modifier.testTag("qc.count"))
+                        Text("${index + 1} of ${QuickChecks.all.size}", fontSize = 13.sp, color = Ink.muted, modifier = Modifier.testTag("qc.count"))
                         Text("  ${c.title}", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().border(1.dp, Pal.divider).testTag("qc.frame"), contentAlignment = Alignment.TopCenter) {
                         key(c.id) { CheckFrame(c.id, reducedMotion, phone) }
                     }
                     Text(c.look, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp).testTag("qc.look"))
-                    prior?.let { Text("Already checked on this build: ${it.verdict.label.lowercase()}. A new vote replaces it.", fontSize = 12.sp, color = Pal.muted) }
+                    prior?.let { Text("Already checked on this build: ${it.verdict.label.lowercase()}. A new vote replaces it.", fontSize = 12.sp, color = Ink.muted) }
                     if (noting) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(note, { note = it }, label = { Text("What looks off? (optional)") }, singleLine = !phone,
@@ -160,7 +161,7 @@ fun QuickChecksPage(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextButton({ if (index > 0) { index--; noting = false } }, Modifier.heightIn(min = 48.dp).testTag("qc.back"), enabled = index > 0) { Text("Back") }
                         Spacer(Modifier.weight(1f))
-                        fps?.let { Text("$it fps", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.testTag("qc.fps")) }
+                        fps?.let { Text("$it fps", fontSize = 12.sp, color = Ink.muted, modifier = Modifier.testTag("qc.fps")) }
                         Spacer(Modifier.weight(1f))
                         TextButton({ noting = false; if (index + 1 < QuickChecks.all.size) index++ else summary = true },
                             Modifier.heightIn(min = 48.dp).testTag("qc.skip")) { Text("Skip") }
@@ -178,7 +179,7 @@ private fun Summary(device: QuickChecks.Device, saved: List<QuickChecks.Result>,
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("${QuickChecks.done(saved, device.build)} of ${QuickChecks.all.size} checked on build ${device.build}", fontWeight = FontWeight.Bold)
         Text("${device.platform}, screen ${device.widthDp} x ${device.heightDp} dp, reduced motion ${if (device.reducedMotion) "on" else "off"}. " +
-            "Filled in by the app.", fontSize = 12.sp, color = Pal.muted)
+            "Filled in by the app.", fontSize = 12.sp, color = Ink.muted)
         QuickChecks.all.forEachIndexed { i, c ->
             val r = QuickChecks.latest(saved, c.id, device.build)
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,16 +191,16 @@ private fun Summary(device: QuickChecks.Device, saved: List<QuickChecks.Result>,
                         r.note.isBlank() -> "something's off"
                         else -> "something's off: ${r.note}"
                     }
-                    Text(state, fontSize = 12.sp, color = when (r?.verdict) { QuickChecks.Verdict.OFF -> Pal.bad; QuickChecks.Verdict.RIGHT -> Pal.ok; null -> Pal.muted })
+                    Text(state, fontSize = 12.sp, color = when (r?.verdict) { QuickChecks.Verdict.OFF -> Ink.bad; QuickChecks.Verdict.RIGHT -> Ink.ok; null -> Ink.muted })
                 }
                 TextButton({ onOpen(i) }, Modifier.heightIn(min = 44.dp)) { Text(if (r == null) "Check" else "Again") }
             }
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onCopy, Modifier.heightIn(min = 48.dp).testTag("qc.copy")) { Text("Copy results") }
-            if (copied) Text("Copied. Paste it wherever you keep test notes.", fontSize = 12.sp, color = Pal.muted)
+            if (copied) Text("Copied. Paste it wherever you keep test notes.", fontSize = 12.sp, color = Ink.muted)
         }
-        Text("Results stay on this device until you copy them.", fontSize = 12.sp, color = Pal.muted)
+        Text("Results stay on this device until you copy them.", fontSize = 12.sp, color = Ink.muted)
     }
 }
 
@@ -248,4 +249,12 @@ private fun CheckFrame(id: String, reduced: Boolean, phone: Boolean) {
         "study.skyline" -> Column(scroll) { SkylineStudy(remember { StudySamples.skyline() }, heading = null, fixAgeS = 12, still = reduced) }
         else -> Text("Unknown check", Modifier.padding(12.dp))
     }
+}
+
+/** Text colours for the light or dark page itself; the frames keep their own dark palette. */
+private object Ink {
+    private val light: Boolean @Composable get() = MaterialTheme.colorScheme.background.luminance() > .5f
+    val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val ok: Color @Composable get() = if (light) Color(0xFF2E7D32) else Pal.ok
+    val bad: Color @Composable get() = if (light) Color(0xFFB3261E) else Pal.bad
 }
