@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -147,6 +148,16 @@ fun SolarScreen(model: UiModel) {
             YearChart(r)
             Text("Bars are the panel's daily energy each month; the line is what the node uses. Months below the line drain the battery.",
                 fontSize = 12.sp, color = Pal.muted)
+        }
+
+        GearPanel("S4B", "THE SHORTEST DAY, HOUR BY HOUR") {
+            // the darkest month's sun spread over the winter-solstice daylight, worked from the same inputs as above
+            val fix by model.engine.fix.collectAsState()
+            val lat = fix?.lat
+            val day = remember(inputs, r, lat) {
+                meshsurvey.ui.studies.WinterDay.run(inputs.panelW, inputs.efficiency, inputs.worstSunH, r.loadWhPerDay, r.usableBatteryWh, lat, inputs.southern)
+            }
+            meshsurvey.ui.studies.WinterSunStudy(day, model.platform.reducedMotion, Modifier.fillMaxWidth())
         }
 
         GearPanel("S5", "A RUN OF CLOUDY DAYS") {

@@ -220,6 +220,28 @@ private fun SavedSitesList(model: UiModel, busy: Boolean, onShow: (SavedSite) ->
         }
     }
     Text("Saved on this device only. \"Checked\" is your own note after visiting; it does not change any figure.", fontSize = 12.sp, color = Pal.muted)
+    // Skyline: which way each saved site lies from where you are now (true bearings), turning with the phone's compass
+    var pointing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    TextButton(onClick = { pointing = !pointing }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+        Text(if (pointing) "Hide the site compass" else "Which way are they from here?")
+    }
+    if (pointing) {
+        val fix by model.engine.fix.collectAsState()
+        val f = fix
+        if (f == null) Text("No position yet: the site compass needs to know where you are.", fontSize = 13.sp, color = Pal.warn)
+        else {
+            val heading by androidx.compose.runtime.produceState<Float?>(null, model.platform) {
+                model.platform.compassHeadings()?.collect { value = it }
+            }
+            var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(model.engine.clock.wallMs()) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(5_000); now = model.engine.clock.wallMs() } }
+            val targets = androidx.compose.runtime.remember(list, f.lat, f.lon) {
+                meshsurvey.ui.studies.Skyline.targets(f.lat, f.lon, list.mapIndexed { i, s -> "S${i + 1}" to (s.lat to s.lon) }, list.map { it.savedMs })
+            }
+            val age = ((now - (f.positionTimeMs ?: f.wallMs)) / 1000).coerceAtLeast(0)
+            meshsurvey.ui.studies.SkylineStudy(targets, heading, age, model.platform.reducedMotion, Modifier.fillMaxWidth())
+        }
+    }
 }
 
 @Composable

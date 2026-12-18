@@ -335,6 +335,15 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                 }
             }
         }
+        if (v.score.points.isNotEmpty() || v.score.leftOut.isNotEmpty()) {
+            // Packet split: the last packets by their real paired IDs. Link drops and stalls are listed apart, not read as misses.
+            val cells = remember(v) { meshsurvey.ui.studies.Split.cells(
+                meshsurvey.core.toolkit.CompareFeed.merge(meshsurvey.core.toolkit.CompareFeed.events(v.score.points),
+                    meshsurvey.core.toolkit.CompareFeed.leftOutEvents(v.score.leftOut))) }
+            fun down(h: LinkHealth) = "${h.drops} drop(s), ${h.stalls} stall(s)" + (if (h.stalledMs > 0) " for ${h.stalledMs / 1000} s" else "")
+            meshsurvey.ui.studies.SplitStudy(cells, a.radioLabel(), b.radioLabel(), model.platform.reducedMotion, Modifier.fillMaxWidth(),
+                downtime = "A ${down(v.healthA)}; B ${down(v.healthB)}")
+        }
         if (!consoleFirst) panels()
         ExportRow(model, run, v)
         var details by remember { mutableStateOf(false) }

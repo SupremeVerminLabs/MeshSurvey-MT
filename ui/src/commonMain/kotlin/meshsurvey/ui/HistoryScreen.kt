@@ -169,10 +169,15 @@ private fun ReplayBar(model: UiModel, d: DayRecord) {
     var playing by remember(d) { mutableStateOf(false) }
     var speed by remember { mutableStateOf(120) }
     var stamps by remember(d) { mutableStateOf<List<Long>>(emptyList()) }
+    // the signal trail under the slider: direct SNR over the day, with the stretches that have no GPS position hatched
+    var trail by remember(d) { mutableStateOf<meshsurvey.ui.studies.Trail.Result?>(null) }
     LaunchedEffect(d) {
-        stamps = withContext(Dispatchers.Default) {
-            (store.track(d.firstMs, d.lastMs).map { it.ms } + store.observations(meshsurvey.core.store.ObsFilter(fromMs = d.firstMs, toMs = d.lastMs)).map { it.rxMs }).sorted()
+        val (st, tr) = withContext(Dispatchers.Default) {
+            val track = store.track(d.firstMs, d.lastMs)
+            val obs = store.observations(meshsurvey.core.store.ObsFilter(fromMs = d.firstMs, toMs = d.lastMs))
+            (track.map { it.ms } + obs.map { it.rxMs }).sorted() to meshsurvey.ui.studies.Trail.build(track, obs, d.firstMs, d.lastMs)
         }
+        stamps = st; trail = tr
     }
     LaunchedEffect(playing, speed, d) {
         if (!playing) return@LaunchedEffect
@@ -188,11 +193,17 @@ private fun ReplayBar(model: UiModel, d: DayRecord) {
     }
     LaunchedEffect(t, d) { model.mapFilter = model.mapFilter.copy(window = d.firstMs..t) }
     val span = (d.lastMs - d.firstMs).coerceAtLeast(1)
-    Row(Modifier.fillMaxWidth().background(Pal.overlay).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().background(Pal.overlay)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { playing = !playing }) { Text(if (playing) "Pause" else "Replay") }
         androidx.compose.material3.Slider(value = ((t - d.firstMs).toFloat() / span), onValueChange = { playing = false; t = d.firstMs + (it * span).toLong() },
             modifier = Modifier.weight(1f))
         Text(model.platform.formatTime(t), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Menu("${speed}×", listOf(30, 120, 600).map { v -> "${v}× speed" to { speed = v } })
+    }
+    trail?.let { tr ->
+        meshsurvey.ui.studies.TrailStrip(tr, t, { ms -> playing = false; t = ms.coerceIn(d.firstMs, d.lastMs) },
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp))
+    }
     }
 }
