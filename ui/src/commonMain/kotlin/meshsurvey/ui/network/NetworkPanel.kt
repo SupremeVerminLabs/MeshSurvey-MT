@@ -226,17 +226,18 @@ fun NetworkView(
     fun snapshot() = ClipFrame(dataNow, state.copy(hover = null, sheet = null, notice = null), secondsNow)
     fun makeClip(frames: List<ClipFrame>, fps: Int, w: Int, h: Int) {
         val save = saveClip ?: return
-        val name = NetworkClip.fileName(frames.first().ui.settings.view)
+        val format = clipSetup.format
+        val name = NetworkClip.fileName(frames.first().ui.settings.view, format)
         making = 0f
         makeJob = scope.launch {
-            val gif = try {
-                NetworkClip.make(frames, fps, w, h, phone, measurer, savedAt(), view.relief, progress = { making = it })
+            val clip = try {
+                NetworkClip.make(frames, fps, w, h, phone, measurer, savedAt(), view.relief, progress = { making = it }, format = format)
             } catch (e: CancellationException) {
                 making = null; set(state.say("Clip cancelled. Nothing was saved.")); throw e
             } catch (_: Throwable) { null }
             making = null
-            if (gif == null) set(state.say("Couldn't make the clip. Nothing was saved."))
-            else save(gif, name) { path -> set(state.say(if (path != null) "Saved $name" else "Not saved.")) }
+            if (clip == null) set(state.say("Couldn't make the clip. Nothing was saved."))
+            else save(clip, name) { path -> set(state.say(if (path != null) "Saved $name" else "Not saved.")) }
         }
     }
     fun stopRecording() {
