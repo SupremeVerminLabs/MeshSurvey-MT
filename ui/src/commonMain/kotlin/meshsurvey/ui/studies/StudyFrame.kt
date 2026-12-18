@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -104,7 +105,8 @@ fun StudyFrame(
         }
         Canvas(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(6.dp)).background(StudyInk.panel)
             .semantics { contentDescription = description }.testTag("$tag.canvas")) { draw(u, tm) }
-        if (scrub) Slider(value = u, onValueChange = { playing = false; u = it }, modifier = Modifier.fillMaxWidth().testTag("$tag.scrub"))
+        if (scrub) Slider(value = u, onValueChange = { playing = false; u = it }, modifier = Modifier.fillMaxWidth().testTag("$tag.scrub"),
+            colors = SliderDefaults.colors(thumbColor = StudyInk.lime, activeTrackColor = StudyInk.teal, inactiveTrackColor = StudyInk.grid))
         if (stats.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             stats.forEach { s ->
                 Column(Modifier.widthIn(min = 70.dp)) {
