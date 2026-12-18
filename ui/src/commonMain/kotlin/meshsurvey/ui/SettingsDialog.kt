@@ -162,6 +162,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     Text("Copies the radio's current position into a fixed position (source MANUAL) that you have confirmed; " +
                         "the confirmation is recorded in the event log.", fontSize = 11.sp, color = Pal.muted)
                 }
+                PositionCheckHost(model, manualLat, manualLon)
                 if (model.gpsOption != null) OutlinedButton(onClick = { model.stopGps() }) { Text("Stop GPS") }
                 }
                 Fold("Equipment profile", engine.profiles.collectAsState().value.firstOrNull { it.id == engine.activeProfileId.collectAsState().value }?.name ?: "none", open, { open = it }) {
