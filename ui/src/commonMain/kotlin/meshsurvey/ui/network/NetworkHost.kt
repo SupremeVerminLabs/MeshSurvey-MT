@@ -110,7 +110,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
     // Guesses from hop counts (filled, or single hops) apply to live Galaxy only, so Web and Terrain keep to measured links.
     val guessHops = if (ui.settings.view == View.GALAXY && receiver.protocol == "meshtastic") ui.settings.guessHops else 0
     val fill = guessHops > 0
-    val rule = ui.settings.connect
+    val rule = meshsurvey.core.topology.Topology.GuessRule.valueOf(ui.settings.connect.name)
     val seed = ui.settings.seed
     val current by rememberUpdatedState(ui)
     val apply by rememberUpdatedState(setUi)

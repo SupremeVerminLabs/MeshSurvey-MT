@@ -15,6 +15,9 @@ data class Radio(
     val battery: Int?, val group: Int?, val flat: XY, val space: XYZ,
     val map: XY?, val height: Float = 0f
 )
+/** How a hop-count guess picks the node one hop closer (mirrors core's Topology.GuessRule, which this file can't see). */
+enum class GuessBy { BEST, DISTANCE, SIGNAL, ROLE, RANDOM }
+
 data class PairId(val from: String, val to: String)
 data class Link(
     val id: PairId, val neighbor: Boolean, val trace: Boolean,
@@ -51,7 +54,7 @@ data class Settings(
     /** With Show only observed paths ticked: still add guesses for nodes one hop out, each linked to a direct neighbour. */
     val singles: Boolean = false,
     /** How a guess picks the node one hop closer, and the seed for the random pick. */
-    val connect: meshsurvey.core.topology.Topology.GuessRule = meshsurvey.core.topology.Topology.GuessRule.BEST,
+    val connect: GuessBy = GuessBy.BEST,
     val seed: Int = 0,
 ) {
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */

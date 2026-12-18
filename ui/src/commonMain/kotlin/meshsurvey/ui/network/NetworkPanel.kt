@@ -653,7 +653,7 @@ private fun Metrics(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boole
     Choice("Heard within", NetText.windows, s.seconds, phone) { set(ui.window(it)) }
     if (ui.galaxy && data.canFill && s.guessHops > 0) {
         Choice("Connect guesses by", NetText.rules, s.connect, phone) { set(ui.connect(it)) }
-        if (s.connect == meshsurvey.core.topology.Topology.GuessRule.RANDOM)
+        if (s.connect == GuessBy.RANDOM)
             Text("Shuffle", color = NetPal.hi, fontSize = 12.sp, fontFamily = NetSans,
                 modifier = Modifier.clickable { set(ui.shuffle()) }.testTag("netShuffle").padding(vertical = 4.dp))
     }
