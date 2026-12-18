@@ -48,7 +48,7 @@ import kotlin.math.floor
 @Composable
 fun NetworkScreen(model: UiModel, phone: Boolean, onBack: () -> Unit) {
     val demo = model.topologyDemo
-    val reduced = model.platform.reducedMotion
+    val reduced = model.reducedMotion
     var ui by remember { mutableStateOf(NetUi.opening(reduced)) }
     if (phone) PlatformBackHandler(enabled = ui.sheet == null, onBack = onBack)
 

@@ -341,15 +341,30 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                 meshsurvey.core.toolkit.CompareFeed.merge(meshsurvey.core.toolkit.CompareFeed.events(v.score.points),
                     meshsurvey.core.toolkit.CompareFeed.leftOutEvents(v.score.leftOut))) }
             fun down(h: LinkHealth) = "${h.drops} drop(s), ${h.stalls} stall(s)" + (if (h.stalledMs > 0) " for ${h.stalledMs / 1000} s" else "")
-            meshsurvey.ui.studies.SplitStudy(cells, a.radioLabel(), b.radioLabel(), model.platform.reducedMotion, Modifier.fillMaxWidth(),
+            meshsurvey.ui.studies.SplitStudy(cells, a.radioLabel(), b.radioLabel(), model.reducedMotion, Modifier.fillMaxWidth(),
                 downtime = "A ${down(v.healthA)}; B ${down(v.healthB)}")
         }
         if (!consoleFirst) panels()
         ExportRow(model, run, v)
+        // Show more GUI (Visual detail): extra drawing only, from the same scored run. Counts, warnings, Stop and exports stay above.
+        meshsurvey.ui.instruments.LayerPicker(model.visual, meshsurvey.ui.instruments.Panel.COMPARE) { model.saveVisual(it) }
+        meshsurvey.ui.instruments.OptionalLayers(model.visual.effective(meshsurvey.ui.instruments.Panel.COMPARE),
+            devices = { meshsurvey.ui.instruments.RadioCards(listOf(radioCard(a, "A"), radioCard(b, "B")), listOf(DualColors.textA, DualColors.textB)) },
+            history = { meshsurvey.ui.instruments.PairHistory(remember(v) { v.score.points.map { meshsurvey.ui.instruments.heardOf(it) } }, trend = false) },
+            trend = { meshsurvey.ui.instruments.PairHistory(remember(v) { v.score.points.map { meshsurvey.ui.instruments.heardOf(it) } }, trend = true) },
+            detail = { meshsurvey.ui.instruments.PairingDetails(v.score) })
         var details by remember { mutableStateOf(false) }
         TextButton(onClick = { details = !details }) { Text(if (details) "Hide signal details" else "Signal details (SNR difference)…") }
         if (details) ResultCardView(v.card)
     }
+}
+
+/** What this app knows about a connected radio, for the Radio cards layer. */
+internal fun radioCard(e: SurveyEngine, tag: String, note: String? = null): meshsurvey.ui.instruments.RadioCard {
+    val i = e.radio.info
+    return meshsurvey.ui.instruments.RadioCard(tag, e.radioLabel(), DualSetup.modelName(i), i.firmware,
+        listOfNotNull(i.preset, i.region).joinToString(" · ").ifEmpty { null },
+        meshsurvey.core.radio.FrequencyCalc.from(i).takeIf { it.mhz != null }?.label, i.txPowerDbm, i.linkKind?.label, note)
 }
 
 @Composable

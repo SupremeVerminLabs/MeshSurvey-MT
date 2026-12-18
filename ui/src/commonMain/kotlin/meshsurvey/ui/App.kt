@@ -298,7 +298,12 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
      * The first-launch galaxy (not in the Field Edition, which has its own start-up). Marked seen as soon as it starts, so it never
      * plays twice, not even when turning a phone rebuilds the screen halfway through. Settings can play it again.
      */
-    var showOrbitIntro by mutableStateOf(!meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("intro.orbit") != "seen")
+    /** Visual detail (Settings > Appearance) and the Show more GUI layers on Compare and Link test. Presentation only. */
+    var visual by mutableStateOf(meshsurvey.ui.instruments.VisualSettings.load(station.store.getMeta("visual.settings")))
+    fun saveVisual(v: meshsurvey.ui.instruments.VisualSettings) { visual = v; station.store.setMeta("visual.settings", v.text()) }
+    /** The device's reduced-motion setting, or Motion off / Minimal in Visual detail. */
+    val reducedMotion: Boolean get() = platform.reducedMotion || !visual.animate(reducedMotion = false, foreground = true)
+    var showOrbitIntro by mutableStateOf(!meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("intro.orbit") != "seen" && visual.intro)
     fun orbitIntroStarted() = station.store.setMeta("intro.orbit", "seen")
     fun replayOrbitIntro() { showOrbitIntro = true }
     /** Settings > Quick checks: sample frames to vote Looks right or Something's off. Votes stay on this device. */
@@ -609,7 +614,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             // motion. Not in screen renders.
             if (!Field.on && allowAutoUpload && model.showOrbitIntro) {
                 LaunchedEffect(Unit) { model.orbitIntroStarted() }
-                FirstOrbit(platform.reducedMotion) { model.showOrbitIntro = false }
+                FirstOrbit(model.reducedMotion) { model.showOrbitIntro = false }
             }
             if (model.quickChecksOpen) QuickChecksOverlay(model) { model.quickChecksOpen = false }
            }
@@ -626,7 +631,7 @@ private fun QuickChecksOverlay(model: UiModel, onClose: () -> Unit) {
     var saved by remember { mutableStateOf(model.quickCheckResults()) }
     val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     PlatformBackHandler(true) { onClose() }
-    meshsurvey.ui.quick.QuickChecksPage(model.engine.appVersion, model.platform.platformName, model.platform.reducedMotion,
+    meshsurvey.ui.quick.QuickChecksPage(model.engine.appVersion, model.platform.platformName, model.reducedMotion,
         LocalUiVariant.current == UiVariant.ANDROID, saved,
         onSave = { model.saveQuickCheck(it); saved = model.quickCheckResults() },
         now = { model.station.clock.wallMs() },

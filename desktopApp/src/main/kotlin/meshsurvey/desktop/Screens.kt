@@ -60,6 +60,8 @@ object Screens {
                             val zoom: Double? = null,
                             /** Field Edition: apply this built-in workspace (Windows). */
                             val workspace: String? = null,
+                            /** Visual detail Enhanced: Show more GUI layers on Compare and Link test (not saved). */
+                            val layers: Boolean = false,
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -109,6 +111,9 @@ object Screens {
             Shot("phone-radio-settings-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, settings = true, fold = "Radio settings"),
             Shot("phone-radio-settings-light", 412, 892, 2f, Tab.MAP, ThemeMode.LIGHT, settings = true, fold = "Radio settings"),
             Shot("phone-dual-dark", 412, 892, 2f, Tab.DUAL, ThemeMode.DARK),
+            Shot("phone-dual-layers-tall-dark", 412, 2600, 1f, Tab.DUAL, ThemeMode.DARK, layers = true),
+            Shot("desktop-dual-layers-light", 1280, 1500, 1f, Tab.DUAL, ThemeMode.LIGHT, layers = true),
+            Shot("phone-test-layers-tall-dark", 412, 2600, 1f, Tab.TEST, ThemeMode.DARK, layers = true),
             Shot("phone-dual-light", 412, 892, 2f, Tab.DUAL, ThemeMode.LIGHT),
             Shot("phone-dual-landscape-dark", 892, 412, 2f, Tab.DUAL, ThemeMode.DARK),
             Shot("desktop-dual-dark", 1280, 800, 1f, Tab.DUAL, ThemeMode.DARK),
@@ -284,6 +289,7 @@ object Screens {
                             if (s.routeOnMap) m.shownRoute = meshsurvey.ui.demoRoutes(world.centerLat, world.centerLon).first.first()
                         }
                         if (s.tab == Tab.DUAL && !s.compareDemo) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else if (!s.twoRadios) m.engine = sim
+                        if (s.layers) m.visual = meshsurvey.ui.instruments.VisualSettings(level = meshsurvey.ui.instruments.Detail.ENHANCED)
                         m.settingsFold = s.fold
                         m.sidebarCollapsed = s.sidebar
                         m.splitView = s.split
