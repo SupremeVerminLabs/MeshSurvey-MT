@@ -107,7 +107,7 @@ class StudiesRenderTest {
             }
         }
         val cells = Split.cells(ev)
-        check("split", "studySplit") { still -> SplitStudy(cells, "A · RAK", "B · Heltec", still, downtime = "A 0 drop(s), 0 stall(s); B 1 drop(s), 1 stall(s) for 40 s") }
+        check("split", "studySplit") { still -> SplitStudy(cells, "RAK", "Heltec", still, downtime = "A 0 drop(s), 0 stall(s); B 1 drop(s), 1 stall(s) for 40 s") }
     }
 
     @Test fun ridge() {

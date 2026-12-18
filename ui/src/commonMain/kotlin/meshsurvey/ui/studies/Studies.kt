@@ -331,7 +331,7 @@ private fun DrawScope.drawRidge(r: LinkPlan.Result, minY: Double, maxY: Double, 
         val wx = X(c.distM[c.worst])
         drawLine(zc, Offset(wx, Y(c.ground[c.worst])), Offset(wx, Y(c.fresnelLow[c.worst])), 2.4f)
         val m = r.minMarginM
-        studyText(tm, if (m >= 0) "CLEAR +${fmt(m, 1)} m" else "BLOCKED ${fmt(-m, 1)} m", wx, b + 14, 10f, StudyInk.ink, 0, bold = true, bg = zc)
+        studyText(tm, if (m >= 0) "CLEAR +${fmt(m, 1)} m" else "BLOCKED · ${fmt(-m, 1)} m short", wx, b + 14, 10f, StudyInk.ink, 0, bold = true, bg = zc)
     }
     // the same metres per pixel would flatten the hills: say how much they are stretched
     val ex = (c.totalM / (rgt - l)) / (span / (b - t))
@@ -409,18 +409,19 @@ private fun DrawScope.drawWinter(r: WinterDay.Result, u: Float, tm: TextMeasurer
     drawRect(Color(0xFF071324).copy(alpha = 1f), Offset.Zero, Size(W, skyTop))
     drawRect(Color(0xFF28607B).copy(alpha = 0.8f * light), Offset.Zero, Size(W, skyTop))
     // the sun's arc between sunrise and sunset
-    val ax0 = W * 0.08f; val ax1 = W * 0.92f; val ah = skyTop * 0.72f
+    // on the same 24-hour scale as the chart below, so the sun sits right above the moment marked there
+    fun cx(h: Double) = (W * 0.04f + (W * 0.92f) * (h / 24.0)).toFloat()
+    val ax0 = cx(r.sunrise); val ax1 = cx(r.sunset); val ah = skyTop * 0.72f
     val arc = Path().apply { for (i in 0..60) { val f = i / 60f; val p = Offset(ax0 + (ax1 - ax0) * f, skyTop - 6 - ah * sin(PI * f).toFloat()); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
     drawPath(arc, cream.copy(alpha = 0.5f), style = Stroke(1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f))))
     if (day) {
         val sp = Offset(ax0 + (ax1 - ax0) * sunF, skyTop - 6 - ah * sin(PI * sunF).toFloat())
         drawCircle(amber.copy(alpha = 0.25f), 26f, sp); drawCircle(Color(0xFFFFF2C9), 10f, sp)
     }
-    studyText(tm, "sunrise ${clock(r.sunrise)}", ax0, skyTop - 12, 9f, muted)
-    studyText(tm, "sunset ${clock(r.sunset)}", ax1, skyTop - 12, 9f, muted, 1)
+    studyText(tm, "sunrise ${clock(r.sunrise)}", ax0 - 6, skyTop - 10, 9f, muted, 1)
+    studyText(tm, "sunset ${clock(r.sunset)}", ax1 + 6, skyTop - 10, 9f, muted)
     // the day below: panel output (amber) and battery (green) over 24 hours, with the moment shown
     val cTop = skyTop + 8; val cBot = H - 14
-    fun cx(h: Double) = (W * 0.04f + (W * 0.92f) * (h / 24.0)).toFloat()
     val pk = max(r.peakW, r.points.maxOf { it.loadW }).coerceAtLeast(1e-6)
     val pv = Path(); val bat = Path()
     r.points.forEachIndexed { i, p ->
