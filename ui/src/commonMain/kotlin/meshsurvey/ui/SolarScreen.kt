@@ -157,7 +157,7 @@ fun SolarScreen(model: UiModel) {
             val day = remember(inputs, r, lat) {
                 meshsurvey.ui.studies.WinterDay.run(inputs.panelW, inputs.efficiency, inputs.worstSunH, r.loadWhPerDay, r.usableBatteryWh, lat, inputs.southern)
             }
-            meshsurvey.ui.studies.WinterSunStudy(day, model.platform.reducedMotion, Modifier.fillMaxWidth())
+            meshsurvey.ui.studies.WinterSunStudy(day, model.reducedMotion, Modifier.fillMaxWidth())
         }
 
         GearPanel("S5", "A RUN OF CLOUDY DAYS") {

@@ -152,7 +152,7 @@ fun LinkPlanDialog(model: UiModel, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text(if (result == null) "Check this link" else "Check the new ends") }
                     msg?.let { Text(it, fontSize = 13.sp, color = Pal.warn) }
 
-                    result?.takeIf { !stale }?.let { r -> LinkPlanResult(r, cross, model.platform.reducedMotion) { cross = it } }
+                    result?.takeIf { !stale }?.let { r -> LinkPlanResult(r, cross, model.reducedMotion) { cross = it } }
                 }
             }
         }

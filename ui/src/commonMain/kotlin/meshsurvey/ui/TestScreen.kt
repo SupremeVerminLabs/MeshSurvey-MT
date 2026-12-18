@@ -277,6 +277,23 @@ private fun SurveyRole(model: UiModel, ready: Boolean) {
                 fontSize = 11.sp, color = Pal.muted)
             Text("Only “delivered” (or B's own log) proves reception. “Relay observed” means a retransmission was heard; “no ACK” means delivery is unknown.",
                 fontSize = 11.sp, color = Pal.muted)
+            // Show more GUI (Visual detail): extra drawing only, from this session's own requests. Send, Start, STOP and the counts stay above.
+            val all = remember(ab) { ab.session?.let { engine.store.testTx(it.id) }.orEmpty() }
+            meshsurvey.ui.instruments.LayerPicker(model.visual, meshsurvey.ui.instruments.Panel.LINK_TEST) { model.saveVisual(it) }
+            meshsurvey.ui.instruments.OptionalLayers(model.visual.effective(meshsurvey.ui.instruments.Panel.LINK_TEST),
+                devices = {
+                    val nodes by engine.nodes.collectAsState()
+                    val peer = ab.peer
+                    val bCard = peer?.let { p -> val n = nodes[p]
+                        meshsurvey.ui.instruments.RadioCard("B", n?.longName ?: MeshEnums.nodeId(p), n?.hwModel?.let { MeshEnums.hwModelName(it).replace('_', ' ') },
+                            null, null, null, null, null, note = "${MeshEnums.nodeId(p)} · as this radio last heard it" +
+                                (n?.snr?.let { ", SNR ${fmt(it.toDouble(), 1)} dB" } ?: "") + (n?.hopsAway?.let { ", $it hop(s) away" } ?: "")) }
+                        ?: meshsurvey.ui.instruments.RadioCard("B", "not chosen", null, null, null, null, null, null, note = "Choose Device B above.")
+                    meshsurvey.ui.instruments.RadioCards(listOf(radioCard(engine, "A"), bCard), listOf(DualColors.textA, DualColors.textB))
+                },
+                history = { meshsurvey.ui.instruments.AckHistory(all.map { meshsurvey.ui.instruments.deliveryOf(it.status) }, trend = false) },
+                trend = { meshsurvey.ui.instruments.AckHistory(all.map { meshsurvey.ui.instruments.deliveryOf(it.status) }, trend = true) },
+                detail = { meshsurvey.ui.instruments.DeliveryDetails(all) { model.platform.formatTime(it) } })
             ab.session?.let { s ->
                 val txs = remember(ab) { engine.store.testTx(s.id).takeLast(20).reversed() }
                 txs.forEach { t ->
