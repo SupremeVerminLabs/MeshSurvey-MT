@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -241,7 +242,26 @@ fun OfflineMapsScreen(model: UiModel) {
                 }
             }
         }
-        GearPanel("M3", "HOW IT WORKS") {
+        GearPanel("M3", "CHECK A ROUTE FOR GAPS") {
+            val routes = remember(model.routesCache) { model.routes() }
+            var pick by remember { mutableStateOf<Long?>(null) }
+            if (routes.isEmpty()) {
+                Text("Import a GPX or KML route under Routes and spots, then check here which stretches of it have maps saved.",
+                    fontSize = 13.sp, color = Pal.muted, modifier = Modifier.testTag("om.noroutes"))
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    routes.forEach { r ->
+                        androidx.compose.material3.FilterChip(pick == r.id, { pick = if (pick == r.id) null else r.id }, { Text(r.name, maxLines = 1) },
+                            Modifier.heightIn(min = Dimens.touch).testTag("om.route.${r.id}"))
+                    }
+                }
+                routes.firstOrNull { it.id == pick }?.let { r ->
+                    RouteCheckCard(r, false, model.platform::offlineTileSaved) { lat, lon, z ->
+                        model.shownRoute = r; model.map.centerOn(lat, lon, z.toDouble()); model.tabRequest = Tab.MAP }
+                }
+            }
+        }
+        GearPanel("M4", "HOW IT WORKS") {
             Text("The map looks in your saved areas before anything else, signal or not, and only downloads what isn't saved. " +
                 "Turn on Offline mode in Settings to stop it downloading anything at all. A download carries on from where it " +
                 "stopped after you pause it or close the app.", fontSize = 13.sp, color = Pal.muted)
