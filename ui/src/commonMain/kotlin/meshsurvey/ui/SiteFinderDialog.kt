@@ -239,7 +239,7 @@ private fun SavedSitesList(model: UiModel, busy: Boolean, onShow: (SavedSite) ->
                 meshsurvey.ui.studies.Skyline.targets(f.lat, f.lon, list.mapIndexed { i, s -> "S${i + 1}" to (s.lat to s.lon) }, list.map { it.savedMs })
             }
             val age = ((now - (f.positionTimeMs ?: f.wallMs)) / 1000).coerceAtLeast(0)
-            meshsurvey.ui.studies.SkylineStudy(targets, heading, age, model.platform.reducedMotion, Modifier.fillMaxWidth())
+            meshsurvey.ui.studies.SkylineStudy(targets, heading, age, model.reducedMotion, Modifier.fillMaxWidth())
         }
     }
 }

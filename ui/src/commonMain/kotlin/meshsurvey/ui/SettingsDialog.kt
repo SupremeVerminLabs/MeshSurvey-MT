@@ -74,7 +74,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
     val body: @Composable () -> Unit = {
                 msg?.let { Text(it, color = Pal.warn, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)) }
                 GroupHeader("General")
-                Fold("Appearance", model.theme.label, open, { open = it }) {
+                Fold("Appearance", model.theme.label + " · visual detail " + model.visual.level.label.lowercase(), open, { open = it }) {
                 val toolkit = meshsurvey.core.toolkit.BuildVariant.fieldEdition
                 if (toolkit) Text("Field Edition", fontSize = 12.sp, color = Pal.muted)
                 if (toolkit) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -112,6 +112,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     androidx.compose.material3.TextButton({ model.settingsOpen = false; model.replayOrbitIntro() },
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Play again") }
                 }
+                meshsurvey.ui.instruments.VisualDetail(model.visual) { model.saveVisual(it) }
                 }
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
