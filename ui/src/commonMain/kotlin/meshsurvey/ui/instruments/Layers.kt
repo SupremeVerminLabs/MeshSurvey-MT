@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +54,14 @@ import kotlin.math.roundToInt
  */
 
 private val plotInk = Color(0xFF0B1512)
+
+/** Text colours that keep their contrast on the light and the dark pages (the palette's greens are made for dark). */
+private object Ink {
+    private val light: Boolean @Composable get() = MaterialTheme.colorScheme.background.luminance() > .5f
+    val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val ok: Color @Composable get() = if (light) Color(0xFF2E7D32) else Pal.ok
+    val warn: Color @Composable get() = if (light) Color(0xFF8A5A00) else Pal.warn
+}
 private val okGreen = Color(0xFF3CC47C)
 private val relayGold = Color(0xFFFFB020)
 private val pendingBlue = Color(0xFF64B9FF)
@@ -81,7 +90,7 @@ fun VisualDetail(settings: VisualSettings, save: (VisualSettings) -> Unit) {
             Detail.STANDARD -> "The usual screens. Compare and Link test show no extra layers."
             Detail.ENHANCED -> "Compare and Link test show every layer you have ticked."
             Detail.CUSTOM -> "Each screen follows its own Show more GUI switch."
-        }, fontSize = 12.sp, color = Pal.muted)
+        }, fontSize = 12.sp, color = Ink.muted)
         Toggle("Motion", settings.motion, "visual.motion") { save(settings.copy(motion = it)) }
         Toggle("First-launch galaxy", settings.intro, "visual.intro") { save(settings.copy(intro = it)) }
     }
@@ -103,7 +112,7 @@ fun LayerPicker(settings: VisualSettings, panel: Panel, save: (VisualSettings) -
                 modifier = Modifier.testTag("more.${panel.name}").semantics { contentDescription = "Show more GUI" })
         }
         if (expanded) {
-            if (!p.showMoreGui) Text("These appear when Show more GUI is on.", fontSize = 12.sp, color = Pal.muted)
+            if (!p.showMoreGui) Text("These appear when Show more GUI is on.", fontSize = 12.sp, color = Ink.muted)
             Extra.entries.forEach { item ->
                 Toggle(layerLabel(item, active), p.chosen(item), "layer.${panel.name}.${item.key}") { save(settings.edit(panel, p.choose(item, it))) }
             }
@@ -155,7 +164,7 @@ fun RadioCards(cards: List<RadioCard>, colors: List<Color>) {
                     Fact("Frequency", c.frequency)
                     Fact("TX power", c.txPowerDbm?.let { "$it dBm" })
                     Fact("Link", c.link)
-                    c.note?.let { Text(it, fontSize = 11.sp, color = Pal.muted) }
+                    c.note?.let { Text(it, fontSize = 11.sp, color = Ink.muted) }
                 }
             }
         }
@@ -163,7 +172,7 @@ fun RadioCards(cards: List<RadioCard>, colors: List<Color>) {
 }
 
 @Composable private fun Fact(label: String, value: String?) =
-    Text("$label: ${value ?: "not reported"}", fontSize = 11.sp, color = if (value == null) Pal.muted else Color.Unspecified, maxLines = 2)
+    Text("$label: ${value ?: "not reported"}", fontSize = 11.sp, color = if (value == null) Ink.muted else Color.Unspecified, maxLines = 2)
 
 // ---- Compare: packet history and signal trend --------------------------------------------------------------------------
 
@@ -176,7 +185,7 @@ fun heardOf(p: DualPoint) = Heard(p.heardA, p.heardB, p.snrA?.toFloat(), p.snrB?
 fun PairHistory(events: List<Heard>, trend: Boolean) {
     val tail = events.takeLast(20)
     val tag = if (trend) "layer.trend" else "layer.events"
-    if (tail.isEmpty()) { Text("Waiting for packets heard by either radio in this run.", Modifier.testTag(tag), fontSize = 12.sp, color = Pal.muted); return }
+    if (tail.isEmpty()) { Text("Waiting for packets heard by either radio in this run.", Modifier.testTag(tag), fontSize = 12.sp, color = Ink.muted); return }
     val description = if (trend) "Signal (SNR, dB)" else "Who heard each packet"
     val values = tail.flatMap { listOfNotNull(it.aDb, it.bDb) }.filter { it.isFinite() }
     val lo = min(-15f, values.minOrNull() ?: 0f)
@@ -185,7 +194,7 @@ fun PairHistory(events: List<Heard>, trend: Boolean) {
         Text("$description · last ${tail.size} scored packets", fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(34.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                if (trend) { Text("${hi.roundToInt()}", fontSize = 10.sp, color = Pal.muted); Text("${lo.roundToInt()}", fontSize = 10.sp, color = Pal.muted) }
+                if (trend) { Text("${hi.roundToInt()}", fontSize = 10.sp, color = Ink.muted); Text("${lo.roundToInt()}", fontSize = 10.sp, color = Ink.muted) }
                 else { Text("A", fontSize = 11.sp, color = DualColors.textA); Text("B", fontSize = 11.sp, color = DualColors.textB) }
             }
             Canvas(Modifier.weight(1f).height(92.dp).semantics {
@@ -213,7 +222,7 @@ fun PairHistory(events: List<Heard>, trend: Boolean) {
             }
         }
         Text(if (trend) "A blue, B pink, oldest on the left. A break means that radio did not hear the packet or gave no SNR."
-            else "Filled: heard. Faint: not heard. ${tail.count { it.a }} heard by A, ${tail.count { it.b }} by B.", fontSize = 11.sp, color = Pal.muted)
+            else "Filled: heard. Faint: not heard. ${tail.count { it.a }} heard by A, ${tail.count { it.b }} by B.", fontSize = 11.sp, color = Ink.muted)
     }
 }
 
@@ -227,8 +236,8 @@ fun PairingDetails(s: DualScore) {
             "${s.excludedOther} different settings or unclear id · ${s.excludedUnknownSettings} settings not known", fontSize = 12.sp)
         Text(s.pValue?.let { "Chance an even pair of radios splits at least this unevenly: ${pct(it)}" }
             ?: "No packet was heard by only one radio yet, so there is no split to test.", fontSize = 12.sp)
-        s.dependsOnOneSender?.let { Text("The lead depends on packets from one sender, ${MeshEnums.nodeId(it)}.", fontSize = 12.sp, color = Pal.warn) }
-        if (s.needsCoLocation) Text("No leader is named until you tick that the radios are side by side.", fontSize = 12.sp, color = Pal.muted)
+        s.dependsOnOneSender?.let { Text("The lead depends on packets from one sender, ${MeshEnums.nodeId(it)}.", fontSize = 12.sp, color = Ink.warn) }
+        if (s.needsCoLocation) Text("No leader is named until you tick that the radios are side by side.", fontSize = 12.sp, color = Ink.muted)
     }
 }
 
@@ -261,7 +270,7 @@ private fun colorOf(d: Delivery) = when (d) {
 @Composable
 fun AckHistory(events: List<Delivery>, trend: Boolean) {
     val tag = if (trend) "layer.trend" else "layer.events"
-    if (events.isEmpty()) { Text("Waiting for test requests in this session. Nothing is sent until you press Send or Start.", Modifier.testTag(tag), fontSize = 12.sp, color = Pal.muted); return }
+    if (events.isEmpty()) { Text("Waiting for test requests in this session. Nothing is sent until you press Send or Start.", Modifier.testTag(tag), fontSize = 12.sp, color = Ink.muted); return }
     val rows = events.takeLast(20)
     val n = events.size
     val last = events.takeLast(10)
@@ -282,7 +291,7 @@ fun AckHistory(events: List<Delivery>, trend: Boolean) {
             }
         }
         Text(if (trend) "Share of the 10 requests up to each bar that B acknowledged. Pending requests count as not yet acknowledged."
-            else Delivery.entries.joinToString(" · ") { d -> "${legendColour(d)} ${d.label} ${rows.count { it == d }}" }, fontSize = 11.sp, color = Pal.muted)
+            else Delivery.entries.joinToString(" · ") { d -> "${legendColour(d)} ${d.label} ${rows.count { it == d }}" }, fontSize = 11.sp, color = Ink.muted)
     }
 }
 
@@ -298,14 +307,14 @@ private fun legendColour(d: Delivery) = when (d) {
 fun DeliveryDetails(txs: List<TestTx>, time: (Long) -> String) {
     Column(Modifier.fillMaxWidth().testTag("layer.detail"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Delivery details", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        if (txs.isEmpty()) { Text("No requests yet in this session.", fontSize = 12.sp, color = Pal.muted); return@Column }
+        if (txs.isEmpty()) { Text("No requests yet in this session.", fontSize = 12.sp, color = Ink.muted); return@Column }
         txs.takeLast(10).reversed().forEach { t ->
             val d = deliveryOf(t.status)
             Text("#${t.seq} ${time(t.sentMs)} id ${t.packetId?.toString(16) ?: "?"} · ${d.label}" +
                 (if (t.status.name != d.name && d == Delivery.UNKNOWN) " (${t.status.name.lowercase().replace('_', ' ')})" else "") +
                 (t.routingError?.let { " · $it" } ?: "") + (t.hopLimit?.let { " · hop limit $it" } ?: ""),
-                fontSize = 12.sp, fontFamily = MonoFamily, color = if (d == Delivery.DESTINATION_ACK) Pal.ok else Color.Unspecified)
+                fontSize = 12.sp, fontFamily = MonoFamily, color = if (d == Delivery.DESTINATION_ACK) Ink.ok else Color.Unspecified)
         }
-        Text("Only an ACK from B, or B's own log, shows that B received a request.", fontSize = 11.sp, color = Pal.muted)
+        Text("Only an ACK from B, or B's own log, shows that B received a request.", fontSize = 11.sp, color = Ink.muted)
     }
 }
