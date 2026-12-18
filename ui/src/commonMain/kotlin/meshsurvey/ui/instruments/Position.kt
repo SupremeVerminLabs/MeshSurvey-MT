@@ -130,7 +130,7 @@ fun PositionCheck(reference: PositionScatter.Point?, referenceLabel: String, ser
             Text("The newest fix is over ${STALE_MS / 1000} s old, so this source may have gone quiet.", fontSize = 12.sp, color = warn,
                 modifier = Modifier.testTag("pos.stale"))
         if (t?.looksLikeMovement == true)
-            Text("These fixes are spread over ${t.spreadM!!.m1()} m, which looks like movement. Scatter only means something standing still.",
+            Text("These fixes reach ${t.spreadM!!.m1()} m from their own centre, which looks like movement. Scatter only means something standing still.",
                 fontSize = 12.sp, color = warn, modifier = Modifier.testTag("pos.moving"))
         series.forEachIndexed { i, ss ->
             val tt = traces[i]
