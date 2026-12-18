@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** What the clip panel is set to; kept by NetworkView while the panel is closed so the next clip uses the same choices. */
-data class ClipSetup(val length: ClipLength = ClipLength.FIVE, val motion: ClipMotion = ClipMotion.FLIGHT)
+data class ClipSetup(val length: ClipLength = ClipLength.FIVE, val motion: ClipMotion = ClipMotion.FLIGHT, val format: ClipFormat = ClipFormat.GIF)
 
 internal val RecRed = Color(0xFFFF6B5E)
 
@@ -74,6 +74,12 @@ internal fun ClipPanel(setup: ClipSetup, onSetup: (ClipSetup) -> Unit, view: Vie
                 else -> "Orbit and flow are paused, so this clip wouldn't move. Press play first, or pick Flight path."
             })
         }
+        Label("SAVE AS")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ClipFormat.entries.forEach { f ->
+                Chip(f.label, setup.format == f, Modifier.weight(1f), "netClipFormat${f.name}") { onSetup(setup.copy(format = f)) }
+            }
+        }
         val ready = setup.length == ClipLength.FREE || setup.motion == ClipMotion.FLIGHT || moving
         val label = if (setup.length == ClipLength.FREE) "START RECORDING" else "MAKE CLIP"
         Row(Modifier.fillMaxWidth().height(42.dp).clip(NetCut).background(if (ready) NetPal.hi else NetPal.square)
@@ -82,7 +88,8 @@ internal fun ClipPanel(setup: ClipSetup, onSetup: (ClipSetup) -> Unit, view: Vie
             Dot(if (ready) NetPal.onInk else NetPal.dim)
             Text(label, color = if (ready) NetPal.onInk else NetPal.dim, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = .6.sp)
         }
-        Hint("Saves a GIF. The app draws every frame itself, so the clip is smooth even on a slow phone.")
+        Hint((if (setup.format == ClipFormat.MP4) "Saves an MP4 video, smaller and ready for your gallery or social media."
+            else "Saves a GIF that loops in any browser or chat.") + " The app draws every frame itself, so the clip is smooth even on a slow phone.")
     }
 }
 

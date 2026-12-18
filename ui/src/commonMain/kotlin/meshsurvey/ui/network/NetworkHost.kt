@@ -53,7 +53,7 @@ fun NetworkScreen(model: UiModel, phone: Boolean, onBack: () -> Unit) {
     if (phone) PlatformBackHandler(enabled = ui.sheet == null, onBack = onBack)
 
     val save: (ByteArray, String, (String?) -> Unit) -> Unit = { bytes, name, done -> model.platform.saveBytes(name, "image/png", bytes, done) }
-    val saveClip: (ByteArray, String, (String?) -> Unit) -> Unit = { bytes, name, done -> model.platform.saveBytes(name, "image/gif", bytes, done) }
+    val saveClip: (ByteArray, String, (String?) -> Unit) -> Unit = { bytes, name, done -> model.platform.saveBytes(name, if (name.endsWith(".mp4")) "video/mp4" else "image/gif", bytes, done) }
     val savedAt = { model.platform.formatDateTime(model.station.clock.wallMs()) }
 
     Column(Modifier.fillMaxSize().background(NetPal.base)) {
