@@ -254,6 +254,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     override fun retainMbtiles(path: String?) = tiles.retainMbtiles(path)
 
     override suspend fun tileBytes(url: String, offlineOnly: Boolean) = tiles.bytes(url, offlineOnly)
+    override fun offlineTileSaved(url: String) = tiles.savedState(url)
     override suspend fun saveOfflineTile(areaId: Long, url: String) = tiles.saveOffline(areaId, url)
     override fun deleteOfflineArea(areaId: Long) = tiles.deleteOffline(areaId)
     // Toolkit link cues: the system beep, once for a drop and twice for back.

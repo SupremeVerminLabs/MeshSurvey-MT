@@ -105,6 +105,8 @@ interface PlatformServices {
     suspend fun tileBytes(url: String, offlineOnly: Boolean): ByteArray?
     /** Saves one tile into a saved offline area; its size in bytes, or -1 if it couldn't be fetched (or saving isn't supported). */
     suspend fun saveOfflineTile(areaId: Long, url: String): Long = -1L
+    /** Whether this tile is in a saved offline area: true, false, or null when this device can't tell. Disk only, no network. */
+    fun offlineTileSaved(url: String): Boolean? = null
     /** Deletes a saved offline area's tiles; the bytes freed. */
     fun deleteOfflineArea(areaId: Long): Long = 0L
     fun formatTime(ms: Long): String
