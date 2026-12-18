@@ -36,7 +36,7 @@ class RouteCheckRenderTest {
         .joinToString(" | ") { n -> n.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString(" ") { it.text } }
     private fun ComposeUiTest.shot(name: String) =
         ImageIO.write(onNodeWithTag("host").captureToImage().toAwtImage(), "png", File(out, "routecheck-$name.png"))
-    private fun ComposeUiTest.run() { onNodeWithTag("rc.run").performClick(); waitUntil(10_000) { exists("rc.summary") }; waitForIdle() }
+    private fun ComposeUiTest.run() { onNodeWithTag("rc.run").performClick(); waitUntil(timeoutMillis = 10_000) { exists("rc.summary") }; waitForIdle() }
 
     private val route = Route(1, "Ridge road", listOf(RoutePoint(38.9, -120.95), RoutePoint(38.9, -120.70)))
 
