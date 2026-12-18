@@ -101,22 +101,48 @@ object Topology {
     private val RELAY_ROLES = setOf("ROUTER", "ROUTER_LATE", "REPEATER", "ROUTER_CLIENT")
 
     /**
+     * How a guessed link picks the node one hop closer. BEST: a relaying role, then the nearest by shared position, then the
+     * strongest signal. DISTANCE, SIGNAL and ROLE put that one first. RANDOM picks by a stable shuffle of the IDs with a seed, so
+     * the picture stays put until the seed changes. Every rule falls back to the lowest ID, so the result never wobbles.
+     */
+    enum class GuessRule { BEST, DISTANCE, SIGNAL, ROLE, RANDOM }
+
+    /** A stable 32-bit mix of a seed and two IDs (the same on every platform). */
+    private fun shuffle(seed: Int, a: String, b: String): Int {
+        var h = seed * -0x61c88647 + a.hashCode()
+        h = h * 31 + b.hashCode()
+        h = h xor (h ushr 16); h *= -0x7a143595; h = h xor (h ushr 13); h *= -0x3d4d51cb; h = h xor (h ushr 16)
+        return h
+    }
+
+    /**
      * Fill the map: for each node the list puts [Direct.hops] hops away (1 or more), a guessed link to one node a hop closer, so
      * the web shows roughly how far out everything is. The hop count is real; the node it goes through is not known, so this
      * picks a relaying role first, then the nearest by shared position, then the strongest signal, then the lowest ID. A node
      * with nobody listed a hop closer is linked to the nearest closer level, or to your radio. Guesses only, never measured.
      */
-    fun hopGuesses(listed: List<Direct>): List<HopGuess> = listed.groupBy { it.receiverNode }.flatMap { (radio, all) ->
+    fun hopGuesses(listed: List<Direct>, maxHops: Int = 7, rule: GuessRule = GuessRule.BEST, seed: Int = 0): List<HopGuess> =
+        listed.groupBy { it.receiverNode }.flatMap { (radio, all) ->
         val rows = all.distinctBy { it.heardId.lowercase() }
         val me = yourRadio("meshtastic", radio)
         val byHop = rows.groupBy { it.hops }
         fun far(a: Direct, b: Direct): Double =
             if (a.lat != null && a.lon != null && b.lat != null && b.lon != null) meshsurvey.core.util.Geo.distanceM(a.lat, a.lon, b.lat, b.lon)
             else Double.MAX_VALUE
-        rows.filter { it.hops >= 1 }.sortedWith(compareBy<Direct>({ it.hops }, { it.heardId })).map { n ->
+        rows.filter { it.hops in 1..maxHops }.sortedWith(compareBy<Direct>({ it.hops }, { it.heardId })).map { n ->
             val closer = (n.hops - 1 downTo 0).firstNotNullOfOrNull { h -> byHop[h]?.takeIf { it.isNotEmpty() } }
-            val via = closer?.minWithOrNull(compareBy<Direct>({ if (it.kind in RELAY_ROLES) 0 else 1 }, { far(n, it) },
-                { -(it.snr ?: -99.0) }, { it.heardId }))
+            val role: (Direct) -> Comparable<*> = { if (it.kind in RELAY_ROLES) 0 else 1 }
+            val dist: (Direct) -> Comparable<*> = { far(n, it) }
+            val signal: (Direct) -> Comparable<*> = { -(it.snr ?: -99.0) }
+            val id: (Direct) -> Comparable<*> = { it.heardId }
+            val order: Array<(Direct) -> Comparable<*>?> = when (rule) {
+                GuessRule.BEST -> arrayOf(role, dist, signal, id)
+                GuessRule.DISTANCE -> arrayOf(dist, role, signal, id)
+                GuessRule.SIGNAL -> arrayOf(signal, role, dist, id)
+                GuessRule.ROLE -> arrayOf(role, signal, dist, id)
+                GuessRule.RANDOM -> arrayOf({ c: Direct -> shuffle(seed, n.heardId.lowercase(), c.heardId.lowercase()) }, id)
+            }
+            val via = closer?.minWithOrNull(compareBy(*order))
             HopGuess(radio, n.heardId.lowercase(), via?.heardId?.lowercase() ?: me, n.hops, n.lastMs)
         }
     }
@@ -126,7 +152,7 @@ object Topology {
      * further out only name and place nodes, unless [fill] is on, when [hopGuesses] adds them as INFERRED "hop count" links.
      */
     fun build(obs: List<Observation>, probes: List<ProbeResult>, known: List<KnownNode>, sinceMs: Long = 0, direct: List<Direct> = emptyList(),
-              fill: Boolean = false): Graph {
+              fill: Boolean = false, maxGuessHops: Int = 7, rule: GuessRule = GuessRule.BEST, seed: Int = 0): Graph {
         val acc = LinkedHashMap<Triple<String, String, Kind>, Acc>()
         val yours = HashSet<String>()
         val mentioned = HashSet<String>()
@@ -171,7 +197,7 @@ object Topology {
             val me = yourRadio("meshtastic", d.receiverNode).also { yours += it }
             if (d.hops == 0) add(d.heardId.lowercase(), me, Kind.OBSERVED, d.lastMs, d.snr, "node list")
         }
-        if (fill) for (g in hopGuesses(direct)) add(g.from, g.to, Kind.INFERRED, g.lastMs, null, "hop count")
+        if (fill) for (g in hopGuesses(direct, maxGuessHops, rule, seed)) add(g.from, g.to, Kind.INFERRED, g.lastMs, null, "hop count")
         val listed = direct.associateBy { it.heardId.lowercase() }
 
         for (p in probes) {

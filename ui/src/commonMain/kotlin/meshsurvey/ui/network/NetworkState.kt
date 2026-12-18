@@ -1,5 +1,6 @@
 package meshsurvey.ui.network
 
+
 /** Which part of the phone sheet is open; the desktop shows both all the time. */
 enum class Sheet { DETAILS, SETTINGS }
 
@@ -95,11 +96,24 @@ data class NetUi(
     fun isolate() = if (settings.picked != null) copy(settings = settings.copy(picked = null), sheet = null)
         else copy(settings = settings.copy(focus = !settings.focus), camera = Camera(), sheet = null)
 
-    fun reset(anchor: String?) = copy(settings = Settings(view = settings.view, selected = anchor, fill = settings.fill), camera = Camera())
+    fun reset(anchor: String?) = copy(settings = Settings(view = settings.view, selected = anchor, fill = settings.fill,
+        singles = settings.singles, connect = settings.connect, seed = settings.seed), camera = Camera())
 
     /** Fill the map on or off; the camera is fitted again because the web grows or shrinks. */
     fun fill(on: Boolean) = copy(settings = settings.copy(fill = on, picked = null), camera = Camera())
-        .say(if (on) "Filled from hop counts. Dashed grey links are guesses." else "Showing only observed paths.")
+        .say(if (on) "Filled from hop counts. Dashed grey links are guesses."
+            else if (settings.singles) "Showing observed paths and single hops." else "Showing only observed paths.")
+
+    /** Single hops on or off (shown while Show only observed paths is ticked). */
+    fun singles(on: Boolean) = copy(settings = settings.copy(singles = on, picked = null), camera = Camera())
+        .say(if (on) "Added single hops. Dashed grey links to a direct neighbour are guesses." else "Showing only observed paths.")
+
+    /** How guesses pick the node one hop closer. */
+    fun connect(rule: GuessBy) = copy(settings = settings.copy(connect = rule, picked = null))
+        .say("Guesses now connect " + NetText.ruleHow(rule) + ".")
+
+    /** A new random pick for every guess (Connect by Random). */
+    fun shuffle() = copy(settings = settings.copy(seed = settings.seed + 1, picked = null)).say("Shuffled the random guesses.")
 
     fun escape() = copy(sheet = null, query = "", settings = settings.copy(focus = false, picked = null))
 
@@ -151,11 +165,19 @@ object NetText {
         Ink.AGE -> listOf("≤15m", "15–60m", ">1h").mapIndexed { i, s -> s to Swatches.level[i] }
     }
 
+    val rules = listOf(GuessBy.BEST to "Best guess", GuessBy.DISTANCE to "Distance", GuessBy.SIGNAL to "Signal",
+        GuessBy.ROLE to "Repeater role", GuessBy.RANDOM to "Random")
+    fun ruleHow(r: GuessBy) = when (r) {
+        GuessBy.BEST -> "by best guess"; GuessBy.DISTANCE -> "by distance"; GuessBy.SIGNAL -> "by signal"
+        GuessBy.ROLE -> "by repeater role"; GuessBy.RANDOM -> "at random"
+    }
+
     fun evidence(e: Link) = when { e.guessed -> "Guessed"; e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; else -> "Observed" }
 
     /** The paragraph under a link's numbers. */
-    fun linkDesc(e: Link, receiver: String) = if (e.guessed) "A guess from hop counts: $receiver's node list gives the hop count, " +
-            "and this node one hop closer was picked to draw it through. Not measured, and the real route may differ."
+    fun linkDesc(e: Link, receiver: String, rule: GuessBy = GuessBy.BEST) = if (e.guessed) "A guess from hop counts: $receiver's node list gives the hop count, " +
+            "and this node one hop closer was picked" + (if (rule == GuessBy.BEST) "" else " " + ruleHow(rule)) +
+            " to draw it through. Not measured, and the real route may differ."
         else if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
         else if (e.source == "node list") "From your radio's node list: last heard directly, signal measured at $receiver. Not a packet count."
         else "Signal measured at $receiver. " + if (e.both) "Also reported in a traceroute." else ""

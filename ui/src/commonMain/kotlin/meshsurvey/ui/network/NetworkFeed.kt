@@ -146,7 +146,7 @@ object NetworkFeed {
     fun load(
         store: SqlStore, r: Receiver, nowMs: Long, windowS: Long, filter: Evidence, cache: LayoutCache,
         selected: String?, elevation: ((Double, Double) -> Double?)?, direct: List<Topology.Direct> = emptyList(),
-        fill: Boolean = false,
+        fill: Boolean = false, maxGuessHops: Int = 7, rule: Topology.GuessRule = Topology.GuessRule.BEST, seed: Int = 0,
     ): LiveGraph {
         val since = nowMs - windowS * 1000
         val listed = direct.filter { r.protocol == "meshtastic" && it.receiverNode == r.node && it.lastMs in since..nowMs }
@@ -156,7 +156,7 @@ object NetworkFeed {
         val window = windowLabel(windowS)
         if (obs.isEmpty() && probes.isEmpty() && listed.none { it.hops == 0 || fill })
             return LiveGraph.Empty(r, "${r.name} recorded nothing in the last $window. The web fills in as your radio hears other radios. Nothing is sent.", stamp)
-        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed, fill)
+        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed, fill, maxGuessHops, rule, seed)
         return fromGraph(graph, r, nowMs, windowS, filter, cache, selected, elevation, stamp, fill)
     }
 
