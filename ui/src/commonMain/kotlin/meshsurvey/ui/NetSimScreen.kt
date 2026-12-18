@@ -268,7 +268,7 @@ fun NetSimScreen(model: UiModel) {
                     fontSize = 12.sp, color = Pal.muted)
         }
 
-        if (sel != null) SelectedNode(sim, sel, model.platform.reducedMotion)
+        if (sel != null) SelectedNode(sim, sel, model.reducedMotion)
 
         GearPanel("S3", "IF ONE GOES DOWN") {
             val fails = rep?.failures.orEmpty()

@@ -301,5 +301,5 @@ private fun LiveWaterfall(model: UiModel) {
             kotlinx.coroutines.delay(meshsurvey.ui.studies.Waterfall.SLICE_MS)
         }
     }
-    w?.let { meshsurvey.ui.studies.WaterfallStudy(it, model.platform.reducedMotion, Modifier.fillMaxWidth()) }
+    w?.let { meshsurvey.ui.studies.WaterfallStudy(it, model.reducedMotion, Modifier.fillMaxWidth()) }
 }
