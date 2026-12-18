@@ -161,7 +161,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
             val notes = buildList {
                 if (g.guessed > 0) add("${g.guessed} guessed relay link${if (g.guessed == 1) "" else "s"} stay in My radio")
                 val hop = g.network.links.count { it.guessed }
-                if (hop > 0) add("$hop dashed grey link${if (hop == 1) " is a guess" else "s are guesses"} from hop counts (Fill the map), not measured")
+                if (hop > 0) add("$hop dashed grey link${if (hop == 1) " is a guess" else "s are guesses"} from hop counts, not measured. Tick Show only observed paths to hide them")
                 if (g.unnamed > 0) add("${g.unnamed} link${if (g.unnamed == 1) "" else "s"} left out: an end couldn't be named for certain")
             }
             val data = NetData(g.network, anchor, g.all, demo = false, receiverName = receiver.name, omitted = g.omitted,

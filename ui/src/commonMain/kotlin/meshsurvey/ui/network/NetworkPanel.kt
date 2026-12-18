@@ -32,6 +32,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -121,7 +124,7 @@ data class NetData(
     val reliefKey: Any? = null,
     val displayId: (String) -> String = { it },
     val note: String? = null,
-    /** Live Meshtastic data: Galaxy offers Fill the map. */
+    /** Live Meshtastic data: Galaxy fills from hop counts and offers Show only observed paths. */
     val canFill: Boolean = false,
 ) {
     companion object {
@@ -368,7 +371,7 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
                 fontSize = if (phone) 10.sp else 11.sp, letterSpacing = .5.sp, modifier = Modifier.padding(top = 4.dp),
                 style = TextStyle(shadow = shadow))
         }
-        // Playback, and in live Galaxy the Fill the map switch, lower left.
+        // Playback, and in live Galaxy the Show only observed paths tickbox, lower left.
         Row(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp),
             horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
             Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating).clickable { set(state.spin()) }.padding(horizontal = 13.dp),
@@ -377,13 +380,22 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
                 Text(ui.spinLabel, color = NetPal.floatingInk, fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp)
             }
             if (ui.galaxy && data.canFill) {
-                val on = ui.settings.fill
-                Row(Modifier.height(40.dp).clip(NetCut).background(if (on) NetPal.hi else NetPal.floating)
-                    .clickable { set(state.fill(!on)) }.testTag("netFill")
-                    .semantics { contentDescription = if (on) "Fill the map is on" else "Fill the map" }.padding(horizontal = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (on) "FILLED · GUESSES DASHED" else "FILL THE MAP", color = if (on) NetPal.onInk else NetPal.floatingInk,
-                        fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp, maxLines = 1)
+                // Galaxy opens filled from hop counts; ticking this hides the guesses so only measured links show.
+                val observedOnly = !ui.settings.fill
+                Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating)
+                    .toggleable(value = observedOnly, role = Role.Checkbox) { set(state.fill(!it)) }.testTag("netObservedOnly")
+                    .semantics { contentDescription = "Show only observed paths" }.padding(horizontal = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Canvas(Modifier.size(16.dp).border(BorderStroke(1.5.dp, NetPal.floatingInk), RoundedCornerShape(2.dp))
+                        .background(if (observedOnly) NetPal.hi else Color.Transparent, RoundedCornerShape(2.dp))) {
+                        if (observedOnly) {
+                            val w = size.width; val stroke = 2.dp.toPx()
+                            drawLine(NetPal.onInk, Offset(w * .22f, w * .52f), Offset(w * .42f, w * .72f), stroke, StrokeCap.Round)
+                            drawLine(NetPal.onInk, Offset(w * .42f, w * .72f), Offset(w * .78f, w * .3f), stroke, StrokeCap.Round)
+                        }
+                    }
+                    Text("Show only observed paths", color = NetPal.floatingInk, fontFamily = NetMono,
+                        fontSize = if (phone) 11.sp else 12.sp, maxLines = 1)
                 }
             }
         }
