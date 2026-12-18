@@ -33,7 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.Role as A11yRole
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -383,7 +383,7 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
                 // Galaxy opens filled from hop counts; ticking this hides the guesses so only measured links show.
                 val observedOnly = !ui.settings.fill
                 Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating)
-                    .toggleable(value = observedOnly, role = Role.Checkbox) { set(state.fill(!it)) }.testTag("netObservedOnly")
+                    .toggleable(value = observedOnly, role = A11yRole.Checkbox) { set(state.fill(!it)) }.testTag("netObservedOnly")
                     .semantics { contentDescription = "Show only observed paths" }.padding(horizontal = 13.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Canvas(Modifier.size(16.dp).border(BorderStroke(1.5.dp, NetPal.floatingInk), RoundedCornerShape(2.dp))
