@@ -37,6 +37,15 @@ class TileDiskCache(private val dir: File, private val userAgent: String, privat
     private fun fromOffline(url: String): File? { val r = rel(url); return areaDirs.firstNotNullOfOrNull { d -> File(d, r).takeIf { it.isFile } } }
 
     /**
+     * Whether a tile is in a saved offline area: true or false, or null when that can't be told (no offline folder, or it
+     * can't be read). Reads the disk only; never touches the network or the 7-day cache.
+     */
+    fun savedState(url: String): Boolean? = runCatching {
+        val root = offlineDir?.takeIf { it.isDirectory && it.canRead() } ?: return null
+        if (fromOffline(url) != null) true else { areaDirs = listAreas(); if (fromOffline(url) != null) true else if (root.isDirectory) false else null }
+    }.getOrNull()
+
+    /**
      * Saves one tile into area [areaId] for offline use and returns its size in bytes, or -1 if it couldn't be fetched.
      * Only the USGS National Map (public domain) is fetched for saving; tiles already on the device are copied, not downloaded.
      */

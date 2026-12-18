@@ -53,6 +53,7 @@ fun RoutesScreen(model: UiModel) {
     var busy by remember { mutableStateOf(false) }
     var checks by remember { mutableStateOf<Map<String, List<PackReadiness.Item>>>(emptyMap()) }
     var spotName by remember { mutableStateOf("") }
+    var along by remember { mutableStateOf<Long?>(null) }
 
     fun importFiles() {
         model.platform.openRouteFiles { files ->
@@ -123,12 +124,16 @@ fun RoutesScreen(model: UiModel) {
                         TextButton(onClick = { model.showRoute(r) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
                         if (shown) TextButton(onClick = { model.shownRoute = null }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Hide from map") }
                         TextButton(onClick = { check("r${r.id}", r.box(), 2_000.0) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Ready offline?") }
+                        TextButton(onClick = { along = if (along == r.id) null else r.id }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                            Text(if (along == r.id) "Close the route check" else "Check along the route") }
                         TextButton(onClick = { model.showRoute(r); model.planRoute = r; model.openSiteFinder = true },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Plan repeater sites along it") }
                         if (!demo) TextButton(onClick = { model.setRoutes(model.routes().filterNot { it.id == r.id }) },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Delete", color = Pal.warn) }
                     }
                     checks["r${r.id}"]?.let { PackLines(it, "Checked for the route and 2 km either side.") }
+                    if (along == r.id) RouteCheckCard(r, demo, model.platform::offlineTileSaved) { lat, lon, z ->
+                        model.shownRoute = r; model.map.centerOn(lat, lon, z.toDouble()); model.tabRequest = Tab.MAP }
                 }
             }
         }
