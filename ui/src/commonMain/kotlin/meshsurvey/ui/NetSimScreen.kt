@@ -268,7 +268,7 @@ fun NetSimScreen(model: UiModel) {
                     fontSize = 12.sp, color = Pal.muted)
         }
 
-        if (sel != null) SelectedNode(sim, sel)
+        if (sel != null) SelectedNode(sim, sel, model.platform.reducedMotion)
 
         GearPanel("S3", "IF ONE GOES DOWN") {
             val fails = rep?.failures.orEmpty()
@@ -418,8 +418,10 @@ private fun SimKey(modifier: Modifier, row: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectedNode(sim: NetSimManager, n: Node) {
+private fun SelectedNode(sim: NetSimManager, n: Node, still: Boolean) {
     val rep = sim.report
+    // "Watch what breaks": a moving study of this simulator copy without the node. Nothing changes until "Knock it out".
+    var watching by remember(n.id) { mutableStateOf(false) }
     GearPanel(if (n.real) "HEARD" else "MADE UP", n.name.uppercase(), right = { if (n.down) GearLamp("DOWN", Pal.bad) }) {
         if (!n.real) OutlinedTextField(n.name, { sim.update(n.copy(name = it.take(30))) }, label = { Text("Name") }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
@@ -462,7 +464,18 @@ private fun SelectedNode(sim: NetSimManager, n: Node) {
             OutlinedButton(onClick = { sim.update(n.copy(down = !n.down)) }, modifier = Modifier.heightIn(min = Dimens.touch)) {
                 Text(if (n.down) "Bring it back" else "Knock it out")
             }
+            val src = sim.sourceId
+            if (rep != null && src != null && src != n.id && n.role.relays && !n.down)
+                OutlinedButton(onClick = { watching = !watching }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                    Text(if (watching) "Hide the study" else "Watch what breaks")
+                }
             if (!n.real) OutlinedButton(onClick = { sim.delete(n.id) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Remove") }
+        }
+        val src = sim.sourceId
+        if (watching && rep != null && src != null && src != n.id && !n.down) {
+            val nodes = sim.nodes()
+            val study = remember(rep, n.id, src, sim.hopLimit) { meshsurvey.ui.studies.Outage.run(nodes, rep.links, src, sim.hopLimit, n.id) }
+            meshsurvey.ui.studies.OutageStudy(nodes, rep.links, study, still, Modifier.fillMaxWidth())
         }
     }
 }
