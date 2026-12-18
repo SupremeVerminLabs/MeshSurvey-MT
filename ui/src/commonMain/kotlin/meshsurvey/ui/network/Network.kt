@@ -48,7 +48,14 @@ data class Settings(
     val selected: String? = null, val focus: Boolean = false, val picked: PairId? = null,
     /** Fill the map (live Galaxy only): also draw the node list's farther nodes, linked by guesses from hop counts. */
     val fill: Boolean = false,
+    /** With Show only observed paths ticked: still add guesses for nodes one hop out, each linked to a direct neighbour. */
+    val singles: Boolean = false,
+    /** How a guess picks the node one hop closer, and the seed for the random pick. */
+    val connect: meshsurvey.core.topology.Topology.GuessRule = meshsurvey.core.topology.Topology.GuessRule.BEST,
+    val seed: Int = 0,
 ) {
+    /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
+    val guessHops get() = if (fill) 7 else if (singles) 1 else 0
     val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
     fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false,
         view = if (view == View.TERRAIN && r.map == null) View.WEB else view)
