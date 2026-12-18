@@ -108,7 +108,7 @@ object RouteAudit {
             cuts.sort()
             val dx = x - a.tileX; val dy = y - a.tileY
             fun at(t: Double) = At(a.tileX + dx * t, a.tileY + dy * t, a.metres + d * t)
-            var start = a
+            var start: At = a
             for (t in cuts.drop(1)) {
                 val end = at(t)
                 if (end.metres <= start.metres) continue

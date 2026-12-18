@@ -1,14 +1,16 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package meshsurvey.ui.instruments
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -197,7 +198,7 @@ fun HardwareCard(
                 }
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Part.entries.forEachIndexed { i, p ->
                 FilterChip(part == p, { part = p }, { Text("${i + 1} ${p.label}") }, Modifier.heightIn(min = Dimens.touch).testTag("hw.part.${p.name}"))
             }
@@ -208,7 +209,7 @@ fun HardwareCard(
 
         if (part == Part.COAX) {
             Text("FEED LINE", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = muted)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RfCalc.Coax.entries.forEach { c ->
                     FilterChip(draft.coax == c, { draft = draft.copy(coax = c) }, { Text(c.label) },
                         Modifier.heightIn(min = Dimens.touch).testTag("hw.cable.${c.name}"))
@@ -226,8 +227,7 @@ fun HardwareCard(
                 OutlinedButton({ draft = draft.copy(connectors = ((draft.connectors ?: 0) + 1).coerceAtMost(20)) },
                     Modifier.heightIn(min = Dimens.touch).testTag("hw.conn.plus")) { Text("+") }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Frequency", fontSize = 13.sp)
                 (listOfNotNull(radioMhz) + listOf(915.0, 868.0, 433.0)).distinct().forEach { f ->
                     FilterChip(draft.mhz == f, { draft = draft.copy(mhz = f) },
@@ -235,8 +235,7 @@ fun HardwareCard(
                         Modifier.heightIn(min = Dimens.touch).testTag("hw.mhz.${mhzText(f)}"))
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Radio output", fontSize = 13.sp)
                 val shownDbm = draft.inputMw?.let { dbmOf(it).roundToInt() }
                 (powersDbm + listOfNotNull(shownDbm)).distinct().sorted().forEach { d ->
