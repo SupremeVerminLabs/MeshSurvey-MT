@@ -1158,7 +1158,7 @@ private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>
         Triple("Probes (TX pings, traces)", f.showProbes) { set(model.mapFilter.copy(showProbes = !model.mapFilter.showProbes)) },
         Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
         Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
-        Triple("Community squares", f.showCommunity) { set(model.mapFilter.copy(showCommunity = !model.mapFilter.showCommunity)) },
+        Triple("Community squares", f.showCommunity) { model.setCommunityLayer(!model.mapFilter.showCommunity) },
     ) + listOf(Triple("Terrain shading", model.showRelief) { model.updateRelief(!model.showRelief) }) +
         (if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(Triple("Moving packet paths", model.showPacketPaths) { model.showPacketPaths = !model.showPacketPaths }) else emptyList())
 }
@@ -1247,7 +1247,8 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
                 fontSize = 12.sp, color = Pal.muted)
         }
         if (f.showCommunity) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Community (trusted median SNR; orange outline = more awaiting review) · ${model.communityMapInfo}", fontSize = 12.sp, color = Pal.muted,
+            Text(meshsurvey.core.community.CommunityLayer.blockedNote(model.shareSettings)
+                ?: "Community (trusted median SNR; orange outline = more awaiting review) · ${model.communityMapInfo}", fontSize = 12.sp, color = Pal.muted,
                 modifier = Modifier.weight(1f, fill = false))
             TextButton(onClick = { model.communityRefresh++ }) { Text("Refresh", fontSize = 12.sp) }
         }
