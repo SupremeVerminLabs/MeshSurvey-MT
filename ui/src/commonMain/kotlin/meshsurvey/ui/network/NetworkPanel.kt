@@ -59,7 +59,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -160,6 +163,8 @@ fun NetworkView(
     /** Hands the finished PNG to the platform's save dialog; done gets the saved path, or null when cancelled or failed. */
     savePng: ((bytes: ByteArray, name: String, done: (String?) -> Unit) -> Unit)? = null,
     savedAt: () -> String = { "" },
+    /** Hands a finished GIF clip to the platform's save dialog, like [savePng]. No clip button without it. */
+    saveClip: ((bytes: ByteArray, name: String, done: (String?) -> Unit) -> Unit)? = null,
 ) {
     val net = data.network
     val state by rememberUpdatedState(ui)
@@ -207,15 +212,70 @@ fun NetworkView(
             set(state.say(if (path != null) "Saved ${NetworkExport.fileName(s.settings.view)}" else "Not saved."))
         }
     } }
+    // Moving clips: the panel's choices, a Free recording in progress, and a clip being made.
+    var clipOpen by remember { mutableStateOf(false) }
+    var clipSetup by remember { mutableStateOf(ClipSetup()) }
+    var recorder by remember { mutableStateOf<ClipRecorder?>(null) }
+    var recordSeconds by remember { mutableIntStateOf(0) }
+    var clipSize by remember { mutableStateOf(IntSize.Zero) }
+    var making by remember { mutableStateOf<Float?>(null) }
+    var makeJob by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val dataNow by rememberUpdatedState(data)
+    val secondsNow by rememberUpdatedState(seconds)
+    fun snapshot() = ClipFrame(dataNow, state.copy(hover = null, sheet = null, notice = null), secondsNow)
+    fun makeClip(frames: List<ClipFrame>, fps: Int, w: Int, h: Int) {
+        val save = saveClip ?: return
+        val name = NetworkClip.fileName(frames.first().ui.settings.view)
+        making = 0f
+        makeJob = scope.launch {
+            val gif = try {
+                NetworkClip.make(frames, fps, w, h, phone, measurer, savedAt(), view.relief, progress = { making = it })
+            } catch (e: CancellationException) {
+                making = null; set(state.say("Clip cancelled. Nothing was saved.")); throw e
+            } catch (_: Throwable) { null }
+            making = null
+            if (gif == null) set(state.say("Couldn't make the clip. Nothing was saved."))
+            else save(gif, name) { path -> set(state.say(if (path != null) "Saved $name" else "Not saved.")) }
+        }
+    }
+    fun stopRecording() {
+        val r = recorder ?: return
+        recorder = null
+        if (r.frames.isNotEmpty()) makeClip(r.frames, r.fps, clipSize.width, clipSize.height)
+    }
+    val onClipStart: () -> Unit = {
+        clipOpen = false
+        val w = view.w.roundToInt(); val h = view.h.roundToInt()
+        if (w > 0 && h > 0) {
+            if (clipSetup.length == ClipLength.FREE) { clipSize = IntSize(w, h); recordSeconds = 0; recorder = ClipRecorder() }
+            else makeClip(NetworkClip.plan(data, state, seconds, clipSetup.length, clipSetup.motion), NetworkClip.fps(clipSetup.length), w, h)
+        }
+    }
+    // Free recording samples the screen's state at a steady rate, whatever the screen's own frame rate is.
+    LaunchedEffect(recorder) {
+        val r = recorder ?: return@LaunchedEffect
+        var last = withFrameNanos { it }
+        r.tick(0f, ::snapshot)
+        while (isActive && recorder === r) {
+            val next = withFrameNanos { it }
+            val full = r.tick((next - last) / 1_000_000_000f, ::snapshot)
+            last = next
+            recordSeconds = r.seconds
+            if (full) { stopRecording(); break }
+        }
+    }
+    val onClip: (() -> Unit)? = saveClip?.let { { if (recorder == null && making == null) clipOpen = !clipOpen } }
+
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     BoxWithConstraints(modifier.fillMaxSize().background(NetPal.base)
-        .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { set(state.escape()); true } else false }
+        .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { clipOpen = false; set(state.escape()); true } else false }
         .focusRequester(focus).focusable()) {
         val compact = maxWidth <= 1080.dp
         val narrow = maxWidth <= 900.dp
         Column(Modifier.fillMaxSize()) {
-            NetHeader(data, ui, set, phone, compact, narrow, onSave, saving, reducedMotion)
+            NetHeader(data, ui, set, phone, compact, narrow, onSave, saving, reducedMotion, onClip, clipOpen || recorder != null || making != null)
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Graph(data, ui, set, visible, phone, seconds, view, Modifier.weight(1f).fillMaxWidth())
@@ -233,6 +293,18 @@ fun NetworkView(
             }
         }
         if (phone && ui.sheet != null) Sheet(data, ui, set, visible, Modifier.padding(top = 111.dp))
+        val top = if (phone) 111.dp else 70.dp
+        if (clipOpen && recorder == null && making == null)
+            ClipPanel(clipSetup, { clipSetup = it }, ui.settings.view, NetworkClip.moving(ui), phone, onClipStart, { clipOpen = false },
+                Modifier.align(Alignment.TopEnd).padding(top = top + 8.dp, end = 10.dp, start = if (phone) 10.dp else 0.dp))
+        if (recorder != null) {
+            val t = "${recordSeconds / 60}:${(recordSeconds % 60).toString().padStart(2, '0')}"
+            ClipBar("REC  $t / 1:00", null, "Stop", ::stopRecording, Modifier.align(Alignment.TopCenter).padding(top = top + 10.dp))
+        }
+        making?.let { p ->
+            ClipBar("Making clip  ${(p * 100).roundToInt()}%", p, "Cancel", { makeJob?.cancel() },
+                Modifier.align(Alignment.TopCenter).padding(top = top + 10.dp))
+        }
     }
 }
 
@@ -240,7 +312,7 @@ fun NetworkView(
 
 @Composable
 private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boolean, compact: Boolean, narrow: Boolean,
-                      onSave: (() -> Unit)?, saving: Boolean, reduced: Boolean) {
+                      onSave: (() -> Unit)?, saving: Boolean, reduced: Boolean, onClip: (() -> Unit)? = null, clipOn: Boolean = false) {
     val net = data.network
     val modes: @Composable (Modifier, Boolean) -> Unit = { m, fill ->
         Row(m.clip(NetCut).background(NetPal.modes).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -277,6 +349,10 @@ private fun NetHeader(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boo
         Box(Modifier.size(40.dp).clip(NetCut).background(NetPal.square)
             .clickable(enabled = onSave != null && !saving) { onSave?.invoke() }.semantics { contentDescription = "Save picture" }, contentAlignment = Alignment.Center) {
             NetGlyph(NetIcon.SAVE, if (saving) NetPal.dim else NetPal.fg)
+        }
+        if (onClip != null) Box(Modifier.size(40.dp).clip(NetCut).background(if (clipOn) NetPal.hi else NetPal.square)
+            .clickable(onClick = onClip).testTag("netClip").semantics { contentDescription = "Save moving clip" }, contentAlignment = Alignment.Center) {
+            NetGlyph(NetIcon.CLIP, if (clipOn) NetPal.onInk else NetPal.fg)
         }
     }
     val title: @Composable (TextUnit, Modifier) -> Unit = { size, m ->
@@ -371,32 +447,20 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
                 fontSize = if (phone) 10.sp else 11.sp, letterSpacing = .5.sp, modifier = Modifier.padding(top = 4.dp),
                 style = TextStyle(shadow = shadow))
         }
-        // Playback, and in live Galaxy the Show only observed paths tickbox, lower left.
-        Row(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
-            Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating).clickable { set(state.spin()) }.padding(horizontal = 13.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NetGlyph(if (ui.spinPlaying) NetIcon.PAUSE else NetIcon.PLAY, NetPal.floatingInk, 16.dp)
-                Text(ui.spinLabel, color = NetPal.floatingInk, fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp)
-            }
-            if (ui.galaxy && data.canFill) {
-                // Galaxy opens filled from hop counts; ticking this hides the guesses so only measured links show.
-                val observedOnly = !ui.settings.fill
-                Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating)
-                    .toggleable(value = observedOnly, role = A11yRole.Checkbox) { set(state.fill(!it)) }.testTag("netObservedOnly")
-                    .semantics { contentDescription = "Show only observed paths" }.padding(horizontal = 13.dp),
+        // Playback, and in live Galaxy the Show only observed paths tickbox, lower left. With it ticked, Add single hops sits above.
+        Column(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp),
+            verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
+            val guesses = ui.galaxy && data.canFill
+            if (guesses && !ui.settings.fill)
+                Tick("Add single hops", ui.settings.singles, phone, "netSingleHops") { set(state.singles(it)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
+                Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating).clickable { set(state.spin()) }.padding(horizontal = 13.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Canvas(Modifier.size(16.dp).border(BorderStroke(1.5.dp, NetPal.floatingInk), RoundedCornerShape(2.dp))
-                        .background(if (observedOnly) NetPal.hi else Color.Transparent, RoundedCornerShape(2.dp))) {
-                        if (observedOnly) {
-                            val w = size.width; val stroke = 2.dp.toPx()
-                            drawLine(NetPal.onInk, Offset(w * .22f, w * .52f), Offset(w * .42f, w * .72f), stroke, StrokeCap.Round)
-                            drawLine(NetPal.onInk, Offset(w * .42f, w * .72f), Offset(w * .78f, w * .3f), stroke, StrokeCap.Round)
-                        }
-                    }
-                    Text("Show only observed paths", color = NetPal.floatingInk, fontFamily = NetMono,
-                        fontSize = if (phone) 11.sp else 12.sp, maxLines = 1)
+                    NetGlyph(if (ui.spinPlaying) NetIcon.PAUSE else NetIcon.PLAY, NetPal.floatingInk, 16.dp)
+                    Text(ui.spinLabel, color = NetPal.floatingInk, fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp)
                 }
+                // Galaxy opens filled from hop counts; ticking this hides the guesses so only measured links show.
+                if (guesses) Tick("Show only observed paths", !ui.settings.fill, phone, "netObservedOnly") { set(state.fill(!it)) }
             }
         }
         // Zoom in, out and fit, lower right.
@@ -415,6 +479,25 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(NetPal.notice)
                     .padding(horizontal = 16.dp, vertical = 10.dp))
         }
+    }
+}
+
+/** A tickbox pill floating on the graph. */
+@Composable
+private fun Tick(label: String, on: Boolean, phone: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(Modifier.height(40.dp).clip(NetCut).background(NetPal.floating)
+        .toggleable(value = on, role = A11yRole.Checkbox, onValueChange = onChange).testTag(tag)
+        .semantics { contentDescription = label }.padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.size(16.dp).border(BorderStroke(1.5.dp, NetPal.floatingInk), RoundedCornerShape(2.dp))
+            .background(if (on) NetPal.hi else Color.Transparent, RoundedCornerShape(2.dp))) {
+            if (on) {
+                val w = size.width; val stroke = 2.dp.toPx()
+                drawLine(NetPal.onInk, Offset(w * .22f, w * .52f), Offset(w * .42f, w * .72f), stroke, StrokeCap.Round)
+                drawLine(NetPal.onInk, Offset(w * .42f, w * .72f), Offset(w * .78f, w * .3f), stroke, StrokeCap.Round)
+            }
+        }
+        Text(label, color = NetPal.floatingInk, fontFamily = NetMono, fontSize = if (phone) 11.sp else 12.sp, maxLines = 1)
     }
 }
 
@@ -568,6 +651,12 @@ private fun Metrics(data: NetData, ui: NetUi, set: (NetUi) -> Unit, phone: Boole
     Choice("Link color", NetText.inks, s.ink, phone) { set(ui.ink(it)) }
     Choice("Show links", NetText.filters, s.filter, phone) { set(ui.filter(it)) }
     Choice("Heard within", NetText.windows, s.seconds, phone) { set(ui.window(it)) }
+    if (ui.galaxy && data.canFill && s.guessHops > 0) {
+        Choice("Connect guesses by", NetText.rules, s.connect, phone) { set(ui.connect(it)) }
+        if (s.connect == meshsurvey.core.topology.Topology.GuessRule.RANDOM)
+            Text("Shuffle", color = NetPal.hi, fontSize = 12.sp, fontFamily = NetSans,
+                modifier = Modifier.clickable { set(ui.shuffle()) }.testTag("netShuffle").padding(vertical = 4.dp))
+    }
 }
 
 @Composable
@@ -661,7 +750,7 @@ private fun Inspect(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
             }
         }
     }
-    if (e != null) Desc(NetText.linkDesc(e, data.network.byId[e.id.to]?.name ?: "the receiver"))
+    if (e != null) Desc(NetText.linkDesc(e, data.network.byId[e.id.to]?.name ?: "the receiver", ui.settings.connect))
     else {
         val n = sub.node!!
         if (s.size == Area.PACKETS) Desc("${v.stats[n.id]?.packets ?: 0} measured packets heard by this node.")

@@ -24,6 +24,7 @@ enum class NetIcon(val d: String) {
     SEARCH("M2 10a8 8 0 1 0 16 0 8 8 0 0 0-16 0M16 16l6 6"),
     CLOSE("M5 5l14 14M5 19 19 5"),
     SAVE("M12 2v14m-6-6 6 6 6-6M3 15v6h18v-6"),
+    CLIP("M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M10 8v8l6-4z"),
     MINUS("M5 12h14"),
     PAUSE("M7 5v14m10-14v14"),
     PLAY("M6 3v18l14-9z"),

@@ -116,6 +116,37 @@ class TopologyTest {
         assertEquals(Topology.mt(me), alone.to); assertEquals(2, alone.hops)
     }
 
+    @Test fun singleHopsAndConnectByRulesPickTheCloserNodeTheirOwnWay() {
+        val nowMs = 100_000_000L
+        val list = listOf(
+            rec(0x0d000001, 0, 99_000, snr = 9f, lat = 38.90, lon = -120.80),                 // strongest signal, far away
+            rec(0x0d000002, 0, 99_000, snr = -12f, lat = 38.95, lon = -120.70),               // weak, but next to the one-hop node
+            rec(0x0d000003, 0, 99_000, snr = 1f, lat = 38.70, lon = -120.40, role = 2),       // a router, farthest
+            rec(0x0d000010, 1, 99_000, lat = 38.951, lon = -120.701),
+            rec(0x0d000011, 2, 99_000),
+        )
+        val listed = Topology.listedFrom(list, me, 0, nowMs)
+        fun via(rule: Topology.GuessRule, seed: Int = 0) =
+            Topology.hopGuesses(listed, rule = rule, seed = seed).single { it.from == "mt:!0d000010" }.to
+        assertEquals("mt:!0d000003", via(Topology.GuessRule.BEST))       // relaying role first
+        assertEquals("mt:!0d000003", via(Topology.GuessRule.ROLE))
+        assertEquals("mt:!0d000002", via(Topology.GuessRule.DISTANCE))   // nearest by shared position
+        assertEquals("mt:!0d000001", via(Topology.GuessRule.SIGNAL))     // strongest signal
+        // random: the same seed always gives the same pick; some seed picks each of the three
+        val direct = setOf("mt:!0d000001", "mt:!0d000002", "mt:!0d000003")
+        assertEquals(via(Topology.GuessRule.RANDOM, 7), via(Topology.GuessRule.RANDOM, 7))
+        assertEquals(direct, (0 until 60).map { via(Topology.GuessRule.RANDOM, it) }.toSet())
+
+        // single hops: only nodes one hop out are guessed, always to a direct neighbour
+        val singles = Topology.hopGuesses(listed, maxHops = 1)
+        assertEquals(listOf("mt:!0d000010"), singles.map { it.from })
+        assertTrue(singles.single().to in direct)
+        val built = Topology.build(emptyList(), emptyList(), emptyList(), 0, listed, fill = true, maxGuessHops = 1,
+            rule = Topology.GuessRule.DISTANCE)
+        val hop = built.links.filter { it.kind == Kind.INFERRED }
+        assertEquals(listOf("mt:!0d000010" to "mt:!0d000002"), hop.map { it.from to it.to })
+    }
+
     @Test fun relayBytesAreGuessedOnlyWhenOneNodeFits() {
         val k = listOf(known("!0d000005", "Valley Relay"), known("!0e000077", "A"), known("!0f000077", "B"))
         val g = Topology.build(listOf(obs(1, 0x0d000099, "mt:~05"), obs(2, 0x0d000099, "mt:~77"), obs(3, 0x0d000099, "mt:~42")), emptyList(), k)
