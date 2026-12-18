@@ -1,0 +1,162 @@
+package meshsurvey.core.hardware
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.abs
+import kotlin.math.max
+
+/**
+ * The hardware pack's per-part sidecar (schema 1): what the part is, its catalog and CAD sizes in mm, how its .glb is scaled
+ * and oriented, and an example base with socket centres. Only the fields the pilot uses are read; unknown ones are kept out.
+ */
+class PartSidecar(
+    val sku: String, val name: String, val slotType: String?, val schemaVersion: Int?,
+    val sizeMm: DoubleArray?, val envelopeMm: DoubleArray?, val metersPerUnit: Double, val boundsMm: Pair<DoubleArray, DoubleArray>?,
+    val base: BaseExample?,
+) {
+    class BaseExample(val sku: String, val slotsStepMm: Map<String, DoubleArray>, val mountVerified: Boolean, val allowedSlots: List<String>?)
+
+    companion object {
+        fun parse(text: String): PartSidecar {
+            val o = Json.parseToJsonElement(text).jsonObject
+            fun JsonObject.nums(k: String) = (this[k] as? JsonArray)?.mapNotNull { it.jsonPrimitive.doubleOrNull }?.toDoubleArray()
+            val size = o["sizeMm"] as? JsonObject
+            val env = o["cadEnvelopeMm"] as? JsonObject
+            val glb = o["glb"] as? JsonObject
+            val bounds = (glb?.get("boundsMm") as? JsonArray)?.takeIf { it.size == 2 }?.let { b ->
+                b[0].jsonArray.map { it.jsonPrimitive.doubleOrNull ?: 0.0 }.toDoubleArray() to b[1].jsonArray.map { it.jsonPrimitive.doubleOrNull ?: 0.0 }.toDoubleArray()
+            }
+            val be = o["baseExample"] as? JsonObject
+            val base = be?.let {
+                val slots = (it["slotCentersMm"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonArray)?.mapNotNull { n -> n.jsonPrimitive.doubleOrNull }
+                    ?.takeIf { l -> l.size == 3 }?.let { l -> k to l.toDoubleArray() } }?.toMap() ?: emptyMap()
+                BaseExample(it["sku"]?.jsonPrimitive?.contentOrNull ?: "base", slots,
+                    it["mountTransformVerified"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    (it["allowedSlots"] as? JsonArray)?.map { s -> s.jsonPrimitive.content })
+            }
+            return PartSidecar(
+                o["sku"]?.jsonPrimitive?.contentOrNull ?: "part", o["name"]?.jsonPrimitive?.contentOrNull ?: "",
+                o["slotType"]?.jsonPrimitive?.contentOrNull, o["schemaVersion"]?.jsonPrimitive?.doubleOrNull?.toInt(),
+                size?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("pcbThickness")) },
+                env?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("height")) },
+                glb?.get("metersPerUnit")?.jsonPrimitive?.doubleOrNull ?: 1.0, bounds, base)
+        }
+        private fun JsonObject.num(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull ?: Double.NaN
+    }
+}
+
+/** What the pilot reports back for one part: measured sizes, checks against the sidecar, and every warning in plain words. */
+class PartReport(val sku: String, val name: String, val triangles: Int, val vertices: Int, val boundsMm: Pair<DoubleArray, DoubleArray>,
+                 val sizeMm: DoubleArray, val checks: List<String>, val warnings: List<String>) {
+    fun lines(): List<String> = buildList {
+        add("$sku${if (name.isNotEmpty()) " · $name" else ""}")
+        add("Loaded size: ${mm(sizeMm[0])} wide (X) × ${mm(sizeMm[1])} tall (Y) × ${mm(sizeMm[2])} deep (Z)")
+        add("Bounds: X ${mm(boundsMm.first[0])} to ${mm(boundsMm.second[0])}, Y ${mm(boundsMm.first[1])} to ${mm(boundsMm.second[1])}, " +
+            "Z ${mm(boundsMm.first[2])} to ${mm(boundsMm.second[2])}")
+        add("$triangles triangles, $vertices vertices")
+        addAll(checks)
+        if (warnings.isEmpty()) add("No importer warnings") else warnings.forEach { add("Warning: $it") }
+    }
+    companion object {
+        fun mm(v: Double): String {
+            val r = kotlin.math.round(v * 1000) / 1000
+            return "${(if (r == 0.0) 0.0 else r).toString().removeSuffix(".0")} mm"
+        }
+    }
+}
+
+object PartCheck {
+    /** Bounds that differ from the sidecar by more than this are called out (mm). */
+    const val TOLERANCE_MM = 0.01
+
+    fun report(model: GlbModel, sidecar: PartSidecar?): PartReport {
+        val scale = (sidecar?.metersPerUnit ?: 1.0) * 1000.0
+        val lo = DoubleArray(3) { model.bounds.first[it] * scale }; val hi = DoubleArray(3) { model.bounds.second[it] * scale }
+        val size = DoubleArray(3) { hi[it] - lo[it] }
+        val checks = mutableListOf<String>(); val warnings = model.warnings.toMutableList()
+        if (sidecar == null) warnings += "No sidecar loaded: sizes assume the model is in metres."
+        if (sidecar != null) {
+            if (sidecar.schemaVersion != null && sidecar.schemaVersion != 1) warnings += "Sidecar schema ${sidecar.schemaVersion}; this build reads schema 1."
+            sidecar.boundsMm?.let { (slo, shi) ->
+                val worst = (0..2).maxOf { max(abs(slo[it] - lo[it]), abs(shi[it] - hi[it])) }
+                if (worst <= TOLERANCE_MM) checks += "Bounds match the sidecar (largest difference ${PartReport.mm(worst)})"
+                else warnings += "Bounds differ from the sidecar by up to ${PartReport.mm(worst)}."
+            } ?: warnings.add("The sidecar has no bounds to compare with.")
+            sidecar.envelopeMm?.let { e ->
+                if (abs(e[0] - size[0]) <= TOLERANCE_MM && abs(e[1] - size[2]) <= TOLERANCE_MM && abs(e[2] - size[1]) <= TOLERANCE_MM)
+                    checks += "Size matches the CAD envelope ${PartReport.mm(e[0])} × ${PartReport.mm(e[1])} × ${PartReport.mm(e[2])}"
+                else warnings += "Size differs from the CAD envelope (${PartReport.mm(e[0])} × ${PartReport.mm(e[1])} × ${PartReport.mm(e[2])})."
+            }
+            sidecar.sizeMm?.let { s -> if (!s[0].isNaN()) checks += "Catalog size ${PartReport.mm(s[0])} × ${PartReport.mm(s[1])}, board ${PartReport.mm(s[2])} thick" }
+        }
+        // a model drawn in mm but labelled metres shows up as a part a metre or more across
+        if (size.max() > 500.0) warnings += "The part is ${PartReport.mm(size.max())} across: the model may be in millimetres, not metres."
+        if (size.max() < 0.5) warnings += "The part is under half a millimetre across: check the scale."
+        return PartReport(sidecar?.sku ?: "part", sidecar?.name ?: "", model.triangles, model.vertices, lo to hi, size, checks, warnings.distinct())
+    }
+
+    /** Base board outline in its STEP frame (mm, origin lower left, +Z up) when no base model is loaded yet. */
+    class PlaceholderBase(val sku: String, val widthMm: Double, val depthMm: Double, val source: String)
+
+    /** RAK19007 WisBlock Base Board 2nd Gen: 30 x 60 mm per RAK's datasheet. Outline only; no RAK geometry. */
+    val RAK19007 = PlaceholderBase("RAK19007", 60.0, 30.0, "30 × 60 mm from RAK's RAK19007 datasheet")
+
+    /**
+     * Where a part sits on a base socket: its origin at the socket's outer surface, turned [yawDeg] about +Y.
+     * [positionM] is in the base's glTF frame (metres, +Y up), from base STEP mm as (x, z, -y) / 1000.
+     */
+    class Mount(val slot: String, val positionM: DoubleArray, val yawDeg: Int, val overhangMm: Double, val notes: List<String>)
+
+    fun stepToGltf(p: DoubleArray) = doubleArrayOf(p[0] / 1000.0, p[2] / 1000.0, -p[1] / 1000.0)
+
+    /**
+     * Pilot placement on [slot]: the socket centre from the sidecar, and of the four quarter turns the one that keeps the part's
+     * footprint on the board. Insertion depth is not known yet, so the part's mating face sits on the socket's outer surface.
+     */
+    fun mount(model: GlbModel, sidecar: PartSidecar, slot: String, base: PlaceholderBase = RAK19007): Mount? {
+        val centre = sidecar.base?.slotsStepMm?.get(slot) ?: return null
+        val (lo, hi) = model.bounds
+        val k = sidecar.metersPerUnit
+        // footprint corners in the part's own XZ plane, metres
+        val corners = listOf(lo[0] to lo[2], lo[0] to hi[2], hi[0] to lo[2], hi[0] to hi[2]).map { (x, z) -> x * k to z * k }
+        val p = stepToGltf(centre)
+        fun overhang(yaw: Int): Double {
+            var worst = 0.0
+            for ((x, z) in corners) {
+                val (rx, rz) = rotY(x, z, yaw)
+                val sx = (p[0] + rx) * 1000.0; val sy = -(p[2] + rz) * 1000.0 // back to base STEP mm
+                worst = max(worst, max(max(-sx, sx - base.widthMm), max(-sy, sy - base.depthMm)))
+            }
+            return worst
+        }
+        val ranked = listOf(0, 90, 180, 270).map { it to overhang(it) }
+        val best = ranked.minBy { it.second }
+        val notes = mutableListOf<String>()
+        notes += "Socket $slot centre ${fmt(centre)} mm in ${sidecar.base.sku} STEP axes → (${fmt(p.map { it * 1000 }.toDoubleArray())}) mm in glTF axes"
+        notes += "Turn ${best.first}° about +Y keeps the part on the board (overhang ${PartReport.mm(best.second)}); " +
+            ranked.filter { it.first != best.first }.joinToString { "${it.first}° overhangs ${PartReport.mm(it.second)}" }
+        notes += "Board outline is a placeholder: ${base.source}"
+        notes += "Insertion depth not applied: mating face sits on the socket's outer surface"
+        if (!sidecar.base.mountVerified) notes += "Sidecar says this mount is not verified"
+        if (sidecar.base.allowedSlots == null) notes += "Allowed slots not reviewed yet (null in the sidecar)"
+        else if (slot !in sidecar.base.allowedSlots) notes += "Slot $slot is not in the sidecar's allowed slots"
+        return Mount(slot, p, best.first, best.second, notes)
+    }
+
+    fun rotY(x: Double, z: Double, yawDeg: Int): Pair<Double, Double> = when (((yawDeg % 360) + 360) % 360) {
+        90 -> z to -x
+        180 -> -x to -z
+        270 -> -z to x
+        else -> x to z
+    }
+
+    private fun fmt(v: DoubleArray) = v.joinToString(", ") { (kotlin.math.round(it * 1000) / 1000).toString() }
+}

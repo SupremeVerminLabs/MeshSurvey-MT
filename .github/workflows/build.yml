@@ -43,6 +43,14 @@ jobs:
         run: |
           cat ui/build/network-captures/*.txt || true
           for f in ui/build/network-captures/*.png ui/build/network-captures/*.gif; do [ -f "$f" ] || continue; echo "SCREEN-BEGIN $(basename $f)"; base64 -w 1000 "$f"; echo "SCREEN-END"; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: part-preview-captures, path: core/build/part-captures/, if-no-files-found: ignore }
+      - name: Node builder part previews (synthetic test part; base64, for review tools that cannot download artifacts)
+        if: always()
+        run: |
+          cat core/build/part-captures/*.txt || true
+          for f in core/build/part-captures/*.png; do [ -f "$f" ] || continue; echo "SCREEN-BEGIN part-$(basename $f)"; base64 -w 1000 "$f"; echo "SCREEN-END"; done
       - name: Network kit standalone checks against the app's own copies (kit runner, pinned and checksum-verified compiler jars)
         run: python3 tools/network-kit/tools/verify.py --sources ui/src/commonMain/kotlin/meshsurvey/ui/network
 

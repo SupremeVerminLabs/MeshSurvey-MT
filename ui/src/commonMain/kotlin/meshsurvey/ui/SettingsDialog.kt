@@ -337,6 +337,13 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Button(onClick = { model.settingsOpen = false; model.quickChecksOpen = true },
                     modifier = Modifier.heightIn(min = 48.dp)) { Text("Start quick checks") }
                 }
+                Fold("Node builder preview", "Pre-alpha · look at a WisBlock part model from this device", open, { open = it }) {
+                Text("Open a part's .glb and .json (for example from Astra's hardware pack) to see it at real size, alone or on " +
+                    "RAK19007 slot A, with its measurements and any problems reading it. Part files stay on this device and nothing " +
+                    "here touches a radio.", fontSize = 12.sp)
+                Button(onClick = { model.settingsOpen = false; model.nodeBuilderOpen = true },
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Open node builder preview") }
+                }
                 Fold("Updates", updatesSummary(model), open, { open = it }) { UpdatesSection(model) }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +
