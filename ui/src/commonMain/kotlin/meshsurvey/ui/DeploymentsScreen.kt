@@ -38,10 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import meshsurvey.core.fleet.Deployment
 import meshsurvey.core.fleet.Deployments
+import meshsurvey.core.fleet.FeedLine
+import meshsurvey.core.fleet.FeedLines
 import meshsurvey.core.fleet.Fleet
 import meshsurvey.core.fleet.Visit
 import meshsurvey.core.proto.MeshEnums
 import meshsurvey.core.proto.NodeRecord
+import meshsurvey.ui.instruments.Part
+import meshsurvey.ui.instruments.PartNote
 
 /**
  * Field Edition deployment records: each node you put up, where, on what, and every visit since, tied to the radio's node list
@@ -57,6 +61,10 @@ fun DeploymentsScreen(model: UiModel) {
     val nodes: Map<Long, NodeRecord> = if (demo) remember { Fleet.demoNodes(nowMs / 1000) }.associateBy { it.num } else live
     var list by remember(demo) { mutableStateOf(if (demo) Deployments.demo(nowMs) else Deployments.decode(store.getMeta(Deployments.META_KEY))) }
     fun save(new: List<Deployment>) { list = new; if (!demo) store.setMeta(Deployments.META_KEY, Deployments.encode(new)) }
+    // Feed lines live beside the records under their own key; the demo keeps them in memory only.
+    var feeds by remember(demo) { mutableStateOf(if (demo) emptyMap() else FeedLines.decode(store.getMeta(FeedLines.META_KEY))) }
+    fun saveFeeds(new: Map<Long, FeedLine>) { feeds = new; if (!demo) store.setMeta(FeedLines.META_KEY, FeedLines.encode(new)) }
+    val radioMhz = remember(live) { meshsurvey.core.radio.FrequencyCalc.from(model.engine.radio.info).mhz }
     var every by remember { mutableStateOf(Deployments.DEFAULT_VISIT_EVERY_DAYS) }
     var open by remember { mutableStateOf<Long?>(null) }
     var editing by remember { mutableStateOf<Deployment?>(null) }
@@ -113,12 +121,13 @@ fun DeploymentsScreen(model: UiModel) {
             fontSize = 14.sp, color = Pal.muted)
 
         Deployments.sorted(list, nodes, nowMs, every).forEach { d ->
-            DeploymentCard(model, d, d.nodeNum?.let(nodes::get), rem[d.id].orEmpty(), nowMs, open == d.id,
+            DeploymentCard(model, d, d.nodeNum?.let(nodes::get), rem[d.id].orEmpty(), nowMs, open == d.id, feeds[d.id], radioMhz,
+                onFeed = { f -> saveFeeds(feeds + (d.id to f)) },
                 onToggle = { open = if (open == d.id) null else d.id },
                 onEdit = { editing = d },
                 onVisit = { note -> save(Deployments.addVisit(list, d.id, Visit(model.station.clock.wallMs(), note))) },
                 onRetire = { save(Deployments.upsert(list, d.copy(retired = !d.retired))) },
-                onDelete = { save(list.filterNot { it.id == d.id }); open = null })
+                onDelete = { save(list.filterNot { it.id == d.id }); if (d.id in feeds) saveFeeds(feeds - d.id); open = null })
         }
         Text("Records stay on this device and are never uploaded. A node counts as silent after 6 hours without being heard.",
             fontSize = 12.sp, color = Pal.muted)
@@ -128,6 +137,7 @@ fun DeploymentsScreen(model: UiModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem: List<Deployments.Reminder>, nowMs: Long, open: Boolean,
+                           feed: FeedLine?, radioMhz: Double?, onFeed: (FeedLine) -> Unit,
                            onToggle: () -> Unit, onEdit: () -> Unit, onVisit: (String) -> Unit, onRetire: () -> Unit, onDelete: () -> Unit) {
     val tone = when { d.retired -> Pal.muted; rem.any { it.bad } -> Pal.bad; rem.isNotEmpty() -> Pal.warn; else -> Pal.ok }
     val fmt = model.platform::formatDateTime
@@ -157,6 +167,7 @@ private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem
             if (d.antenna.isNotBlank()) Text("Antenna: ${d.antenna}", fontSize = 13.sp)
             if (d.power.isNotBlank()) Text("Power: ${d.power}", fontSize = 13.sp)
             if (d.notes.isNotBlank()) Text("Notes: ${d.notes}", fontSize = 13.sp)
+            meshsurvey.ui.instruments.HardwareCard(d.name, hardwareNotes(d, node, nowMs), feed, radioMhz, onFeed)
             Text("VISITS", style = Condensed, fontSize = 11.sp, color = Pal.muted)
             if (d.visits.isEmpty()) Text("None yet.", fontSize = 13.sp, color = Pal.muted)
             d.visits.asReversed().forEach { v -> Text("${fmt(v.ms)} · ${v.note}", fontSize = 13.sp) }
@@ -235,6 +246,22 @@ private fun FormNum(label: String, v: String, unit: String, set: (String) -> Uni
     OutlinedTextField(v, { s -> set(s.filter { it.isDigit() || it == '.' || it == '-' }.take(11)) }, label = { Text(label) }, singleLine = true,
         suffix = if (unit.isEmpty()) null else ({ Text(unit, fontSize = 12.sp, color = Pal.muted) }),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(160.dp))
+}
+
+/** What the record and the node list say about each part, as written. Nothing is read out of the free text. */
+private fun hardwareNotes(d: Deployment, node: NodeRecord?, nowMs: Long): Map<Part, PartNote> {
+    val radio = node?.let { n ->
+        listOfNotNull(n.longName ?: n.shortName, n.hwModel?.let { MeshEnums.hwModelName(it) }, MeshEnums.nodeId(n.num),
+            n.lastHeard?.let { "heard ${ageText(nowMs - it * 1000)} ago" }).joinToString(" · ")
+    } ?: d.nodeNum?.let { "${MeshEnums.nodeId(it)} · not in your radio's node list" }
+    val battery = listOfNotNull(d.power.ifBlank { null }, node?.metrics?.batteryLevel?.let { if (it > 100) "node reports external power" else "node reports $it %" })
+        .joinToString(" · ").ifBlank { null }
+    return mapOf(
+        Part.PANEL to PartNote(d.power.ifBlank { null }, "Power, as recorded"),
+        Part.COAX to PartNote(d.antenna.ifBlank { null }, "Antenna and cable, as recorded"),
+        Part.RADIO to PartNote(radio, "Radio"),
+        Part.BATTERY to PartNote(battery, "Battery and power"),
+    )
 }
 
 private fun ageText(ms: Long): String {
