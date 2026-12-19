@@ -53,8 +53,8 @@ class PartPreviewRenderTest {
     }
 
     /**
-     * Schema 2 assembly: base plus modules on their slots. With -Dpart.dir holding RAK19007, RAK4631 and RAK1906 it draws the
-     * core and sensor on top, then the sensor in each underside slot seen from below. In CI it draws a test base and box.
+     * Schema 2 assembly: base plus modules on their slots. With -Dpart.dir holding the RAK19007 base and any of the pack's
+     * modules, it draws each arrangement below whose parts are all there, top and underneath. In CI it draws a test base and box.
      */
     @Test
     fun assemblyPictures() {
@@ -63,30 +63,43 @@ class PartPreviewRenderTest {
         val real = dir != null && File(dir, "RAK19007.json").exists()
         val base = if (real) load("RAK19007") else BuilderPart(Glb.read(TestGlb.box(floatArrayOf(0f, -0.001f, -0.03f), floatArrayOf(0.06f, 0.001f, 0f))),
             PartSidecar.parse(SAMPLE_BASE))
-        val modules = if (real) listOf("RAK4631", "RAK1906").filter { File(dir, "$it.json").exists() }.map(::load)
-            else listOf(BuilderPart(Glb.read(TestGlb.box(floatArrayOf(-0.005f, 0f, -0.0019f), floatArrayOf(0.005f, 0.0023f, 0.0083f))), PartSidecar.parse(SAMPLE_MODULE)))
+        val parts = if (real) dir!!.listFiles()!!.filter { it.name.endsWith(".glb") && it.name != "RAK19007.glb" && File(dir, it.nameWithoutExtension + ".json").exists() }
+            .map { load(it.nameWithoutExtension) }.associateBy { it.sku }
+            else listOf(BuilderPart(Glb.read(TestGlb.box(floatArrayOf(-0.005f, 0f, -0.0019f), floatArrayOf(0.005f, 0.0023f, 0.0083f))),
+                PartSidecar.parse(SAMPLE_MODULE))).associateBy { it.sku }
         val tag = if (real) base.sku else "testbase"
-        val bySku = modules.associateBy { it.sku }
-        val auto = Assembly.autoPlace(base.sidecar, modules.map { it.sidecar })
-        val shots = mutableListOf(Triple("top-iso", auto, 35.0 to 32.0), Triple("top-plan", auto, 0.0 to 89.0))
-        val sensor = modules.lastOrNull()
-        if (sensor != null) for (slot in Assembly.usableSlots(base.sidecar, sensor.sidecar).filter { base.sidecar.slots[it]?.side == "bottom" })
-            shots += Triple("under-$slot", mapOf(slot to sensor.sku), 35.0 to -32.0)
+        val builds = if (real) listOf(
+            "pilot" to listOf("RAK4631" to "CORE", "RAK1906" to "A"),
+            "pilot-C" to listOf("RAK1906" to "C"), "pilot-D" to listOf("RAK1906" to "D"),
+            "field" to listOf("RAK4631" to "CORE", "RAK12500" to "A", "RAK1904" to "C", "RAK1901" to "D"),
+            "gnss-C" to listOf("RAK4631" to "CORE", "RAK12500" to "C", "RAK1902" to "B", "RAK1905" to "A", "RAK12019" to "D"),
+            "rp2040" to listOf("RAK11310" to "CORE", "RAK12002" to "A", "RAK12010" to "B", "RAK1903" to "C"),
+        ).filter { (_, l) -> l.all { it.first in parts } }
+            else listOf("one" to listOf("TESTBOX" to "A"), "one-C" to listOf("TESTBOX" to "C"))
         val report = mutableListOf<String>()
-        for ((name, placedSku, angle) in shots) {
-            val placed = placedSku.mapValues { bySku.getValue(it.value) }
-            val scene = Assembly.scene(base, placed)
-            val (az, el) = angle
-            val (centre, ppmm) = SoftRender.fit(scene, az, el, 1000, 760, 0.08)
-            val img = SoftRender.render(scene, PartCamera(centre, az, el, ppmm), 1000, 760, 2, gizmoMm = 10.0)
-            val notes = Assembly.notes(base.sidecar, placedSku)
-            save(img, "$tag-assembly-$name", listOf("${base.sku} with ${placedSku.entries.joinToString { "${it.value} in ${it.key}" }} · $name",
-                "Axes at the base origin: X red, Y green, Z blue (10 mm)") + notes, ppmm)
+        for ((name, picks) in builds) {
+            var placed = emptyMap<String, PartSidecar>()
+            for ((sku, slot) in picks) {
+                val (next, bumped) = Assembly.place(base.sidecar, parts.getValue(sku).sidecar, slot, placed)
+                assertTrue(bumped.isEmpty(), "$name: placing $sku in $slot took off $bumped"); placed = next
+            }
+            val scene = Assembly.scene(base, placed.mapValues { parts.getValue(it.value.sku) })
+            val notes = Assembly.notes(base.sidecar, placed)
+            val hasTop = placed.keys.any { base.sidecar.slots[it]?.side != "bottom" }
+            val hasUnder = placed.keys.any { base.sidecar.slots[it]?.side == "bottom" }
+            val views = buildList { if (hasTop) add("top" to (35.0 to 32.0)); if (hasUnder) add("under" to (35.0 to -32.0)) }
+            for ((view, angle) in views) {
+                val (az, el) = angle
+                val (centre, ppmm) = SoftRender.fit(scene, az, el, 1000, 760, 0.08)
+                val img = SoftRender.render(scene, PartCamera(centre, az, el, ppmm), 1000, 760, 2, gizmoMm = 10.0)
+                save(img, "$tag-build-$name-$view", listOf("${base.sku} with ${placed.entries.joinToString { "${it.value.sku} in ${it.key}" }} · $view",
+                    "Axes at the base origin: X red, Y green, Z blue (10 mm)") + notes, ppmm)
+            }
             report += "$name: " + notes.joinToString("; ")
         }
         File(out, "$tag-assembly-report.txt").writeText(report.joinToString("\n") + "\n")
         println("ASSEMBLY $tag\n" + report.joinToString("\n"))
-        assertTrue(auto.isNotEmpty())
+        assertTrue(report.isNotEmpty())
     }
 
     private data class Quad(val name: String, val az: Double, val el: Double, val zoom: Boolean)

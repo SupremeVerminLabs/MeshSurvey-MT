@@ -15,8 +15,11 @@ before any catalogue or AR work is built on them.
   transform in metres (row-major, applied to column vectors), its side and a status. Modules list `allowedSlots` and
   `baseSku`. A slot with no transform (RAK19007 IO for now) has no supported mate and stays empty.
 - `Assembly.kt`: puts modules on a base with those transforms. A module goes only in a slot its own sidecar allows, the
-  base has a transform for, and nothing else is in. Every refusal has a plain reason. Placement is a visual estimate,
-  not a collision or fit check.
+  base has a transform for, of the slot's kind (core or sensor), and nothing else covers. A module's `placementBySlot`
+  can reserve more than its own slot (RAK12500 in A also covers B; in C it covers only C), and those slots are blocked in
+  either order. Placing a module over others takes them off and says so; a second core replaces the first. Every refusal
+  has a plain reason. Placement is a visual estimate, not a collision, wiring, power or firmware check: the pack's
+  "not verified" electrical and firmware states are passed on, never upgraded.
 - `SoftRender.kt`: a small software renderer (orthographic, flat shaded, axis gizmo) so the same picture comes out on
   Android, Windows and CI without a GPU.
 - Settings > Data and app > Node builder preview: open one or more parts' `.glb` and `.json` files from the device
@@ -24,6 +27,12 @@ before any catalogue or AR work is built on them.
   otherwise a part shows alone or on the RAK19007 slot A placeholder. Turn it by dragging and read sizes and warnings. Reads files only; it never talks to a radio.
 - CI draws a built-in test box and a test base in the `core-tests` job (`part-preview-captures`). Real parts can be drawn locally with
   `-Dpart.dir=<folder with SKU.glb and SKU.json>` on `PartPreviewRenderTest`.
+
+## Not built yet
+
+- Importing a pack as a whole (manifest, SHA-256 check, size limits, kept on the device, saved builds). For now parts are
+  picked as files each time.
+- AR and the realistic lit view.
 
 ## Placeholders
 
