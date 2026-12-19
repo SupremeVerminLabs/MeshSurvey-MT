@@ -125,6 +125,7 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
     var shown by remember { mutableStateOf(0) }
     var placed by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // slot -> module sku
     var message by remember { mutableStateOf<String?>(null) }
+    var bumpNote by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var view by remember { mutableStateOf(View.ALONE) }
     var az by remember { mutableStateOf(35.0) }
@@ -133,6 +134,7 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
 
     val base = parts.firstOrNull { it.isBase }
     val modules = parts.filter { !it.isBase && it.sidecar != null }
+    val placedSides = placed.mapNotNull { (slot, sku) -> modules.firstOrNull { it.sku == sku }?.sidecar?.let { slot to it } }.toMap()
 
     fun open() = pickFiles { files ->
         if (files.isEmpty()) return@pickFiles
@@ -142,7 +144,9 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
                 .onSuccess { loaded ->
                     parts = loaded; shown = 0; az = 35.0; el = 30.0
                     val b = loaded.firstOrNull { it.isBase }?.sidecar
-                    placed = if (b != null) Assembly.autoPlace(b, loaded.mapNotNull { p -> p.sidecar?.takeIf { !it.isBase } }) else emptyMap()
+                    placed = if (b != null) Assembly.autoPlace(b, loaded.mapNotNull { p -> p.sidecar?.takeIf { !it.isBase } })
+                        .mapValues { it.value.sku } else emptyMap()
+                    bumpNote = null
                     view = if (b != null) View.ASSEMBLY else View.ALONE
                 }
                 .onFailure { message = "Couldn't load it: ${it.message ?: it}" }
@@ -187,18 +191,26 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
             }
             if (view == View.ASSEMBLY && base != null) {
                 val bs = base.sidecar!!
+                val covers = Assembly.occupancy(placedSides)
                 modules.forEach { m ->
                     val ms = m.sidecar!!
                     val mine = placed.entries.firstOrNull { it.value == m.sku }?.key
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         Text(m.sku, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        FilterChip(selected = mine == null, onClick = { placed = placed.filterValues { it != m.sku } }, label = { Text("Off") })
+                        FilterChip(selected = mine == null, onClick = { placed = placed.filterValues { it != m.sku }; bumpNote = null },
+                            label = { Text("Off") })
                         val slots = (ms.allowedSlots ?: emptyList()).ifEmpty { bs.slots.keys.toList() }
                         slots.forEach { slot ->
-                            val why = Assembly.refuse(bs, ms, slot, placed)
-                            FilterChip(selected = mine == slot, enabled = why == null,
-                                onClick = { placed = placed.filterValues { it != m.sku } + (slot to m.sku) }, label = { Text(slot) })
+                            val never = Assembly.fitReason(bs, ms, slot)
+                            val other = covers[slot]?.takeIf { it != m.sku }
+                            FilterChip(selected = mine == slot, enabled = never == null,
+                                onClick = {
+                                    val (next, off) = Assembly.place(bs, ms, slot, placedSides)
+                                    placed = next.mapValues { it.value.sku }
+                                    bumpNote = if (off.isEmpty()) null else "Took ${off.joinToString(" and ")} off to make room for ${m.sku} in $slot"
+                                },
+                                label = { Text(if (other != null && mine != slot) "$slot ($other)" else slot) })
                         }
                     }
                 }
@@ -223,11 +235,13 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
             Column(Modifier.fillMaxWidth().heightIn(max = if (phone) 170.dp else 220.dp).verticalScroll(rememberScrollState())) {
                 message?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }
                 if (view == View.ASSEMBLY && base != null) {
-                    Assembly.notes(base.sidecar!!, placed).forEach { Text(it, fontSize = 12.sp) }
+                    bumpNote?.let { Text(it, fontSize = 12.sp, color = Pal.bad) }
+                    Assembly.notes(base.sidecar!!, placedSides).forEach { Text(it, fontSize = 12.sp) }
                     modules.filter { m -> placed.values.none { it == m.sku } }.forEach { m ->
                         val ms = m.sidecar!!
-                        val reason = (ms.allowedSlots ?: listOf("A")).firstNotNullOfOrNull { Assembly.refuse(base.sidecar!!, ms, it, placed) }
-                        Text("${m.sku} is off the board${reason?.let { ": $it" } ?: ""}", fontSize = 12.sp, color = Pal.muted)
+                        val reasons = (ms.allowedSlots ?: listOf("A")).mapNotNull { Assembly.refuse(base.sidecar!!, ms, it, placedSides) }
+                        val line = if (reasons.size == (ms.allowedSlots ?: listOf("A")).size) ": ${reasons.joinToString("; ")}" else ""
+                        Text("${m.sku} is off the board$line", fontSize = 12.sp, color = Pal.muted)
                     }
                     parts.filter { it.sidecar == null }.forEach { Text("${it.fileName} has no .json, so it can't be placed", fontSize = 12.sp, color = Pal.muted) }
                     parts.forEach { p -> p.notes.forEach { Text(it, fontSize = 12.sp, color = Pal.muted) } }
