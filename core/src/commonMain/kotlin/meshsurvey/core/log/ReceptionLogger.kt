@@ -44,6 +44,8 @@ data class LoggerStats(
     val queuedLate: Int = 0,
     val skippedOwn: Int = 0,
     val skippedMqtt: Int = 0,
+    /** Receptions not written because capture was paused. */
+    val skippedPaused: Int = 0,
     /** Fixes refused because their timestamp was in the future (clock or provider error) or values were invalid. */
     val rejectedFixes: Int = 0,
 )
@@ -62,6 +64,12 @@ class ReceptionLogger(
     var lastFix: Fix? = null; private set
     private var lastTrack: Fix? = null
     var radioReady = false
+    /**
+     * Capture paused by the user (Astra 07 field use): the radio stays connected and the session stays open, but no reception or
+     * track point is written. Counted in [LoggerStats.skippedPaused]; the engine closes the logging window, so the paused time is a
+     * gap in comparisons, never a zero.
+     */
+    var paused = false
     private val listeners = ArrayList<(Observation) -> Unit>()
 
     fun addObservationListener(l: (Observation) -> Unit) { listeners += l }
@@ -102,6 +110,7 @@ class ReceptionLogger(
             (fix.accuracyM != null && (fix.accuracyM.isNaN() || fix.accuracyM < 0))
         if (invalid) { stats = stats.copy(rejectedFixes = stats.rejectedFixes + 1); return }
         lastFix = fix
+        if (paused) return
         val s = session ?: return
         val prev = lastTrack
         val dt = if (prev == null) Long.MAX_VALUE else fix.monotonicMs - prev.monotonicMs
@@ -116,6 +125,7 @@ class ReceptionLogger(
     /** Returns the stored observation, or null if the packet is not an RF reception by this radio. */
     fun onPacket(rx: ReceivedPacket, info: RadioInfo): Observation? {
         val s = session ?: return null
+        if (paused) { stats = stats.copy(skippedPaused = stats.skippedPaused + 1); return null }
         val p = rx.packet
         if (info.myNodeNum != null && p.from == info.myNodeNum) { stats = stats.copy(skippedOwn = stats.skippedOwn + 1); return null }
         if (p.viaMqtt) { stats = stats.copy(skippedMqtt = stats.skippedMqtt + 1); return null }
@@ -159,6 +169,7 @@ class ReceptionLogger(
      */
     fun onMeshCore(rx: MeshCore.RxPacket, phoneTimeMs: Long, info: RadioInfo): Observation? {
         val s = session ?: return null
+        if (paused) { stats = stats.copy(skippedPaused = stats.skippedPaused + 1); return null }
         val adv = rx.advert
         if (adv != null && info.publicKeyHex != null && adv.keyHex == info.publicKeyHex) { stats = stats.copy(skippedOwn = stats.skippedOwn + 1); return null }
         val from = when {
