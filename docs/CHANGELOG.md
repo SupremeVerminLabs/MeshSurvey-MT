@@ -106,6 +106,8 @@ folded with a one-line summary, and open on a tap.
 * **Second pass:** Solar's board/role inputs fold to a summary line; the Network simulator's "If one goes down" folds (the count is
   in the summary), its map is shorter on a phone and it lists three best links, not five; the Site finder's scan settings fold to
   one line once there are results; Observer's missed-packet list folds.
+* **Also fixed (found while checking):** Solar's "Panel / Battery … or more" and "Sending … % of the time" readouts were cut off
+  mid-sentence on a phone; they now read "Panel, at least 1.1 W", "Battery, at least 1100 mAh" and "Time sending 0.6 %".
 * Not changed on purpose: Link test (transmit controls and their safety text), the map, Monitor, Settings.
 * Verification: **Compiled and rendered in CI only; not tried on a phone.** Lengths are re-measured after the change (see the
   PR notes).

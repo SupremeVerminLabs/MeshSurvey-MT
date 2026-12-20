@@ -134,7 +134,7 @@ fun SolarScreen(model: UiModel) {
                 GearReadout("Panel, darkest month", "${r.worstHarvestWh.r2()} Wh", width = 150.dp)
                 GearReadout("Each day", "${if (r.worstBalanceWh >= 0) "+" else ""}${r.worstBalanceWh.r2()} Wh", verdictColor(r.verdict))
                 GearReadout("No sun at all", "${r.noSunDays.days()}")
-                GearReadout("Sending", "${(r.txShare * 100).r1()} % of the time", width = 150.dp)
+                GearReadout("Time sending", "${(r.txShare * 100).r1()} %", width = 150.dp)
             }
             r.worstMonthDaysToEmpty?.let {
                 Text("In the darkest month a full battery runs out in about ${it.days()}, then the node stops until the sun comes back.", fontSize = 13.sp)
@@ -172,8 +172,8 @@ fun SolarScreen(model: UiModel) {
 
         GearPanel("S6", "WHAT WOULD BE ENOUGH") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GearReadout("Panel", "${r.panelNeededW.ceil1()} W or more", width = 150.dp)
-                GearReadout("Battery", "${r.batteryNeededMah.roundToInt()} mAh or more", width = 170.dp)
+                GearReadout("Panel, at least", "${r.panelNeededW.ceil1()} W", width = 150.dp)
+                GearReadout("Battery, at least", "${r.batteryNeededMah.roundToInt()} mAh", width = 170.dp)
             }
             Text("The panel covers the darkest month with half again to spare; the battery carries the node three days with no sun.",
                 fontSize = 13.sp)
