@@ -316,6 +316,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                     }
                   } } }) { Text("Import JSON bundle…") }
                 importMsg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
+                ExternalImportsSection(model)
                 SessionList(model)
                 var contrib by remember { mutableStateOf(false) }
                 TextButton(onClick = { contrib = !contrib }) { Text(if (contrib) "Hide community status" else "Community upload status…") }
