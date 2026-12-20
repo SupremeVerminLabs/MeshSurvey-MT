@@ -15,12 +15,12 @@ kotlin {
         androidMain {
             kotlin.srcDir("src/jvmShared/kotlin")
             // BackHandler for the Android phone navigation (already used by the Android app module)
-            dependencies { implementation(libs.activity.compose); implementation(libs.jcodec) }
+            dependencies { implementation(libs.activity.compose); implementation(libs.jcodec); implementation(libs.zxing.core) }
         }
         val desktopMain by getting {
             kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources")
-            // MP4 clips of the Network view (pure-Java H.264, also on Android above)
-            dependencies { implementation(libs.jcodec) }
+            // MP4 clips of the Network view (pure-Java H.264, also on Android above); QR codes for passport tags (zxing)
+            dependencies { implementation(libs.jcodec); implementation(libs.zxing.core) }
         }
         // tests of the JVM code (terrain store, HTTP), run on the desktop JVM in CI
         val desktopTest by getting {

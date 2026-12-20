@@ -72,6 +72,7 @@ object FieldIcons {
         Tab.OFFLINE_MAPS -> "offline-maps"
         Tab.NETSIM -> "netsim"
         Tab.FIRMWARE -> "firmware"
+        Tab.PROJECTS -> "projects"
     }
 
     const val LOGO = "app-logo-small"

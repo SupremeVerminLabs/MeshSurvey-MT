@@ -13,6 +13,10 @@ internal object FieldIconData {
         "before-after" to ("M 12 2 v 20 M 8 5 H 4 q -2 0 -2 2 v 10 q 0 2 2 2 h 4 M 16 5 h 4 q 2 0 2 2 v 10 q 0 2 -2 2 h -4 M 16 15 l 6 -6" to ""),
         "chat" to ("M 6 3 h 12 q 3 0 3 3 v 9 q 0 3 -3 3 H 9 l -6 4 V 6 q 0 -3 3 -3 Z" to "M 6.95 10.5 a 1.05 1.05 0 1 0 2.1 0 a 1.05 1.05 0 1 0 -2.1 0 Z M 10.95 10.5 a 1.05 1.05 0 1 0 2.1 0 a 1.05 1.05 0 1 0 -2.1 0 Z M 14.95 10.5 a 1.05 1.05 0 1 0 2.1 0 a 1.05 1.05 0 1 0 -2.1 0 Z"),
         "compare" to ("M 3.5 8 h 5 q 1.5 0 1.5 1.5 v 10 q 0 1.5 -1.5 1.5 h -5 q -1.5 0 -1.5 -1.5 v -10 q 0 -1.5 1.5 -1.5 Z M 15.5 8 h 5 q 1.5 0 1.5 1.5 v 10 q 0 1.5 -1.5 1.5 h -5 q -1.5 0 -1.5 -1.5 v -10 q 0 -1.5 1.5 -1.5 Z M 4 8 V 2 M 16 8 V 2 M 5 12 h 2 M 17 12 h 2 M 5 16 h 2 M 17 16 h 2" to ""),
+        // Stand-ins drawn by Claude in the same style for the Project Desk tools, until Astra draws the real ones.
+        "coverage-replay" to ("M 3 3 h 12 v 12 H 3 Z M 7 3 v 12 M 11 3 v 12 M 3 7 h 12 M 3 11 h 12 M 17 21 a 4 4 0 1 0 -1.5 -7.8 M 19 17 h -2 v -2" to ""),
+        "link-check-two-way" to ("M 3 8 h 16 m -4 -4 l 4 4 l -4 4 M 21 16 H 5 m 4 -4 l -4 4 l 4 4" to ""),
+        "projects" to ("M 3 6 q 0 -2 2 -2 h 4 l 2 2 h 8 q 2 0 2 2 v 10 q 0 2 -2 2 H 5 q -2 0 -2 -2 Z M 8.5 13 l 2.5 2.5 l 4.5 -4.5" to ""),
         "deployments" to ("M 6 2 h 8 l 5 5 v 13 q 0 2 -2 2 H 6 q -2 0 -2 -2 V 4 q 0 -2 2 -2 Z M 14 2 v 5 h 5 M 11.5 17.775 Q 8 14.17 8 12 a 3.5 3.5 0 0 1 7 0 Q 15 14.17 11.5 17.775 Z" to "M 10.5 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z"),
         "diagnostics" to ("M 4 19 a 10 10 0 1 1 16 0 Z M 12 14 l 5 -6 M 6 12 l -1 -1 M 12 7 V 5 M 18 13 h 1" to "M 10.45 14 a 1.55 1.55 0 1 0 3.1 0 a 1.55 1.55 0 1 0 -3.1 0 Z"),
         "firmware" to ("M 7 5 h 10 q 2 0 2 2 v 10 q 0 2 -2 2 h -10 q -2 0 -2 -2 v -10 q 0 -2 2 -2 Z M 9 2 v 3 M 15 2 v 3 M 9 19 v 3 M 15 19 v 3 M 2 9 h 3 M 2 15 h 3 M 19 9 h 3 M 19 15 h 3 M 12 15 V 9 m -3 3 l 3 -3 l 3 3" to ""),

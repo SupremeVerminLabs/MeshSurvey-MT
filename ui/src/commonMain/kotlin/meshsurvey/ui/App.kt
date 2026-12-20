@@ -62,7 +62,7 @@ import meshsurvey.core.model.FixSource
 import meshsurvey.core.model.Source
 import meshsurvey.core.radio.RadioState
 
-enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Repeater web"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records"), DIAGNOSTICS("Diagnostics report"), OFFLINE_MAPS("Offline maps"), NETSIM("Network simulator"), FIRMWARE("Firmware updates") }
+enum class Tab(val label: String) { HOME("Dashboard"), SETUP("Setup"), MAP("Map"), MONITOR("Monitor"), HISTORY("History"), TEST("Test"), PINGS("Pings"), DUAL("Dual"), LAB("Lab"), CHAT("Chat"), ADMIN("Node admin"), RF("RF calculators"), FLEET("Fleet health"), OBSERVER("Observer and rover"), ROUTES("Routes and spots"), TOPOLOGY("Repeater web"), ACTIVE_PREVIEW("Active preview"), SOLAR("Solar and battery"), DEPLOYMENTS("Deployment records"), DIAGNOSTICS("Diagnostics report"), OFFLINE_MAPS("Offline maps"), NETSIM("Network simulator"), FIRMWARE("Firmware updates"), PROJECTS("Projects") }
 
 /** Screens reached from the phone bar's Tools menu: Back returns to where they were opened from. */
 /** Name shown for a tab: the Field Edition calls the Dual page Compare. */
@@ -74,8 +74,8 @@ val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.fieldEdi
  * destinations and Live packets moves into Tools.
  */
 val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition)
-    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE
-else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE
+    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE || this == Tab.PROJECTS
+else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE || this == Tab.PROJECTS
 
 /** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
 val homeTab: Tab get() = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) Tab.HOME else Tab.MAP
@@ -103,7 +103,7 @@ fun Tab.phoneParent(): PhoneTab {
         Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
         Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
         Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
-        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS, Tab.DIAGNOSTICS, Tab.OFFLINE_MAPS, Tab.NETSIM, Tab.FIRMWARE -> PhoneTab.TOOLS
+        Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS, Tab.DIAGNOSTICS, Tab.OFFLINE_MAPS, Tab.NETSIM, Tab.FIRMWARE, Tab.PROJECTS -> PhoneTab.TOOLS
     }
 }
 
@@ -156,6 +156,12 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var networkReceiver by mutableStateOf<String?>(null)
     var activePreviewDemo by mutableStateOf(false)
     var deploymentsDemo by mutableStateOf(false)
+    /** Projects on this device and the open one (Project Desk). */
+    val projects by lazy { meshsurvey.ui.projects.ProjectsState(this) }
+    /** The passport shows this project's installs only; null shows every install. */
+    var passportProject by mutableStateOf<String?>(null)
+    /** Bumped when stored records change outside the screen showing them (an import), so lists re-read. */
+    var dataTick by mutableStateOf(0)
     var diagnosticsDemo by mutableStateOf(false)
     /** Where the demo routes were placed (the map centre when the demo opened). */
     var routesDemoAt by mutableStateOf<Pair<Double, Double>?>(null)
@@ -606,6 +612,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.OFFLINE_MAPS -> OfflineMapsScreen(model)
                         Tab.NETSIM -> NetSimScreen(model)
                         Tab.FIRMWARE -> FirmwareScreen(model)
+                        Tab.PROJECTS -> meshsurvey.ui.projects.ProjectsScreen(model)
                     }
                 }
                 if (phone) PhoneNavBar(model, tab) { openTab(it) }
@@ -1136,6 +1143,10 @@ internal fun TabIcon(t: Tab) {
                 line(0.22f, 0.9f, 0.22f, 0.2f); line(0.1f, 0.9f, 0.34f, 0.9f); drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(0.22f * w, 0.16f * h))
                 drawCircle(c, w * 0.12f, androidx.compose.ui.geometry.Offset(0.76f * w, 0.66f * h), style = stroke)
                 for (i in 0..2) { val a = 0.32f + i * 0.13f; line(a, 0.24f + i * 0.13f, a + 0.07f, 0.24f + i * 0.13f + 0.07f) }
+            }
+            Tab.PROJECTS -> { // a folder with a tick
+                line(0.1f, 0.3f, 0.1f, 0.86f); line(0.1f, 0.86f, 0.9f, 0.86f); line(0.9f, 0.86f, 0.9f, 0.4f); line(0.9f, 0.4f, 0.48f, 0.4f)
+                line(0.48f, 0.4f, 0.4f, 0.3f); line(0.4f, 0.3f, 0.1f, 0.3f); line(0.32f, 0.62f, 0.45f, 0.74f); line(0.45f, 0.74f, 0.68f, 0.52f)
             }
             Tab.FIRMWARE -> { // a chip with an up arrow
                 drawRect(c, androidx.compose.ui.geometry.Offset(0.24f * w, 0.34f * h), androidx.compose.ui.geometry.Size(0.52f * w, 0.52f * h), style = stroke)
