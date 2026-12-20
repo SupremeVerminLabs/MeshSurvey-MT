@@ -132,27 +132,35 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                         return@Column
                     }
 
-                    Text("Start from", fontWeight = FontWeight.Bold)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = fromGps, enabled = gpsUsable, onClick = { fromGps = true },
-                            label = { Text(if (gpsUsable) "My position (GPS)" else "My position (no usable GPS)") },
-                            modifier = Modifier.heightIn(min = Dimens.touch))
-                        FilterChip(selected = !fromGps, onClick = { fromGps = false }, label = { Text("Centre of the map") },
-                            modifier = Modifier.heightIn(min = Dimens.touch))
+                    @Composable fun field(label: String, value: String, unit: String, set: (String) -> Unit) = OutlinedTextField(
+                        value = value, onValueChange = set, label = { Text(label) }, suffix = { Text(unit) }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                    // With results on screen the scan settings fold to one line, so the results come first and the page stays short.
+                    val hasResults = model.siteFinder != null
+                    var settingsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                    if (hasResults) TextButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                        Text(if (settingsOpen) "Hide the scan settings" else "Scan settings: antenna $antenna m · mast $mast m · within $search km · area $study km")
+                    }
+                    if (!hasResults || settingsOpen) {
+                        Text("Start from", fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = fromGps, enabled = gpsUsable, onClick = { fromGps = true },
+                                label = { Text(if (gpsUsable) "My position (GPS)" else "My position (no usable GPS)") },
+                                modifier = Modifier.heightIn(min = Dimens.touch))
+                            FilterChip(selected = !fromGps, onClick = { fromGps = false }, label = { Text("Centre of the map") },
+                                modifier = Modifier.heightIn(min = Dimens.touch))
                     }
                     Text("${fmt(oLat, 5)}, ${fmt(oLon, 5)}", fontSize = 12.sp, color = Pal.muted)
                     model.planRoute?.let { pr -> Text("Planning along \"${pr.name}\": start from a point near the route (the map is centred on it). " +
                         "After the scan, the route section below ranks sites by how much of the route they add.", fontSize = 12.sp, color = Pal.muted) }
 
-                    @Composable fun field(label: String, value: String, unit: String, set: (String) -> Unit) = OutlinedTextField(
-                        value = value, onValueChange = set, label = { Text(label) }, suffix = { Text(unit) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
                     field("Your antenna above ground", antenna, "m") { antenna = it }
                     field("Repeater mast above ground", mast, "m") { mast = it }
                     field("Look for sites within", search, "km") { search = it }
                     field("Area to cover around you", study, "km") { study = it }
                     Text("Every square in the area is judged for a handheld held at 1.5 m, on 915 MHz, in 100 m squares.",
                         fontSize = 12.sp, color = Pal.muted)
+                    }
                     problems.forEach { Text(it, color = Pal.warn, fontSize = 13.sp) }
 
                     if (needed.isNotEmpty()) {
