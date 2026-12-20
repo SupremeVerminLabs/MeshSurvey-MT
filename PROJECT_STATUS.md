@@ -1,12 +1,12 @@
 # Project status — MeshSurvey Lite
 
-Compact handoff file (kept current; details in `docs/`). Last updated 2026-12-08 (see the 2026-12-08 section at the end for what changed since).
+Compact handoff file (kept current; details in `docs/`). Last updated 2026-12-20 (see the dated sections at the end for what changed since 2026-11-28).
 
 ## Version and build
 * Versions come from CI: `0.1.<run number>` on `main`, tags `v*` make releases. Unsigned MSI (decision: stay unsigned for now).
 * CI (`.github/workflows/build.yml`): core tests (Gradle, real SQLite), Android APK, Windows MSI + installed-app self-test,
   **screens** (renders the real UI with simulated data at phone/desktop sizes, dark/light; PNGs as artifact and base64 in the log).
-* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 193 tests; `node tools/community/test.js` for the sheet script.
+* Local quick check: `tools/verify-core.sh` (kotlinc + Python SQLite bridge) — 816 tests (2026-12-20); `node tools/community/test.js` for the sheet script.
 
 ## Implemented
 * Passive logging (Meshtastic phone API) over USB serial, TCP, Android BLE, Windows BLE (own C++/WinRT helper); several radios
@@ -98,3 +98,20 @@ See docs/HANDOFF.md for what was done, what is next and which model to use for e
 * **Open:** Windows signing, statistics rework,
   review items #3/#4/#6, community sheet redeploy, LAN transfer, Ultra Lite ports, leaderboard.
 * **iOS (decided 2026-12-10):** not part of this repository. Branch `experimental/ios-port` (Codex, launch crash never diagnosed) stays unmerged as reference; a port would be a new repository based on this one's common code.
+
+## Status 2026-12-20
+* **In main since 2026-12-08 (PRs 11-40):** audit fixes from 2026-12-15 (all 14), Field Edition tools on in every build
+  (chat, Node admin for MeshCore, remote admin and radio settings editor for Meshtastic, fleet, observer, routes, offline maps,
+  RF calculators, network simulator), Repeater web / Network view (Web, Galaxy, Terrain; "Fill the map" guesses drawn dashed),
+  up to 4 radios from one search with a connect progress bar, network clips (GIF, MP4), moving studies, Quick checks, Layers on
+  Compare and Link test, hardware view, position and route gap checks, community squares layer on by default, the WisBlock node
+  builder (pre-alpha; RAK part files are not in the repo), and the Supreme Vermin Labs Community License 1.0.
+* **MeshCore is no longer listen-only:** it sends chat messages you type, and with experimental transmit on also #wardriving
+  pings, discovery, traces and remote admin requests; README "Network etiquette" lists every radio write.
+* **Not yet run on real hardware:** everything above except what HARDWARE_VALIDATION.md records. The newest alpha has had no
+  phone or radio run.
+* **Audit 2026-12-20:** a Meshtastic channel is only added when the radio listed all 8 slots (a lost entry could hide a channel
+  in use); `tools/verify-core.sh` runs again (816 tests, no Android SDK).
+* **Next (Astra 07 pack):** follow one bad minute across map, receivers and topology (one shared playhead, evidence, incident
+  bookmarks); then connected tools; then read-only protocol imports one adapter at a time (Reticulum/RNode, APRS, ChirpStack),
+  no new sending path.

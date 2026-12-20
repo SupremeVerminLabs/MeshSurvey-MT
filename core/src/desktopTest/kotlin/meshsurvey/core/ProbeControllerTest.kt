@@ -30,6 +30,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -273,6 +274,7 @@ class ProbeControllerTest {
         val probes = h.engine.probes
         h.rx(FromRadioEncoder.channel(0, "", 1))
         h.rx(FromRadioEncoder.channel(1, "friends", 2))
+        (2..7).forEach { h.rx(FromRadioEncoder.channel(it, "", 0)) }        // the radio lists every slot, disabled ones too
         probes.checkChannel()
         assertTrue(probes.ping().contains("private"))                       // no meshsurvey channel yet: refused
         assertEquals(2, probes.state.value.freeSlot)
@@ -295,6 +297,26 @@ class ProbeControllerTest {
         h.rx(FromRadioEncoder.packet(me, me, 900, Port.ROUTING, FromRadioEncoder.routing(0), requestId = id))
         val p = h.store.probes().single()
         assertEquals(ProbeKind.MT_CHANNEL, p.kind); assertEquals(ProbeOutcome.HEARD, p.outcome); assertTrue(p.heard.single().repeated)
+    }
+
+    @Test fun meshtasticChannelIsNeverAddedWhenASlotEntryIsMissing() {
+        // Audit 2026-12-20 #1: slot 2's entry was lost on the way. It may hold a channel in use, so nothing is offered or written.
+        val h = Harness(myNode = 0x0a0a0a0aL)
+        h.engine.shared.setExperimentalTx(true)
+        h.rx(FromRadioEncoder.channel(0, "", 1))
+        h.rx(FromRadioEncoder.channel(1, "friends", 2))
+        (3..7).forEach { h.rx(FromRadioEncoder.channel(it, "", 0)) }
+        assertFalse(h.engine.radio.channelListComplete)
+        assertNull(h.engine.radio.freeChannelSlot())
+        h.engine.probes.checkChannel()
+        assertNull(h.engine.probes.state.value.freeSlot)
+        assertTrue(h.engine.probes.state.value.channelNote!!.contains("7 of 8"))
+        val before = h.link.sent.size
+        assertTrue(h.engine.probes.addChannel().contains("No free slot"))
+        assertNull(h.engine.radio.addMeshSurveyChannel(ByteArray(32)))
+        assertEquals(before, h.link.sent.size)                              // nothing reached the radio
+        h.rx(FromRadioEncoder.channel(2, "", 0))                            // once slot 2 is known to be empty, it is offered
+        assertEquals(2, h.engine.radio.freeChannelSlot())
     }
 
     @Test fun meshtasticTracerouteRecordsHopsAndSnr() {

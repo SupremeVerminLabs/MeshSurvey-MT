@@ -118,9 +118,24 @@ transmission from the app. RX-only is off by default; experimental transmit feat
   Meshtastic traceroute and private-channel pings. They are spaced by the chosen profile (fastest: every 15 s, also when
   standing still), at least 5 s apart, and have **no airtime budget or busy-channel pause**. With "share coordinates" on, a
   MeshCore ping carries your exact position (privacy zones are not applied). Both are deliberate choices (2026-12-09).
-* **Remote admin:** status reads and reboots of your own nodes only.
-* Never: MQTT, role or routing changes, node-info requests. The only configuration change is a user-approved temporary test
-  preset, restored byte-for-byte.
+* **Chat (Chat tab):** only the text you type and send, on a channel the radio already has or to one node.
+
+**Changes to radios.** Nothing is written to a radio unless you start it and confirm it. These are all the writes:
+* **Temporary test preset:** a user-approved LoRa preset for a test, restored byte-for-byte.
+* **Radio settings (Settings → Radio settings, Meshtastic 2.3–2.7):** preset, region, power, hops, role and position
+  broadcast of the connected radio. You review the change first; the current settings are saved before the first write and
+  can be written back. Managed radios are not edited.
+* **Remote admin, Meshtastic (Test → Remote admin):** reads, reboot, and changes to role, rebroadcast, node-info and position
+  intervals, GPS mode, hop limit, TX power and preset on a node that lists this radio as an admin. Each change is shown
+  before it is sent; the rest of the node's settings stay as they were.
+* **Remote admin, MeshCore (Node admin, needs experimental transmit):** log in with the node's password (never stored), read
+  status and telemetry, and send CLI commands. Commands that change the node (name, TX power, repeat, flood and advert
+  settings, delays, position, clock, reboot) need a second confirmation that names the node. Password, radio and frequency
+  changes, erase and firmware updates are refused.
+* **Channels:** Meshtastic: the private "meshsurvey" channel for channel pings, added to an empty slot when you confirm, and
+  only when the radio listed all 8 slots. MeshCore: the public #wardriving channel, added to a slot the radio reports empty
+  (automatically once experimental transmit is on; switch that off under Pings). A used slot is never replaced.
+* Never: MQTT, node-info requests, firmware updates, password or frequency changes on another node.
 
 ## Documentation
 | | |

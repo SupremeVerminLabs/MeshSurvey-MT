@@ -225,11 +225,13 @@ class ProbeController(
             }
             MeshProtocol.MESHTASTIC -> {
                 val idx = radio.meshSurveyChannelIndex()
-                val free = (1..7).firstOrNull { (radio.channelSlots[it]?.second ?: 0) == 0 }
+                val free = radio.freeChannelSlot()
                 publish { it.copy(protocol = MeshProtocol.MESHTASTIC, channelSlot = idx, freeSlot = if (idx == null) free else null,
                     channelNote = when {
                         idx != null -> "private channel \"${RadioClient.MESHSURVEY_CHANNEL}\" in slot $idx"
                         radio.channelSlots.isEmpty() -> "channel list not received yet"
+                        !radio.channelListComplete -> "the radio listed only ${radio.channelSlots.size} of 8 channel slots; " +
+                            "reconnect it to read them all before a channel is added"
                         free == null -> "no free channel slot (1–7) on this radio"
                         else -> "needs its private channel \"${RadioClient.MESHSURVEY_CHANNEL}\" (slot $free is free)"
                     }) }
