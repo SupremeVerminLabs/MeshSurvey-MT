@@ -17,7 +17,7 @@ States:
 | MeshCore | Windows | Live receive | Live receive (known stall before connect) | Live receive (USB code path, never tried) | File import (MeshSurvey bundle) |
 | MeshCore | Android | Live receive | Live receive | Live receive (USB code path, never tried) | File import (MeshSurvey bundle) |
 | Reticulum / RNode | both | Unavailable | Unavailable | Unavailable | Unavailable |
-| APRS | both | Unavailable | Unavailable | Unavailable | Unavailable |
+| APRS | both | Unavailable | Unavailable | Unavailable | File import (your own Dire Wolf log; APRS-IS not read) |
 | LoRaWAN (ChirpStack) | both | Unavailable | Unavailable | Unavailable | File import (ChirpStack v4 uplink events) |
 
 Several radios can run at once on one device, two of each protocol or more (each radio keeps its own session, logging

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import meshsurvey.core.external.AprsImport
 import meshsurvey.core.external.ChirpStackImport
 import meshsurvey.core.external.ExternalObservation
 import meshsurvey.core.radio.Capabilities
@@ -33,20 +34,25 @@ fun ExternalImportsSection(model: UiModel) {
     var msg by remember { mutableStateOf<String?>(null) }
     var version by remember { mutableStateOf(0) }
     val canChirp = Capabilities.enabled(Capabilities.Technology.LORAWAN, platform, Capabilities.Transport.FILE)
-    if (!canChirp) return
+    val canAprs = Capabilities.enabled(Capabilities.Technology.APRS, platform, Capabilities.Transport.FILE)
+    if (!canChirp && !canAprs) return
     Text("Files from other networks", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-    Text("Saved event files only: nothing connects to a server, broker or radio. These records stay separate from your own " +
-        "radio receptions.", fontSize = 12.sp)
-    OutlinedButton(onClick = { model.platform.openText { text ->
+    Text("Saved files only: nothing connects to a server, broker, APRS-IS or radio. These records stay separate from your own " +
+        "radio receptions. Map > Layers > Imported from other networks shows their positions.", fontSize = 12.sp)
+    fun importWith(run: (String) -> String) = model.platform.openText { text ->
         if (text == null) msg = "No file chosen (or it could not be read)"
         else { msg = "Importing…"; scope.launch {
-            msg = try { withContext(Dispatchers.Default) { ChirpStackImport.import(text, engine.store) }.message.also { version++ } }
+            msg = try { withContext(Dispatchers.Default) { run(text) }.also { version++; model.bundleImportVersion++ } }
                 catch (e: Exception) { "Import failed: ${e.message}" }
         } }
-    } }) { Text("Import ChirpStack uplinks…") }
+    }
+    if (canChirp) OutlinedButton(onClick = { importWith { ChirpStackImport.import(it, engine.store).message } }) { Text("Import ChirpStack uplinks…") }
+    if (canAprs) OutlinedButton(onClick = { importWith { AprsImport.import(it, engine.store).message } }) { Text("Import APRS station log (Dire Wolf)…") }
     msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
     val rows = remember(version) { engine.store.externalObservations(ChirpStackImport.TECHNOLOGY, limit = 200) }
     if (rows.isNotEmpty()) UplinkList(rows, model.platform::formatDateTime)
+    val aprs = remember(version) { engine.store.externalCount(AprsImport.TECHNOLOGY) }
+    if (aprs > 0) Text("$aprs APRS receptions imported", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 4.dp))
 }
 
 /** The latest imported uplinks: device, time, and each gateway that heard it with its own RSSI and SNR. */
