@@ -68,7 +68,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Search tools") }, singleLine = true,
+                    OutlinedTextField(query, { query = it }, label = { Text("Search tools and your records") }, singleLine = true,
                         leadingIcon = if (Field.on) ({ FieldIcon("search", size = 20.dp, tint = Pal.muted) }) else null,
                         trailingIcon = if (Field.on && query.isNotEmpty()) ({
                             androidx.compose.material3.IconButton(onClick = { query = "" }, Modifier.semantics { contentDescription = "Clear search" }) {
@@ -95,6 +95,7 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                         ToolList(inGroup, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
                     }
                     if (found.isEmpty()) Text("No tool matches \"$query\".", color = Pal.warn)
+                    meshsurvey.ui.review.RecordHits(model, query, onClose)
                 }
             }
         }

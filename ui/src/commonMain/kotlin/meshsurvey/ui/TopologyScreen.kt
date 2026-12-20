@@ -96,9 +96,21 @@ private fun MyRadioLinks(model: UiModel) {
     // Connected radios' node lists add their direct (zero-hop) neighbours, so the web isn't empty right after connecting.
     val engines by model.station.receivers.collectAsState()
     val liveEngines by rememberUpdatedState(engines)
-    LaunchedEffect(demo, rangeH) {
-        graph = null; picked = null
+    // Reviewing history: the web is built from the review range up to the end of the selected minute, so scrubbing the shared
+    // playhead shows which links were known by then. A pinned (picked) node stays picked while you scrub.
+    val review = model.review
+    val reviewEnd = if (review.reviewing) review.selectedMinute()?.endMs else null
+    LaunchedEffect(demo, rangeH, review.reviewing, reviewEnd) {
+        graph = null
+        if (!review.reviewing) picked = null
         if (demo) { graph = Topology.demo(now); return@LaunchedEffect }
+        if (review.reviewing) {
+            val from = review.fromMs; val to = reviewEnd ?: review.toMs
+            graph = withContext(Dispatchers.Default) {
+                Topology.build(store.observations(ObsFilter(fromMs = from, toMs = to)), store.probes(sinceMs = from, untilMs = to), store.knownNodes(), from)
+            }
+            return@LaunchedEffect
+        }
         var built: String? = null
         while (isActive) {
             val at = model.station.clock.wallMs()
