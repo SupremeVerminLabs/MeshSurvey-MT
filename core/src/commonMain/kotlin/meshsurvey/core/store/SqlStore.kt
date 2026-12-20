@@ -546,6 +546,30 @@ class SqlStore(private val db: SqlDriver) {
         }
     }
 
+    /**
+     * Review timeline: per receiver (device, node, protocol) and minute, the unique receptions (sender + packet id) in
+     * [fromMs, toMs), split by path the way [meshsurvey.core.analysis.PairCompare.path] does (direct if any copy was direct).
+     * Aggregated in the database so a long day never loads every reception.
+     */
+    fun minuteActivity(fromMs: Long, toMs: Long): List<meshsurvey.core.review.ReviewTimeline.Activity> = db.query(
+        """SELECT origin_device, receiver_node, protocol, minute, COUNT(*), SUM(d), SUM(CASE WHEN d = 1 THEN 0 ELSE r END), MAX(last), MAX(best)
+           FROM (SELECT origin_device, receiver_node, protocol, (rx_ms / 60000) AS minute, from_node, packet_id,
+                        MAX(CASE WHEN hop_start IS NOT NULL THEN (hop_start = hop_limit) WHEN hops_away IS NOT NULL THEN (hops_away = 0) ELSE 0 END) AS d,
+                        MAX(CASE WHEN hop_start IS NOT NULL THEN (hop_start <> hop_limit) WHEN hops_away IS NOT NULL THEN (hops_away > 0) ELSE 0 END) AS r,
+                        MAX(rx_ms) AS last, MAX(snr) AS best
+                 FROM observation WHERE rx_ms >= ? AND rx_ms < ?
+                 GROUP BY origin_device, receiver_node, protocol, minute, from_node, packet_id)
+           GROUP BY origin_device, receiver_node, protocol, minute ORDER BY minute""", listOf(fromMs, toMs)) { r ->
+        meshsurvey.core.review.ReviewTimeline.Activity(
+            meshsurvey.core.review.ReviewTimeline.observerKey(un(r.string(0)), r.long(1), r.string(2)),
+            r.long(3)!! * 60_000L, r.int(4)!!, r.int(5) ?: 0, r.int(6) ?: 0, r.long(7)!!, r.double(8))
+    }
+
+    /** Logging windows that overlap [fromMs, toMs). */
+    fun windowsBetween(fromMs: Long, toMs: Long): List<LoggingWindow> =
+        db.query("SELECT start_ms,end_ms,origin_device,receiver_node FROM logging_window WHERE start_ms < ? AND end_ms >= ? ORDER BY start_ms",
+            listOf(toMs, fromMs)) { LoggingWindow(it.long(0)!!, it.long(1)!!, un(it.string(2)), it.long(3)?.takeIf { n -> n != -1L }) }
+
     fun insertWindow(w: LoggingWindow) {
         db.execute("INSERT OR REPLACE INTO logging_window(start_ms,end_ms,origin_device,receiver_node) VALUES(?,?,?,?)",
             listOf(w.startMs, w.endMs, o(w.originDevice), w.receiverNode ?: -1L))
