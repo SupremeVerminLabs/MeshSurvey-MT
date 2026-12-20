@@ -69,6 +69,7 @@ fun HistoryScreen(model: UiModel) {
                     Text(dayTitle(model, d), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     Text(daySummary(model, d), fontSize = 11.sp, color = Pal.muted, maxLines = 2)
                 }
+                TextButton(onClick = { model.review.enter(d.firstMs, d.lastMs + 1, d.firstMs) }) { Text("Follow a minute") }
                 if (!d.simulated) TextButton(onClick = { sessionsOpen = true }) { Text("Sessions") }
             }
             ReplayBar(model, d)
