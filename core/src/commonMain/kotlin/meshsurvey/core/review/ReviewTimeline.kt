@@ -263,17 +263,21 @@ object ReviewTimeline {
 
     // ------------------------------------------------------------------ known sends (delivery)
 
+    /** Whether two receivers can share a delivery denominator: only within one protocol (a missing tag means Meshtastic). */
+    fun sameProtocol(a: Observer, b: Observer): Boolean = (a.protocol ?: "meshtastic") == (b.protocol ?: "meshtastic")
+
     /** One known send from the sender's own log: when it went out and its packet id. */
     data class Send(val ms: Long, val packetId: Long)
 
     /**
      * Matched windows for [PairReview.compare] from a sender's own log: per minute, the known sends and how many of them each
      * receiver logged. A receiver that was not logging the whole minute is a gap (null). Only for sends the sender's log names;
-     * passive receptions have no denominator and get the activity view instead.
+     * passive receptions have no denominator and get the activity view instead. Receivers of different protocols can never
+     * hear the same send, so they never share a denominator: the result is empty.
      */
-    fun knownSendWindows(series: String, sends: List<Send>, heardA: Set<Long>, heardB: Set<Long>,
+    fun knownSendWindows(series: String, sends: List<Send>, a: Observer, b: Observer, heardA: Set<Long>, heardB: Set<Long>,
                          fullA: (Long) -> Boolean, fullB: (Long) -> Boolean): List<PairReview.Window> =
-        sends.distinctBy { it.packetId }.groupBy { binStart(it.ms) }.toSortedMap().map { (minute, s) ->
+        if (!sameProtocol(a, b)) emptyList() else sends.distinctBy { it.packetId }.groupBy { binStart(it.ms) }.toSortedMap().map { (minute, s) ->
             val ids = s.map { it.packetId }
             PairReview.Window(series, minute / BIN_MS, ids.size,
                 if (fullA(minute)) ids.count { it in heardA } else null,
