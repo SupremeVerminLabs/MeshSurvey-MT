@@ -131,7 +131,7 @@ class ReviewTimelineTest {
         // a sender's own log: 3 sends in minute 0, 2 in minute 1; receiver B was out for minute 1
         val sends = listOf(ReviewTimeline.Send(t0 + 1_000, 1), ReviewTimeline.Send(t0 + 2_000, 2), ReviewTimeline.Send(t0 + 3_000, 3),
             ReviewTimeline.Send(t0 + 61_000, 4), ReviewTimeline.Send(t0 + 62_000, 5), ReviewTimeline.Send(t0 + 62_000, 5))
-        val w = ReviewTimeline.knownSendWindows("sender !0000abcd · meshtastic · LONG_FAST", sends, setOf(1, 2, 3, 4), setOf(2, 3),
+        val w = ReviewTimeline.knownSendWindows("sender !0000abcd · meshtastic · LONG_FAST", sends, a, b, setOf(1, 2, 3, 4), setOf(2, 3),
             { true }, { it < t0 + min })
         assertEquals(2, w.size)
         assertEquals(3, w[0].sent); assertEquals(3, w[0].a); assertEquals(2, w[0].b)
@@ -139,6 +139,13 @@ class ReviewTimelineTest {
         val r = PairReview.compare(w, 2)
         assertEquals(1, r.used); assertEquals(1, r.excluded)
         assertEquals(100.0 / 3, r.meanPoints!!, 1e-9)
+    }
+
+    @Test fun receiversOfDifferentProtocolsNeverShareADenominator() {
+        val mc = ReviewTimeline.Observer(ReviewTimeline.observerKey("phone", 0x333, "meshcore"), "Base MC", 0x333, "phone", "meshcore")
+        val sends = listOf(ReviewTimeline.Send(t0 + 1_000, 1), ReviewTimeline.Send(t0 + 2_000, 2))
+        assertTrue(ReviewTimeline.knownSendWindows("mixed", sends, a, mc, setOf(1, 2), setOf(1), { true }, { true }).isEmpty())
+        assertTrue(ReviewTimeline.sameProtocol(a, b))
     }
 
     @Test fun aLongRangeKeepsTheNewestDay() {

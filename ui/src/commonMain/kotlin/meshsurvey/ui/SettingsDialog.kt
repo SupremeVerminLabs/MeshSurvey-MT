@@ -344,6 +344,8 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Button(onClick = { model.settingsOpen = false; model.nodeBuilderOpen = true },
                     modifier = Modifier.heightIn(min = 48.dp)) { Text("Open node builder preview") }
                 }
+                val capPlatform = capabilityPlatform(platform.platformName)
+                Fold("Radios and sources", sourcesSummary(capPlatform), open, { open = it }) { SourcesSection(capPlatform) }
                 Fold("Updates", updatesSummary(model), open, { open = it }) { UpdatesSection(model) }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +
