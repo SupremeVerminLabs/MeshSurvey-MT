@@ -86,6 +86,7 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
 * **Unit tested (CapturePauseTest, ConnectedToolsTest); UI compiled in CI only; not tried on a phone or radio.**
 * Not in this PR (left for later): map comparison hatching of untested ground, Repeater Passport outage overlay, builder
   "pin a prior build", and the camera survey candidate view (needs the Field Survey Camera code).
+
 ## Unreleased: one scroll per page (branch one-scroll)
 
 Page lengths were measured in CI on a phone-width canvas (real content height, not the cropped screenshots) and the longest
