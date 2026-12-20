@@ -448,22 +448,21 @@ object Screens {
      * "both" = both receivers dip in minute 15, "one" = only A dips. Returns the data and the minute to select.
      */
     private fun reviewFixture(kind: String, nowMs: Long): Pair<meshsurvey.core.review.ReviewLoader.Data, Long> {
-        val rt = meshsurvey.core.review.ReviewTimeline
-        val t0 = rt.binStart(nowMs) - 20 * rt.BIN_MS
-        val a = rt.Observer(rt.observerKey(null, 0x0a1b2c3dL, "meshtastic"), "Truck roof", 0x0a1b2c3dL, null, "meshtastic")
-        val b = rt.Observer(rt.observerKey(null, 0x0a1b2c3eL, "meshtastic"), "Dash mount", 0x0a1b2c3eL, null, "meshtastic")
+        val t0 = meshsurvey.core.review.ReviewTimeline.binStart(nowMs) - 20 * meshsurvey.core.review.ReviewTimeline.BIN_MS
+        val a = meshsurvey.core.review.ReviewTimeline.Observer(meshsurvey.core.review.ReviewTimeline.observerKey(null, 0x0a1b2c3dL, "meshtastic"), "Truck roof", 0x0a1b2c3dL, null, "meshtastic")
+        val b = meshsurvey.core.review.ReviewTimeline.Observer(meshsurvey.core.review.ReviewTimeline.observerKey(null, 0x0a1b2c3eL, "meshtastic"), "Dash mount", 0x0a1b2c3eL, null, "meshtastic")
         val usualA = listOf(12, 11, 13, 12, 14, 12, 11, 12, 13, 12, 12, 14, 11, 12, 13, 12, 12, 13, 11, 12)
         val usualB = listOf(10, 10, 11, 9, 10, 11, 10, 9, 10, 11, 10, 10, 9, 10, 11, 10, 10, 9, 10, 11)
         val countA = usualA.mapIndexed { i, n -> when { kind == "gap" && i in 15..16 -> 0; kind != "gap" && i == 15 -> 3; else -> n } }
         val countB = usualB.mapIndexed { i, n -> if (kind == "both" && i == 15) 2 else n }
         val act = (0 until 20).flatMap { i -> listOf(
-            rt.Activity(a.key, t0 + i * rt.BIN_MS, countA[i], countA[i] - 2.coerceAtMost(countA[i]), 2.coerceAtMost(countA[i]), t0 + i * rt.BIN_MS + 50_000, 6.0),
-            rt.Activity(b.key, t0 + i * rt.BIN_MS, countB[i], countB[i] - 1.coerceAtMost(countB[i]), 1.coerceAtMost(countB[i]), t0 + i * rt.BIN_MS + 51_000, 4.0)) }
+            meshsurvey.core.review.ReviewTimeline.Activity(a.key, t0 + i * meshsurvey.core.review.ReviewTimeline.BIN_MS, countA[i], countA[i] - 2.coerceAtMost(countA[i]), 2.coerceAtMost(countA[i]), t0 + i * meshsurvey.core.review.ReviewTimeline.BIN_MS + 50_000, 6.0),
+            meshsurvey.core.review.ReviewTimeline.Activity(b.key, t0 + i * meshsurvey.core.review.ReviewTimeline.BIN_MS, countB[i], countB[i] - 1.coerceAtMost(countB[i]), 1.coerceAtMost(countB[i]), t0 + i * meshsurvey.core.review.ReviewTimeline.BIN_MS + 51_000, 4.0)) }
             .filter { it.unique > 0 }
-        val end = t0 + 20 * rt.BIN_MS
-        val winA = if (kind == "gap") listOf(t0 to t0 + 15 * rt.BIN_MS + 8_000, t0 + 17 * rt.BIN_MS to end) else listOf(t0 to end)
-        val minutes = rt.build(t0, end, listOf(a, b), act, mapOf(a.key to winA, b.key to listOf(t0 to end)), emptyList())
-        return meshsurvey.core.review.ReviewLoader.Data(t0, end, listOf(a, b), minutes, emptyList()) to (t0 + 15 * rt.BIN_MS)
+        val end = t0 + 20 * meshsurvey.core.review.ReviewTimeline.BIN_MS
+        val winA = if (kind == "gap") listOf(t0 to t0 + 15 * meshsurvey.core.review.ReviewTimeline.BIN_MS + 8_000, t0 + 17 * meshsurvey.core.review.ReviewTimeline.BIN_MS to end) else listOf(t0 to end)
+        val minutes = meshsurvey.core.review.ReviewTimeline.build(t0, end, listOf(a, b), act, mapOf(a.key to winA, b.key to listOf(t0 to end)), emptyList())
+        return meshsurvey.core.review.ReviewLoader.Data(t0, end, listOf(a, b), minutes, emptyList()) to (t0 + 15 * meshsurvey.core.review.ReviewTimeline.BIN_MS)
     }
 
     private fun syntheticSites(lat0: Double, lon0: Double): meshsurvey.core.plan.SiteFinder.Result? {
