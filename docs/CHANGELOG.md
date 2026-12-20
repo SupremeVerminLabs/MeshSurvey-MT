@@ -3,6 +3,20 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: audit 2026-12-20 fixes (branch audit-fixes-dec20)
+
+* **Meshtastic private channel:** the "meshsurvey" channel for channel pings was written into the first slot with no entry
+  from the radio. A slot whose entry was lost on the way (a dropped or undecodable frame) looked empty, so a channel in use
+  there, and its key, could be replaced. A slot is now offered only when the radio listed all 8 slots; otherwise the Pings
+  screen says how many it listed and asks to reconnect. **Unit tested (ProbeControllerTest); no radio needed to show it.**
+* **Observer card:** "Last hour" counted the current and the whole previous clock hour (up to two hours). It now counts the
+  last 60 minutes. **Unit tested (ObserverWatchTest).**
+* **README:** "Network etiquette" now lists every write the app can make to a radio (settings editor, remote admin for
+  Meshtastic and MeshCore, channels, chat) and the confirmation each needs; it no longer says remote admin is read and reboot
+  only. **Docs only.**
+* **tools/verify-core.sh** runs again without an Android SDK (shim gained `assertIs`, `assertContentEquals`, `BeforeTest`,
+  `AfterTest`; tests may use internal code; desktop-only `DataDirLockTest` left out): 817 tests pass.
+
 ## Unreleased: big logs export and import without running out of memory (branch fix/streamed-bundles)
 
 * **Full bundle (JSON):** export built the whole log in memory first (about 450 MB for 100 000 receptions, more than many
