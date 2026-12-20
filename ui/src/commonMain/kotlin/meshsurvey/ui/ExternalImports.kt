@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import meshsurvey.core.external.AprsImport
 import meshsurvey.core.external.ChirpStackImport
+import meshsurvey.core.external.ReticulumImport
 import meshsurvey.core.external.ExternalObservation
 import meshsurvey.core.radio.Capabilities
 
@@ -35,7 +36,8 @@ fun ExternalImportsSection(model: UiModel) {
     var version by remember { mutableStateOf(0) }
     val canChirp = Capabilities.enabled(Capabilities.Technology.LORAWAN, platform, Capabilities.Transport.FILE)
     val canAprs = Capabilities.enabled(Capabilities.Technology.APRS, platform, Capabilities.Transport.FILE)
-    if (!canChirp && !canAprs) return
+    val canRns = Capabilities.enabled(Capabilities.Technology.RETICULUM, platform, Capabilities.Transport.FILE)
+    if (!canChirp && !canAprs && !canRns) return
     Text("Files from other networks", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
     Text("Saved files only: nothing connects to a server, broker, APRS-IS or radio. These records stay separate from your own " +
         "radio receptions. Map > Layers > Imported from other networks shows their positions.", fontSize = 12.sp)
@@ -48,11 +50,15 @@ fun ExternalImportsSection(model: UiModel) {
     }
     if (canChirp) OutlinedButton(onClick = { importWith { ChirpStackImport.import(it, engine.store).message } }) { Text("Import ChirpStack uplinks…") }
     if (canAprs) OutlinedButton(onClick = { importWith { AprsImport.import(it, engine.store).message } }) { Text("Import APRS station log (Dire Wolf)…") }
+    if (canRns) OutlinedButton(onClick = { importWith { ReticulumImport.import(it, engine.store).message } }) { Text("Import Reticulum event export…") }
     msg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
     val rows = remember(version) { engine.store.externalObservations(ChirpStackImport.TECHNOLOGY, limit = 200) }
     if (rows.isNotEmpty()) UplinkList(rows, model.platform::formatDateTime)
     val aprs = remember(version) { engine.store.externalCount(AprsImport.TECHNOLOGY) }
     if (aprs > 0) Text("$aprs APRS receptions imported", fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(top = 4.dp))
+    val rns = remember(version) { engine.store.externalCount(ReticulumImport.TECHNOLOGY) }
+    if (rns > 0) Text("$rns Reticulum announces imported (only those on a radio interface count as heard over the air)", fontSize = 12.sp,
+        color = Pal.muted, modifier = Modifier.padding(top = 4.dp))
 }
 
 /** The latest imported uplinks: device, time, and each gateway that heard it with its own RSSI and SNR. */

@@ -45,7 +45,8 @@ object Capabilities {
         both.forEach { add(Row(Technology.MESHCORE, it, Transport.FILE, State.FILE_IMPORT, "MeshSurvey bundle from another device")) }
         // Other technologies: saved files only, each when its importer lands. No live links (no broker, feed or radio control).
         val imports = mapOf(Technology.LORAWAN to "ChirpStack v4 uplink events (JSON)",
-            Technology.APRS to "Your own station's Dire Wolf log (CSV); APRS-IS lines are not read")
+            Technology.APRS to "Your own station's Dire Wolf log (CSV); APRS-IS lines are not read",
+            Technology.RETICULUM to "MeshSurvey's own Reticulum event export, version 1 (the exporter is not part of the app); no RNode USB control, no Android radio control, no LXMF")
         for (t in listOf(Technology.RETICULUM, Technology.APRS, Technology.LORAWAN)) both.forEach { p ->
             Transport.entries.forEach { tr ->
                 val note = imports[t]
