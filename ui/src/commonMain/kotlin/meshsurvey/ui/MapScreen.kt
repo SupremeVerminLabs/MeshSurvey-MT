@@ -352,6 +352,8 @@ fun MapScreen(model: UiModel) {
             val sideWpx = sideW.value * tapDensOuter
             val d = data
             val tapDens = androidx.compose.ui.platform.LocalDensity.current.density
+            val reviewMinute = model.review.selectedMinute()
+            val reviewInk = androidx.compose.material3.MaterialTheme.colorScheme.primary
             SlippyMap(model.map, model.tiles, Modifier.fillMaxSize(),
                 onDrawError = { e -> model.reportDrawError(e) },
                 locked = model.mapHold, onUserPan = { if (model.mapFollow) model.mapFollow = false },
@@ -496,6 +498,20 @@ fun MapScreen(model: UiModel) {
                             prev = t
                         }
                         drawPath(path, Color(0xCC37474F), style = Stroke(3f * u))
+                    }
+                    // the minute under review: its part of the track and its receptions, drawn over everything below
+                    reviewMinute?.let { rm ->
+                        val seg = d.track.filter { it.ms >= rm.startMs - 1_000 && it.ms < rm.endMs }
+                        if (seg.size > 1) {
+                            val hp = Path()
+                            seg.forEachIndexed { i, t -> val o = proj.toOffset(t.lat, t.lon); if (i == 0) hp.moveTo(o.x, o.y) else hp.lineTo(o.x, o.y) }
+                            drawPath(hp, reviewInk, style = Stroke(6f * u))
+                        } else seg.firstOrNull()?.let { t -> drawCircle(reviewInk, 6f * u, proj.toOffset(t.lat, t.lon)) }
+                        for (o in d.obs) {
+                            if (o.rxMs < rm.startMs || o.rxMs >= rm.endMs) continue
+                            val la = o.lat ?: continue
+                            drawCircle(reviewInk, 4.5f * u, proj.toOffset(la, o.lon!!), style = Stroke(2f * u))
+                        }
                     }
                     if (f.showAccuracy) for (o in d.obs) {
                         val lat = o.lat ?: continue; val acc = o.accuracyM ?: continue
@@ -951,7 +967,11 @@ fun MapScreen(model: UiModel) {
                 else CellSheet(model, grid, key, f, data, cellLevel, mapHeight, { cellLevel = it }, { selected = null }, Modifier.align(Alignment.BottomCenter))
             }
         }
+        // Follow one bad minute (Astra 07): the strip under the map; the timeline opens under it, or beside the map when docked.
+        meshsurvey.ui.review.ReviewStrip(model, docked)
+        if (model.review.expanded && !docked) meshsurvey.ui.review.ReviewPanel(model, Modifier.fillMaxWidth().heightIn(max = 340.dp), selected?.first)
     }
+    if (docked && model.review.expanded) meshsurvey.ui.review.ReviewPanel(model, Modifier.width(380.dp).fillMaxHeight(), selected?.first)
     if (docked) selected?.let { (key, grid) ->
         InspectorPanel(model, cellTitle(grid, key, f), "Arrow keys step to the next square with data · Esc closes", { selected = null }) {
             CellDetails(model, grid, key, f, data, data?.cmp?.cells?.get(key), 360.dp)
@@ -1393,6 +1413,10 @@ private fun CellDetails(model: UiModel, grid: Grid, key: Long, f: MapFilter, dat
                     if (cmp.nearNoise) Text("Median SNR ${fmt(cmp.medianSnr!!, 1)} dB: near the noise floor, RSSI reads higher than the signal.", fontSize = 12.sp, color = Pal.warn)
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 }
+                if (obs.isNotEmpty()) TextButton(onClick = {
+                    val first = obs.minOf { it.rxMs }; val last = obs.maxOf { it.rxMs }
+                    model.review.enter(first - 15 * 60_000L, last + 15 * 60_000L, first)
+                }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Follow these minutes on the timeline") }
                 if (cell != null) {
                     Text("${cell.observations} receptions · ${cell.direct} heard straight from the sender (0 hops)")
                     Text("SNR best ${cell.bestSnr?.let { fmt(it, 1) } ?: "–"} / median ${cell.medianSnr?.let { fmt(it, 1) } ?: "–"} dB · " +

@@ -66,6 +66,7 @@ fun TopologyScreen(model: UiModel) {
     // Repeater web: My radio keeps the hop map, evidence filters, ranges and link list; Network shows the whole web one receiver heard.
     Column(Modifier.fillMaxSize()) {
         ScopeBar(model.networkScope) { model.networkScope = it }
+        meshsurvey.ui.review.ReviewBanner(model) { model.tabRequest = Tab.MAP }
         if (model.networkScope) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 meshsurvey.ui.network.NetworkScreen(model, phone = maxWidth < 760.dp, onBack = { model.networkScope = false })
