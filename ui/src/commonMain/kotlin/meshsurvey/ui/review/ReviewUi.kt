@@ -259,10 +259,9 @@ private fun MinuteChart(model: UiModel, d: ReviewLoader.Data) {
         Row(Modifier.fillMaxWidth()) {
             Text(hm(model, d.minutes.first().startMs), fontSize = 11.sp, color = Pal.muted)
             Spacer(Modifier.weight(1f))
-            Text("hatched = not logging · orange dot = setting or clock change · green line = position fresh", fontSize = 11.sp, color = Pal.muted)
-            Spacer(Modifier.weight(1f))
             Text(hm(model, d.minutes.last().endMs), fontSize = 11.sp, color = Pal.muted)
         }
+        Text("Hatched: not logging. Orange dot: a setting or clock change. Green line: position fresh.", fontSize = 11.sp, color = Pal.muted)
     }
 }
 
@@ -299,7 +298,7 @@ private fun EvidenceDrawer(model: UiModel, d: ReviewLoader.Data, m: ReviewTimeli
     when (r.drawer) {
         "check" -> {
             advice.lines.forEach { Text(it, fontSize = 13.sp) }
-            advice.checks.forEach { Text("Check: $it", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            advice.checks.forEach { Text(it, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
         "evidence" -> {
             Text("Confidence: ${advice.confidence}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
