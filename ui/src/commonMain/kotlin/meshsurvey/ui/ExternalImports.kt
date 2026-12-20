@@ -58,7 +58,7 @@ private fun UplinkList(rows: List<ExternalObservation>, fmt: (Long) -> String) {
     for ((_, obs) in events) {
         val first = obs.first()
         Column(Modifier.padding(top = 4.dp)) {
-            val name = first.detail?.substringAfter("device ", "")?.substringBefore(" · ")?.takeIf { first.detail.startsWith("device ") }
+            val name = first.detail?.takeIf { it.startsWith("device ") }?.removePrefix("device ")?.substringBefore(" · ")
             Text((name ?: first.identity) + (first.sourceMs?.let { " · ${fmt(it)}" } ?: "") +
                 " · heard by ${obs.size} gateway" + (if (obs.size == 1) "" else "s") + (if ((first.hops ?: 0) > 0) " · through a relay" else ""),
                 fontSize = 12.sp, fontWeight = FontWeight.Medium)
