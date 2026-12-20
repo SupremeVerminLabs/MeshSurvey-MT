@@ -256,7 +256,7 @@ class SurveyEngine(
         val since = stalledSinceMono ?: return
         stalledSinceMono = null
         _linkHealth.value = _linkHealth.value.let { it.copy(stalledMs = it.stalledMs + (mono - since), stalledNow = false) }
-        if (reopen) {
+        if (reopen && !_capturePaused.value) {
             windowStart = clock.wallMs(); lastWindowWrite = clock.wallMs()
             store.insertWindow(LoggingWindow(windowStart!!, windowStart!!, null, radio.info.myNodeNum))
             event("Link to radio responding again after ${(mono - since) / 1000} s")
@@ -439,6 +439,33 @@ class SurveyEngine(
 
     fun setLoggerConfig(c: LoggerConfig) { logger.config = c }
 
+    private val _capturePaused = MutableStateFlow(false)
+    /** The user paused capture: the radio stays connected, nothing is recorded, and the paused time is a logging gap. */
+    val capturePaused: StateFlow<Boolean> = _capturePaused
+
+    /**
+     * Pauses or resumes capture (a local switch: nothing is sent to the radio). Pausing closes the open logging window so the
+     * paused minutes show as a gap; resuming opens a new one if the radio is ready.
+     */
+    fun setCapturePaused(on: Boolean) {
+        if (_capturePaused.value == on) return
+        _capturePaused.value = on
+        logger.paused = on
+        val now = clock.wallMs()
+        if (on) {
+            windowStart?.let { store.insertWindow(LoggingWindow(it, now, null, radio.info.myNodeNum)) }
+            windowStart = null
+            event("Capture paused: the radio stays connected; nothing is recorded until you resume")
+        } else {
+            if (radio.isReady && logger.radioReady && windowStart == null && stalledSinceMono == null) {
+                windowStart = now; lastWindowWrite = now
+                store.insertWindow(LoggingWindow(now, now, null, radio.info.myNodeNum))
+            }
+            event("Capture resumed")
+        }
+        _dataVersion.value++
+    }
+
     /**
      * Timestamp integrity: ticks are expected about every second. A long monotonic gap means the app
      * was suspended (Android Doze, OS sleep); a wall-clock delta that disagrees with the monotonic delta
@@ -492,8 +519,10 @@ class SurveyEngine(
                 profileNode = n
             }
             val s = logger.startSession(radio.info, source(), _activeProfileId.value)
-            windowStart = clock.wallMs(); lastWindowWrite = 0
-            store.insertWindow(LoggingWindow(windowStart!!, clock.wallMs(), null, radio.info.myNodeNum))
+            if (!_capturePaused.value) {
+                windowStart = clock.wallMs(); lastWindowWrite = 0
+                store.insertWindow(LoggingWindow(windowStart!!, clock.wallMs(), null, radio.info.myNodeNum))
+            }
             event("Radio ready (${radio.info.preset ?: "preset unknown"}); logging session ${s.id.take(6)} started" +
                 if (source() == Source.SIMULATED) " — SIMULATED DATA" else "")
         } else if (state != RadioState.READY && wasReady) {

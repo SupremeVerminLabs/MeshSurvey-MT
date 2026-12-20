@@ -122,10 +122,17 @@ private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.Surv
                         // why it failed, right on the card (it used to show only "FAILED")
                         val rs by e.radioStatus.collectAsState()
                         ConnectProgressView(rs.progress, Modifier.widthIn(max = 420.dp), compact = true)
+                        val status = meshsurvey.ui.review.receiverStatus(model, e)
+                        if (rs.state == RadioState.READY) Text(status.headline, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = if (status.kind == meshsurvey.core.review.ReceiverStatus.Kind.RECEIVING) Pal.ok else Pal.warn,
+                            modifier = Modifier.widthIn(max = 420.dp))
                         if (rs.state == RadioState.FAILED && rs.detail.isNotBlank())
                             Text(rs.detail, fontSize = 12.sp, color = Pal.bad, modifier = Modifier.widthIn(max = 420.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (e !== model.engine) OutlinedButton(onClick = { model.engine = e }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Use this one") }
+                            var details by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            TextButton(onClick = { details = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Details") }
+                            if (details) meshsurvey.ui.review.ReceiverDetailDialog(model, e) { details = false }
                             TextButton(onClick = { model.engine = e; model.disconnectSelected() }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Disconnect") }
                         }
                     }
