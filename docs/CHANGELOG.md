@@ -3,6 +3,18 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: protocol P0 (branch protocol-p0, Astra 07 protocol roadmap)
+
+* **Four radios in one run:** an acceptance test runs two Meshtastic and two MeshCore radios at once, pulls one cable and lets
+  it reconnect. The other three keep their one open session and unbroken logging windows; the dropped radio shows a gap in the
+  timeline, never zeros. Every reception stays tagged with its own radio and protocol.
+* **Mixed protocols never share a denominator:** delivery windows from a sender's log come back empty when the two receivers
+  use different protocols (they can never hear the same send). Pairs on the Dual page were already per protocol.
+* **Capability matrix:** docs/CAPABILITIES.md and Settings > Radios and sources show, per platform and transport, whether a
+  source is unavailable, a file import, live receive, or verified on a device. Only the two Windows Meshtastic links the user
+  recorded count as verified. Reticulum, APRS and ChirpStack are listed as not available until their importers land.
+* **Unit tested (FourRadioRunTest, CapabilitiesTest, ReviewTimelineTest); UI compiled in CI only; not tried on a phone or radio.**
+
 ## Unreleased: connected tools (branch connected-tools, Astra 07 PR 2)
 
 * **Radio rack:** each radio card says plainly whether it is receiving (last valid packet so many seconds ago), connected but
