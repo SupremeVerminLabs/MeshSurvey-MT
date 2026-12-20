@@ -642,8 +642,11 @@ fun MapScreen(model: UiModel) {
                                 meshsurvey.core.external.ImportedLayer.Kind.APRS_HEARD -> Color(0xFF7E57C2)
                                 meshsurvey.core.external.ImportedLayer.Kind.APRS_INTERNET -> Color(0xFF9E9E9E)
                                 meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY -> Color(0xFFFF8F00)
+                                meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD -> Color(0xFF00897B)
                             }
-                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY) {
+                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD) {
+                                drawCircle(col, 5.5f * u, p); drawCircle(Color.Black, 5.5f * u, p, style = Stroke(1.5f * u))
+                            } else if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY) {
                                 drawRect(col, Offset(p.x - 5 * u, p.y - 5 * u), Size(10f * u, 10f * u), style = Stroke(2.5f * u))
                             } else {
                                 val dia = Path().apply { moveTo(p.x, p.y - 7 * u); lineTo(p.x + 7 * u, p.y); lineTo(p.x, p.y + 7 * u); lineTo(p.x - 7 * u, p.y); close() }
@@ -1302,7 +1305,8 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             TextButton(onClick = { model.communityRefresh++ }) { Text("Refresh", fontSize = 12.sp) }
         }
         if (f.showKnown) Text("▲ repeater  ■ other node, at its advertised position (grey = not heard directly yet)", fontSize = 12.sp, color = Pal.muted)
-        if (f.showImported) Text("Imported: ◆ APRS heard on air  ◇ APRS internet report  □ LoRaWAN gateway. From files you imported; " +
+        if (f.showImported) Text("Imported: ◆ APRS heard on air  ◇ APRS internet report  □ LoRaWAN gateway  ● Reticulum announce your radio heard " +
+            "(placed on your track). From files you imported; " +
             "never counted as your radio's coverage.", fontSize = 12.sp, color = Pal.muted)
         model.siteFinder?.takeIf { it.sites.isNotEmpty() }?.let { sf ->
             Text("Site ${model.siteFinderPick + 1} of ${sf.sites.size}: what it would reach", fontSize = 12.sp)
