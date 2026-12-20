@@ -16,7 +16,7 @@ States:
 | Meshtastic | Android | Live receive | Live receive (not re-checked after the BLE fixes) | Live receive | File import (MeshSurvey bundle) |
 | MeshCore | Windows | Live receive | Live receive (known stall before connect) | Live receive (USB code path, never tried) | File import (MeshSurvey bundle) |
 | MeshCore | Android | Live receive | Live receive | Live receive (USB code path, never tried) | File import (MeshSurvey bundle) |
-| Reticulum / RNode | both | Unavailable | Unavailable | Unavailable | Unavailable |
+| Reticulum / RNode | both | Unavailable | Unavailable | Unavailable | File import (MeshSurvey's own v1 event export; see [RETICULUM_IMPORT.md](RETICULUM_IMPORT.md)) |
 | APRS | both | Unavailable | Unavailable | Unavailable | File import (your own Dire Wolf log; APRS-IS not read) |
 | LoRaWAN (ChirpStack) | both | Unavailable | Unavailable | Unavailable | File import (ChirpStack v4 uplink events) |
 
