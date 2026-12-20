@@ -32,6 +32,8 @@ class ObserverWatch(private val startMs: Long) {
     private var drops = 0
     /** hour index (ms / 3 600 000) to packets. */
     private val hours = LinkedHashMap<Long, Int>()
+    /** minute index (ms / 60 000) to packets, the last hour only (for [Summary.packetsLastHour]). */
+    private val minutes = LinkedHashMap<Long, Int>()
 
     /** [logged] is the receiver's running count of logged packets (it may restart from 0 when the radio reconnects). */
     fun sample(nowMs: Long, radioReady: Boolean, logged: Int) {
@@ -48,6 +50,9 @@ class ObserverWatch(private val startMs: Long) {
             val h = nowMs / HOUR
             hours[h] = (hours[h] ?: 0) + new
             hours.keys.filter { it < h - 30 }.forEach { hours.remove(it) }
+            val m = nowMs / MINUTE
+            minutes[m] = (minutes[m] ?: 0) + new
+            minutes.keys.filter { it <= m - 60 }.forEach { minutes.remove(it) }
         }
     }
 
@@ -55,7 +60,8 @@ class ObserverWatch(private val startMs: Long) {
         val running = (nowMs - startMs).coerceAtLeast(0)
         val h = nowMs / HOUR
         val per = (h - 23..h).map { hours[it] ?: 0 }
-        val lastHour = hours.entries.sumOf { (k, v) -> if (k >= h - 1) v else 0 }.let { if (running < HOUR) total else minOf(it, total) }
+        val m = nowMs / MINUTE
+        val lastHour = minutes.entries.sumOf { (k, v) -> if (k > m - 60) v else 0 }
         val quiet = lastPacketMs?.let { nowMs - it } ?: running
         val health = when {
             !lastReady && running > 60_000 -> Health.NO_RADIO
@@ -69,6 +75,7 @@ class ObserverWatch(private val startMs: Long) {
 
     companion object {
         const val HOUR = 3_600_000L
+        const val MINUTE = 60_000L
 
         /** "3 d 4 h", "2 h 05 m", "12 m". */
         fun duration(ms: Long): String {
