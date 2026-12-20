@@ -144,6 +144,8 @@ private class MapData(
     val cellsMt: Map<Long, CellStats> = emptyMap(),
     /** More probes matched the filters than [MAP_PING_LIMIT]; only the newest are counted. */
     val probesTruncated: Boolean = false,
+    /** Imported positions from other networks (layer "Imported from other networks"), newest first. */
+    val imported: List<meshsurvey.core.external.ImportedLayer.Point> = emptyList(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
@@ -629,6 +631,31 @@ fun MapScreen(model: UiModel) {
                             rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 10 * u, p.y - 8 * u)) }
                         }
                     }
+                    // Imported from other networks: APRS stations (filled = heard on air, hollow = internet report) and
+                    // LoRaWAN gateways (squares). Kept visibly apart from your own radio's markers.
+                    if (d.imported.isNotEmpty()) {
+                        val nowI = model.engine.clock.wallMs()
+                        for (ip in d.imported) {
+                            val p = proj.toOffset(ip.lat, ip.lon)
+                            if (p.x < -10 * u || p.y < -10 * u || p.x > proj.size.width + 10 * u || p.y > proj.size.height + 10 * u) continue
+                            val col = when (ip.kind) {
+                                meshsurvey.core.external.ImportedLayer.Kind.APRS_HEARD -> Color(0xFF7E57C2)
+                                meshsurvey.core.external.ImportedLayer.Kind.APRS_INTERNET -> Color(0xFF9E9E9E)
+                                meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY -> Color(0xFFFF8F00)
+                            }
+                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY) {
+                                drawRect(col, Offset(p.x - 5 * u, p.y - 5 * u), Size(10f * u, 10f * u), style = Stroke(2.5f * u))
+                            } else {
+                                val dia = Path().apply { moveTo(p.x, p.y - 7 * u); lineTo(p.x + 7 * u, p.y); lineTo(p.x, p.y + 7 * u); lineTo(p.x - 7 * u, p.y); close() }
+                                if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.APRS_HEARD) drawPath(dia, col)
+                                drawPath(dia, if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.APRS_HEARD) Color.Black else col, style = Stroke(1.5f * u))
+                            }
+                            if (model.map.zoom >= 12 && p.x + 10 * u < proj.size.width && p.y > 0 && p.y < proj.size.height) {
+                                val lay = textMeasurer.measure(ip.label(nowI).take(60), TextStyle(fontSize = 11.sp, color = Color.Black, background = Color(0xCCFFFFFF)))
+                                rotate(model.map.bearing.toFloat(), p) { drawText(lay, topLeft = Offset(p.x + 9 * u, p.y + 4 * u)) }
+                            }
+                        }
+                    }
                     pathPhase?.let { ph ->
                         val t = ph.value; val nowP = model.engine.clock.wallMs()
                         for (pp in packetPaths) {
@@ -1111,10 +1138,11 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
+    val imported = if (f.showImported) meshsurvey.core.external.ImportedLayer.points(store.externalObservations(limit = 5000)) else emptyList()
     val ps = if (f.showPingSenders && f.protocol != "meshcore") store.mapPingSenders(from, to, MAP_PING_LIMIT, receiver = f.receiverNode) else emptyList()
     val probes = if (f.showProbes) allProbes else emptyList()
-    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
-    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
+    val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated, imported = imported)
+    val pred = model.prediction(pid) ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated, imported = imported)
     val target = store.predictions().firstOrNull { it.id == pid }?.target
     val cmp = target?.let { t ->
         val tf = obsFilter(model, f).copy(heardGroups = if (t.startsWith("mc:")) setOf(t) else null, heardIds = if (t.startsWith("mt:")) setOf(t) else null,
@@ -1126,7 +1154,7 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     }
     // The MeshCore / Meshtastic split stays when a prediction is loaded (toolkit M1).
     return MapData(grid, cells, obs, track, tests, presets, known, heard, pred, target, cmp?.first, cmp?.second, truncated, ps, testsTruncated, outcomes, probes,
-        cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated)
+        cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated, imported = imported)
 }
 
 @Composable
@@ -1179,6 +1207,7 @@ private fun layerItems(model: UiModel): List<Triple<String, Boolean, () -> Unit>
         Triple("GPS accuracy", f.showAccuracy) { set(model.mapFilter.copy(showAccuracy = !model.mapFilter.showAccuracy)) },
         Triple("Prediction bands", f.showBands) { set(model.mapFilter.copy(showBands = !model.mapFilter.showBands)) },
         Triple("Community squares", f.showCommunity) { model.setCommunityLayer(!model.mapFilter.showCommunity) },
+        Triple("Imported from other networks", f.showImported) { set(model.mapFilter.copy(showImported = !model.mapFilter.showImported)) },
     ) + listOf(Triple("Terrain shading", model.showRelief) { model.updateRelief(!model.showRelief) }) +
         (if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(Triple("Moving packet paths", model.showPacketPaths) { model.showPacketPaths = !model.showPacketPaths }) else emptyList())
 }
@@ -1273,6 +1302,8 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
             TextButton(onClick = { model.communityRefresh++ }) { Text("Refresh", fontSize = 12.sp) }
         }
         if (f.showKnown) Text("▲ repeater  ■ other node, at its advertised position (grey = not heard directly yet)", fontSize = 12.sp, color = Pal.muted)
+        if (f.showImported) Text("Imported: ◆ APRS heard on air  ◇ APRS internet report  □ LoRaWAN gateway. From files you imported; " +
+            "never counted as your radio's coverage.", fontSize = 12.sp, color = Pal.muted)
         model.siteFinder?.takeIf { it.sites.isNotEmpty() }?.let { sf ->
             Text("Site ${model.siteFinderPick + 1} of ${sf.sites.size}: what it would reach", fontSize = 12.sp)
             LegendRow(argb(SITE_ADDED), "New area (you don't reach it now)")
