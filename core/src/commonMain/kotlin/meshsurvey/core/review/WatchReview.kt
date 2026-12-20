@@ -61,6 +61,27 @@ object WatchReview {
         return Result(sites, incidents.map { (o, s) -> Incident(o.observer, o.fromMs, o.toMs, s) })
     }
 
+    /**
+     * An observer's outages since [sinceMs] from its logging windows: every gap of at least [minGapMs] between windows, and an
+     * open-ended one after the last window when it is not logging now ([loggingNow] false). No window at all since [sinceMs]
+     * while not logging is one outage over the whole span.
+     */
+    fun outagesFromWindows(observer: String, windows: List<Pair<Long, Long>>, sinceMs: Long, nowMs: Long, loggingNow: Boolean,
+                           minGapMs: Long = 120_000L): List<Outage> {
+        val ws = windows.filter { it.second > sinceMs }.sortedBy { it.first }
+        val out = ArrayList<Outage>()
+        var cursor: Long? = null
+        for ((s, e) in ws) {
+            val c = cursor
+            if (c != null && s - c >= minGapMs) out += Outage(observer, c, s)
+            cursor = maxOf(c ?: e, e)
+        }
+        val last = cursor
+        if (!loggingNow) out += Outage(observer, last ?: sinceMs, null)
+        else if (last != null && nowMs - last >= minGapMs && ws.none { it.second >= nowMs - minGapMs }) out += Outage(observer, last, nowMs)
+        return out
+    }
+
     /** The offline Learn example: seven sites, three heard only by receiver A and four by B, and A unplugged an hour ago. */
     fun learnExample(nowMs: Long): Pair<List<Watch>, List<Outage>> {
         val a = listOf("Hilltop", "Water tower", "Ridge north").mapIndexed { i, n -> Watch("example:a$i", n, "example:A", nowMs - 91 * 60_000L) }

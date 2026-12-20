@@ -53,6 +53,8 @@ object Screens {
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
                             val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val chatRoom: String? = null, val adminDemo: Boolean = false,
                             /** Use the two-radio station (Dashboard with two ready radios). */
+                            /** Follow one bad minute: "gap", "both" or "one" (fixed minutes drawn over the map; render only). */
+                            val review: String? = null,
                             val twoRadios: Boolean = false, val fleetDemo: Boolean = false, val observerDemo: Boolean = false,
                             /** Routes and spots demo; with [routeOnMap] the demo road is drawn on the map too. */
                             val routesDemo: Boolean = false, val routeOnMap: Boolean = false, val topologyDemo: Boolean = false, val networkScope: Boolean = false, val activePreviewDemo: Boolean = false, val deploymentsDemo: Boolean = false, val diagnosticsDemo: Boolean = false, val offlineDemo: Boolean = false, val netsimDemo: Boolean = false, val firmwareDemo: Boolean = false, val ai: Boolean = false,
@@ -141,6 +143,13 @@ object Screens {
             Shot("desktop-monitor-font130-dark", 1280, 800, 1f, Tab.MONITOR, ThemeMode.DARK, fontScale = 1.3f, selectRow = 0),
             Shot("desktop-setup-dark", 1280, 800, 1f, Tab.SETUP, ThemeMode.DARK),
             Shot("narrow-map-dark", 760, 640, 1f, Tab.MAP, ThemeMode.DARK),
+            // Follow one bad minute (Astra 07): the three scenarios on a phone and on Windows (fixed minutes, render only)
+            Shot("review-gap-phone-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, review = "gap"),
+            Shot("review-both-phone-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, review = "both"),
+            Shot("review-one-phone-light", 412, 892, 2f, Tab.MAP, ThemeMode.LIGHT, review = "one"),
+            Shot("review-gap-desktop-dark", 1440, 900, 1f, Tab.MAP, ThemeMode.DARK, review = "gap"),
+            Shot("review-both-desktop-light", 1440, 900, 1f, Tab.MAP, ThemeMode.LIGHT, review = "both"),
+            Shot("review-one-desktop-dark", 1440, 900, 1f, Tab.MAP, ThemeMode.DARK, review = "one"),
             // Field Edition (toolkit pre-alpha) themes
             Shot("fe-phone-map-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER),
             Shot("fe-phone-radios-ranger", 412, 892, 2f, Tab.SETUP, ThemeMode.RANGER),
@@ -290,6 +299,7 @@ object Screens {
                         }
                         if (s.tab == Tab.DUAL && !s.compareDemo) { dual.second(st).let { r -> m.dualRuns[r.a.radio.info.protocol.tag] = r }; m.dualChecklistOpen = false } else if (!s.twoRadios) m.engine = sim
                         if (s.layers) m.visual = meshsurvey.ui.instruments.VisualSettings(level = meshsurvey.ui.instruments.Detail.ENHANCED)
+                        s.review?.let { kind -> reviewFixture(kind, clock.wallMs()).let { (d, at) -> m.review.showFixed(d, at, "check") } }
                         m.settingsFold = s.fold
                         m.sidebarCollapsed = s.sidebar
                         m.splitView = s.split
@@ -433,6 +443,29 @@ object Screens {
 
     /** Concentric square-ish rings (GeoJSON, Site Planner style) of predicted dBm around a point. */
     /** A site finder result over made-up terrain (two hills on a gentle plain), so the screen and map pins can be drawn. */
+    /**
+     * Twenty made-up minutes for two receivers (render only, never stored): "gap" = receiver A not logging for minutes 15-16,
+     * "both" = both receivers dip in minute 15, "one" = only A dips. Returns the data and the minute to select.
+     */
+    private fun reviewFixture(kind: String, nowMs: Long): Pair<meshsurvey.core.review.ReviewLoader.Data, Long> {
+        val rt = meshsurvey.core.review.ReviewTimeline
+        val t0 = rt.binStart(nowMs) - 20 * rt.BIN_MS
+        val a = rt.Observer(rt.observerKey(null, 0x0a1b2c3dL, "meshtastic"), "Truck roof", 0x0a1b2c3dL, null, "meshtastic")
+        val b = rt.Observer(rt.observerKey(null, 0x0a1b2c3eL, "meshtastic"), "Dash mount", 0x0a1b2c3eL, null, "meshtastic")
+        val usualA = listOf(12, 11, 13, 12, 14, 12, 11, 12, 13, 12, 12, 14, 11, 12, 13, 12, 12, 13, 11, 12)
+        val usualB = listOf(10, 10, 11, 9, 10, 11, 10, 9, 10, 11, 10, 10, 9, 10, 11, 10, 10, 9, 10, 11)
+        val countA = usualA.mapIndexed { i, n -> when { kind == "gap" && i in 15..16 -> 0; kind != "gap" && i == 15 -> 3; else -> n } }
+        val countB = usualB.mapIndexed { i, n -> if (kind == "both" && i == 15) 2 else n }
+        val act = (0 until 20).flatMap { i -> listOf(
+            rt.Activity(a.key, t0 + i * rt.BIN_MS, countA[i], countA[i] - 2.coerceAtMost(countA[i]), 2.coerceAtMost(countA[i]), t0 + i * rt.BIN_MS + 50_000, 6.0),
+            rt.Activity(b.key, t0 + i * rt.BIN_MS, countB[i], countB[i] - 1.coerceAtMost(countB[i]), 1.coerceAtMost(countB[i]), t0 + i * rt.BIN_MS + 51_000, 4.0)) }
+            .filter { it.unique > 0 }
+        val end = t0 + 20 * rt.BIN_MS
+        val winA = if (kind == "gap") listOf(t0 to t0 + 15 * rt.BIN_MS + 8_000, t0 + 17 * rt.BIN_MS to end) else listOf(t0 to end)
+        val minutes = rt.build(t0, end, listOf(a, b), act, mapOf(a.key to winA, b.key to listOf(t0 to end)), emptyList())
+        return meshsurvey.core.review.ReviewLoader.Data(t0, end, listOf(a, b), minutes, emptyList()) to (t0 + 15 * rt.BIN_MS)
+    }
+
     private fun syntheticSites(lat0: Double, lon0: Double): meshsurvey.core.plan.SiteFinder.Result? {
         val req = meshsurvey.core.plan.SiteFinder.SiteRequest(lat0, lon0, searchRadiusM = 4_000.0, studyRadiusM = 6_000.0)
         return meshsurvey.core.plan.SiteFinder.run(req, syntheticElevation(lat0, lon0))

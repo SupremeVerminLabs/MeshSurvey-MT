@@ -48,4 +48,14 @@ class WatchReviewTest {
         assertEquals(Connectivity.QUIET, r.sites.single().connectivity)
         assertTrue(r.incidents.isEmpty())
     }
+
+    @Test fun outagesComeFromGapsBetweenLoggingWindows() {
+        val m = 60_000L
+        val w = listOf(now - 60 * m to now - 40 * m, now - 39 * m to now - 30 * m, now - 20 * m to now - 5 * m)
+        assertEquals(listOf(Outage("A", now - 30 * m, now - 20 * m), Outage("A", now - 5 * m, null)),
+            WatchReview.outagesFromWindows("A", w, now - 120 * m, now, loggingNow = false))
+        assertEquals(listOf(Outage("A", now - 30 * m, now - 20 * m)),
+            WatchReview.outagesFromWindows("A", w + (now - 5 * m to now), now - 120 * m, now, loggingNow = true))
+        assertEquals(listOf(Outage("A", now - 120 * m, null)), WatchReview.outagesFromWindows("A", emptyList(), now - 120 * m, now, loggingNow = false))
+    }
 }

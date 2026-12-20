@@ -3,6 +3,26 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: follow one bad minute (branch timeline-bad-minute, Astra 07 PR 1)
+
+* **Review strip under the map:** time, receivers logging, GPS age and an explicit Live / Reviewing history switch. Drag it up
+  (or tap Timeline) for the minute timeline; on a wide Windows window it docks beside the map. Back to live is always a tap;
+  live logging keeps running while you review. The map camera, the selected square and the filters stay as they were.
+* **One playhead:** the selected minute is drawn on the map (its track and receptions), and shown on Compare radios and the
+  Repeater web with step buttons and a way back to the map. Arrow keys move one minute (Shift: ten), the chart can be swapped
+  for a table with the same actions, and every control is a 48 dp target.
+* **What should I check? / Show evidence:** plain English first (a receiver gap, every receiver dipped, or one struggled), then
+  confidence, each receiver's source, last reception, observation window, sample counts and why it is left out, GPS age and
+  clock events. A minute a receiver wasn't logging is hatched and never counted as zero; silence is never called a fault.
+* **Bookmarks:** "Bookmark this minute" keeps the minute, the selected square, the filters and a note, pointing at the
+  recording. Opened later it says which build saved it, and if the recording was deleted it keeps the note and says why.
+* **Fleet health:** when one of your receivers stopped logging, the routers and repeaters only it hears are grouped under that
+  one receiver incident as unknown, not down (WatchReview; Astra's seven-site case is a test).
+* **Entry points:** History day "Follow a minute", a map square's "Follow these minutes on the timeline", or the strip.
+* Core: `meshsurvey.core.review` (ReviewTimeline, PairReview from Astra's contract, WatchReview, IncidentBookmarks,
+  ReviewLoader) and `SqlStore.minuteActivity` (aggregated in the database). **Unit tested (24 tests); UI compiled and rendered
+  in CI only (screens review-*); not tried on a phone or with real radios.**
+
 ## Unreleased: audit 2026-12-20 fixes (branch audit-fixes-dec20)
 
 * **Meshtastic private channel:** the "meshsurvey" channel for channel pings was written into the first slot with no entry
