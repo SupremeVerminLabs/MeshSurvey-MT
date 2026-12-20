@@ -3,6 +3,22 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: APRS station-log import (branch import-aprs, Astra 07 protocol roadmap P2)
+
+* **Import your own APRS station log:** Settings > Data > Import APRS station log reads the CSV log Dire Wolf writes (columns
+  found by their header names). No APRS-IS connection, no live feed.
+* **Heard on air vs internet:** packets your station decoded are your-radio receptions of the station it heard (0 hops when the
+  sender itself was heard; unknown when a digipeater was). Third-party packets that came through an internet gateway are kept as
+  internet reports, never as local radio hits; APRS-IS lines are counted and not imported.
+* **Repeats and stale positions:** the same packet heard again within 30 seconds (direct and through a digipeater) is one
+  packet with one reception per copy. A position a station already reported earlier is marked with its first time, so its real
+  age shows. Object and item reports place the named object, not the sender.
+* **Map layer (off by default):** Map > Layers > Imported from other networks draws APRS stations (filled diamond = heard on
+  air, hollow = internet report) and ChirpStack gateways (square), each labelled with source and position age. These are never
+  counted as your radio's coverage.
+* **Unit tested (AprsImportTest, ImportedLayerTest with hand-written lines in Dire Wolf's documented columns; not captured from a
+  real station); UI compiled in CI only; not tried on a phone.**
+
 ## Unreleased: ChirpStack uplink import (branch import-chirpstack, Astra 07 protocol roadmap P2)
 
 * **Import saved ChirpStack uplinks:** Settings > Data > Import ChirpStack uplinks reads ChirpStack v4 uplink event JSON (one
