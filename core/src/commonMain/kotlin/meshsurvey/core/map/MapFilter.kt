@@ -26,6 +26,8 @@ data class MapFilter(
     val protocol: String? = null,
     /** Layer: positions nodes advertise (MeshCore contacts/adverts, Meshtastic node database). */
     val showKnown: Boolean = true,
+    /** Layer (off by default): positions from imported files of other networks (APRS, ChirpStack gateways), with source and age. */
+    val showImported: Boolean = false,
     /** Layer: where each node was heard directly, one colour per node. */
     val showHeard: Boolean = false,
     /** Only these heard-from nodes (Heard.group keys) in tiles, points and layers; null = all. */
