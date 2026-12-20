@@ -145,7 +145,7 @@ private class MapData(
     /** More probes matched the filters than [MAP_PING_LIMIT]; only the newest are counted. */
     val probesTruncated: Boolean = false,
     /** Imported positions from other networks (layer "Imported from other networks"), newest first. */
-    val imported: List<meshsurvey.core.external.ExternalObservation> = emptyList(),
+    val imported: List<meshsurvey.core.external.ImportedLayer.Point> = emptyList(),
 )
 
 const val MAP_OBS_LIMIT = 50_000
@@ -1138,7 +1138,7 @@ private fun load(model: UiModel, f: MapFilter): MapData {
     val presets = store.sessions().filter { f.protocol == null || it.protocol == f.protocol }.mapNotNull { it.preset }.distinct()
     val known = store.knownNodes(f.protocol)
     val heard = store.heardGroupCounts(f.protocol)
-    val imported = if (f.showImported) ImportedLayer.points(store.externalObservations(limit = 5000)) else emptyList()
+    val imported = if (f.showImported) meshsurvey.core.external.ImportedLayer.points(store.externalObservations(limit = 5000)) else emptyList()
     val ps = if (f.showPingSenders && f.protocol != "meshcore") store.mapPingSenders(from, to, MAP_PING_LIMIT, receiver = f.receiverNode) else emptyList()
     val probes = if (f.showProbes) allProbes else emptyList()
     val pid = f.predictionId ?: return MapData(grid, cells, obs, track, tests, presets, known, heard, truncated = truncated, pingSenders = ps, testsTruncated = testsTruncated, testOutcomes = outcomes, probes = probes, cellsMc = cellsMc, cellsMt = cellsMt, probesTruncated = scopedProbes.truncated, imported = imported)
