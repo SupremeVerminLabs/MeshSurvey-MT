@@ -111,6 +111,24 @@ class ReviewState(private val model: UiModel) {
         return b
     }
 
+    /** Field use: bookmarks the last minute while live (the big Bookmark button), with the filters you have on. */
+    fun bookmarkNow(note: String, nowMs: Long): IncidentBookmark {
+        val since = nowMs - ReviewTimeline.BIN_MS
+        val f = model.mapFilter
+        val filters = buildMap {
+            f.protocol?.let { put("protocol", it) }
+            f.preset?.let { put("preset", it) }
+            f.receiverNode?.let { put("receiver", it.toString()) }
+        }
+        val sessions = model.engine.store.sessions().filter { it.startedMs < nowMs && (it.endedMs ?: Long.MAX_VALUE) >= since }.map { it.id }
+        val observers = model.station.receivers.value.mapNotNull { e ->
+            e.radio.info.myNodeNum?.let { ReviewTimeline.observerKey(null, it, e.radio.info.protocol.tag) } }
+        val b = IncidentBookmarks.make(nowMs, nowMs, since, null, filters, note, currentBuild, sessions, observers)
+        bookmarks = IncidentBookmarks.add(bookmarks, b)
+        model.station.store.setMeta(IncidentBookmarks.META_KEY, IncidentBookmarks.encode(bookmarks))
+        return b
+    }
+
     fun deleteBookmark(id: Long) {
         bookmarks = bookmarks.filter { it.id != id }
         model.station.store.setMeta(IncidentBookmarks.META_KEY, IncidentBookmarks.encode(bookmarks))

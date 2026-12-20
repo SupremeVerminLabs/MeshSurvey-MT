@@ -129,11 +129,13 @@ fun ReviewStrip(model: UiModel, docked: Boolean, modifier: Modifier = Modifier) 
                 fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("${receivers.size} receiver${if (receivers.size == 1) "" else "s"}" + if (r.reviewing) " logging now" else "", fontSize = 13.sp, color = Pal.muted)
             Text("GPS: $gps", fontSize = 13.sp, color = Pal.muted)
+            if (model.engine.capturePaused.collectAsState().value) Text("PAUSED", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Pal.warn)
             if (r.reviewing && r.loading) Text("reading the log…", fontSize = 12.sp, color = Pal.muted)
             if (!docked || !r.expanded) TextButton(onClick = { r.expanded = !r.expanded }, modifier = Modifier.heightIn(min = Dimens.touch)) {
                 Text(if (r.expanded) "Hide timeline" else "Timeline")
             }
         }
+        if (r.expanded) FieldControls(model)
     }
 }
 
