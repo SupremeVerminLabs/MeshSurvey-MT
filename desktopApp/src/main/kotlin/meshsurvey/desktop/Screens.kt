@@ -93,7 +93,7 @@ object Screens {
         val platform = object : PlatformServices by real {
             override suspend fun tileBytes(url: String, offlineOnly: Boolean): ByteArray? = null
         }
-        val shots = listOf(
+        val baseShots = listOf(
             Shot("phone-map-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK),
             Shot("phone-map-prediction-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, prediction = true),
             Shot("phone-monitor-dark", 412, 892, 2f, Tab.MONITOR, ThemeMode.DARK),
@@ -248,6 +248,10 @@ object Screens {
             Shot("fe-desktop-workspace-review-ranger", 1280, 800, 1f, Tab.MAP, ThemeMode.RANGER, workspace = "review"),
             Shot("narrow-monitor-selected-dark", 760, 640, 1f, Tab.MONITOR, ThemeMode.DARK, selectRow = 1),
         )
+        // TEMPORARY (one-scroll pass): the same phone pages on a very tall canvas, so the real page length can be measured
+        // from the last row of content. Removed again once the long pages are shortened.
+        val shots = baseShots + baseShots.filter { it.wDp == 412 && it.hDp >= 892 && !it.name.contains("tall") && !it.name.contains("landscape") }
+            .map { it.copy(name = "measure-" + it.name, hDp = 6000, density = 1f) }
         val dual = dualStation(tmp)
         val sites = syntheticSites(world.centerLat, world.centerLon)
         // the video chart the Dual tab exports, drawn from the same scripted run
