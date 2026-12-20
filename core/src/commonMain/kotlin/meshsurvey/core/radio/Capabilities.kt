@@ -43,9 +43,13 @@ object Capabilities {
         // Bundles from another MeshSurvey device: both platforms import the v2 JSON bundle.
         both.forEach { add(Row(Technology.MESHTASTIC, it, Transport.FILE, State.FILE_IMPORT, "MeshSurvey bundle from another device")) }
         both.forEach { add(Row(Technology.MESHCORE, it, Transport.FILE, State.FILE_IMPORT, "MeshSurvey bundle from another device")) }
-        // Other technologies: nothing yet. Each import adapter changes its rows when it lands; no live links are planned here.
+        // Other technologies: saved files only, each when its importer lands. No live links (no broker, feed or radio control).
+        val imports = mapOf(Technology.LORAWAN to "ChirpStack v4 uplink events (JSON)")
         for (t in listOf(Technology.RETICULUM, Technology.APRS, Technology.LORAWAN)) both.forEach { p ->
-            Transport.entries.forEach { tr -> add(Row(t, p, tr, State.UNAVAILABLE)) }
+            Transport.entries.forEach { tr ->
+                val note = imports[t]
+                add(if (tr == Transport.FILE && note != null) Row(t, p, tr, State.FILE_IMPORT, note) else Row(t, p, tr, State.UNAVAILABLE))
+            }
         }
     }
 

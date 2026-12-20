@@ -95,3 +95,12 @@ bundle, or the same file twice, is refused.
 * v7 (MeshCore): `observation.protocol` and `survey_session.protocol` ("meshtastic" default, "meshcore"); `observation.heard_id`
   ("mc:<key prefix hex>", "mt:!<node id>" at zero hops, "mt:~<relay byte>" when relayed; back-filled for existing Meshtastic rows);
   `known_node(protocol, node_id, name, kind, lat, lon, updated_ms, source)` — advertised positions, local display only, never exported.
+
+## v14 (observations imported from other technologies)
+* `external_obs(id PK, technology, transport, provenance, measurement, event_id, identity_ns, identity, observer, source_ms,
+  receive_ms, time_uncertainty_ms, lat, lon, position_source, observer_lat, observer_lon, rssi, snr, hops, detail, import_sha)`.
+  One row is one observer's record of one event (a ChirpStack uplink heard by three gateways is three rows with one
+  `event_id`). `provenance` is LOCAL_RADIO, NETWORK_SERVER, INTERNET_REPORT or NON_RADIO; only the first two may ever count as
+  radio receptions. The transmitter's position (`lat`/`lon`) and the observer's (`observer_lat`/`observer_lon`) are separate;
+  missing values stay NULL. Ids are stable, so importing the same file twice adds nothing. Kept apart from `observation`, so
+  these rows never enter mesh coverage or delivery figures. Not in the v2/v3 bundle yet. Cleared by "Delete all logged data".
