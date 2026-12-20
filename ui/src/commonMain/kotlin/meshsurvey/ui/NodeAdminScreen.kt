@@ -184,31 +184,47 @@ internal fun GearPill(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** A titled equipment panel: in the Field Edition a recessed instrument panel with an accent rail and corner marks. */
 @Composable
-internal fun GearPanel(code: String, title: String, right: (@Composable () -> Unit)? = null, body: @Composable ColumnScope.() -> Unit) {
+internal fun GearPanel(code: String, title: String, right: (@Composable () -> Unit)? = null, foldedSummary: String? = null, body: @Composable ColumnScope.() -> Unit) {
+    // foldedSummary != null makes the panel foldable: it starts closed, shows this one line under the title, and opens on a tap.
+    // It keeps long pages to about one scroll. A panel without it behaves exactly as before.
+    var open by remember { mutableStateOf(foldedSummary == null) }
+    val foldable = foldedSummary != null
+    val toggle = if (foldable) Modifier.clickable { open = !open } else Modifier
+    val chevron: @Composable () -> Unit = { if (foldable) Text(if (open) "▾" else "▸", color = Pal.muted, fontSize = 16.sp) }
+    val summaryLine: @Composable () -> Unit = {
+        if (foldable && !open) Text(foldedSummary!!, fontSize = 13.sp, color = Pal.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
+    }
     if (Field.on) {
         Column(Modifier.fillMaxWidth().fieldPanel()) {
-            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+            Row(Modifier.fillMaxWidth().then(toggle).padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = if (foldable && !open) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(code, fontFamily = MonoFamily, fontSize = 11.sp, color = StageInk.rx.copy(alpha = 0.85f),
                     modifier = Modifier.border(1.dp, StageInk.rx.copy(alpha = 0.45f)).padding(horizontal = 4.dp, vertical = 1.dp))
                 Text(title, style = Condensed, fontSize = 19.sp, letterSpacing = 1.1.sp, modifier = Modifier.weight(1f), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 right?.invoke()
+                chevron()
             }
-            Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)))
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
+            summaryLine()
+            if (open) {
+                Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)))
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
+            }
         }
         return
     }
     Column(Modifier.fillMaxWidth().background(Pal.overlay.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
         .border(1.dp, Pal.divider, RoundedCornerShape(4.dp))) {
-        Row(Modifier.fillMaxWidth().background(Pal.divider.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        Row(Modifier.fillMaxWidth().then(toggle).background(Pal.divider.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(code, fontFamily = MonoFamily, fontSize = 11.sp, color = Pal.muted)
             Text(title, style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             right?.invoke()
+            chevron()
         }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
+        if (foldable && !open) Column(Modifier.padding(top = 8.dp)) { summaryLine() }
+        if (open) Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
     }
 }
 

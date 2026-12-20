@@ -177,7 +177,9 @@ fun OfflineMapsScreen(model: UiModel) {
         Text("Save the part of the map you're looking at, so the map still works out where there's no phone signal. " +
             "Saved areas are used automatically.", fontSize = 14.sp)
 
-        GearPanel("M1", "SAVE THE AREA ON THE MAP") {
+        val list = mgr.shown
+        // Once something is saved, the new-area form folds away so the saved areas are what you see first.
+        GearPanel("M1", "SAVE THE AREA ON THE MAP", foldedSummary = if (list.isNotEmpty()) "Pick layers and detail for what the map shows now, then save it for offline use." else null) {
             if (bounds == null) {
                 Text("Open the map first and move it to the place you want to save. This screen saves what the map shows.",
                     fontSize = 13.sp, color = Pal.muted)
@@ -221,12 +223,8 @@ fun OfflineMapsScreen(model: UiModel) {
             if (model.offlineMode) Text("Offline mode is on in Settings, so nothing can be downloaded. Turn it off to save an area.",
                 fontSize = 12.sp, color = Pal.muted)
             else if (busy) Text("Another area is downloading. Pause it or wait for it to finish.", fontSize = 12.sp, color = Pal.muted)
-            Text("These maps come from the USGS National Map (public domain, best in the United States). Street maps from OpenStreetMap " +
-                "can't be saved here: their rules don't allow downloading areas ahead of time. For streets with no signal, pick an " +
-                "MBTiles file under Settings > Map.", fontSize = 12.sp, color = Pal.muted)
         }
 
-        val list = mgr.shown
         GearPanel("M2", "SAVED AREAS · ${list.size}", right = {
             val total = list.sumOf { it.bytes }
             if (total > 0) Text(OfflineAreas.sizeText(total), fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted)
@@ -242,7 +240,7 @@ fun OfflineMapsScreen(model: UiModel) {
                 }
             }
         }
-        GearPanel("M3", "CHECK A ROUTE FOR GAPS") {
+        GearPanel("M3", "CHECK A ROUTE FOR GAPS", foldedSummary = "See which stretches of a saved route have no offline map yet.") {
             val routes = remember(model.routesCache) { model.routes() }
             var pick by remember { mutableStateOf<Long?>(null) }
             if (routes.isEmpty()) {
@@ -261,10 +259,13 @@ fun OfflineMapsScreen(model: UiModel) {
                 }
             }
         }
-        GearPanel("M4", "HOW IT WORKS") {
+        GearPanel("M4", "HOW IT WORKS AND WHERE THE MAPS COME FROM", foldedSummary = "Saved areas are used first. Maps come from the USGS National Map; OpenStreetMap streets can't be saved ahead of time.") {
             Text("The map looks in your saved areas before anything else, signal or not, and only downloads what isn't saved. " +
                 "Turn on Offline mode in Settings to stop it downloading anything at all. A download carries on from where it " +
                 "stopped after you pause it or close the app.", fontSize = 13.sp, color = Pal.muted)
+            Text("These maps come from the USGS National Map (public domain, best in the United States). Street maps from OpenStreetMap " +
+                "can't be saved here: their rules don't allow downloading areas ahead of time. For streets with no signal, pick an " +
+                "MBTiles file under Settings > Map.", fontSize = 12.sp, color = Pal.muted)
         }
     }
 

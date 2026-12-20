@@ -114,8 +114,11 @@ fun DiagnosticsScreen(model: UiModel) {
         }
         GearPanel("X1", "CHECKS · TAP ONE TO SEE WHAT IT MEANS") {
             var open by remember { mutableStateOf<String?>(null) }
+            // Checks that are fine sit behind one line, so the page is the problems first and stays about one scroll long.
+            var showFine by remember { mutableStateOf(false) }
+            val fine = checks.count { it.level == Diagnostics.Level.OK }
             val noiseNow = input.noiseFloorDbm
-            checks.forEach { c ->
+            checks.filter { showFine || it.level != Diagnostics.Level.OK }.forEach { c ->
                 val tone = when (c.level) { Diagnostics.Level.BAD -> Pal.bad; Diagnostics.Level.WARN -> Pal.warn; Diagnostics.Level.OK -> Pal.ok; Diagnostics.Level.INFO -> Pal.muted }
                 val isOpen = open == c.title
                 Column(Modifier.fillMaxWidth().clickable { open = if (isOpen) null else c.title }
@@ -134,8 +137,11 @@ fun DiagnosticsScreen(model: UiModel) {
                     if (isOpen) ExplainDiagram(c, noiseNow)
                 }
             }
+            if (fine > 0) TextButton(onClick = { showFine = !showFine }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                Text(if (showFine) "Hide the $fine checks that are fine" else "Show the $fine checks that are fine")
+            }
         }
-        GearPanel("X2", "THE REPORT") {
+        GearPanel("X2", "THE REPORT", foldedSummary = "Copy it, save it, or ask AI to explain it. Names and IDs are left out unless you choose otherwise.") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 GearPill("Leave out names and IDs", !ids) { ids = false }; GearPill("Include names and IDs", ids) { ids = true }
             }

@@ -3,6 +3,27 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: one scroll per page (branch one-scroll)
+
+Page lengths were measured in CI on a phone-width canvas (real content height, not the cropped screenshots) and the longest
+pages shortened, so a menu or tool page needs about one scroll to reach its end. Nothing was removed: secondary sections start
+folded with a one-line summary, and open on a tap.
+
+* **Folding panels:** the shared panel (`GearPanel`) takes an optional one-line summary; given one it starts folded with an arrow.
+  Panels without it are unchanged.
+* **Tools:** on a phone the groups (Survey, Talk, Compare, Plan, Diagnose) are an accordion, one open at a time, under Favourites
+  and recent. Searching, and wide windows, show everything as before.
+* **Network simulator:** Radio settings and How it works fold. **Solar and battery:** Battery and panel, Through the year,
+  The shortest day and A run of cloudy days fold (the cloudy-days answer is in the summary line).
+* **Diagnostics:** problems first; the checks that are fine sit behind one line; the report folds. **Active preview:** Settings
+  to try, Where and Decisions in order fold. **Offline maps:** once something is saved, the new-area form folds, as do the route
+  check and How it works (which now also holds the map-source note).
+* **Compare (live):** the running-score chart and the packet split are behind toggles. **Site finder:** link check, above ideal and
+  route planning sit behind one toggle under the results.
+* Not changed on purpose: Link test (transmit controls and their safety text), the map, Monitor, Settings.
+* Verification: **Compiled and rendered in CI only; not tried on a phone.** Lengths are re-measured after the change (see the
+  PR notes).
+
 ## Unreleased: follow one bad minute (branch timeline-bad-minute, Astra 07 PR 1)
 
 * **Review strip under the map:** time, receivers logging, GPS age and an explicit Live / Reviewing history switch. Drag it up

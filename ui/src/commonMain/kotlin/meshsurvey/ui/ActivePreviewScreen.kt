@@ -165,7 +165,7 @@ fun ActivePreviewScreen(model: UiModel) {
             }
         }
 
-        GearPanel("A2", "SETTINGS TO TRY") {
+        GearPanel("A2", "SETTINGS TO TRY", foldedSummary = (if (proto == MeshProtocol.MESHCORE) "MeshCore" else "Meshtastic") + " · " + (when (pacing) { "LIBERAL" -> "Liberal"; "CONSERVATIVE" -> "Conservative"; else -> "my settings (${live.profile.label})" }) + " · a square counts as covered for " + (if (recentH < 168) "$recentH h" else "7 days")) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 GearPill("MeshCore", proto == MeshProtocol.MESHCORE) { proto = MeshProtocol.MESHCORE }
                 GearPill("Meshtastic", proto == MeshProtocol.MESHTASTIC) { proto = MeshProtocol.MESHTASTIC }
@@ -222,7 +222,7 @@ fun ActivePreviewScreen(model: UiModel) {
                     Text("Assumes the radio stays ready and allowed to send the whole way, and every send goes through. RX only, " +
                         "Stop, or experimental transmit off would stop Active, as always.", fontSize = 12.sp, color = Pal.muted)
                 }
-                GearPanel("A4", "WHERE · ${ProbeController.SQUARE_M.toInt()} M SQUARES") {
+                GearPanel("A4", "WHERE · ${ProbeController.SQUARE_M.toInt()} M SQUARES", foldedSummary = "Which squares along the trip get a ping, which are held, and which are already covered.") {
                     SquarePlot(track, r, covered)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("● sent", color = StageInk.rx, fontSize = 12.sp)
@@ -232,7 +232,7 @@ fun ActivePreviewScreen(model: UiModel) {
                     Text("These are the real squares Active uses (about ${ProbeController.SQUARE_M.toInt()} m, separate from the map's " +
                         "grid). Crossing into a new one is what releases a held ping.", fontSize = 12.sp, color = Pal.muted)
                 }
-                GearPanel("A5", "DECISIONS IN ORDER", right = { Text("${r.events.size}", fontFamily = MonoFamily, color = Pal.muted) }) {
+                GearPanel("A5", "DECISIONS IN ORDER", right = { Text("${r.events.size}", fontFamily = MonoFamily, color = Pal.muted) }, foldedSummary = "Every send, hold and skip, in the order Active would decide them.") {
                     val t0 = track.first().ms
                     r.events.take(40).forEach { e -> EventRow(e, t0) }
                     if (r.events.size > 40) Text("${r.events.size - 40} more not listed.", fontSize = 12.sp, color = Pal.muted)

@@ -180,9 +180,17 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                         OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null; model.siteFinderPlanned = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
                         if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
-                            if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
-                            HorizontalDivider(); AboveIdealSection(model, model.siteFinderPlanned ?: r, scanBusy = job != null)
-                            HorizontalDivider(); RoutePlanSection(model, r, scanBusy = job != null)
+                            // three follow-on checks sit behind one line, so the page is the results first and stays short
+                            var moreChecks by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                            HorizontalDivider()
+                            TextButton(onClick = { moreChecks = !moreChecks }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                                Text(if (moreChecks) "Hide the follow-on checks" else "Follow-on checks: link check, above ideal, route planning")
+                            }
+                            if (moreChecks) {
+                                if (r.sites.isNotEmpty()) { HorizontalDivider(); LinkCheckSection(model, r, scanBusy = job != null) }
+                                HorizontalDivider(); AboveIdealSection(model, model.siteFinderPlanned ?: r, scanBusy = job != null)
+                                HorizontalDivider(); RoutePlanSection(model, r, scanBusy = job != null)
+                            }
                         }
                     }
                     SavedSitesList(model, busy = job != null,
