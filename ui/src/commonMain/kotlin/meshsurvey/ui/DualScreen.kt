@@ -320,6 +320,8 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
         val v = view
         if (v == null) { if (!consoleFirst) panels(); Text("Comparing…", color = Pal.muted); return@Column }
         val mins = (run.endMs() - run.startMs) / 60_000
+        var showScore by remember { mutableStateOf(false) }
+        var showSplit by remember { mutableStateOf(false) }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(v.score.verdict, fontWeight = FontWeight.Bold,
@@ -331,8 +333,14 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                     "or the packet id was ambiguous.", fontSize = 12.sp, color = Pal.warn)
                 QualityBadge(v)
                 if (v.score.points.size >= 2) {
-                    ScoreChart(v.score, run.startMs, Modifier.fillMaxWidth().height(120.dp))
-                    Text("Running score of A (blue) and B (pink). Each packet only one radio heard moves the lines apart.", fontSize = 11.sp, color = Pal.muted)
+                    // the chart repeats what the console above shows, so it sits behind a toggle to keep the page short
+                    TextButton(onClick = { showScore = !showScore }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                        Text(if (showScore) "Hide the running score" else "Show the running score")
+                    }
+                    if (showScore) {
+                        ScoreChart(v.score, run.startMs, Modifier.fillMaxWidth().height(120.dp))
+                        Text("Running score of A (blue) and B (pink). Each packet only one radio heard moves the lines apart.", fontSize = 11.sp, color = Pal.muted)
+                    }
                 }
             }
         }
@@ -342,7 +350,10 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                 meshsurvey.core.toolkit.CompareFeed.merge(meshsurvey.core.toolkit.CompareFeed.events(v.score.points),
                     meshsurvey.core.toolkit.CompareFeed.leftOutEvents(v.score.leftOut))) }
             fun down(h: LinkHealth) = "${h.drops} drop(s), ${h.stalls} stall(s)" + (if (h.stalledMs > 0) " for ${h.stalledMs / 1000} s" else "")
-            meshsurvey.ui.studies.SplitStudy(cells, a.radioLabel(), b.radioLabel(), model.reducedMotion, Modifier.fillMaxWidth(),
+            TextButton(onClick = { showSplit = !showSplit }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                Text(if (showSplit) "Hide the packet split" else "Show the packet split (the last ${cells.size} packets, one by one)")
+            }
+            if (showSplit) meshsurvey.ui.studies.SplitStudy(cells, a.radioLabel(), b.radioLabel(), model.reducedMotion, Modifier.fillMaxWidth(),
                 downtime = "A ${down(v.healthA)}; B ${down(v.healthB)}")
         }
         if (!consoleFirst) panels()
