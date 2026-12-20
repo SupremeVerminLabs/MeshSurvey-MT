@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Project Desk (branch project-desk)
+
+* **Projects:** one record per goal across the app, with a start (I'm new / I have a radio / I run a mesh / Resume), one
+  suggested next step, surveys linked by id, and a private project file checked before it replaces anything.
+* **Repeater Passport** (Deployment records): planned versus installed revisions, tags with QR codes, tasks, spares, photos,
+  service runs, maintenance and marked-down states. Silence only counts while your receiver listened the whole time.
+* **Two-way link check** and **coverage replay** (before and after), with the handoff's checks as tests.
+* **Sun arc and skyline** on the Solar page, and candidate sites in the camera (Android), using FieldSurveyCamera's math.
+* No schema change (key-value records), so an older alpha keeps working on the same database. See docs/PROJECT_DESK.md.
+  **Unit tested offline and in CI; screens rendered by CI; camera views not yet tried on a phone.**
+
 ## Unreleased: bundle preview and redacted export (branch bundle-preview, Astra 07 protocol roadmap P3)
 
 * **Look before you import:** Import JSON bundle now reads the file first without storing anything and says what it would add,
