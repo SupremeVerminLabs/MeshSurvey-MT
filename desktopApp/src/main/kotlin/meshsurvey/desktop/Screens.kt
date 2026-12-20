@@ -206,7 +206,7 @@ object Screens {
             Shot("fe-p360-projects-replay-night", 360, 1400, 2f, Tab.PROJECTS, ThemeMode.NIGHT, projectsDemo = true, projectSection = "replay"),
             Shot("fe-desktop-projects-link-ranger", 1280, 1100, 1f, Tab.PROJECTS, ThemeMode.RANGER, projectsDemo = true, projectSection = "link"),
             Shot("fe-desktop-projects-replay-ranger", 1280, 1100, 1f, Tab.PROJECTS, ThemeMode.RANGER, projectsDemo = true, projectSection = "replay"),
-            Shot("fe-p360-solar-sunarc-night", 360, 3200, 2f, Tab.SOLAR, ThemeMode.NIGHT),
+            Shot("fe-p360-solar-sunarc-night", 360, 4300, 2f, Tab.SOLAR, ThemeMode.NIGHT),
             Shot("fe-p360-passport-demo-night", 360, 1400, 2f, Tab.DEPLOYMENTS, ThemeMode.NIGHT, deploymentsDemo = true, projectsDemo = true),
             Shot("fe-phone-diagnostics-demo-coyote", 412, 892, 2f, Tab.DIAGNOSTICS, ThemeMode.COYOTE, diagnosticsDemo = true),
             Shot("fe-desktop-diagnostics-demo-night", 1280, 900, 1f, Tab.DIAGNOSTICS, ThemeMode.NIGHT, diagnosticsDemo = true),
