@@ -112,7 +112,7 @@ fun SolarScreen(model: UiModel) {
             }
         }
 
-        GearPanel("S2", "BATTERY AND PANEL") {
+        GearPanel("S2", "BATTERY AND PANEL", foldedSummary = "$mah mAh battery · $panel W panel · $worst–$best sun hours a day · ${if (mppt) "MPPT" else "board"} charger") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SNum("Battery", mah, "mAh") { mah = it }; SNum("Panel", panel, "W") { panel = it }
                 SNum("Sun, darkest month", worst, "h") { worst = it }; SNum("Sun, brightest month", best, "h") { best = it }
@@ -144,13 +144,13 @@ fun SolarScreen(model: UiModel) {
                 fontSize = 12.sp, color = Pal.muted)
         }
 
-        GearPanel("S4", "THROUGH THE YEAR") {
+        GearPanel("S4", "THROUGH THE YEAR", foldedSummary = "Panel energy each month against what the node uses. Months below the line drain the battery.") {
             YearChart(r)
             Text("Bars are the panel's daily energy each month; the line is what the node uses. Months below the line drain the battery.",
                 fontSize = 12.sp, color = Pal.muted)
         }
 
-        GearPanel("S4B", "THE SHORTEST DAY, HOUR BY HOUR") {
+        GearPanel("S4B", "THE SHORTEST DAY, HOUR BY HOUR", foldedSummary = "The darkest month's sun spread over the shortest day, hour by hour.") {
             // the darkest month's sun spread over the winter-solstice daylight, worked from the same inputs as above
             val fix by model.engine.fix.collectAsState()
             val lat = fix?.lat
@@ -160,7 +160,7 @@ fun SolarScreen(model: UiModel) {
             meshsurvey.ui.studies.WinterSunStudy(day, model.reducedMotion, Modifier.fillMaxWidth())
         }
 
-        GearPanel("S5", "A RUN OF CLOUDY DAYS") {
+        GearPanel("S5", "A RUN OF CLOUDY DAYS", foldedSummary = (r.lowestAfterCloud * 100).roundToInt().let { left -> if (left <= 0) "Runs flat during $cloudy days of heavy cloud in the darkest month." else "After $cloudy days of heavy cloud in the darkest month, about $left % is left." }) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(1, 3, 5, 7).forEach { d -> GearPill("$d days", cloudy == d) { cloudy = d } }
             }

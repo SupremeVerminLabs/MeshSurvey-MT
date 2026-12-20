@@ -295,7 +295,7 @@ fun NetSimScreen(model: UiModel) {
                 modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Bring every node back") }
         }
 
-        GearPanel("S4", "RADIO SETTINGS") {
+        GearPanel("S4", "RADIO SETTINGS", foldedSummary = "${Presets.displayName(sim.preset, true)} · ${sim.clutter.label} · up to ${sim.hopLimit} hops" + if (sim.includeReal) " · heard nodes included" else "") {
             Text("PRESET", style = Condensed, fontSize = 13.sp, letterSpacing = 1.2.sp, color = Pal.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Presets.selectable.forEach { n -> GearPill(Presets.displayName(n, true), sim.preset == n) { sim.preset = n; sim.recompute() } }
@@ -324,7 +324,7 @@ fun NetSimScreen(model: UiModel) {
             }
         }
 
-        GearPanel("S5", "HOW IT WORKS") {
+        GearPanel("S5", "HOW IT WORKS", foldedSummary = "How the signal is modelled and how a message spreads.") {
             Text("Each pair of nodes gets a modelled signal both ways (Longley-Rice over saved terrain, plus a loss for what's on the ground). " +
                 "A link counts if the signal is above what the receiver can hear; solid links have 10 dB or more to spare. " +
                 "A message then floods out the way Meshtastic does: every node that relays passes it on once, until the hop limit runs out. " +

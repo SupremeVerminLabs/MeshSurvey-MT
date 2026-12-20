@@ -44,6 +44,8 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var pinned by remember { mutableStateOf(ToolCatalog.parseIds(store.getMeta("tools_pinned"))) }
     var recent by remember { mutableStateOf(ToolCatalog.parseIds(store.getMeta("tools_recent"))) }
+    var openGroup by remember { mutableStateOf<ToolCatalog.Group?>(null) }
+    var groupChosen by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<String?>(null) }   // the one row whose details are open
     val ctx = toolContext(model)
 
@@ -88,11 +90,20 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                         ToolHeader("Favourites and recent")
                         ToolList(quick, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
                     }
+                    // On a phone the groups fold into one open at a time, so the whole list is about one scroll. Search and wide
+                    // windows show every group as before. With no favourites yet, Survey starts open so the page is not just headers.
+                    val fold = LocalCompact.current && query.isBlank()
                     ToolCatalog.Group.entries.forEach { g ->
                         val inGroup = found.filter { it.group == g }
                         if (inGroup.isEmpty()) return@forEach
-                        ToolHeader(g.label)
-                        ToolList(inGroup, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
+                        if (fold) {
+                            val isOpen = openGroup == g || (openGroup == null && !groupChosen && quick.isEmpty() && g == ToolCatalog.Group.SURVEY)
+                            FoldHeader(g.label, inGroup.size, isOpen) { openGroup = if (isOpen) null else g; groupChosen = true }
+                            if (isOpen) ToolList(inGroup, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
+                        } else {
+                            ToolHeader(g.label)
+                            ToolList(inGroup, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
+                        }
                     }
                     if (found.isEmpty()) Text("No tool matches \"$query\".", color = Pal.warn)
                     meshsurvey.ui.review.RecordHits(model, query, onClose)
@@ -101,6 +112,15 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
         }
     }
 }
+
+/** A group header that opens and closes its list: the name, how many tools it holds, and an arrow. */
+@Composable
+private fun FoldHeader(text: String, count: Int, open: Boolean, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text("$count", color = Pal.muted, fontSize = 13.sp)
+        Text(if (open) "  ▾" else "  ▸", color = Pal.muted)
+    }
 
 @Composable
 private fun ToolHeader(text: String) =
