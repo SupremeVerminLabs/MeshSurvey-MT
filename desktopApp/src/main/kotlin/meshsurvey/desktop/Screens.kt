@@ -64,6 +64,8 @@ object Screens {
                             val workspace: String? = null,
                             /** Visual detail Enhanced: Show more GUI layers on Compare and Link test (not saved). */
                             val layers: Boolean = false,
+                            /** Project Desk: show the made-up project, on this part of its page (home, link or replay). */
+                            val projectsDemo: Boolean = false, val projectSection: String = "home",
                             val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -197,6 +199,14 @@ object Screens {
             Shot("fe-desktop-solar-coyote", 1280, 900, 1f, Tab.SOLAR, ThemeMode.COYOTE),
             Shot("fe-phone-deployments-demo-night", 412, 892, 2f, Tab.DEPLOYMENTS, ThemeMode.NIGHT, deploymentsDemo = true),
             Shot("fe-desktop-deployments-demo-ranger", 1280, 900, 1f, Tab.DEPLOYMENTS, ThemeMode.RANGER, deploymentsDemo = true),
+            // Project Desk: start choices (no project yet), the demo project's home, link check and coverage replay
+            Shot("fe-p360-projects-start-night", 360, 800, 2f, Tab.PROJECTS, ThemeMode.NIGHT),
+            Shot("fe-p360-projects-demo-night", 360, 800, 2f, Tab.PROJECTS, ThemeMode.NIGHT, projectsDemo = true),
+            Shot("fe-p360-projects-link-night", 360, 1400, 2f, Tab.PROJECTS, ThemeMode.NIGHT, projectsDemo = true, projectSection = "link"),
+            Shot("fe-p360-projects-replay-night", 360, 1400, 2f, Tab.PROJECTS, ThemeMode.NIGHT, projectsDemo = true, projectSection = "replay"),
+            Shot("fe-desktop-projects-link-ranger", 1280, 1100, 1f, Tab.PROJECTS, ThemeMode.RANGER, projectsDemo = true, projectSection = "link"),
+            Shot("fe-desktop-projects-replay-ranger", 1280, 1100, 1f, Tab.PROJECTS, ThemeMode.RANGER, projectsDemo = true, projectSection = "replay"),
+            Shot("fe-p360-passport-demo-night", 360, 1400, 2f, Tab.DEPLOYMENTS, ThemeMode.NIGHT, deploymentsDemo = true, projectsDemo = true),
             Shot("fe-phone-diagnostics-demo-coyote", 412, 892, 2f, Tab.DIAGNOSTICS, ThemeMode.COYOTE, diagnosticsDemo = true),
             Shot("fe-desktop-diagnostics-demo-night", 1280, 900, 1f, Tab.DIAGNOSTICS, ThemeMode.NIGHT, diagnosticsDemo = true),
             Shot("fe-phone-offline-maps-demo-ranger", 412, 1700, 2f, Tab.OFFLINE_MAPS, ThemeMode.RANGER, offlineDemo = true),
@@ -281,6 +291,8 @@ object Screens {
                         m.networkScope = s.networkScope
                         m.activePreviewDemo = s.activePreviewDemo
                         m.deploymentsDemo = s.deploymentsDemo
+                        m.projects.demo = s.projectsDemo; m.projects.section = s.projectSection
+                        if (s.projectsDemo && s.tab == Tab.DEPLOYMENTS) m.passportProject = meshsurvey.ui.projects.ProjectsState.DEMO_ID
                         m.diagnosticsDemo = s.diagnosticsDemo
                         if (s.firmwareDemo) m.firmwareUpdates.showExample()
                         if (s.netsimDemo) {

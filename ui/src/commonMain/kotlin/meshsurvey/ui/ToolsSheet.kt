@@ -224,6 +224,9 @@ internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
         ToolCatalog.Target.NETSIM -> model.tabRequest = Tab.NETSIM
         ToolCatalog.Target.FIRMWARE -> model.tabRequest = Tab.FIRMWARE
         ToolCatalog.Target.AI_LOOK_OVER -> model.aiLookOver = AiAsk()
+        ToolCatalog.Target.PROJECTS -> { model.projects.section = "home"; model.tabRequest = Tab.PROJECTS }
+        ToolCatalog.Target.LINK_CHECK_TWO_WAY -> { model.projects.section = "link"; model.tabRequest = Tab.PROJECTS }
+        ToolCatalog.Target.COVERAGE_REPLAY -> { model.projects.section = "replay"; model.tabRequest = Tab.PROJECTS }
         ToolCatalog.Target.LAB -> model.tabRequest = Tab.LAB
         ToolCatalog.Target.HISTORY -> model.tabRequest = Tab.HISTORY
         ToolCatalog.Target.PREDICTION -> { model.tabRequest = Tab.MAP; model.openPrediction = true }

@@ -228,10 +228,17 @@ object Deployments {
         return listOf(
             Deployment(1, "Hilltop Router", "Hilltop, north side of the water tank", 0x0d000001, 38.912, -120.811, nowMs - 400 * d, 6.0,
                 "5.8 dBi fibreglass omni, 3 m LMR-240", "10 W panel, 20 Ah LiFePO4, MPPT", "Key needed for the gate.",
-                listOf(Visit(nowMs - 220 * d, "Cleaned panel, battery 13.2 V"), Visit(nowMs - 40 * d, "Swapped coax connector, SNR up 3 dB"))),
+                listOf(Visit(nowMs - 220 * d, "Cleaned panel, battery 13.2 V"), Visit(nowMs - 40 * d, "Swapped coax connector, SNR up 3 dB")),
+                tag = "MS-7K3P-Q9WD", parts = "RAK19007 + RAK4631", firmware = "2.5",
+                installed = listOf(Revision(1, nowMs - 400 * d, 4.0, "Stock whip", "10 W panel, 20 Ah LiFePO4, MPPT", "RAK19007 + RAK4631", "2.3", "First install"),
+                    Revision(2, nowMs - 40 * d, 6.0, "5.8 dBi fibreglass omni, 3 m LMR-240", "10 W panel, 20 Ah LiFePO4, MPPT", "RAK19007 + RAK4631", "2.5", "New mast and antenna")),
+                tasks = listOf(SiteTask("Check the mast guy lines"), SiteTask("Photo of the new coax run", done = true)),
+                spares = listOf("N-type connector", "Self-amalgamating tape"), serviceEveryDays = 180, checkInEveryMin = 180),
             Deployment(2, "Ridge North", "Ridge road turnout", 0x0d000002, 38.934, -120.774, nowMs - 260 * d, 3.0,
-                "Stock whip", "2 W panel, 18650 x2", "Shaded after 3 pm in winter.",
-                listOf(Visit(nowMs - 230 * d, "Checked after storm, fine"))),
+                "3 dBi whip on L-bracket", "2 W panel, 18650 x2", "Shaded after 3 pm in winter.",
+                listOf(Visit(nowMs - 230 * d, "Checked after storm, fine")), tag = "MS-2HXA-41MT", parts = "Heltec V3",
+                installed = listOf(Revision(1, nowMs - 260 * d, 3.0, "Stock whip", "2 W panel, 18650 x2", "Heltec V3", "", "First install")),
+                tasks = listOf(SiteTask("Fit the 3 dBi whip")), spares = listOf("n-type connector", "18650 cell")),
             Deployment(3, "Water Tower", "Water tower catwalk", 0x0d000003, 38.901, -120.795, nowMs - 120 * d, 12.0,
                 "3 dBi whip on L-bracket", "Mains 5 V adapter", ""),
             Deployment(4, "Trailhead Repeater", "Trailhead kiosk roof", 0x0d000004, null, null, nowMs - 30 * d, 2.5,
@@ -240,4 +247,5 @@ object Deployments {
                 "Moved to Hilltop.", listOf(Visit(nowMs - 410 * d, "Taken down")), retired = true),
         )
     }
+
 }

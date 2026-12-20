@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -130,6 +130,15 @@ object ToolCatalog {
             "Log in to your MeshCore repeater, room server or sensor: status, battery, sensors and commands. Changes ask first.",
             Target.NODE_ADMIN, setOf(Need.RADIO, Need.EXPERIMENTAL_TX),
             listOf("admin", "repeater", "room server", "battery", "cli", "neighbors", "reboot", "meshcore")),
+        Tool("projects", "Projects", Group.PLAN, Air.OFFLINE,
+            "One record for one goal: its surveys, installs, link checks and coverage replays, and the one next step it's missing.",
+            Target.PROJECTS, keywords = listOf("project", "goal", "start", "new", "beginner", "resume", "reach", "plan", "file")),
+        Tool("link-check-two-way", "Two-way link check", Group.COMPARE, Air.OFFLINE,
+            "Both directions between two places, and each relay leg on its own, from completed link tests. Needs two good runs each way.",
+            Target.LINK_CHECK_TWO_WAY, keywords = listOf("two way", "both directions", "relay", "reach", "repeat", "link", "return")),
+        Tool("coverage-replay", "Coverage replay (before and after)", Group.COMPARE, Air.OFFLINE,
+            "Compare a controlled coverage test on two dates, square by square, only where both dates were tested.",
+            Target.COVERAGE_REPLAY, keywords = listOf("replay", "time machine", "before", "after", "change", "grid", "csv")),
         Tool("deployments", "Deployment records", Group.DIAGNOSE, Air.OFFLINE,
             "Where each node went up, on what mast, antenna and power, and every visit since; which installs are silent or due a visit.",
             Target.DEPLOYMENTS, keywords = listOf("deployment", "install", "site log", "maintenance", "visit", "records", "inventory",
