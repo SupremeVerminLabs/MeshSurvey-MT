@@ -89,6 +89,7 @@ fun FleetScreen(model: UiModel) {
             GearReadout("Heard last hour", "${sum.heardLastHour}", width = 150.dp)
         }
         if (!demo) ReceiverIncidents(model)
+        meshsurvey.ui.review.LearnDisconnectExample()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GearPill("Routers and repeaters", infraOnly) { infraOnly = true }
             GearPill("Everyone", !infraOnly) { infraOnly = false }

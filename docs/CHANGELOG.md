@@ -3,6 +3,24 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: connected tools (branch connected-tools, Astra 07 PR 2)
+
+* **Radio rack:** each radio card says plainly whether it is receiving (last valid packet so many seconds ago), connected but
+  quiet, connected with a silent link, or paused, and Details opens transport, protocol, last valid reception, link drops and
+  silent stretches, position source and recording state. Queue drops say "not measured" rather than a made-up zero.
+* **Field use:** with the timeline open, one large Bookmark button (the last minute, with a note) and a glove-sized Pause /
+  Resume capture. Paused keeps the radio connected, records nothing and closes the logging window, so the paused minutes are a
+  gap, never zeros; the strip shows PAUSED. Recording, Reviewing history and Paused are named apart.
+* **Repeater web follows the playhead:** while reviewing, My radio builds the web from the review range up to the selected
+  minute; a picked node stays picked while you scrub.
+* **One search:** the Tools search also finds your own records (nicknames, nodes, spots, routes, sessions, equipment profiles,
+  workspaces, incident bookmarks), searched on the device only; a hit opens that exact record.
+* **Learn:** Fleet health has an example, marked as made-up, of why one unplugged receiver looks like three broken repeaters.
+  It is computed in memory and never enters your history.
+* **Unit tested (CapturePauseTest, ConnectedToolsTest); UI compiled in CI only; not tried on a phone or radio.**
+* Not in this PR (left for later): map comparison hatching of untested ground, Repeater Passport outage overlay, builder
+  "pin a prior build", and the camera survey candidate view (needs the Field Survey Camera code).
+
 ## Unreleased: follow one bad minute (branch timeline-bad-minute, Astra 07 PR 1)
 
 * **Review strip under the map:** time, receivers logging, GPS age and an explicit Live / Reviewing history switch. Drag it up
