@@ -101,8 +101,7 @@ fun DeploymentsScreen(model: UiModel) {
             }
             if (demo) GearLamp("SIMULATED", StageInk.tx)
         }
-        Text("What's planned and what's actually up at each install, every visit since, and what to bring next time. Tied to your radio's " +
-            "node list; an install only counts as silent when your receiver listened the whole time.", fontSize = 14.sp)
+        Text("What's planned and what's up at each install, every visit, and what to bring next time.", fontSize = 14.sp)
         if (projectId != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Project: ${projectTitle ?: "not on this device"}", fontSize = 13.sp, color = StageInk.rx, modifier = Modifier.weight(1f))
             TextButton(onClick = { model.passportProject = null }) { Text("Show all installs") }

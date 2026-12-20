@@ -15,7 +15,11 @@ kotlin {
         androidMain {
             kotlin.srcDir("src/jvmShared/kotlin")
             // BackHandler for the Android phone navigation (already used by the Android app module)
-            dependencies { implementation(libs.activity.compose); implementation(libs.jcodec); implementation(libs.zxing.core) }
+            dependencies {
+                implementation(libs.activity.compose); implementation(libs.jcodec); implementation(libs.zxing.core)
+                // live camera for the Sun arc and site views (AR); used only while those views are open
+                implementation(libs.camerax.camera2); implementation(libs.camerax.lifecycle); implementation(libs.camerax.view)
+            }
         }
         val desktopMain by getting {
             kotlin.srcDir("src/jvmShared/kotlin"); resources.srcDir("src/jvmShared/resources")
