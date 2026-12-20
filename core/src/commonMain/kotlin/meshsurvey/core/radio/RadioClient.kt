@@ -131,6 +131,8 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     companion object {
         /** Name of this app's own private Meshtastic channel for channel pings. */
         const val MESHSURVEY_CHANNEL = "meshsurvey"
+        /** Meshtastic radios always have 8 channel slots (0 primary, 1..7 secondary or disabled). */
+        const val MESHTASTIC_CHANNEL_SLOTS = 8
         /**
          * Firmware's "config only" want_config nonce (PhoneAPI SPECIAL_NONCE_ONLY_CONFIG, 2.6+): the radio sends
          * my_info, its own NodeInfo (full-precision position from its node database), metadata, channels and config,
@@ -370,6 +372,15 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     /** MeshCore channel slots the radio has (from its device info); 8 if it did not say. */
     var mcMaxChannels = 8; private set
 
+    /** The radio listed every one of its 8 channel slots in the last config download (disabled ones included). */
+    val channelListComplete: Boolean get() = (0 until MESHTASTIC_CHANNEL_SLOTS).all { it in channelSlots }
+
+    /**
+     * The first disabled slot 1..7, or null. Only offered when the radio listed all 8 slots: a slot whose entry was lost on
+     * the way (a dropped or undecodable frame) may hold a channel in use, and writing there would replace its key.
+     */
+    fun freeChannelSlot(): Int? = if (!channelListComplete) null else (1 until MESHTASTIC_CHANNEL_SLOTS).firstOrNull { channelSlots[it]?.second == 0 }
+
     /** Index of this app's own private Meshtastic channel ("meshsurvey", secondary), if the radio has it. */
     fun meshSurveyChannelIndex(): Int? = channelSlots.entries.firstOrNull { it.value.first == MESHSURVEY_CHANNEL && it.value.second == 2 }?.key
 
@@ -380,7 +391,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     fun addMeshSurveyChannel(psk: ByteArray): Int? {
         if (state != RadioState.READY || protocol != MeshProtocol.MESHTASTIC || meshSurveyChannelIndex() != null) return null
         require(psk.size == 32) { "the meshsurvey channel uses a 256-bit key" }
-        val free = (1..7).firstOrNull { (channelSlots[it]?.second ?: 0) == 0 } ?: return null
+        val free = freeChannelSlot() ?: return null
         if (!sendAdminToLocalNode(MeshProto.adminSetChannel(free, MESHSURVEY_CHANNEL, psk))) return null
         listeners.forEach { it.onDebugText("added private channel \"$MESHSURVEY_CHANNEL\" in slot $free") }
         refreshConfig()

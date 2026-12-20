@@ -24,6 +24,18 @@ class ObserverWatchTest {
         assertEquals(Health.QUIET, w.summary(180_000 + 31 * 60_000).health)
     }
 
+    @Test fun lastHourMeansTheLastSixtyMinutes() {
+        // Audit 2026-12-20 #5: packets heard at 10:01 no longer count at 11:55
+        val w = ObserverWatch(10 * h)
+        w.sample(10 * h, true, 0)
+        w.sample(10 * h + 60_000, true, 40)            // 40 packets at 10:01
+        assertEquals(40, w.summary(10 * h + 50 * 60_000).packetsLastHour)
+        assertEquals(40, w.summary(11 * h).packetsLastHour)
+        w.sample(11 * h + 30 * 60_000, true, 45)       // 5 more at 11:30
+        assertEquals(5, w.summary(11 * h + 55 * 60_000).packetsLastHour)
+        assertEquals(45, w.summary(11 * h + 55 * 60_000).packetsTotal)
+    }
+
     @Test fun noRadio() {
         val w = ObserverWatch(0)
         w.sample(0, false, 0)
