@@ -3,6 +3,19 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: Reticulum event import (branch import-reticulum, Astra 07 protocol roadmap P1)
+
+* **Import a Reticulum event export:** Settings > Data > Import Reticulum event export reads MeshSurvey's own versioned format
+  (docs/RETICULUM_IMPORT.md): a header with the instance's interfaces and their configured types, then one announce per line.
+  Reticulum has no standard export; the exporter that writes this file is a separate piece of work and is not built. The app
+  never opens an RNode or serial port, and claims no USB, Android radio control or LXMF support.
+* **RF only from a radio interface:** an announce counts as heard over the air only on an interface the header declares as an
+  RNode or KISS radio. TCP, UDP, AutoInterface and undeclared interfaces are kept as "not over the air", with RSSI and SNR
+  dropped, and never reach the map. A radio announce is placed on your own track when a point lies within 30 seconds.
+* Newer export versions are refused with a message; unknown fields are ignored. The map's imported layer shows Reticulum
+  announces your radio heard as teal circles.
+* **Unit tested (ReticulumImportTest, hand-written exports, not from a real Reticulum instance); UI compiled in CI only.**
+
 ## Unreleased: APRS station-log import (branch import-aprs, Astra 07 protocol roadmap P2)
 
 * **Import your own APRS station log:** Settings > Data > Import APRS station log reads the CSV log Dire Wolf writes (columns
