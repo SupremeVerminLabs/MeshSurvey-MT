@@ -121,6 +121,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     val tiles = TileLoader(platform, scope)
     val map = MapState()
     var mapFilter by mutableStateOf(MapFilter())
+    /** One playhead for the whole app: Live or Reviewing history, and the selected minute (Astra 07, PR 1). */
+    val review = meshsurvey.ui.review.ReviewState(this)
     var bundleImportVersion by mutableStateOf(0)
     var gpsOption by mutableStateOf<GpsOption?>(null)
     var gpsStatus by mutableStateOf("GPS off")
@@ -456,6 +458,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     val scope = rememberCoroutineScope()
     val model = remember { UiModel(station, platform, scope).also(onModel) }
     val engine = model.engine
+    meshsurvey.ui.review.ReviewDataEffect(model)
     // First screen: Setup until a radio is connected, then the map.
     var tab by remember { mutableStateOf(initialTab ?: if (station.anyWanted()) homeTab else Tab.SETUP) }
     // Where a child screen (Compare radios, Link test, Lab) was opened from, so Back returns there.

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +88,7 @@ fun FleetScreen(model: UiModel) {
             GearReadout("Watch", "${sum.watch}", if (sum.watch > 0) Pal.warn else MaterialTheme.colorScheme.onSurface, width = 84.dp)
             GearReadout("Heard last hour", "${sum.heardLastHour}", width = 150.dp)
         }
+        if (!demo) ReceiverIncidents(model)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GearPill("Routers and repeaters", infraOnly) { infraOnly = true }
             GearPill("Everyone", !infraOnly) { infraOnly = false }
@@ -247,4 +249,51 @@ private fun demoBackups(node: Long, nowMs: Long): List<ConfigBackups.Backup> {
         ConfigBackups.Backup(node, nowMs - 14L * 86_400_000L, "After install on the mast", v + mapOf(RemoteField.HOP_LIMIT to 3L, RemoteField.TX_POWER to 20L), "2.6.11"),
         ConfigBackups.Backup(node, nowMs - 2L * 86_400_000L, "Before the storm", v + mapOf(RemoteField.HOP_LIMIT to 3L), "2.7.15"),
     )
+}
+
+/**
+ * Why a local disconnect can look like several broken repeaters (Astra 07, PR 1): when one of your receivers stopped logging,
+ * the routers and repeaters only it hears go quiet too. They are grouped under that one receiver incident and shown as unknown,
+ * not down. Built from this app's logging windows and each radio's node list; nothing is sent.
+ */
+@Composable
+private fun ReceiverIncidents(model: UiModel) {
+    val receivers by model.station.receivers.collectAsState()
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); tick++ } }
+    val nodeMaps = receivers.map { e -> androidx.compose.runtime.key(e) { e.nodes.collectAsState().value } }
+    val result = remember(receivers, nodeMaps, tick) {
+        val now = model.station.clock.wallMs()
+        val since = now - 6 * 3_600_000L
+        val windows = model.engine.store.windowsBetween(since, now)
+        val watches = ArrayList<meshsurvey.core.review.WatchReview.Watch>()
+        val outages = ArrayList<meshsurvey.core.review.WatchReview.Outage>()
+        val labels = HashMap<String, String>()
+        receivers.forEachIndexed { i, e ->
+            val me = e.radio.info.myNodeNum ?: return@forEachIndexed
+            val key = meshsurvey.core.review.ReviewTimeline.observerKey(null, me, e.radio.info.protocol.tag)
+            labels[key] = e.radioLabel()
+            val ws = windows.filter { it.originDevice == null && (it.receiverNode == null || it.receiverNode == me) }.map { it.startMs to it.endMs } +
+                listOfNotNull(e.openWindow(now)?.let { it.startMs to it.endMs })
+            outages += meshsurvey.core.review.WatchReview.outagesFromWindows(key, ws, since, now, loggingNow = e.openWindow(now) != null)
+            nodeMaps.getOrNull(i)?.values?.filter { it.num != me && Fleet.isInfrastructure(it) }?.forEach { n ->
+                watches += meshsurvey.core.review.WatchReview.Watch(n.num.toString(), n.shortName ?: n.longName ?: meshsurvey.core.proto.MeshEnums.nodeId(n.num),
+                    key, n.lastHeard?.takeIf { it > 0 }?.let { it * 1000 })
+            }
+        }
+        meshsurvey.core.review.WatchReview.review(watches, outages, now, 2 * 3_600_000L) to labels
+    }
+    val (r, labels) = result
+    if (r.incidents.isEmpty()) return
+    Column(Modifier.fillMaxWidth().border(1.dp, Pal.warn.copy(alpha = 0.6f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        r.incidents.forEach { inc ->
+            val who = labels[inc.observer] ?: "A receiver"
+            Text("$who stopped logging at ${model.platform.formatTime(inc.fromMs)}" + (inc.toMs?.let { " until ${model.platform.formatTime(it)}" } ?: " and isn't logging now") + ".",
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            val names = r.sites.filter { it.site in inc.sites }.joinToString(", ") { it.label }
+            Text("${inc.sites.size} router${if (inc.sites.size == 1) "" else "s"} and repeater${if (inc.sites.size == 1) "" else "s"} it hears went quiet at the same time ($names). " +
+                "That is one receiver problem; those sites are unknown, not down.", fontSize = 13.sp)
+        }
+        if (r.confirmedDown == 0) Text("No site reported itself down.", fontSize = 12.sp, color = Pal.muted)
+    }
 }

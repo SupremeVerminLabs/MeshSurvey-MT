@@ -168,6 +168,7 @@ fun DualScreen(model: UiModel) {
     } }
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        meshsurvey.ui.review.ReviewBanner(model) { model.tabRequest = Tab.MAP }
         val demoOn = meshsurvey.core.toolkit.BuildVariant.fieldEdition && model.compareDemo && live.size < 2
         if (phone && !demoOn) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
         if (demoOn) {
