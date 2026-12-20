@@ -213,7 +213,7 @@ fun NetSimScreen(model: UiModel) {
                 GearPill("Fit", false) { fitted = false }
             }
             if (mode == SimMode.PLACE) Text("Tap the map to put a repeater there.", fontSize = 13.sp, color = StageInk.rx)
-            BoxWithConstraints(Modifier.fillMaxWidth().height(if (Dimens.gutter > 16.dp) 460.dp else 360.dp).fieldWell()) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(if (Dimens.gutter > 16.dp) 460.dp else 300.dp).fieldWell()) {
                 val wPx = constraints.maxWidth.toFloat(); val hPx = constraints.maxHeight.toFloat()
                 if (!fitted) {
                     val b = if (nodes.isEmpty()) viewBounds(model) else boundsOf(nodes)
@@ -270,7 +270,10 @@ fun NetSimScreen(model: UiModel) {
 
         if (sel != null) SelectedNode(sim, sel, model.reducedMotion)
 
-        GearPanel("S3", "IF ONE GOES DOWN") {
+        GearPanel("S3", "IF ONE GOES DOWN", foldedSummary = rep?.failures.orEmpty().size.let { n ->
+            when { nodes.size < 3 -> "Place at least three nodes to see which ones the rest depend on."
+                n == 0 -> "No single node cuts anyone off."
+                else -> "$n node${if (n == 1) "" else "s"} cut someone off if they go down. Tap to see which." } }) {
             val fails = rep?.failures.orEmpty()
             when {
                 nodes.size < 3 -> Text("Place at least three nodes to see which ones the rest depend on.", fontSize = 13.sp, color = Pal.muted)
@@ -443,7 +446,7 @@ private fun SelectedNode(sim: NetSimManager, n: Node, still: Boolean) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Role.entries.forEach { r -> GearPill(r.label, n.role == r) { sim.update(n.copy(role = r)) } }
         }
-        val links = rep?.links.orEmpty().filter { (it.a == n.id || it.b == n.id) && it.margin > -20 }.sortedByDescending { it.margin }.take(5)
+        val links = rep?.links.orEmpty().filter { (it.a == n.id || it.b == n.id) && it.margin > -20 }.sortedByDescending { it.margin }.take(3)
         if (links.isNotEmpty()) {
             Text("BEST LINKS", style = Condensed, fontSize = 13.sp, letterSpacing = 1.2.sp, color = Pal.muted)
             val names = sim.nodes().associate { it.id to it.name }

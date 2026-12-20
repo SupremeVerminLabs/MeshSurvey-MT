@@ -83,7 +83,7 @@ fun SolarScreen(model: UiModel) {
         Text("Will a node left on a hill keep going through winter on its own? Pick the board, how busy it is, the battery and the panel.",
             fontSize = 14.sp)
 
-        GearPanel("S1", "THE NODE") {
+        GearPanel("S1", "THE NODE", foldedSummary = "${board.name} · ${role.name} · $sends messages an hour · ${Presets.displayName(preset, true)}") {
             Text("BOARD", style = Condensed, fontSize = 11.sp, color = Pal.muted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SolarPlan.boards.forEach { b -> GearPill(b.name, board == b) { board = b } }
