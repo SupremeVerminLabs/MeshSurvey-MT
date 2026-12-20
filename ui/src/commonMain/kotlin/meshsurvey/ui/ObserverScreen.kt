@@ -134,7 +134,7 @@ private fun ResultPanels(r: ObserverRover.Result, track: List<Pair<Double, Doubl
         Text("Missed packets are placed at the rover's own position from a reception close in time; none are filled in across gaps.",
             fontSize = 12.sp, color = Pal.muted)
     }
-    if (r.misses.isNotEmpty()) GearPanel("O5", "MISSED, NEWEST FIRST") {
+    if (r.misses.isNotEmpty()) GearPanel("O5", "MISSED, NEWEST FIRST", foldedSummary = "${r.misses.size} packet${if (r.misses.size == 1) "" else "s"} the rover missed; the newest ${minOf(12, r.misses.size)} are listed.") {
         r.misses.sortedByDescending { it.refRxMs }.take(12).forEach { m ->
             Text("${MeshEnums.nodeId(m.fromNode)} · packet ${m.packetId} · time known to ±${secs(m.timeUncertaintyMs)}" +
                 (m.refSnr?.let { " · observer SNR ${(it * 10).toInt() / 10.0}" } ?: ""), fontFamily = MonoFamily, fontSize = 12.sp,
