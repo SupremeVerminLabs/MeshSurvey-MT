@@ -259,7 +259,7 @@ fun OfflineMapsScreen(model: UiModel) {
                 }
             }
         }
-        GearPanel("M4", "HOW IT WORKS AND WHERE THE MAPS COME FROM", foldedSummary = "Saved areas are used first. Maps come from the USGS National Map; OpenStreetMap streets can't be saved ahead of time.") {
+        GearPanel("M4", "HOW IT WORKS", foldedSummary = "Saved areas are used first. Maps come from the USGS National Map; OpenStreetMap streets can't be saved ahead of time.") {
             Text("The map looks in your saved areas before anything else, signal or not, and only downloads what isn't saved. " +
                 "Turn on Offline mode in Settings to stop it downloading anything at all. A download carries on from where it " +
                 "stopped after you pause it or close the app.", fontSize = 13.sp, color = Pal.muted)
