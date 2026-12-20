@@ -17,7 +17,21 @@ import meshsurvey.core.proto.NodeRecord
  * since. Kept in the local database's key-value table as JSON and never uploaded. A record can be tied to a node your radio
  * knows, so the list also says when that node was last heard and whether it's due a visit.
  */
-data class Visit(val ms: Long, val note: String)
+data class Visit(val ms: Long, val note: String, val kind: String = "visit")
+
+/**
+ * What was actually put up, at one confirmed install. Append-only: a later edit changes the plan, never an earlier install.
+ * [n] counts from 1 (R1, R2, ...). Builder assemblies are not saved yet, so [parts] holds the boards and modules as written.
+ */
+data class Revision(
+    val n: Int, val ms: Long, val heightM: Double?, val antenna: String, val power: String, val parts: String, val firmware: String,
+    val note: String = "",
+)
+
+/** A photo kept on this device; the picture itself is stored under [Deployments.photoKey]. */
+data class SitePhoto(val id: String, val ms: Long, val caption: String = "")
+
+data class SiteTask(val text: String, val done: Boolean = false)
 
 data class Deployment(
     val id: Long,
@@ -34,6 +48,24 @@ data class Deployment(
     val notes: String = "",
     val visits: List<Visit> = emptyList(),
     val retired: Boolean = false,
+    // ---- Repeater Passport (all optional, so older records read as before) ----
+    val projectId: String? = null,
+    /** A random local lookup id for the printed tag. Visible to anyone; gives no access. */
+    val tag: String? = null,
+    /** Planned boards and modules (the plan; installs are in [installed]). */
+    val parts: String = "",
+    val firmware: String = "",
+    val installed: List<Revision> = emptyList(),
+    val photos: List<SitePhoto> = emptyList(),
+    val tasks: List<SiteTask> = emptyList(),
+    val spares: List<String> = emptyList(),
+    /** Service visits every this many days, by the local calendar; null uses the screen's setting. */
+    val serviceEveryDays: Int? = null,
+    /** How often the node is expected to be heard, in minutes; null when it has no schedule. */
+    val checkInEveryMin: Int? = null,
+    val maintenance: Boolean = false,
+    /** When the operator marked it down on purpose. */
+    val operatorDownMs: Long? = null,
 ) {
     /** The newest of the install and the visits: when someone last stood next to it. */
     val lastSeenInPersonMs: Long get() = maxOf(installedMs, visits.maxOfOrNull { it.ms } ?: installedMs)
@@ -48,29 +80,53 @@ object Deployments {
 
     enum class Reminder(val label: String, val bad: Boolean) {
         SILENT("Not heard for over 6 hours", true),
+        OVERDUE("Missed its expected check-in", true),
+        RECEIVER_GAP("Your receiver wasn't listening the whole time: can't tell", false),
+        MAINTENANCE("Marked as in maintenance", false),
+        OPERATOR_DOWN("Marked down by you", false),
+        REVIEW("Heard after you marked it down: check it", true),
         LOW_BATTERY("Battery under 35 %", true),
         VISIT_DUE("Due a visit", false),
         NEVER_HEARD("Not in your radio's node list", false),
     }
 
-    fun reminders(d: Deployment, node: NodeRecord?, nowMs: Long, visitEveryDays: Int = DEFAULT_VISIT_EVERY_DAYS): List<Reminder> {
+    /**
+     * Your own receiver: whether it is connected now and since when it has listened without a break (ms). A node can only be
+     * called silent when the receiver listened the whole time; unplugging the receiver never turns installs into outages.
+     */
+    data class Receiver(val connected: Boolean, val listeningSinceMs: Long?)
+
+    fun reminders(d: Deployment, node: NodeRecord?, nowMs: Long, visitEveryDays: Int = DEFAULT_VISIT_EVERY_DAYS, receiver: Receiver? = null): List<Reminder> {
         if (d.retired) return emptyList()
         val out = mutableListOf<Reminder>()
-        if (d.nodeNum != null) {
+        if (d.maintenance) out += Reminder.MAINTENANCE
+        if (d.nodeNum != null && !d.maintenance) {
             val heard = node?.lastHeard
-            if (heard == null) out += Reminder.NEVER_HEARD
+            val downS = d.operatorDownMs?.let { it / 1000 }
+            if (downS != null) out += if (heard != null && heard >= downS) Reminder.REVIEW else Reminder.OPERATOR_DOWN
+            else if (heard == null) out += Reminder.NEVER_HEARD
+            else if (receiver != null) {
+                val h = meshsurvey.core.projects.ProjectEvidence.classify(nowMs / 1000, meshsurvey.core.projects.ProjectEvidence.Watch(
+                    heard.coerceAtMost(nowMs / 1000), (d.checkInEveryMin?.times(60L)) ?: (6 * 3600L),
+                    receiver.listeningSinceMs?.let { (it / 1000).coerceAtMost(nowMs / 1000) }, receiver.connected))
+                when (h) {
+                    meshsurvey.core.projects.ProjectEvidence.Health.OVERDUE -> out += if (d.checkInEveryMin != null) Reminder.OVERDUE else Reminder.SILENT
+                    meshsurvey.core.projects.ProjectEvidence.Health.OBSERVER_GAP, meshsurvey.core.projects.ProjectEvidence.Health.UNKNOWN -> out += Reminder.RECEIVER_GAP
+                    else -> {}
+                }
+            }
             else if (nowMs / 1000 - heard > 6 * 3600) out += Reminder.SILENT
             val b = node?.metrics?.batteryLevel
             if (b != null && b in 0..34) out += Reminder.LOW_BATTERY
         }
-        if (nowMs - d.lastSeenInPersonMs > visitEveryDays * DAY_MS) out += Reminder.VISIT_DUE
+        if (nowMs - d.lastSeenInPersonMs > (d.serviceEveryDays ?: visitEveryDays) * DAY_MS) out += Reminder.VISIT_DUE
         return out
     }
 
     /** Records needing attention first (problems, then visits due), then by name. Retired ones go last. */
-    fun sorted(list: List<Deployment>, nodes: Map<Long, NodeRecord>, nowMs: Long, visitEveryDays: Int = DEFAULT_VISIT_EVERY_DAYS) =
+    fun sorted(list: List<Deployment>, nodes: Map<Long, NodeRecord>, nowMs: Long, visitEveryDays: Int = DEFAULT_VISIT_EVERY_DAYS, receiver: Receiver? = null) =
         list.sortedWith(compareBy<Deployment> { it.retired }
-            .thenBy { d -> val r = reminders(d, d.nodeNum?.let(nodes::get), nowMs, visitEveryDays); if (r.any { it.bad }) 0 else if (r.isNotEmpty()) 1 else 2 }
+            .thenBy { d -> val r = reminders(d, d.nodeNum?.let(nodes::get), nowMs, d.serviceEveryDays ?: visitEveryDays, receiver); if (r.any { it.bad }) 0 else if (r.isNotEmpty()) 1 else 2 }
             .thenBy { it.name.lowercase() })
 
     fun encode(list: List<Deployment>): String = buildJsonObject {
@@ -82,7 +138,17 @@ object Deployments {
                     d.nodeNum?.let { put("node", it) }; d.lat?.let { put("lat", it) }; d.lon?.let { put("lon", it) }
                     put("installed", d.installedMs); d.heightM?.let { put("height", it) }
                     put("antenna", d.antenna); put("power", d.power); put("notes", d.notes); put("retired", d.retired)
-                    put("visits", buildJsonArray { d.visits.forEach { v -> add(buildJsonObject { put("ms", v.ms); put("note", v.note) }) } })
+                    put("visits", buildJsonArray { d.visits.forEach { v -> add(buildJsonObject { put("ms", v.ms); put("note", v.note); if (v.kind != "visit") put("kind", v.kind) }) } })
+                    d.projectId?.let { put("project", it) }; d.tag?.let { put("tag", it) }
+                    if (d.parts.isNotEmpty()) put("parts", d.parts); if (d.firmware.isNotEmpty()) put("firmware", d.firmware)
+                    if (d.installed.isNotEmpty()) put("installedRevs", buildJsonArray { d.installed.forEach { r -> add(buildJsonObject {
+                        put("n", r.n); put("ms", r.ms); r.heightM?.let { put("height", it) }; put("antenna", r.antenna); put("power", r.power)
+                        put("parts", r.parts); put("firmware", r.firmware); put("note", r.note) }) } })
+                    if (d.photos.isNotEmpty()) put("photos", buildJsonArray { d.photos.forEach { ph -> add(buildJsonObject { put("id", ph.id); put("ms", ph.ms); put("caption", ph.caption) }) } })
+                    if (d.tasks.isNotEmpty()) put("tasks", buildJsonArray { d.tasks.forEach { t -> add(buildJsonObject { put("text", t.text); put("done", t.done) }) } })
+                    if (d.spares.isNotEmpty()) put("spares", buildJsonArray { d.spares.forEach { add(JsonPrimitive(it)) } })
+                    d.serviceEveryDays?.let { put("serviceDays", it) }; d.checkInEveryMin?.let { put("checkInMin", it) }
+                    if (d.maintenance) put("maintenance", true); d.operatorDownMs?.let { put("downMs", it) }
                 })
             }
         })
@@ -102,14 +168,29 @@ object Deployments {
                 val visits = (o["visits"] as? JsonArray)?.mapNotNull { v ->
                     val vo = v as? JsonObject ?: return@mapNotNull null
                     val ms = (vo["ms"] as? JsonPrimitive)?.content?.toLongOrNull() ?: return@mapNotNull null
-                    Visit(ms, (vo["note"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "")
+                    Visit(ms, (vo["note"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "",
+                        (vo["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "visit")
                 } ?: emptyList()
+                fun objs(k: String) = (o[k] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+                fun os(x: JsonObject, k: String) = (x[k] as? JsonPrimitive)?.takeIf { it !is JsonNull && it.isString }?.content ?: ""
+                fun ol(x: JsonObject, k: String) = (x[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.toLongOrNull()
+                val revs = objs("installedRevs").mapNotNull { r -> runCatching {
+                    Revision(ol(r, "n")!!.toInt(), ol(r, "ms")!!, (r["height"] as? JsonPrimitive)?.content?.toDoubleOrNull(), os(r, "antenna"), os(r, "power"),
+                        os(r, "parts"), os(r, "firmware"), os(r, "note")) }.getOrNull() }.sortedBy { it.n }
+                val photos = objs("photos").mapNotNull { p -> os(p, "id").takeIf { it.isNotBlank() }?.let { SitePhoto(it, ol(p, "ms") ?: 0L, os(p, "caption")) } }
+                val tasks = objs("tasks").map { t -> SiteTask(os(t, "text"), (t["done"] as? JsonPrimitive)?.content == "true") }.filter { it.text.isNotBlank() }
+                val spares = (o["spares"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { s -> s.isNotBlank() } } ?: emptyList()
                 Deployment(l("id")!!, s("name").ifBlank { "Unnamed node" }, s("site"), l("node"),
                     dd("lat")?.takeIf { it in -90.0..90.0 }, dd("lon")?.takeIf { it in -180.0..180.0 }, l("installed")!!, dd("height"),
-                    s("antenna"), s("power"), s("notes"), visits.sortedBy { it.ms }, (o["retired"] as? JsonPrimitive)?.content == "true")
+                    s("antenna"), s("power"), s("notes"), visits.sortedBy { it.ms }, (o["retired"] as? JsonPrimitive)?.content == "true",
+                    s("project").ifBlank { null }, s("tag").ifBlank { null }, s("parts"), s("firmware"), revs, photos, tasks, spares,
+                    l("serviceDays")?.toInt()?.takeIf { it > 0 }, l("checkInMin")?.toInt()?.takeIf { it > 0 },
+                    (o["maintenance"] as? JsonPrimitive)?.content == "true", l("downMs"))
             }.getOrNull()
         }
     }
+
+    fun photoKey(id: String) = "deploy.photo.$id"
 
     fun nextId(list: List<Deployment>) = (list.maxOfOrNull { it.id } ?: 0L) + 1
 
