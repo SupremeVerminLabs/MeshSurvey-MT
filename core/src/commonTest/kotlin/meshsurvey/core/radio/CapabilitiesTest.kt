@@ -16,8 +16,9 @@ class CapabilitiesTest {
     }
 
     @Test fun aProtocolNameAloneEnablesNothing() {
-        for (t in listOf(Technology.RETICULUM, Technology.APRS, Technology.LORAWAN)) for (p in Platform.entries) for (tr in Transport.entries)
+        for (t in listOf(Technology.RETICULUM, Technology.APRS)) for (p in Platform.entries) for (tr in Transport.entries)
             assertFalse(Capabilities.enabled(t, p, tr), "$t $p $tr")
+        for (p in Platform.entries) assertEquals(State.FILE_IMPORT, Capabilities.state(Technology.LORAWAN, p, Transport.FILE))
         // live links for the new technologies are not part of this work at all
         assertTrue(Capabilities.ALL.none { it.technology in setOf(Technology.RETICULUM, Technology.APRS, Technology.LORAWAN) &&
             it.transport != Transport.FILE && it.state != State.UNAVAILABLE })

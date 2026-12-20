@@ -212,6 +212,15 @@ object Schema {
                 match_key TEXT NOT NULL)""",
             "CREATE INDEX IF NOT EXISTS probe_time ON probe(sent_ms)",
         ),
+        // v14 — imported observations from other technologies (ChirpStack, APRS, Reticulum), kept apart from own receptions
+        listOf(
+            """CREATE TABLE external_obs(id TEXT PRIMARY KEY, technology TEXT NOT NULL, transport TEXT NOT NULL, provenance TEXT NOT NULL,
+                measurement TEXT NOT NULL, event_id TEXT NOT NULL, identity_ns TEXT NOT NULL, identity TEXT NOT NULL, observer TEXT,
+                source_ms INTEGER, receive_ms INTEGER, time_uncertainty_ms INTEGER, lat REAL, lon REAL, position_source TEXT,
+                observer_lat REAL, observer_lon REAL, rssi REAL, snr REAL, hops INTEGER, detail TEXT, import_sha TEXT NOT NULL)""",
+            "CREATE INDEX IF NOT EXISTS external_obs_time ON external_obs(source_ms)",
+            "CREATE INDEX IF NOT EXISTS external_obs_event ON external_obs(event_id)",
+        ),
     )
     val version get() = migrations.size
 }
@@ -812,6 +821,36 @@ class SqlStore(private val db: SqlDriver) {
             listOf(r.sha256, r.importedMs, r.originDevice, r.kind, r.rows))
     }
 
+    // ---------------- imported observations from other technologies ----------------
+
+    /** Stores [rows]; a row whose id is already there is left as it was. Returns the ids that were new. */
+    fun insertExternal(rows: List<meshsurvey.core.external.ExternalObservation>): Set<String> = db.transaction {
+        val added = HashSet<String>()
+        for (r in rows) {
+            if (db.insert("""INSERT OR IGNORE INTO external_obs(id,technology,transport,provenance,measurement,event_id,identity_ns,identity,observer,
+                source_ms,receive_ms,time_uncertainty_ms,lat,lon,position_source,observer_lat,observer_lon,rssi,snr,hops,detail,import_sha)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                listOf(r.id, r.technology, r.transport, r.provenance.name, r.measurement, r.eventId, r.identityNamespace, r.identity, r.observer,
+                    r.sourceMs, r.receiveMs, r.timeUncertaintyMs, r.lat, r.lon, r.positionSource, r.observerLat, r.observerLon, r.rssi, r.snr,
+                    r.hops?.toLong(), r.detail, r.importSha)) > 0) added += r.id
+        }
+        added
+    }
+
+    /** Imported rows of one technology (all when null), newest first, at most [limit]. */
+    fun externalObservations(technology: String? = null, limit: Int = 5000): List<meshsurvey.core.external.ExternalObservation> =
+        db.query("""SELECT id,technology,transport,provenance,measurement,event_id,identity_ns,identity,observer,source_ms,receive_ms,
+            time_uncertainty_ms,lat,lon,position_source,observer_lat,observer_lon,rssi,snr,hops,detail,import_sha FROM external_obs
+            WHERE (? IS NULL OR technology=?) ORDER BY source_ms DESC, id LIMIT ?""", listOf(technology, technology, limit.toLong())) { r ->
+            meshsurvey.core.external.ExternalObservation(r.string(0)!!, r.string(1)!!, r.string(2)!!,
+                runCatching { meshsurvey.core.external.Provenance.valueOf(r.string(3)!!) }.getOrDefault(meshsurvey.core.external.Provenance.NON_RADIO),
+                r.string(4)!!, r.string(5)!!, r.string(6)!!, r.string(7)!!, r.string(8), r.long(9), r.long(10), r.long(11),
+                r.double(12), r.double(13), r.string(14), r.double(15), r.double(16), r.double(17), r.double(18), r.int(19), r.string(20), r.string(21)!!)
+        }
+
+    fun externalCount(technology: String? = null): Int =
+        db.query("SELECT COUNT(*) FROM external_obs WHERE (? IS NULL OR technology=?)", listOf(technology, technology)) { it.int(0) ?: 0 }.first()
+
     fun <T> transaction(block: () -> T): T = db.transaction(block)
 
     /**
@@ -830,7 +869,7 @@ class SqlStore(private val db: SqlDriver) {
             (SELECT COUNT(*) FROM test_session WHERE ended_ms IS NULL AND origin_device='')""") { it.int(0) ?: 0 }.first()
         if (recording > 0) return@transaction false
         listOf("observation", "track_point", "logging_window", "survey_session", "test_session", "test_tx", "test_rx", "import_record",
-            "clock_event", "probe", "known_node", "node_name", "prediction", "community_cache")
+            "clock_event", "probe", "known_node", "node_name", "prediction", "community_cache", "external_obs")
             .forEach { db.execute("DELETE FROM $it") }
         db.execute("DELETE FROM preset_change WHERE status='RESTORED'")
         forgetUploadContents("1=1", emptyList())

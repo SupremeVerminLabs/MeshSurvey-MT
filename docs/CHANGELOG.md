@@ -3,6 +3,20 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: ChirpStack uplink import (branch import-chirpstack, Astra 07 protocol roadmap P2)
+
+* **Import saved ChirpStack uplinks:** Settings > Data > Import ChirpStack uplinks reads ChirpStack v4 uplink event JSON (one
+  event, an array, or one event per line; MQTT captures with the payload wrapped are read too). No broker, server or login.
+* **One uplink, one event:** an uplink heard by three gateways becomes one event and three gateway receptions, each with its own
+  RSSI, SNR and gateway location (empty when the server gave none), zero hops (one when the event names a LoRaWAN relay). The
+  device's own position stays unknown. Repeated events and repeated files add nothing. Join and other events are skipped and
+  counted; ChirpStack v3 events are recognised and skipped with a note.
+* **Kept apart:** imported rows go to a new table (schema v14) with technology, provenance, identity, observer, source and
+  receive time fields, never into MeshSurvey's own receptions, so they never mix with mesh coverage or delivery figures.
+* The capability matrix now lists LoRaWAN (ChirpStack) as "File import" on both platforms.
+* **Unit tested (ChirpStackImportTest with hand-written events in ChirpStack's documented field names; not captured from a real
+  ChirpStack server); UI compiled in CI only; not tried on a phone.**
+
 ## Unreleased: protocol P0 (branch protocol-p0, Astra 07 protocol roadmap)
 
 * **Four radios in one run:** an acceptance test runs two Meshtastic and two MeshCore radios at once, pulls one cable and lets
