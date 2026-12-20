@@ -178,9 +178,10 @@ fun radiosWhere(text: String): String =
 fun interface LineSource { fun read(block: (Sequence<String>) -> Unit) }
 
 /** Imports a bundle file read line by line (a version 3 bundle is never held in memory whole). */
-fun meshsurvey.core.export.Bundle.import(file: LineSource, store: meshsurvey.core.store.SqlStore, ownDevice: String, nowMs: Long): meshsurvey.core.export.ImportResult {
+fun meshsurvey.core.export.Bundle.import(file: LineSource, store: meshsurvey.core.store.SqlStore, ownDevice: String, nowMs: Long,
+                                         dryRun: Boolean = false): meshsurvey.core.export.ImportResult {
     var result: meshsurvey.core.export.ImportResult? = null
-    file.read { lines -> result = import(lines, store, ownDevice, nowMs) }
+    file.read { lines -> result = import(lines, store, ownDevice, nowMs, dryRun = dryRun) }
     return result ?: meshsurvey.core.export.ImportResult(false, false, null, error = "The file could not be read")
 }
 
