@@ -185,6 +185,14 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
                         SiteFinderResults(r, isSaved = { s -> saved.any { kotlin.math.abs(it.lat - s.lat) < 1e-6 && kotlin.math.abs(it.lon - s.lon) < 1e-6 } },
                             onSave = { s -> model.setSavedSites(SavedSites.add(saved, SavedSites.from(r, s, SavedSites.nextId(saved), model.engine.clock.wallMs()))) }) { s ->
                             model.siteFinderPick = r.sites.indexOf(s).coerceAtLeast(0); model.map.centerOn(s.lat, s.lon, 14.0); model.tabRequest = Tab.MAP; onClose() }
+                        if (meshsurvey.ui.sky.arCameraSupported && r.sites.isNotEmpty()) {
+                            var ar by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            Button(onClick = { ar = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("View sites in the camera") }
+                            if (ar) androidx.compose.ui.window.Dialog(onDismissRequest = { ar = false },
+                                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                                meshsurvey.ui.sky.SitesCamera(model, r, model.siteFinderPick.coerceIn(0, r.sites.size - 1), { model.siteFinderPick = it }) { ar = false }
+                            }
+                        }
                         OutlinedButton(enabled = job == null, onClick = { model.siteFinder = null; model.siteFinderPlanned = null },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Clear the results from the map") }
                         if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) {

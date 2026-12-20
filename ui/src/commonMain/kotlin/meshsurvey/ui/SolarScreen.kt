@@ -160,6 +160,8 @@ fun SolarScreen(model: UiModel) {
             meshsurvey.ui.studies.WinterSunStudy(day, model.reducedMotion, Modifier.fillMaxWidth())
         }
 
+        meshsurvey.ui.sky.SunArcSection(model)
+
         GearPanel("S5", "A RUN OF CLOUDY DAYS", foldedSummary = (r.lowestAfterCloud * 100).roundToInt().let { left -> if (left <= 0) "Runs flat during $cloudy days of heavy cloud in the darkest month." else "After $cloudy days of heavy cloud in the darkest month, about $left % is left." }) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(1, 3, 5, 7).forEach { d -> GearPill("$d days", cloudy == d) { cloudy = d } }

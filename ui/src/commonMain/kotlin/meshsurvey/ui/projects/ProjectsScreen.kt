@@ -154,9 +154,11 @@ private fun ProjectPage(model: UiModel, p: Project) {
     val st = model.projects
     val nowMs = model.station.clock.wallMs()
     val rs by model.engine.radioStatus.collectAsState()
-    val nodes by model.engine.nodes.collectAsState()
+    val liveNodes by model.engine.nodes.collectAsState()
+    // the demo uses the made-up node list, as the passport demo does
+    val nodes = if (st.demo) remember { meshsurvey.core.fleet.Fleet.demoNodes(nowMs / 1000).associateBy { it.num } } else liveNodes
     val sites = remember(p.id, st.demo, model.dataTick) { st.deployments().filter { it.projectId == p.id } }
-    val receiver = Deployments.Receiver(rs.state == RadioState.READY, model.engine.openWindow(nowMs)?.startMs)
+    val receiver = if (st.demo) null else Deployments.Receiver(rs.state == RadioState.READY, model.engine.openWindow(nowMs)?.startMs)
     val needLook = sites.filter { d -> Deployments.reminders(d, d.nodeNum?.let(nodes::get), nowMs, receiver = receiver).any { it.bad } }.map { it.name }
     val changed = sites.filter { Passport.latest(it) != null && Passport.differences(it).isNotEmpty() }.map { it.name }
     val group = LinkCheck.groups(p.runs).lastOrNull()
@@ -166,8 +168,9 @@ private fun ProjectPage(model: UiModel, p: Project) {
         { d -> p.route?.let { LinkCheck.label(d, it) } ?: d.name }, LinkCheck.route(p.route) != null))
 
     GearPanel("P2", p.title.uppercase()) {
-        if (p.goal.isNotBlank()) Text(p.goal, fontSize = 14.sp)
-        Column(Modifier.fillMaxWidth().background(StageInk.rx.copy(alpha = 0.1f), RoundedCornerShape(4.dp))
+        val full = st.section == "home"
+        if (full && p.goal.isNotBlank()) Text(p.goal, fontSize = 14.sp)
+        if (full) Column(Modifier.fillMaxWidth().background(StageInk.rx.copy(alpha = 0.1f), RoundedCornerShape(4.dp))
             .border(1.dp, StageInk.rx.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("NEXT STEP", style = Condensed, fontSize = 11.sp, color = StageInk.rx)
             Text(step.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

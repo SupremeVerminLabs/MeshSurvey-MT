@@ -159,7 +159,8 @@ private fun ReplayView(model: UiModel, rows: List<GridRow>) {
         }
         val byCell = cells.associateBy { it.x to it.y }
         val bad = Pal.bad; val warn = Pal.warn; val good = Pal.ok; val grid = Pal.divider; val muted = Pal.muted; val ink = MaterialTheme.colorScheme.onSurface
-        Canvas(Modifier.widthIn(max = 560.dp).fillMaxWidth().aspectRatio(cols.toFloat() / lines.coerceAtLeast(1))
+        // squares at most 44 dp, so a small test stays small and a big one still fits
+        Canvas(Modifier.widthIn(max = (cols * 44).coerceAtMost(560).dp).fillMaxWidth().aspectRatio(cols.toFloat() / lines.coerceAtLeast(1))
             .semantics { contentDescription = "Coverage grid, ${view.label}. Use Show as table for every cell." }
             .pointerInput(cols, lines, minX, maxY) {
                 detectTapGestures { o ->
