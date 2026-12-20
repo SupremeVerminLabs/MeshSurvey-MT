@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -182,7 +183,7 @@ private fun SunChart(samples: List<SunArc.Sample>, trace: Skyline?, sel: SunArc.
     fun yOf(el: Double, h: Float) = (h * (1 - (el + 10.0) / 100.0)).toFloat()
     fun azOf(x: Float, w: Float) = ((x / w) * 360.0 + centre + 180.0) % 360.0
     fun elOf(y: Float, h: Float) = (1 - y / h) * 100.0 - 10.0
-    Canvas(Modifier.fillMaxWidth().height(220.dp).background(Pal.overlay.copy(alpha = 0.3f))
+    Canvas(Modifier.fillMaxWidth().height(220.dp).clipToBounds().background(Pal.overlay.copy(alpha = 0.3f))
         .semantics { contentDescription = "Sun path chart: direction across, height up" }
         .pointerInput(editing, northern) { if (editing) detectTapGestures { o -> onMark(azOf(o.x, size.width.toFloat()), elOf(o.y, size.height.toFloat()).coerceIn(0.0, 89.0)) } }
         .pointerInput(editing, northern) { if (editing) detectDragGestures { c, _ -> onMark(azOf(c.position.x, size.width.toFloat()), elOf(c.position.y, size.height.toFloat()).coerceIn(0.0, 89.0)) } }) {
@@ -214,8 +215,11 @@ private fun SunChart(samples: List<SunArc.Sample>, trace: Skyline?, sel: SunArc.
             val hr = ((s.ms - first) / 3_600_000L).toInt()
             if (hr % 2 == 0) drawText(tm, "$hr", Offset(x + 4f, y - 18f), TextStyle(color = ink, fontSize = 10.sp))
         } }
-        val sx = xOf(sel.azimuthDeg, w); val sy = yOf(sel.elevationDeg, h)
-        drawCircle(Color(0xFFFFC83D), 9f, Offset(sx, sy)); drawCircle(ink, 9f, Offset(sx, sy), style = Stroke(2f))
+        // the chosen time; below the chart (night) it sits hollow on the bottom edge
+        val sx = xOf(sel.azimuthDeg, w); val below = sel.elevationDeg < -9.0
+        val sy = if (below) h - 10f else yOf(sel.elevationDeg, h)
+        if (!below) drawCircle(Color(0xFFFFC83D), 9f, Offset(sx, sy))
+        drawCircle(if (below) Color(0xFFFFC83D) else ink, 9f, Offset(sx, sy), style = Stroke(2f))
     }
     Text("Hour marks count from local midnight. Grey: the traced skyline. Dashed: flat horizon assumed.", fontSize = 11.sp, color = Pal.muted)
 }
