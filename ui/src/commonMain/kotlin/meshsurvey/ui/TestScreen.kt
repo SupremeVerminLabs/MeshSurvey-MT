@@ -397,7 +397,7 @@ private fun ReferenceRole(model: UiModel) {
                     OutlinedButton(onClick = { engine.reference.stop() }) { Text("Stop session") }
                     OutlinedButton(onClick = {
                         model.platform.saveLines("meshsurvey-${engine.deviceId}.bundle.json", "application/json",
-                            { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), line) }) { msg = it?.let { p -> "Saved $p — give this file to Device A" } }
+                            { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), out = line) }) { msg = it?.let { p -> "Saved $p — give this file to Device A" } }
                     }) { Text("Export my log for Device A") }
                 }
             }

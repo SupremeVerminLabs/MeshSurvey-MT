@@ -3,6 +3,17 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: bundle preview and redacted export (branch bundle-preview, Astra 07 protocol roadmap P3)
+
+* **Look before you import:** Import JSON bundle now reads the file first without storing anything and says what it would add,
+  how many rows are already here, how many can't be read, and any session or test whose id is already here with different
+  contents (the copy already here is kept). Then Import it or Cancel. A file imported before is recognised in the preview.
+* **Unknown fields and tables are ignored**, so a bundle from a newer app still imports the history this app understands.
+* **Redacted bundle for sharing:** Export > Redacted bundle leaves out notes, packet summaries and equipment descriptions, and
+  removes every position inside your privacy zones (receptions keep their signal values without the position; track points
+  inside a zone are left out). The header marks it as redacted. Message texts were never stored, so none can leak.
+* **Unit tested (BundlePreviewTest); UI compiled in CI only; not tried on a phone.**
+
 ## Unreleased: Reticulum event import (branch import-reticulum, Astra 07 protocol roadmap P1)
 
 * **Import a Reticulum event export:** Settings > Data > Import Reticulum event export reads MeshSurvey's own versioned format

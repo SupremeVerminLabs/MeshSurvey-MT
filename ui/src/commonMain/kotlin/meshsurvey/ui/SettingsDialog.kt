@@ -60,6 +60,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
     var pickingMap by remember { mutableStateOf(false) }
     var summaries by remember { mutableStateOf(engine.logger.config.storeSummaries) }
     var importMsg by remember { mutableStateOf<String?>(null) }
+    var pendingBundle by remember { mutableStateOf<LineSource?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf(model.settingsFold) }
 
@@ -297,24 +298,45 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                                 val name = "meshsurvey-${engine.deviceId}.bundle.json"
                                 msg = "Saving $name…"
                                 // written a page at a time straight to the file: a big log no longer has to fit in memory
-                                platform.saveLines(name, "application/json", { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), line) }) {
+                                platform.saveLines(name, "application/json", { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), out = line) }) {
                                     msg = it?.let { p -> "Saved $p" } ?: "Not saved" }
+                            }
+                            exportRow("Redacted bundle (JSON)", "to share: no notes, summaries or equipment descriptions, nothing inside your privacy zones") {
+                                val name = "meshsurvey-${engine.deviceId}.redacted.bundle.json"
+                                val red = meshsurvey.core.export.Redaction(model.shareSettings.zones)
+                                msg = "Saving $name…"
+                                platform.saveLines(name, "application/json", { line -> Bundle.write(engine.store, engine.deviceId, engine.appVersion, engine.clock.wallMs(), red, line) }) {
+                                    msg = it?.let { p -> "Saved $p" + if (red.zones.isEmpty()) ". You have no privacy zones, so positions were kept; set them in Community." else "" } ?: "Not saved" }
                             }
                         }
                     })
+                // Pick a bundle, see what it would add (a dry run stores nothing), then import or cancel.
                 OutlinedButton(onClick = { platform.openLines { file ->
                   if (file == null) importMsg = "No file chosen (or it could not be read)"
                   else {
-                    importMsg = "Importing…"
+                    importMsg = "Checking the file…"; pendingBundle = null
                     scope.launch {
-                        importMsg = try {
-                            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(file, engine.store, engine.deviceId, engine.clock.wallMs()) }
-                            if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
-                            r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions"
-                        } catch (e: Exception) { "Import failed: ${e.message}" }
-                        catch (e: OutOfMemoryError) { "Import failed: the file is too big to import on this device (nothing was imported)" }
+                        val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            Bundle.import(file, engine.store, engine.deviceId, engine.clock.wallMs(), dryRun = true) } }
+                            catch (e: Exception) { meshsurvey.core.export.ImportResult(false, false, null, error = "Can't read the file: ${e.message}") }
+                            catch (e: OutOfMemoryError) { meshsurvey.core.export.ImportResult(false, false, null, error = "The file is too big to import on this device") }
+                        importMsg = r.previewText
+                        if (r.error == null && !r.duplicateFile) pendingBundle = file
                     }
                   } } }) { Text("Import JSON bundle…") }
+                pendingBundle?.let { file -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { pendingBundle = null; importMsg = "Importing…"
+                        scope.launch {
+                            importMsg = try {
+                                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Bundle.import(file, engine.store, engine.deviceId, engine.clock.wallMs()) }
+                                if (r.error == null && !r.duplicateFile) model.bundleImportVersion++
+                                r.error ?: if (r.duplicateFile) "Already imported" else "Imported ${r.observations} observations, ${r.track} track points, ${r.testTx} tests, ${r.testRx} test receptions" +
+                                    (if (r.alreadyHere > 0) " (${r.alreadyHere} already here, skipped)" else "")
+                            } catch (e: Exception) { "Import failed: ${e.message}" }
+                            catch (e: OutOfMemoryError) { "Import failed: the file is too big to import on this device (nothing was imported)" }
+                        } }) { Text("Import it") }
+                    TextButton(onClick = { pendingBundle = null; importMsg = "Not imported" }) { Text("Cancel") }
+                } }
                 importMsg?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
                 ExternalImportsSection(model)
                 SessionList(model)

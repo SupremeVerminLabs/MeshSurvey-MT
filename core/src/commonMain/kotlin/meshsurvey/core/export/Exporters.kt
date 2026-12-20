@@ -144,7 +144,30 @@ data class ImportResult(
     val windows: Int = 0,
     val skippedRows: Int = 0,
     val error: String? = null,
-)
+    /** A dry run: nothing was stored; the counts say what an import would add. */
+    val preview: Boolean = false,
+    /** Of [skippedRows], the rows already in this database (the rest could not be read). */
+    val alreadyHere: Int = 0,
+    /** Sessions or tests whose id is already here with different contents; the import keeps the copy already here. */
+    val conflicts: List<String> = emptyList(),
+) {
+    /** One line for a dry-run preview. */
+    val previewText: String get() = when {
+        error != null -> error
+        duplicateFile -> "This file was imported before; importing it again adds nothing."
+        else -> "Would add $observations receptions, $track track points, $testTx tests and $testRx test receptions" +
+            (if (alreadyHere > 0) "; $alreadyHere rows are already here and would be skipped" else "") +
+            (if (skippedRows - alreadyHere > 0) "; ${skippedRows - alreadyHere} rows can't be read" else "") +
+            (if (conflicts.isNotEmpty()) ". ${conflicts.size} conflict" + (if (conflicts.size == 1) "" else "s") + " (the copy already here is kept): " +
+                conflicts.take(3).joinToString("; ") else "")
+    }
+}
+
+/** What a redacted bundle leaves out: notes and summaries, equipment descriptions, and every position inside [zones]. */
+data class Redaction(val zones: List<meshsurvey.core.community.PrivacyZone>) {
+    fun hides(lat: Double?, lon: Double?): Boolean =
+        lat != null && lon != null && zones.any { z -> meshsurvey.core.util.Geo.distanceM(lat, lon, z.lat, z.lon) <= z.radiusM }
+}
 
 /**
  * Full JSON bundle: the interchange format between devices (e.g. Device B -> Device A)
@@ -160,25 +183,30 @@ object Bundle {
     private const val PAGE = 2_000
 
     /** The whole bundle as one string (small logs and tests); [write] streams it. */
-    fun export(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long): String =
-        buildString { write(store, originDevice, appVersion, nowMs) { append(it) } }
+    fun export(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long, redact: Redaction? = null): String =
+        buildString { write(store, originDevice, appVersion, nowMs, redact) { append(it) } }
 
     /** Writes the bundle to [out] one line at a time (each string ends with a newline). Reads the database a page at a time. */
-    fun write(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long, out: (String) -> Unit) {
+    fun write(store: SqlStore, originDevice: String, appVersion: String, nowMs: Long, redact: Redaction? = null, out: (String) -> Unit) {
         fun line(o: JsonObject) = out(o.toString() + "\n")
-        fun row(table: String, fields: JsonObject) = line(JsonObject(mapOf("t" to JsonPrimitive(table)) + fields))
+        fun row(table: String, fields: JsonObject) = line(JsonObject(mapOf("t" to JsonPrimitive(table)) + (redact?.let { r -> scrub(fields, r) } ?: fields)))
         line(buildJsonObject {
             put("format", FORMAT); put("version", VERSION); put("layout", "lines"); put("app", appVersion)
             put("exported_ms", nowMs); put("origin_device", originDevice)
             put("contains_simulated", store.containsSimulated())
             put("notes", "Stock Meshtastic firmware suppresses duplicate receptions; each observation is the first copy delivered to the client.")
+            if (redact != null) {
+                put("redacted", true)
+                put("redaction", "No notes, packet summaries or equipment descriptions; positions inside the sender's privacy zones removed " +
+                    "(track points inside them left out).")
+            }
         })
         // the order older importers used: observations before sessions
         pages({ store.ownObservationsAfter(it, PAGE) }, { it.id }) { row("observations", observation(it)) }
         store.sessions().filter { it.originDevice == null }.forEach { row("sessions", session(it)) }
         // user-entered equipment descriptions referenced by sessions (own profiles only, deleted ones included so references resolve)
-        store.profiles(includeDeleted = true).filter { it.originDevice == null }.forEach { row("equipment_profiles", meshsurvey.core.model.EquipmentCodec.toJson(it)) }
-        pages({ store.ownTrackAfter(it, PAGE) }, { it.id }) { row("track", track(it)) }
+        if (redact == null) store.profiles(includeDeleted = true).filter { it.originDevice == null }.forEach { row("equipment_profiles", meshsurvey.core.model.EquipmentCodec.toJson(it)) }
+        pages({ store.ownTrackAfter(it, PAGE) }, { it.id }) { if (redact == null || !redact.hides(it.lat, it.lon)) row("track", track(it)) }
         store.clockEvents().forEach { e -> row("clock_events", buildJsonObject {
         put("wall_ms", e.wallMs); put("kind", e.kind.name); put("magnitude_ms", e.magnitudeMs); put("session_id", e.sessionId)
         }) }
@@ -186,6 +214,17 @@ object Bundle {
         store.testSessions().filter { it.originDevice == null }.forEach { row("test_sessions", testSession(it)) }
         pages({ store.ownTestTxAfter(it, PAGE) }, { it.id }) { row("test_tx", testTx(it)) }
         pages({ store.ownTestRxAfter(it, PAGE) }, { it.id }) { row("test_rx", testRx(it)) }
+    }
+
+    /** Free text dropped, and any position pair inside a privacy zone removed with its accuracy. */
+    private fun scrub(fields: JsonObject, r: Redaction): JsonObject {
+        val m = fields.toMutableMap()
+        for (k in listOf("notes", "summary")) if (k in m) m[k] = JsonNull
+        for ((la, lo) in listOf("lat" to "lon", "sender_lat" to "sender_lon")) {
+            val lat = (m[la] as? JsonPrimitive)?.doubleOrNull; val lon = (m[lo] as? JsonPrimitive)?.doubleOrNull
+            if (r.hides(lat, lon)) { m[la] = JsonNull; m[lo] = JsonNull; if (la == "lat") { if ("accuracy_m" in m) m["accuracy_m"] = JsonNull } }
+        }
+        return JsonObject(m)
     }
 
     private inline fun <T> pages(next: (Long) -> List<T>, id: (T) -> Long, each: (T) -> Unit) {
@@ -245,18 +284,20 @@ object Bundle {
         put("ref_session_id", r.refSessionId); put("sender_lat", r.senderLat); put("sender_lon", r.senderLon)
     }
 
-    private class Counts { var obs = 0; var tr = 0; var tx = 0; var rx = 0; var w = 0; var skipped = 0 }
+    private class Counts { var obs = 0; var tr = 0; var tx = 0; var rx = 0; var w = 0; var skipped = 0; var dupes = 0; val conflicts = ArrayList<String>() }
+    private class Rollback(val result: ImportResult) : Exception()
     private class Duplicate(val origin: String?) : Exception()
 
     /** Imports a bundle held in memory (any version). */
-    fun import(text: String, store: SqlStore, ownDevice: String, nowMs: Long): ImportResult =
-        import(text.lineSequence(), store, ownDevice, nowMs) { text }
+    fun import(text: String, store: SqlStore, ownDevice: String, nowMs: Long, dryRun: Boolean = false): ImportResult =
+        import(text.lineSequence(), store, ownDevice, nowMs, { text }, dryRun)
 
     /**
      * Imports a bundle read line by line. A version 3 bundle is never held in memory whole; an older one-document bundle is
      * joined back into one text (as [legacyText] gives it, when the caller still has it).
      */
-    fun import(lines: Sequence<String>, store: SqlStore, ownDevice: String, nowMs: Long, legacyText: (() -> String)? = null): ImportResult {
+    fun import(lines: Sequence<String>, store: SqlStore, ownDevice: String, nowMs: Long, legacyText: (() -> String)? = null,
+               dryRun: Boolean = false): ImportResult {
         val it = lines.iterator()
         val head = ArrayList<String>()
         var header: JsonObject? = null
@@ -267,7 +308,7 @@ object Bundle {
             break
         }
         if (header == null || header.s("layout") != "lines")
-            return importDocument(legacyText?.invoke() ?: (head.asSequence() + it.asSequence()).joinToString("\n"), store, ownDevice, nowMs)
+            return importDocument(legacyText?.invoke() ?: (head.asSequence() + it.asSequence()).joinToString("\n"), store, ownDevice, nowMs, dryRun)
         checkHeader(header, ownDevice)?.let { return it }
         val origin = header.s("origin_device")!!
         val sha = Sha256.Stream()
@@ -284,10 +325,12 @@ object Bundle {
                 }
                 val hash = sha.hex()
                 store.findImport(hash)?.let { throw Duplicate(it.originDevice) }  // rolls back what this pass inserted
+                if (dryRun) throw Rollback(result(origin, c, preview = true))        // a preview stores nothing
                 store.insertImport(ImportRecord(hash, nowMs, origin, "bundle", c.obs + c.tr + c.tx + c.rx + c.w))
             }
-            ImportResult(false, false, origin, c.obs, c.tr, c.tx, c.rx, c.w, c.skipped)
-        } catch (d: Duplicate) { ImportResult(duplicateFile = true, ownExport = false, originDevice = d.origin) }
+            result(origin, c)
+        } catch (d: Duplicate) { ImportResult(duplicateFile = true, ownExport = false, originDevice = d.origin, preview = dryRun) }
+        catch (r: Rollback) { r.result }
     }
 
     private fun checkHeader(root: JsonObject, ownDevice: String): ImportResult? {
@@ -302,22 +345,28 @@ object Bundle {
     }
 
     /** Version 1 and 2: one JSON document with an array per table. */
-    private fun importDocument(text: String, store: SqlStore, ownDevice: String, nowMs: Long): ImportResult {
+    private fun importDocument(text: String, store: SqlStore, ownDevice: String, nowMs: Long, dryRun: Boolean = false): ImportResult {
         val sha = Sha256.hex(text.encodeToByteArray())
-        store.findImport(sha)?.let { return ImportResult(duplicateFile = true, ownExport = false, originDevice = it.originDevice) }
+        store.findImport(sha)?.let { return ImportResult(duplicateFile = true, ownExport = false, originDevice = it.originDevice, preview = dryRun) }
         val root: JsonObject = try { Json.parseToJsonElement(text).jsonObject } catch (e: Exception) {
             return ImportResult(false, false, null, error = "Not valid JSON: ${e.message}")
         }
         checkHeader(root, ownDevice)?.let { return it }
         val origin = root.s("origin_device")!!
         val c = Counts()
-        store.transaction {
-            for (table in listOf("observations", "sessions", "equipment_profiles", "track", "logging_windows", "test_sessions", "test_tx", "test_rx"))
-                root.arr(table).forEach { e -> (e as? JsonObject)?.let { row(table, it, store, origin, c) } ?: c.skipped++ }
-            store.insertImport(ImportRecord(sha, nowMs, origin, "bundle", c.obs + c.tr + c.tx + c.rx + c.w))
-        }
-        return ImportResult(false, false, origin, c.obs, c.tr, c.tx, c.rx, c.w, c.skipped)
+        try {
+            store.transaction {
+                for (table in listOf("observations", "sessions", "equipment_profiles", "track", "logging_windows", "test_sessions", "test_tx", "test_rx"))
+                    root.arr(table).forEach { e -> (e as? JsonObject)?.let { row(table, it, store, origin, c) } ?: c.skipped++ }
+                if (dryRun) throw Rollback(result(origin, c, preview = true))
+                store.insertImport(ImportRecord(sha, nowMs, origin, "bundle", c.obs + c.tr + c.tx + c.rx + c.w))
+            }
+        } catch (r: Rollback) { return r.result }
+        return result(origin, c)
     }
+
+    private fun result(origin: String, c: Counts, preview: Boolean = false) =
+        ImportResult(false, false, origin, c.obs, c.tr, c.tx, c.rx, c.w, c.skipped, preview = preview, alreadyHere = c.dupes, conflicts = c.conflicts.toList())
 
     /** Stores one row of [table]; a row that cannot be read, or is already there, counts as skipped. */
     private fun row(table: String?, o: JsonObject, store: SqlStore, origin: String, c: Counts) {
@@ -334,12 +383,16 @@ object Bundle {
                         preset = o.s("preset"), region = o.s("region"), frequencyMhz = o.d("frequency_mhz"), summary = o.s("summary"),
                         source = src(o), originDevice = origin, frequencySource = o.s("frequency_source"), fixSource = o.s("fix_source"),
                         positionAgeMs = o.l("position_age_ms"), protocol = o.s("protocol") ?: "meshtastic", heardId = o.s("heard_id")))
-                    if (id > 0) c.obs++ else c.skipped++
+                    if (id > 0) c.obs++ else { c.skipped++; c.dupes++ }
                 } catch (_: Exception) { c.skipped++ }
             }
             "sessions" -> {
                 val s = o
                 try {
+                    s.s("id")?.let { id -> store.sessions().firstOrNull { it.id == id } }?.let { here ->
+                        if (here.startedMs != s.l("started_ms") || here.receiverNode != s.l("receiver_node"))
+                            c.conflicts += "session ${here.id.take(8)} differs (start or radio)"
+                    }
                     store.insertSession(SurveySession(id = s.s("id")!!, startedMs = s.l("started_ms")!!, endedMs = s.l("ended_ms"),
                         status = s.s("status")?.let { v -> runCatching { SessionStatus.valueOf(v) }.getOrNull() } ?: SessionStatus.ENDED,
                         receiverNode = s.l("receiver_node"), linkKind = s.s("link_kind"), firmware = s.s("firmware"),
@@ -357,7 +410,7 @@ object Bundle {
                 try {
                     val id = store.insertTrack(TrackPoint(sessionId = t.s("session_id"), ms = t.l("ms")!!, lat = t.d("lat")!!, lon = t.d("lon")!!,
                         accuracyM = t.d("accuracy_m"), radioReady = t.b("radio_ready") ?: false, source = src(t), originDevice = origin))
-                    if (id > 0) c.tr++ else c.skipped++
+                    if (id > 0) c.tr++ else { c.skipped++; c.dupes++ }
                 } catch (_: Exception) { c.skipped++ }
             }
             "logging_windows" -> {
@@ -368,6 +421,10 @@ object Bundle {
             "test_sessions" -> {
                 val s = o
                 try {
+                    s.s("id")?.let { id -> store.testSessions().firstOrNull { it.id == id } }?.let { here ->
+                        if (here.startedMs != s.l("started_ms") || here.peerNode != s.l("peer_node"))
+                            c.conflicts += "test ${here.id.take(8)} differs (start or peer)"
+                    }
                     store.insertTestSession(TestSession(s.s("id")!!, TestRole.valueOf(s.s("role")!!), TestMode.valueOf(s.s("mode")!!),
                         s.l("peer_node")!!, s.l("local_node"), s.l("started_ms")!!, s.l("ended_ms"), s.i("interval_s"), s.i("duration_s"),
                         s.s("end_reason"), src(s), origin, s.s("preset"), s.s("delivery_mode")?.let { m -> runCatching { DeliveryMode.valueOf(m) }.getOrNull() },
@@ -385,7 +442,7 @@ object Bundle {
                         source = src(t), originDevice = origin, deliveryMode = t.s("delivery_mode")?.let { m -> runCatching { DeliveryMode.valueOf(m) }.getOrNull() },
                         hopLimit = t.i("hop_limit"), preset = t.s("preset"), frequencyMhz = t.d("frequency_mhz"),
                         frequencySource = t.s("frequency_source"), airtimeMs = t.d("airtime_ms")))
-                    if (id > 0) c.tx++ else c.skipped++
+                    if (id > 0) c.tx++ else { c.skipped++; c.dupes++ }
                 } catch (_: Exception) { c.skipped++ }
             }
             "test_rx" -> {
@@ -397,7 +454,7 @@ object Bundle {
                         lat = r.d("lat"), lon = r.d("lon"), accuracyM = r.d("accuracy_m"), source = src(r), originDevice = origin,
                         preset = r.s("preset"), frequencyMhz = r.d("frequency_mhz"), frequencySource = r.s("frequency_source"),
                         refSessionId = r.s("ref_session_id"), senderLat = r.d("sender_lat"), senderLon = r.d("sender_lon")))
-                    if (ok) c.rx++ else c.skipped++
+                    if (ok) c.rx++ else { c.skipped++; c.dupes++ }
                 } catch (_: Exception) { c.skipped++ }
             }
             "clock_events" -> {}  // exported for the record, not imported (as before)
