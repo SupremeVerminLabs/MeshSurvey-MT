@@ -31,7 +31,7 @@ class SkylineCheckRenderTest {
         (config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } + children.map { it.allText() }).joinToString(" ")
     private fun ComposeUiTest.text(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().joinToString(" | ") { it.allText() }
 
-    private val scene = SkylineScene("Viewpoint 02", "Heron Heights", 38.9, -120.8, 74.0, 8000.0, 3.0, 1.2,
+    private val skyScene = SkylineScene("Viewpoint 02", "Heron Heights", 38.9, -120.8, 74.0, 8000.0, 3.0, 1.2,
         SkylineCheck.Horizon(0.5, 3100.0), SkylineCheck.fan(74.0).map { b -> b to 0.5 + 0.35 * sin((b - 74.0) / 6) })
     private val canopy = (60..86 step 2).fold(Skyline(38.9, -120.8, 0)) { t, b -> t.with(b.toDouble(), 1.6 + 0.2 * sin(b / 4.0)) }.with(74.0, 1.6)
 
@@ -39,7 +39,7 @@ class SkylineCheckRenderTest {
         setContent {
             var trace by remember { mutableStateOf<Skyline?>(null) }
             var unc by remember { mutableStateOf(0.3) }
-            SkylineCheckContent(scene, trace, unc, { unc = it }, onMark = { _, _ -> trace = canopy }, onClear = {}, onReset = { trace = null },
+            SkylineCheckContent(skyScene, trace, unc, { unc = it }, onMark = { _, _ -> trace = canopy }, onClear = {}, onReset = { trace = null },
                 onUndo = null, onNote = {}, onSave = null, message = null, cameraNote = "Camera tracing runs on Android.", camera = null,
                 onClose = {}, modifier = Modifier.fillMaxSize())
         }
@@ -55,7 +55,7 @@ class SkylineCheckRenderTest {
     @Test fun tracedCanopyAndUnresolved() = runDesktopComposeUiTest(width = 400, height = 1700) {
         setContent {
             var unc by remember { mutableStateOf(0.3) }
-            SkylineCheckContent(scene, canopy, unc, { unc = it }, onMark = { _, _ -> }, onClear = {}, onReset = {}, onUndo = null, onNote = {},
+            SkylineCheckContent(skyScene, canopy, unc, { unc = it }, onMark = { _, _ -> }, onClear = {}, onReset = {}, onUndo = null, onNote = {},
                 onSave = {}, message = null, cameraNote = null, camera = null, onClose = {}, modifier = Modifier.fillMaxSize())
         }
         waitForIdle()
