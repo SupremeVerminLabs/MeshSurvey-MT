@@ -280,6 +280,8 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openRidgeFinder) { if (model.openRidgeFinder) { ridgeDialog = true; model.openRidgeFinder = false } }
     LaunchedEffect(model.openReturnPass) { if (model.openReturnPass) { returnDialog = true; model.openReturnPass = false } }
+    var showPlanner by remember { mutableStateOf(false) }
+    LaunchedEffect(model.openPlanner) { if (model.openPlanner) { showPlanner = model.plannerEnabled; model.openPlanner = false } }
     var linkDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
     var readyDialog by remember { mutableStateOf(false) }
@@ -917,6 +919,7 @@ fun MapScreen(model: UiModel) {
                 val scene = remember(d, model.map.cx, model.map.cy, model.map.zoom) { reliefScene(model, d) }
                 meshsurvey.ui.terrain3d.ReliefAtlas(model, scene, { show3d = false }, Modifier.fillMaxSize())
             }
+            if (showPlanner) meshsurvey.ui.planner.PropagationPlanner(model, { showPlanner = false }, Modifier.fillMaxSize())
             if (model.predSwipe && data?.pred != null && data?.cmp != null && meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
                 // The divider's handle and its two labels: drag sideways to slide between predicted (left) and measured (right).
                 val dens = androidx.compose.ui.platform.LocalDensity.current.density
