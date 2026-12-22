@@ -25,6 +25,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 
+/** What the taps on the terrain draw. */
+enum class DrawFor { ROUTE, RIDGE }
+
 /** Surface, volume or wireframe (spec 2). */
 enum class PlannerView(val label: String) { SURFACE("SURFACE"), VOLUME("VOLUME"), WIREFRAME("WIREFRAME") }
 
@@ -43,7 +46,7 @@ class PlannerState(val model: UiModel?) {
         private set
     fun setRoute(pts: List<RoutePoint>, name: String) {
         points = pts; routeName = name
-        route = PlannerRoute.of(pts)
+        route = PlannerRoute.of(pts, allowSingle = true)
         f = 0f
         trails = emptyList(); forecast = null; layers = null
         route?.let { area = PlannerArea.forRoute(it, maxHalfM) }
@@ -92,6 +95,17 @@ class PlannerState(val model: UiModel?) {
     var trailsOn by mutableStateOf(false)
     /** 0 dB outlines of earlier positions, oldest first, with where each was taken (local x, y). */
     var trails by mutableStateOf<List<Pair<FloatArray, Pair<Double, Double>>>>(emptyList())
+
+    /** Ridgeline optimisation (spec 7): what a tap adds to while drawing, the ridgeline or area, and the ranked spots. */
+    var drawFor by mutableStateOf(DrawFor.ROUTE)
+    var ridgePts by mutableStateOf<List<RoutePoint>>(emptyList())
+    var ridgeArea by mutableStateOf(false)
+    var ridgeSolar by mutableStateOf(false)
+    var ridge by mutableStateOf<List<meshsurvey.core.planner.RidgeOptimizer.Candidate>?>(null)
+    var ridgeIndex by mutableStateOf(0)
+    var ridgeBusy by mutableStateOf(false)
+    var ridgeCoverage by mutableStateOf(false)
+    var ridgeFootprint by mutableStateOf<Footprint?>(null)
 
     var drawing by mutableStateOf(false)
     var orbit by mutableStateOf(Orbit(yawDeg = 20.0, pitchDeg = 42.0, distance = 2.4, exaggeration = 2.0))

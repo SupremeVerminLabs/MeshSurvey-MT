@@ -47,6 +47,7 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
     // Projected node markers and grid vertices from the last draw, for taps.
     val hits = remember { mutableStateOf<List<Pair<String, Offset>>>(emptyList()) }
     val verts = remember { mutableStateOf<List<Triple<Int, Int, Offset>>>(emptyList()) }
+    val ridgeHits = remember { mutableStateOf<List<Pair<Int, Offset>>>(emptyList()) }
     Canvas(modifier.testTag("planner.scene")
         .pointerInput(Unit) { detectTransformGestures { _, pan, zoom, _ -> st.orbit = cur.value.turned(pan.x, -pan.y).zoomed(zoom) } }
         .pointerInput(Unit) {
@@ -54,8 +55,14 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
                 val g = st.grid ?: return@detectTapGestures
                 if (st.drawing) {
                     val v = verts.value.minByOrNull { (_, _, o) -> hypot(o.x - p.x, o.y - p.y) } ?: return@detectTapGestures
-                    st.points = st.points + RoutePoint(g.frame.lat(g.yOf(v.second)), g.frame.lon(g.xOf(v.first)))
+                    val pt = RoutePoint(g.frame.lat(g.yOf(v.second)), g.frame.lon(g.xOf(v.first)))
+                    if (st.drawFor == DrawFor.ROUTE) st.points = st.points + pt else st.ridgePts = st.ridgePts + pt
                     return@detectTapGestures
+                }
+                // a tap near a ranked ridge spot selects it
+                st.ridge?.let { list ->
+                    val k = ridgeHits.value.minByOrNull { (_, o) -> hypot(o.x - p.x, o.y - p.y) }?.takeIf { (_, o) -> hypot(o.x - p.x, o.y - p.y) < 24.dp.toPx() }?.first
+                    if (k != null && k < list.size) { st.ridgeIndex = k; return@detectTapGestures }
                 }
                 val hit = hits.value.minByOrNull { (_, o) -> hypot(o.x - p.x, o.y - p.y) }?.takeIf { (_, o) -> hypot(o.x - p.x, o.y - p.y) < 30.dp.toPx() }
                 hit?.let { (id, _) -> st.nodes.firstOrNull { it.target.id == id }?.let { st.toggleLock(it.target) } }
@@ -79,13 +86,14 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
             return proj(x, y, g.at(x, y) + lift)
         }
         // Ground, tinted by the prediction in surface and volume views.
-        val tinted = st.view != PlannerView.WIREFRAME && fp != null
+        val fpShown = if (st.ridgeCoverage && st.ridgeFootprint != null) st.ridgeFootprint else fp
+        val tinted = st.view != PlannerView.WIREFRAME && fpShown != null
         val layer = st.layers?.takeIf { st.layerKind != null && it.n == g.n }
         val kind = st.layerKind
         val mesh = PlannerMesh.build(g, o, w, h, cx, cy, if (tinted) 0.6 else 0.75) { i, j ->
             when {
                 layer != null && kind != null -> layer.colour(kind, i, j, scale) ?: 0x26313A
-                tinted -> cellColour(fp!!, scale, i, j)
+                tinted -> cellColour(fpShown!!, scale, i, j)
                 st.view == PlannerView.WIREFRAME -> 0x0B1620
                 else -> null
             }
@@ -129,7 +137,31 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
                 drawRect(PInk.sel, c + Offset(0f, -22.dp.toPx()), Size(12.dp.toPx(), 8.dp.toPx()))
             }
         }
-        if (st.drawing) pts.forEach { drawCircle(PInk.sel, 4.dp.toPx(), it) }
+        if (st.drawing && st.drawFor == DrawFor.ROUTE) pts.forEach { drawCircle(PInk.sel, 4.dp.toPx(), it) }
+        // Ridgeline or area being optimised, and the ranked spots as a heat scale (spec 7).
+        val rp = st.ridgePts.mapNotNull { projLL(it.lat, it.lon, lift * 2)?.let { p -> Offset(p.x, p.y) } }
+        if (rp.size > 1) {
+            val path2 = Path().apply { moveTo(rp[0].x, rp[0].y); rp.drop(1).forEach { lineTo(it.x, it.y) }; if (st.ridgeArea) close() }
+            drawPath(path2, Color(0xFFFFBC70), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))))
+        }
+        if (st.drawing && st.drawFor == DrawFor.RIDGE) rp.forEach { drawCircle(Color(0xFFFFBC70), 4.dp.toPx(), it) }
+        val ranked = st.ridge
+        val rh = ArrayList<Pair<Int, Offset>>()
+        if (ranked != null && ranked.isNotEmpty()) {
+            val top = ranked.first().score; val low = ranked.last().score
+            ranked.indices.reversed().forEach { k ->
+                val c = ranked[k]
+                val pp = projLL(c.lat, c.lon, lift * 3) ?: return@forEach
+                val o2 = Offset(pp.x, pp.y)
+                rh += k to o2
+                val t = if (top - low < 1e-9) 1.0 else (c.score - low) / (top - low)
+                val col = meshsurvey.core.view3d.Shade.mix(0x414487, 0xFDE725, t)
+                drawCircle(Color(0xFF0B1620), 6.dp.toPx(), o2); drawCircle(rgb(col), 4.5.dp.toPx(), o2)
+                if (k < 3) label(tm, "#${k + 1}", o2 + Offset(0f, -8.dp.toPx()), rgb(col))
+                if (k == st.ridgeIndex) drawCircle(Color.White, 11.dp.toPx(), o2, style = Stroke(2.5f))
+            }
+        }
+        ridgeHits.value = rh
         // Grid vertices for taps while drawing (every other one is plenty).
         if (st.drawing) verts.value = buildList { for (j in 0 until g.n step 2) for (i in 0 until g.n step 2) proj(g.xOf(i), g.yOf(j), g[i, j])?.let { add(Triple(i, j, Offset(it.x, it.y))) } }
         // Known nodes: reachable ones green, others grey; locked ones get a label.

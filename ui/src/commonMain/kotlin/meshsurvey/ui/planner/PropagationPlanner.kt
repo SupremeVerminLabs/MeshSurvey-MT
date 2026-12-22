@@ -47,6 +47,7 @@ import meshsurvey.core.planner.PlannerLink
 import meshsurvey.core.planner.Propagation
 import meshsurvey.core.planner.RepeaterLinks
 import meshsurvey.core.planner.RouteForecast
+import meshsurvey.core.planner.RidgeOptimizer
 import meshsurvey.core.planner.RouteLayers
 import meshsurvey.core.planner.Contours
 import meshsurvey.core.planner.PlannerRoute
@@ -309,6 +310,47 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
         if (st.links.isEmpty()) Text(if (st.nodes.isEmpty()) "No saved nodes with a position yet." else "Tap a node on the terrain, or one below, to lock it as a destination.",
             color = PInk.dim, fontSize = 12.sp)
         st.links.forEach { l -> LinkRow(l, st.selected()?.target?.id == l.target.id, { st.selectedLink = l.target.id }) { st.toggleLock(l.target) } }
+        // Ridgeline optimisation (spec 7).
+        Text("RIDGELINE OPTIMISER  /  PREDICTED", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val drawingRidge = st.drawing && st.drawFor == DrawFor.RIDGE
+            Chip(if (drawingRidge && !st.ridgeArea) "DONE" else "RIDGELINE", drawingRidge && !st.ridgeArea, "planner.ridge.line") {
+                if (drawingRidge) st.drawing = false
+                else { st.drawFor = DrawFor.RIDGE; st.ridgeArea = false; st.ridgePts = emptyList(); st.ridge = null; st.drawing = true; st.playing = false
+                    st.note = "Tap along the ridgeline, then DONE and RANK." }
+            }
+            Chip(if (drawingRidge && st.ridgeArea) "DONE" else "AREA", drawingRidge && st.ridgeArea, "planner.ridge.area") {
+                if (drawingRidge) st.drawing = false
+                else { st.drawFor = DrawFor.RIDGE; st.ridgeArea = true; st.ridgePts = emptyList(); st.ridge = null; st.drawing = true; st.playing = false
+                    st.note = "Tap the corners of the area, then DONE and RANK." }
+            }
+            Chip("USE ROUTE", false, "planner.ridge.route") { st.ridgeArea = false; st.ridgePts = st.points; st.ridge = null }
+            Chip("SUN", st.ridgeSolar, "planner.ridge.sun") { st.ridgeSolar = !st.ridgeSolar }
+            if (st.ridgePts.size >= (if (st.ridgeArea) 3 else 2) && !st.drawing) Chip(if (st.ridgeBusy) "RANKING…" else "RANK", false, "planner.ridge.rank") {
+                if (!st.ridgeBusy) runRidge(st, scope)
+            }
+        }
+        val ranked = st.ridge
+        if (ranked != null) {
+            if (ranked.isEmpty()) Text("No spots with terrain data there.", color = PInk.dim, fontSize = 12.sp)
+            else {
+                val c = ranked[st.ridgeIndex.coerceIn(0, ranked.size - 1)]
+                Text("#${st.ridgeIndex + 1} of ${ranked.size}: score ${(c.score * 100).roundToInt()}, ground ${c.groundM.roundToInt()} m, ${fmt1(c.areaKm2)} km², " +
+                    "${c.repeaters} repeater${if (c.repeaters == 1) "" else "s"}, ${c.destinations} destination${if (c.destinations == 1) "" else "s"}, horizon ${fmt1(c.horizonDeg)}°" +
+                    if (st.ridgeSolar) ", sun ${(c.solar * 100).roundToInt()} %" else "", color = PInk.text, fontSize = 13.sp, modifier = Modifier.testTag("planner.ridge.pick"))
+                if (ranked.size > 1) Slider(st.ridgeIndex.toFloat(), { st.ridgeIndex = it.roundToInt(); refreshRidgeCoverage(st, scope) }, valueRange = 0f..(ranked.size - 1).toFloat(),
+                    steps = (ranked.size - 2).coerceAtLeast(0), modifier = Modifier.fillMaxWidth().testTag("planner.ridge.slider"),
+                    colors = SliderDefaults.colors(thumbColor = PInk.sel, activeTrackColor = PInk.sel, inactiveTrackColor = PInk.line))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip("SHOW ITS COVERAGE", st.ridgeCoverage, "planner.ridge.coverage") { st.ridgeCoverage = !st.ridgeCoverage; refreshRidgeCoverage(st, scope) }
+                    Chip("PUT RADIO HERE", false, "planner.ridge.place") {
+                        st.setRoute(listOf(RoutePoint(c.lat, c.lon)), "Ridge spot #${st.ridgeIndex + 1}")
+                    }
+                }
+                Text("Weights: coverage 35 %, existing repeaters 20 %, destinations (locked nodes) 20 %, redundancy 10 %, open horizon 15 %" +
+                    if (st.ridgeSolar) ", sun 15 %." else ".", color = PInk.dim, fontSize = 11.sp)
+            }
+        }
         // Route connectivity forecast (spec 4).
         Text("ROUTE FORECAST  /  PREDICTED", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
         val fc = st.forecast; val rt = st.route
@@ -362,11 +404,11 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (model != null) Chip("SAVED", pickRoute, "planner.saved") { pickRoute = !pickRoute }
             if (model != null) Chip("IMPORT GPX", false, "planner.import") { importRoute(model, st, scope) }
-            Chip(if (st.drawing) "DONE" else "DRAW", st.drawing, "planner.draw") {
-                if (st.drawing) { st.drawing = false; if (st.points.size >= 2) st.setRoute(st.points, "Drawn route") }
-                else { st.drawing = true; st.playing = false; st.points = emptyList(); st.note = "Tap the terrain to add points along a road, trail or ridgeline, then DONE." }
+            Chip(if (st.drawing && st.drawFor == DrawFor.ROUTE) "DONE" else "DRAW", st.drawing && st.drawFor == DrawFor.ROUTE, "planner.draw") {
+                if (st.drawing && st.drawFor == DrawFor.ROUTE) { st.drawing = false; if (st.points.size >= 2) st.setRoute(st.points, "Drawn route") }
+                else { st.drawFor = DrawFor.ROUTE; st.drawing = true; st.playing = false; st.points = emptyList(); st.note = "Tap the terrain to add points along a road, trail or ridgeline, then DONE." }
             }
-            if (st.drawing) Chip("UNDO", false, "planner.undo") { st.points = st.points.dropLast(1) }
+            if (st.drawing && st.drawFor == DrawFor.ROUTE) Chip("UNDO", false, "planner.undo") { st.points = st.points.dropLast(1) }
             if (model != null && !st.drawing && st.points.size >= 2 && st.routeName == "Drawn route") Chip("SAVE ROUTE", false, "planner.save") {
                 val r = Route(0, "Planner route", st.points)
                 model.setRoutes(SavedRoutes.add(model.routes(), listOf(r))); st.note = "Saved to Routes and spots."
@@ -429,6 +471,32 @@ private fun LinkRow(l: PlannerLink, selected: Boolean, select: () -> Unit, unloc
         if (l.detailed) Text(l.minAntennaM?.let { "Your antenna needs ${fmtM((it * 2).roundToInt() / 2.0)} or more for 60 % clearance" }
             ?: "No antenna height up to 300 m clears 60 % of the zone here", color = PInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("planner.minHeight"))
     }
+}
+
+private fun runRidge(st: PlannerState, scope: kotlinx.coroutines.CoroutineScope) {
+    val g = st.grid ?: return
+    st.ridgeBusy = true
+    val pts = st.ridgePts; val area = st.ridgeArea
+    val radio = st.radio.copy(antennaM = maxOf(st.radio.antennaM, 6.0))
+    val existing = st.nodes.filter { it.repeater && g.inside(g.frame.x(it.target.lon), g.frame.y(it.target.lat)) }.map { it.target }.take(30)
+    val dest = st.locked
+    val w = RidgeOptimizer.Weights(solar = if (st.ridgeSolar) 0.15 else 0.0)
+    val elev = st.elevation()
+    scope.launch {
+        val out = withContext(Dispatchers.Default) {
+            val spots = if (area) RidgeOptimizer.insideArea(g, pts, if (st.android) 50 else 100) else RidgeOptimizer.alongLine(g, pts, maxOf(100.0, g.step), if (st.android) 50 else 90)
+            RidgeOptimizer.run(g, spots, radio, existing, dest, elev, w)
+        }
+        st.ridge = out; st.ridgeIndex = 0; st.ridgeBusy = false
+        refreshRidgeCoverage(st, scope)
+    }
+}
+
+private fun refreshRidgeCoverage(st: PlannerState, scope: kotlinx.coroutines.CoroutineScope) {
+    val g = st.grid; val c = st.ridge?.getOrNull(st.ridgeIndex)
+    if (!st.ridgeCoverage || g == null || c == null) { st.ridgeFootprint = null; return }
+    val radio = st.radio.copy(antennaM = maxOf(st.radio.antennaM, 6.0))
+    scope.launch { st.ridgeFootprint = withContext(Dispatchers.Default) { Propagation.fast(g, g.frame.x(c.lon), g.frame.y(c.lat), radio, st.stride) } }
 }
 
 private fun importRoute(model: UiModel, st: PlannerState, scope: kotlinx.coroutines.CoroutineScope) {
