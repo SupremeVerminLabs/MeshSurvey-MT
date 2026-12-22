@@ -49,7 +49,7 @@ class ReliefAtlasRenderTest {
         setContent { ReliefAtlasView(demo, grid, "", { closed = true }, Modifier.fillMaxSize()) }
         waitForIdle()
         val first = text("relief.value")
-        println("RELIEF: first=$first inspector=${text("relief.inspector").take(160)}")
+        println("RELIEF: first=$first title=${text("relief.title")}")
         assertTrue("−11.0 dB" in first, first)
         shot("wide")
         onNodeWithTag("relief.height").performClick(); onNodeWithTag("relief.in").performClick(); waitForIdle()
@@ -70,7 +70,7 @@ class ReliefAtlasRenderTest {
     @Test fun noSquaresStillShowsTerrainAndSays() = runDesktopComposeUiTest(width = 1100, height = 640) {
         setContent { ReliefAtlasView(ReliefScene(lat0, lon0, 3000.0, emptyList(), demo.nodes, emptyList()), grid, "", {}, Modifier.fillMaxSize()) }
         waitForIdle()
-        assertTrue("No measured squares" in text("relief.inspector"), text("relief.inspector"))
+        assertTrue("No measured squares" in text("relief.title"), text("relief.title"))
         shot("empty")
     }
 }
