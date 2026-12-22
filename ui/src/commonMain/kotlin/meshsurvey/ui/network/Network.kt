@@ -25,7 +25,12 @@ data class Link(
     val source: String = "", val reportedOther: Boolean = false,
     /** Fill the map: drawn from hop counts only, through a node one hop closer that was picked, not measured. */
     val guessed: Boolean = false,
+    /** Seconds since this link was first seen in the window; null when unknown (then [seconds] stands in). */
+    val firstSeconds: Long? = null,
 ) {
+    /** Network evolution: whether this link existed at [cursor] seconds ago, and whether it was still being heard then. */
+    fun bornBy(cursor: Long) = (firstSeconds ?: seconds) >= cursor
+    fun quietAt(cursor: Long) = seconds > cursor
     val both get() = neighbor && trace
     fun touches(key: String?) = key == id.from || key == id.to
     fun matches(f: Evidence) = when (f) {
@@ -63,6 +68,8 @@ data class Settings(
     val replayStep: Int = 0,
     /** Bridge View's what-if: this node and its links are left out and the groups that remain are coloured. Nothing is changed on a radio. */
     val hidden: String? = null,
+    /** Network evolution: show the graph as it stood this many seconds ago (null: as now). Links not yet heard then are left out. */
+    val evolve: Long? = null,
 ) {
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
     val guessHops get() = if (fill) 7 else if (singles) 1 else 0
@@ -74,7 +81,8 @@ data class Stats(val peers: Int, val incoming: Int, val outgoing: Int, val packe
 data class Visible(val nodes: List<Radio>, val links: List<Link>, val stats: Map<String, Stats>,
                    val missingFixes: Int, val incident: List<Link>)
 fun Network.visible(s: Settings): Visible {
-    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) && (s.hidden == null || !it.touches(s.hidden)) }
+    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) && (s.hidden == null || !it.touches(s.hidden)) &&
+        (s.evolve == null || (it.bornBy(s.evolve) && it.seconds - s.evolve <= EVOLVE_FADE_S)) }
     val missing = eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet().filter { byId.getValue(it).map == null }.toSet()
     val usable = if (s.view == View.TERRAIN) eligible.filter { it.id.from !in missing && it.id.to !in missing } else eligible
     val inc = usable.groupBy { it.id.to }
@@ -281,3 +289,6 @@ fun bridgeSplit(node: String, nodes: Set<String>, links: List<Link>): BridgeSpli
     val after = components(left, links.filter { !it.touches(node) })
     return BridgeSplit(before, after.size, after)
 }
+
+/** Network evolution: a link last heard this long before the cursor has faded out of the replay. */
+const val EVOLVE_FADE_S = 900L

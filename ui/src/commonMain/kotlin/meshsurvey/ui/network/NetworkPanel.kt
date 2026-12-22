@@ -624,6 +624,7 @@ private fun Details(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
     Box(Modifier.onGloballyPositioned { onInspectAt(it.positionInParent().y) }) { Section(pad) { Inspect(data, ui, set, v, phone) } }
     if (ui.settings.picked == null) Section(pad) { RecentLinks(data, ui, set, v) }
     if (data.replays.isNotEmpty()) Section(pad) { PacketReplay(data, ui, set) }
+    if (data.network.links.isNotEmpty()) Section(pad) { Evolution(ui, set) }
     if (ui.settings.view == View.TERRAIN && v.missingFixes > 0) Section(pad) { Unplaced(data, ui) }
     val notes = listOfNotNull(data.note, if (data.omitted > 0) "${data.omitted} quieter radios are left off the picture to keep it readable. Search still finds them." else null)
     if (notes.isNotEmpty()) Section(pad) { H3("Left out"); notes.forEach { Desc("$it.") } }
@@ -777,6 +778,49 @@ private fun Inspect(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
  * Bridge View (Astra 08, concept 07): a reversible what-if that leaves the selected node out, keeps every other node where it
  * is, and colours the groups that are left. It changes nothing on any radio and declares nothing down.
  */
+/**
+ * Network evolution (Vermin's spec item 14): replay the time window so links appear in the order they were first heard and fade
+ * once they go quiet. 30 seconds for the whole window; the slider takes it anywhere. Off: the graph as now.
+ */
+@Composable
+private fun Evolution(ui: NetUi, set: (NetUi) -> Unit) {
+    val s = ui.settings
+    val latest by rememberUpdatedState(ui)
+    var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(50)
+            val u = latest; val w = u.settings.seconds
+            val next = ((u.settings.evolve ?: w) - (w * 50 / EVOLVE_PLAY_MS).coerceAtLeast(1)).coerceAtLeast(0)
+            set(u.copy(settings = u.settings.copy(evolve = next)))
+            if (next == 0L) playing = false
+        }
+    }
+    H3("Network evolution")
+    Desc("Replay this time window: links appear when first heard and fade once they go quiet. Reads what's recorded; nothing is sent.")
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut).background(if (playing) NetPal.hi.copy(alpha = .18f) else Color.Transparent)
+            .clickable {
+                if (!playing && (s.evolve == null || s.evolve == 0L)) set(ui.copy(settings = s.copy(evolve = s.seconds)))
+                playing = !playing
+            }.testTag("net.evolve.play").padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(if (playing) "PAUSE" else "PLAY", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        if (s.evolve != null) Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.dim, NetCut)
+            .clickable { playing = false; set(ui.copy(settings = s.copy(evolve = null))) }.testTag("net.evolve.off").padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text("AS NOW", color = NetPal.fg, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+    }
+    s.evolve?.let { c ->
+        androidx.compose.material3.Slider((s.seconds - c).toFloat(), { playing = false; set(ui.copy(settings = s.copy(evolve = (s.seconds - it.toLong()).coerceIn(0, s.seconds)))) },
+            valueRange = 0f..s.seconds.toFloat(), modifier = Modifier.fillMaxWidth().testTag("net.evolve.slider"))
+        Text(if (c == 0L) "Now" else NetText.age(c) + " ago", color = NetPal.desc, fontFamily = NetMono, fontSize = 12.sp, modifier = Modifier.testTag("net.evolve.at"))
+    }
+}
+
+/** A network evolution replay plays the whole time window in this long. */
+const val EVOLVE_PLAY_MS = 30_000L
+
 @Composable
 private fun BridgePreview(data: NetData, ui: NetUi, set: (NetUi) -> Unit, node: Radio) {
     val s = ui.settings
