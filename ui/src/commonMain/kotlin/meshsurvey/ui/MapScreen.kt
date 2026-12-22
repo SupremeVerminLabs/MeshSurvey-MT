@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -184,6 +185,8 @@ fun MapScreen(model: UiModel) {
     var data by remember { mutableStateOf<MapData?>(null) }
     LaunchedEffect(data) { model.mapCompared = data?.cmp?.let { c -> model.mapFilter.cellM to c.cells.mapValues { it.value.cls } } }
     var selected by remember { mutableStateOf<Pair<Long, Grid>?>(null) }
+    /** The Relief Atlas (3D terrain view) over the map. */
+    var show3d by remember { mutableStateOf(false) }
     val fix by engine.fix.collectAsState()
 
     // Reload after imports or filter changes, and at most every 3 s while live data changes.
@@ -847,6 +850,7 @@ fun MapScreen(model: UiModel) {
                 MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
                 MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
                 MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
+                MapIconButton(MapIcon.CUBE, "3D terrain view", on = show3d) { show3d = !show3d }
             }
             if (!phone && Field.on) Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End) {
@@ -864,6 +868,7 @@ fun MapScreen(model: UiModel) {
                     iconRotation = -model.map.bearing.toFloat(), wide = true) { toggleHeading() }
                 FieldMapKey(if (model.mapHold) "Held" else "Hold", "Hold (lock map and panel)", on = model.mapHold, icon = MapIcon.LOCK, wide = true) { model.mapHold = !model.mapHold }
                 FieldMapKey("Fit", "Fit everything logged", icon = MapIcon.FIT, wide = true) { fitAll() }
+                FieldMapKey("3D", "3D terrain view", on = show3d, icon = MapIcon.CUBE, wide = true) { show3d = !show3d }
             }
             else if (!phone) Column(Modifier.align(Alignment.TopEnd).padding(start = 8.dp, end = 8.dp, bottom = 8.dp, top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 4.dp)) {
@@ -899,6 +904,14 @@ fun MapScreen(model: UiModel) {
                 Button(onClick = { fitAll() }, tb, contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = off, contentColor = offTxt)) {
                     Text("Fit", fontSize = 12.sp)
                 }
+                Button(onClick = { show3d = !show3d }, tb.testTag("map.3d"), contentPadding = tp, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = if (show3d) on else off, contentColor = if (show3d) onTxt else offTxt)) {
+                    Text("3D", fontSize = 12.sp)
+                }
+            }
+            if (show3d) data?.let { d ->
+                val scene = remember(d, model.map.cx, model.map.cy, model.map.zoom) { reliefScene(model, d) }
+                meshsurvey.ui.terrain3d.ReliefAtlas(model, scene, { show3d = false }, Modifier.fillMaxSize())
             }
             if (model.predSwipe && data?.pred != null && data?.cmp != null && meshsurvey.core.toolkit.BuildVariant.fieldEdition) {
                 // The divider's handle and its two labels: drag sideways to slide between predicted (left) and measured (right).
@@ -2022,3 +2035,27 @@ fun FilterChipRow(model: UiModel, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** What the Relief Atlas shows for the map's current view: the measured squares, saved nodes and track inside it. */
+private fun reliefScene(model: UiModel, d: MapData): meshsurvey.ui.terrain3d.ReliefScene {
+    val lat = Mercator.lat(model.map.cy); val lon = Mercator.lon(model.map.cx)
+    val mpp = 156_543.03 * kotlin.math.cos(lat * kotlin.math.PI / 180) / Math2.pow2(model.map.zoom)
+    val halfM = (mpp * 450).coerceIn(800.0, 30_000.0)
+    val frame = meshsurvey.core.view3d.LocalFrame(lat, lon)
+    fun inside(la: Double, lo: Double) = kotlin.math.abs(frame.x(lo)) <= halfM && kotlin.math.abs(frame.y(la)) <= halfM
+    val cells = d.cells.mapNotNull { (k, c) ->
+        val b = d.grid.bounds(k); val la = (b.lat0 + b.lat1) / 2; val lo = (b.lon0 + b.lon1) / 2
+        if (!inside(la, lo)) null else meshsurvey.ui.terrain3d.ReliefCell(k, la, lo, c.medianSnr, c.snrs.size, c.observations)
+    }.take(4000)
+    val nodes = d.known.mapNotNull { n ->
+        val la = n.lat ?: return@mapNotNull null; val lo = n.lon ?: return@mapNotNull null
+        if (!inside(la, lo)) return@mapNotNull null
+        val g = Heard.groupOf(n)
+        meshsurvey.ui.terrain3d.ReliefNode(n.nodeId, n.name ?: n.nodeId, la, lo, g != null && (d.heardCounts[g] ?: 0) > 0)
+    }.sortedByDescending { it.heard }.take(24)
+    val track = d.track.filter { inside(it.lat, it.lon) }.let { t -> if (t.size <= 2000) t else t.filterIndexed { i, _ -> i % (t.size / 2000 + 1) == 0 } }
+        .map { it.lat to it.lon }
+    return meshsurvey.ui.terrain3d.ReliefScene(lat, lon, halfM, cells, nodes, track)
+}
+
+private object Math2 { fun pow2(z: Double) = kotlin.math.exp(z * kotlin.math.ln(2.0)) }
