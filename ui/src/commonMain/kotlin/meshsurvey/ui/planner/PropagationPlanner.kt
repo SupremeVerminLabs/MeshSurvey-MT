@@ -134,12 +134,16 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
     LaunchedEffect(st.follow) {
         if (!st.follow) return@LaunchedEffect
         st.orbit = st.orbit.copy(distance = minOf(st.orbit.distance, 1.4), pitchDeg = minOf(st.orbit.pitchDeg, 30.0))
-        while (st.follow && isActive) {
-            withFrameMillis { }
-            val want = st.position()?.headingDeg ?: continue
-            val cur = st.orbit.yawDeg
-            val diff = ((want - cur + 540) % 360) - 180
-            if (kotlin.math.abs(diff) > 0.3) st.orbit = st.orbit.copy(yawDeg = (cur + diff * 0.08 + 360) % 360)
+        // Turn only while there is turning to do, so a resting view asks for no frames (and tests can go idle).
+        snapshotFlow { st.position()?.headingDeg }.collectLatest { want ->
+            if (want == null) return@collectLatest
+            while (isActive) {
+                val cur = st.orbit.yawDeg
+                val diff = ((want - cur + 540) % 360) - 180
+                if (kotlin.math.abs(diff) <= 0.5) break
+                withFrameMillis { }
+                st.orbit = st.orbit.copy(yawDeg = (cur + diff * 0.12 + 360) % 360)
+            }
         }
     }
     // Route forecast: whenever the route, radio or destinations change (not on every slider move).
