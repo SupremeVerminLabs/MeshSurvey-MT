@@ -764,6 +764,46 @@ private fun Inspect(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
         NetGlyph(icon, NetPal.btnInk)
         Text(text.uppercase(), color = NetPal.btnInk, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = .6.sp)
     }
+    val node = sub.node
+    val home = data.anchor
+    if (e == null && node != null && home != null && node.id != home) RouteToYou(data, ui, set, node, home)
+}
+
+/**
+ * "How does it reach me?": the likeliest route between your radio and the selected node over the links shown now, each hop with
+ * what it rests on. Reads only what is already on the graph; nothing is sent.
+ */
+@Composable
+private fun RouteToYou(data: NetData, ui: NetUi, set: (NetUi) -> Unit, node: Radio, home: String) {
+    val s = ui.settings
+    var asked by androidx.compose.runtime.remember(node.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val shown = s.route.isNotEmpty()
+    val eligible = data.network.links.filter { it.seconds <= s.seconds && it.matches(s.filter) }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(43.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut)
+        .clickable {
+            asked = !shown
+            set(ui.copy(settings = s.copy(route = if (shown) emptyList() else routeBetween(home, node.id, eligible).map { it.id },
+                picked = null, focus = false)))
+        }.testTag("net.route").padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Text((if (shown) "Hide the route" else "How does it reach me?").uppercase(), color = NetPal.hi, fontFamily = NetHeading,
+            fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = .6.sp)
+    }
+    if (shown) {
+        val byPair = data.network.links.associateBy { it.id }
+        val hops = s.route.mapNotNull { byPair[it] }
+        val name = { id: String -> if (id == home) "Your radio" else data.network.byId[id]?.name ?: data.displayId(id) }
+        Column(Modifier.padding(top = 10.dp).testTag("net.route.hops"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Small("${hops.size} HOP${if (hops.size == 1) "" else "S"}, THE BEST-SUPPORTED ROUTE SHOWN", NetPal.hi)
+            hops.forEach { l ->
+                Text("${name(l.id.from)} → ${name(l.id.to)} · ${NetText.evidence(l)}" + (l.snr?.let { " · ${NetText.snr(it)} dB" } ?: ""),
+                    color = NetPal.fg, fontFamily = NetMono, fontSize = 12.sp)
+            }
+            val weak = hops.count { it.guessed || it.reported }
+            Desc(if (weak == 0) "Every hop was heard or traced by your radios." else
+                "$weak of ${hops.size} hops rest on another radio's report or a guess, so the real route may differ.")
+        }
+    } else if (asked) Desc("No route joins ${node.name} to your radio with the links shown now. A longer time window or All evidence may find one.")
 }
 
 @Composable
