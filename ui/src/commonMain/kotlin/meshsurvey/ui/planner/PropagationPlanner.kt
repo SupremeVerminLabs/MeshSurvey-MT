@@ -46,6 +46,11 @@ import meshsurvey.core.planner.PlannerArea
 import meshsurvey.core.planner.PlannerLink
 import meshsurvey.core.planner.Propagation
 import meshsurvey.core.planner.RepeaterLinks
+import meshsurvey.core.planner.RouteForecast
+import meshsurvey.core.planner.RouteLayers
+import meshsurvey.core.planner.Contours
+import meshsurvey.core.planner.PlannerRoute
+import meshsurvey.core.planner.PlannerTarget
 import meshsurvey.core.view3d.LocalFrame
 import meshsurvey.ui.Mercator
 import meshsurvey.ui.UiModel
@@ -97,6 +102,7 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
         val a = st.area ?: return@LaunchedEffect
         if (st.model == null) return@LaunchedEffect   // a test supplies its own grid
         st.terrainNote = "Loading terrain…"
+        st.trails = emptyList()
         val (g, msg) = st.loadArea(a)
         st.grid = g; st.terrainNote = msg
     }
@@ -123,6 +129,28 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
             if (kotlin.math.abs(diff) > 0.3) st.orbit = st.orbit.copy(yawDeg = (cur + diff * 0.08 + 360) % 360)
         }
     }
+    // Route forecast: whenever the route, radio or destinations change (not on every slider move).
+    LaunchedEffect(Unit) {
+        snapshotFlow { listOf(st.route, st.radio, st.locked, st.nodes, st.grid) }.collectLatest {
+            val route = st.route ?: return@collectLatest
+            if (st.grid == null) return@collectLatest
+            val targets = st.locked.ifEmpty { nearestRepeaters(st, route) }
+            if (targets.isEmpty()) { st.forecast = null; return@collectLatest }
+            val job = coroutineContext[Job]
+            val elev = st.elevation()
+            st.forecast = withContext(Dispatchers.Default) { RouteForecast.run(route, st.radio, targets, elev, if (st.android) 120 else 200) { job?.isActive == false } }
+        }
+    }
+    // Route coverage layers, only while one is shown.
+    LaunchedEffect(Unit) {
+        snapshotFlow { listOf(st.route, st.radio, st.grid, st.layerKind != null) }.collectLatest {
+            val route = st.route ?: return@collectLatest
+            val g = st.grid ?: return@collectLatest
+            if (st.layerKind == null) return@collectLatest
+            val job = coroutineContext[Job]
+            st.layers = withContext(Dispatchers.Default) { RouteLayers.run(g, route, st.radio, if (st.android) 24 else 40) { job?.isActive == false } }
+        }
+    }
     // Calculation: quick on every move, detailed once still. collectLatest drops a detailed run as soon as the radio moves again.
     LaunchedEffect(Unit) {
         snapshotFlow { listOf(st.grid, st.route, st.f, st.radio, st.view, st.locked, st.dragging || st.playing, st.nodes) }.collectLatest { k ->
@@ -144,6 +172,11 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
                 Calc(fp, hh, vol, links, reach)
             }
             st.footprint = quick.fp; st.handheldKm2 = quick.handheldKm2; st.volume = quick.volume; st.links = quick.links; st.reach = quick.reach
+            if (st.trailsOn) {
+                val lastAt = st.trails.lastOrNull()?.second
+                if (lastAt == null || kotlin.math.hypot(lastAt.first - x, lastAt.second - y) > g.step * 3)
+                    st.trails = (st.trails + (Contours.segments(quick.fp.margin, quick.fp.n, 0f) to (x to y))).takeLast(10)
+            }
             if (moving) return@collectLatest
             delay(250)
             val job = coroutineContext[Job]
@@ -205,7 +238,9 @@ private fun BoxScope.Stage(st: PlannerState, onClose: () -> Unit) {
     }
     // Cutaway between the radio and the selected node, above the slider (spec 5).
     val sel = st.selected()
-    if (st.cutaway && sel != null) Cutaway(sel, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 56.dp, bottom = 58.dp).widthIn(max = 560.dp))
+    if (st.cutaway && sel != null) Cutaway(sel, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 56.dp, bottom = 110.dp).widthIn(max = 560.dp))
+    // Elevation profile under the view, coloured by the forecast and synced with the slider (spec 4).
+    if (st.route != null) ElevationProfile(st, Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 48.dp).height(54.dp))
     // Route slider and playback along the bottom (spec 1).
     val r = st.route
     if (r != null) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(PInk.bg.copy(alpha = .82f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -274,6 +309,44 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
         if (st.links.isEmpty()) Text(if (st.nodes.isEmpty()) "No saved nodes with a position yet." else "Tap a node on the terrain, or one below, to lock it as a destination.",
             color = PInk.dim, fontSize = 12.sp)
         st.links.forEach { l -> LinkRow(l, st.selected()?.target?.id == l.target.id, { st.selectedLink = l.target.id }) { st.toggleLock(l.target) } }
+        // Route connectivity forecast (spec 4).
+        Text("ROUTE FORECAST  /  PREDICTED", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
+        val fc = st.forecast; val rt = st.route
+        if (fc == null || rt == null) Text(if (st.nodes.none { it.repeater } && st.locked.isEmpty()) "Lock a node or save repeaters with positions to forecast connectivity along the route."
+            else "Working out the route forecast…", color = PInk.dim, fontSize = 12.sp)
+        else {
+            Column(Modifier.testTag("planner.forecast"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (!fc.coveredShare.isNaN()) Text("${(fc.coveredShare * 100).roundToInt()} % of the route within predicted coverage", color = PInk.text, fontSize = 13.sp)
+                Text("${fmtDist(fc.unfavourableM)} with no predicted link", color = PInk.text, fontSize = 13.sp)
+                fc.longestGap?.let { gp -> Text("Longest gap ${fmtDist(gp.lengthM)}, from ${fmtKm(gp.fromM)} to ${fmtKm(gp.toM)}", color = PInk.text, fontSize = 13.sp) }
+                val here = rt.lengthM * st.f
+                val until = fc.untilConnected(here)
+                val now = fc.stationAt(here)
+                Text(when {
+                    now == null || now.bestDb.isNaN() -> "Unknown here (no terrain)"
+                    now.bestDb >= 0 -> "Predicted link here (${fmtSigned(now.bestDb)} dB)"
+                    until != null -> "No predicted link here; it returns in ${fmtDist(until)}"
+                    else -> "No predicted link from here to the end"
+                }, color = PInk.text, fontSize = 13.sp, modifier = Modifier.testTag("planner.forecast.here"))
+                if (fc.multi.isNotEmpty()) Text("Two or more repeaters reachable on ${fc.multi.size} stretch${if (fc.multi.size == 1) "" else "es"}, ${fmtDist(fc.multi.sumOf { it.lengthM })} in all",
+                    color = PInk.text, fontSize = 13.sp)
+                if (st.locked.isEmpty()) Text("Using the nearest saved repeaters; lock nodes to choose.", color = PInk.dim, fontSize = 11.sp)
+            }
+            if (fc.stops.isNotEmpty()) {
+                Text("Best places to stop and call", color = PInk.dim, fontSize = 12.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    fc.stops.forEach { s -> Chip("${fmtKm(s.distM)}  ${fmtSigned(s.bestDb)} dB", false, "planner.stop") { st.playing = false; st.f = (s.distM / rt.lengthM).toFloat() } }
+                }
+            }
+        }
+        // Route coverage layers and trails (spec 8).
+        Text("ROUTE LAYERS", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("TRAILS", st.trailsOn, "planner.trails") { st.trailsOn = !st.trailsOn; if (!st.trailsOn) st.trails = emptyList() }
+            RouteLayers.Kind.entries.forEach { k -> Chip(k.label, st.layerKind == k, "planner.layer.${k.name.lowercase()}") { st.layerKind = if (st.layerKind == k) null else k } }
+        }
+        if (st.layerKind != null) Text(if (st.layers == null) "Working out the layer from ${if (st.android) 24 else 40} points along the route…"
+            else "From ${st.layers!!.stations} points along the route. Reachable means 0 dB margin or better.", color = PInk.dim, fontSize = 11.sp)
         // Vegetation assumption for profiles (spec 5).
         Text("TREES OR BUILDINGS", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -377,6 +450,13 @@ internal fun fmt1(v: Double) = ((v * 10).roundToInt() / 10.0).toString()
 internal fun fmt5(v: Double) = ((v * 100_000).roundToInt() / 100_000.0).toString()
 internal fun fmtM(m: Double) = if (m == m.roundToInt().toDouble()) "${m.roundToInt()} m" else "${fmt1(m)} m"
 internal fun fmtKm(m: Double) = if (m < 1000) "${m.roundToInt()} m" else "${fmt1(m / 1000)} km"
+internal fun fmtDist(m: Double) = "${fmtKm(m)} (${fmt1(m / 1609.344)} mi)"
+
+/** Saved repeaters closest to the route, for the forecast when none is locked. */
+internal fun nearestRepeaters(st: PlannerState, route: PlannerRoute, max: Int = 12): List<PlannerTarget> =
+    st.nodes.filter { it.repeater }.map { it.target to route.nearest(it.target.lat, it.target.lon).second }
+        .filter { it.second < 40_000 }.sortedBy { it.second }.take(max).map { it.first }
+
 internal fun fmtSigned(v: Double) = (if (v >= 0) "+" else "−") + fmt1(kotlin.math.abs(v))
 private fun fmtSpeed(s: Float) = if (s == 0.5f) "0.5" else s.roundToInt().toString()
 internal fun distanceM(a: Pair<Double, Double>, b: Pair<Double, Double>) = LinkPlan.distanceM(a.first, a.second, b.first, b.second)

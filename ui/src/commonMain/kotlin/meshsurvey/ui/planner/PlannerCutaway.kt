@@ -17,6 +17,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -91,5 +94,56 @@ internal fun Cutaway(l: PlannerLink, modifier: Modifier = Modifier) {
             if (e.setup.vegetationM > 0) append(", trees or buildings ${fmtM(e.setup.vegetationM)} assumed")
             append(".")
         }, color = PInk.dim, fontSize = 11.sp, modifier = Modifier.testTag("planner.cutaway.text"))
+    }
+}
+
+/**
+ * The route's ground profile under the view (spec 4), each stretch coloured by its forecast band, with the radio's place marked.
+ * Tapping or dragging on it moves the radio there.
+ */
+@Composable
+internal fun ElevationProfile(st: PlannerState, modifier: Modifier = Modifier) {
+    val fc = st.forecast
+    val route = st.route ?: return
+    val g = st.grid
+    val stations = fc?.stations
+    // without a forecast, the ground from the planner grid
+    val ground: List<Pair<Double, Double?>> = stations?.map { it.distM to it.groundM } ?: run {
+        val n = minOf(120, route.size)
+        List(n) { k ->
+            val d = route.lengthM * k / (n - 1).coerceAtLeast(1)
+            val p = route.atDistance(d)
+            d to g?.let { gg -> val x = gg.frame.x(p.lon); val y = gg.frame.y(p.lat); if (gg.knownAt(x, y)) gg.at(x, y) else null }
+        }
+    }
+    val cur = androidx.compose.runtime.rememberUpdatedState(st)
+    val meas = rememberTextMeasurer()
+    Canvas(modifier.background(PInk.bg.copy(alpha = .82f)).testTag("planner.profile")
+        .pointerInput(Unit) {
+            detectTapGestures { p -> cur.value.playing = false; cur.value.f = (p.x / size.width).coerceIn(0f, 1f) }
+        }
+        .pointerInput(Unit) {
+            detectHorizontalDragGestures(onDragStart = { cur.value.playing = false; cur.value.dragging = true }, onDragEnd = { cur.value.dragging = false },
+                onDragCancel = { cur.value.dragging = false }) { ch, _ -> cur.value.f = (ch.position.x / size.width).coerceIn(0f, 1f) }
+        }) {
+        val w = size.width; val h = size.height
+        val known = ground.mapNotNull { it.second }
+        if (known.isEmpty() || route.lengthM <= 0) return@Canvas
+        val lo = known.min(); val hi = known.max().coerceAtLeast(lo + 10)
+        fun X(d: Double) = (d / route.lengthM * w).toFloat()
+        fun Y(z: Double) = (h - 4 - (z - lo) / (hi - lo) * (h - 14)).toFloat()
+        for (k in 1 until ground.size) {
+            val (d0, z0) = ground[k - 1]; val (d1, z1) = ground[k]
+            if (z0 == null || z1 == null) continue
+            val band = stations?.get(k)?.bestDb
+            val c = if (band == null) PInk.line else rgb(st.scale.of(band), .75f)
+            val poly = Path().apply { moveTo(X(d0), h); lineTo(X(d0), Y(z0)); lineTo(X(d1), Y(z1)); lineTo(X(d1), h); close() }
+            drawPath(poly, c)
+            drawLine(Color.White.copy(alpha = .8f), Offset(X(d0), Y(z0)), Offset(X(d1), Y(z1)), 1.5f)
+        }
+        val x = st.f * w
+        drawLine(Color.White, Offset(x, 0f), Offset(x, h), 2f)
+        drawCircle(PInk.sel, 4.dp.toPx(), Offset(x, 6f))
+        drawText(meas, "${hi.roundToInt()} m", Offset(4f, 0f), TextStyle(color = PInk.dim, fontSize = 9.sp))
     }
 }

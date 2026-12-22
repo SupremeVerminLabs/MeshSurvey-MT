@@ -60,6 +60,15 @@ class PlannerRenderTest {
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-surface.png"))
         // the cutaway between the radio and the locked repeater, and the Fresnel ellipsoid in the scene
         assertTrue("Earth bulge" in text("planner.cutaway.text"), text("planner.cutaway.text"))
+        // route forecast and its synced profile
+        waitUntil(timeoutMillis = 30_000) { text("planner.forecast").contains("route") }
+        println("FORECAST: ${text("planner.forecast")}")
+        assertTrue("with no predicted link" in text("planner.forecast"))
+        onNodeWithTag("planner.layer.combined").performClick()
+        waitUntil(timeoutMillis = 30_000) { st.layers != null }
+        waitForIdle()
+        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-layer-combined.png"))
+        onNodeWithTag("planner.layer.combined").performClick(); waitForIdle()
         onNodeWithTag("planner.follow").performClick(); waitForIdle()
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-follow.png"))
         onNodeWithTag("planner.follow").performClick(); waitForIdle()

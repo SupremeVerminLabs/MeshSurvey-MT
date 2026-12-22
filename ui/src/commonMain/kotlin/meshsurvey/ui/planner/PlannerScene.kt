@@ -80,8 +80,15 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
         }
         // Ground, tinted by the prediction in surface and volume views.
         val tinted = st.view != PlannerView.WIREFRAME && fp != null
+        val layer = st.layers?.takeIf { st.layerKind != null && it.n == g.n }
+        val kind = st.layerKind
         val mesh = PlannerMesh.build(g, o, w, h, cx, cy, if (tinted) 0.6 else 0.75) { i, j ->
-            if (tinted) cellColour(fp!!, scale, i, j) else if (st.view == PlannerView.WIREFRAME) 0x0B1620 else null
+            when {
+                layer != null && kind != null -> layer.colour(kind, i, j, scale) ?: 0x26313A
+                tinted -> cellColour(fp!!, scale, i, j)
+                st.view == PlannerView.WIREFRAME -> 0x0B1620
+                else -> null
+            }
         }
         val path = Path()
         for (q in 0 until mesh.size) {
@@ -93,6 +100,11 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
         val lift = span * 0.012
         if (st.view == PlannerView.WIREFRAME && fp != null) drawWire(g, fp, scale, ::proj, lift)
         if (st.view == PlannerView.VOLUME) st.volume.forEachIndexed { k, layer -> drawLayer(g, layer, scale, ::proj, span * 0.08 * (k + 1) + layer.listenerM, 0.24f) }
+        // Trails: 0 dB outlines of earlier positions, fading with age (spec 8).
+        st.trails.forEachIndexed { k, (seg, _) ->
+            val a = 0.12f + 0.4f * (k + 1) / st.trails.size
+            drawSegments(g, seg, ::proj, lift * 1.2, Color(0xFFB9F2EC).copy(alpha = a), 1.4f)
+        }
         // Signal threshold outline (0 dB) in every view: where a link stops being likely.
         if (fp != null) drawContour(g, fp, 0f, ::proj, lift * 1.5, Color.White.copy(alpha = .85f), 2f)
         // Route.
@@ -102,6 +114,20 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
             val rp = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
             drawPath(rp, Color.Black.copy(alpha = .6f), style = Stroke(6.dp.toPx()))
             drawPath(rp, Color.White, style = Stroke(2.5.dp.toPx(), pathEffect = if (st.drawing) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null))
+        }
+        // The route coloured by its connectivity forecast (spec 4), and the best places to stop.
+        val fc = st.forecast
+        if (!st.drawing && fc != null) {
+            val sp = fc.stations.map { s -> projLL(s.lat, s.lon, lift * 2.5)?.let { Offset(it.x, it.y) } }
+            for (k in 1 until sp.size) {
+                val a = sp[k - 1] ?: continue; val b = sp[k] ?: continue
+                drawLine(rgb(scale.of(fc.stations[k].bestDb)), a, b, 4.dp.toPx())
+            }
+            for (s in fc.stops) projLL(s.lat, s.lon, lift * 2.5)?.let { p ->
+                val c = Offset(p.x, p.y)
+                drawLine(Color.White, c, c + Offset(0f, -22.dp.toPx()), 2f)
+                drawRect(PInk.sel, c + Offset(0f, -22.dp.toPx()), Size(12.dp.toPx(), 8.dp.toPx()))
+            }
         }
         if (st.drawing) pts.forEach { drawCircle(PInk.sel, 4.dp.toPx(), it) }
         // Grid vertices for taps while drawing (every other one is plenty).
@@ -258,8 +284,10 @@ private fun DrawScope.drawWire(g: AreaGrid, fp: Footprint, scale: meshsurvey.cor
 }
 
 /** A margin threshold as a line draped over the terrain. */
-private fun DrawScope.drawContour(g: AreaGrid, fp: Footprint, level: Float, proj: (Double, Double, Double) -> P2?, lift: Double, colour: Color, width: Float) {
-    val seg = Contours.segments(fp.margin, fp.n, level)
+private fun DrawScope.drawContour(g: AreaGrid, fp: Footprint, level: Float, proj: (Double, Double, Double) -> P2?, lift: Double, colour: Color, width: Float) =
+    drawSegments(g, Contours.segments(fp.margin, fp.n, level), proj, lift, colour, width)
+
+private fun DrawScope.drawSegments(g: AreaGrid, seg: FloatArray, proj: (Double, Double, Double) -> P2?, lift: Double, colour: Color, width: Float) {
     var k = 0
     while (k + 3 < seg.size) {
         val x1 = -g.halfM + seg[k] * g.step; val y1 = -g.halfM + seg[k + 1] * g.step
