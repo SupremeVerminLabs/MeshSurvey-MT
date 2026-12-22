@@ -43,9 +43,9 @@ class PacketJourneyUiTest {
         onNodeWithTag("net.replay.leg.2").performScrollTo(); onNodeWithTag("net.replay.play").performScrollTo(); waitForIdle()
         mainClock.autoAdvance = false                                // PLAY loops until paused: step the clock by hand
         onNodeWithTag("net.replay.play").performClick()
-        mainClock.advanceTimeBy(1_700)
+        repeat(19) { mainClock.advanceTimeBy(100) }                  // 1.9 s in frame-sized steps
         assertEquals(2, ui.settings.replayStep)                      // PLAY moved on one hop by itself
-        mainClock.advanceTimeBy(1_700)
+        repeat(16) { mainClock.advanceTimeBy(100) }
         assertEquals(0, ui.settings.replayStep)                      // and goes round
         onNodeWithTag("net.replay.leg.0").performClick(); mainClock.advanceTimeBy(100)
         mainClock.advanceTimeBy(2_000)
