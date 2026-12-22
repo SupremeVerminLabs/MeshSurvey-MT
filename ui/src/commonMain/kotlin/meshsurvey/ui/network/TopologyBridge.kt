@@ -42,7 +42,8 @@ fun Topology.Graph.asNetwork(
             rows.any { "receptions" in it.sources } }?.sumOf { it.count }
         Link(id,obs.isNotEmpty(),trace,packets,items.mapNotNull{it.bestSnr}.maxOrNull(),measuredRssi[id],
             (nowMs-items.maxOf {it.lastMs})/1000L,items.flatMap { it.sources }.distinct().sorted().joinToString(),
-            items.any { it.kind==Topology.Kind.REPORTED && "discovery" in it.sources }, guessed=items.all { it.isHopGuess })
+            items.any { it.kind==Topology.Kind.REPORTED && "discovery" in it.sources }, guessed=items.all { it.isHopGuess },
+            firstSeconds=(nowMs-items.minOf { it.firstMs }).coerceAtLeast(0)/1000L)
     }
     val positions=layout(ids.sorted(),edges)
     val radios=ids.map { id ->
