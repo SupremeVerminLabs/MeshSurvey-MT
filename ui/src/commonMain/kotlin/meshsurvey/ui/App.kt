@@ -425,6 +425,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
 
     fun startGps(opt: GpsOption, manual: Triple<Double, Double, Double?>? = null) {
         platform.stopGps()
+        station.sources.onSourceFix = null
         station.receivers.value.forEach { it.radioGps.stop() }
         if (gpsOption?.id != opt.id) station.clearFix()       // nothing from the previous source is attached to new data (MET-11)
         gpsOption = opt
@@ -434,13 +435,29 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
             val src = engine.takeIf { it.radioPosition.value != null } ?: station.receivers.value.firstOrNull { it.radioPosition.value != null } ?: engine
             radioGpsEngine = src
             src.radioGps.start({ station.onFix(it) }, { gpsStatus = (if (station.receivers.value.size > 1) "${src.radioLabel()}: " else "") + it })
+        } else if (opt.id.startsWith(SOURCE_GPS_PREFIX)) {
+            // A running passive GPS source (Settings > Radios and sources > Other sources): only its fixes are used.
+            val srcId = opt.id.removePrefix(SOURCE_GPS_PREFIX)
+            gpsStatus = "Waiting for a fix from ${opt.label.removePrefix("External GPS source: ")}"
+            station.sources.onSourceFix = { id, f ->
+                if (id == srcId) {
+                    station.onFix(meshsurvey.core.model.Fix(f.lat, f.lon, f.accuracyM, f.altitudeM, f.wallMs, station.clock.monotonicMs(),
+                        meshsurvey.core.model.FixSource.NMEA_SERIAL))
+                    gpsStatus = "Fix from the external GPS source" + (f.satellites?.let { ", $it satellites" } ?: "")
+                }
+            }
         } else platform.startGps(opt, manual, { station.onFix(it) }, { gpsStatus = it })
     }
+
+    /** Running passive sources that deliver receiver positions, offered as position sources. */
+    fun sourceGpsOptions(): List<GpsOption> = station.sources.statuses.value
+        .filter { meshsurvey.core.sources.SourceCapability.GPS_FIX in it.declared }
+        .map { GpsOption(SOURCE_GPS_PREFIX + it.id, "External GPS source: ${it.label}") }
 
     /** The radio whose GPS is the station position (when radio GPS is chosen). */
     var radioGpsEngine: SurveyEngine? = null
 
-    fun stopGps() { platform.stopGps(); station.receivers.value.forEach { it.radioGps.stop() }; station.clearFix(); gpsOption = null; gpsStatus = "GPS off" }
+    fun stopGps() { platform.stopGps(); station.sources.onSourceFix = null; station.receivers.value.forEach { it.radioGps.stop() }; station.clearFix(); gpsOption = null; gpsStatus = "GPS off" }
 
     /** Disconnects the selected radio; additional radios are removed, the first one stays as the empty slot. */
     fun disconnectSelected() {
