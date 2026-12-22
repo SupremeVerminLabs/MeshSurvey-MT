@@ -142,7 +142,7 @@ object Hud {
                 } ?: Reading.unknown("elevation", "Elevation")
                 HudItem.GPS -> when {
                     i.fixAgeMs == null -> Reading("gps", "GPS", "No fix", Origin.UNKNOWN)
-                    !fresh -> Reading("gps", "GPS", "Stale ${i.fixAgeMs / 1000} s", Origin.MEASURED)
+                    !fresh -> Reading("gps", "GPS", "Stale ${(i.fixAgeMs ?: 0L) / 1000} s", Origin.MEASURED)
                     i.accuracyM != null -> Reading("gps", "GPS accuracy", if (i.imperial) "±${(i.accuracyM * 3.28084).roundToInt()} ft" else "±${i.accuracyM.roundToInt()} m", Origin.MEASURED)
                     else -> Reading("gps", "GPS accuracy", "fix, accuracy not given", Origin.UNKNOWN)
                 }
