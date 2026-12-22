@@ -623,6 +623,7 @@ private fun Details(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
     Section(pad) { Metrics(data, ui, set, phone) }
     Box(Modifier.onGloballyPositioned { onInspectAt(it.positionInParent().y) }) { Section(pad) { Inspect(data, ui, set, v, phone) } }
     if (ui.settings.picked == null) Section(pad) { RecentLinks(data, ui, set, v) }
+    data.anchor?.let { home -> if (data.network.byId.containsKey(home)) Section(pad) { DependencySim(data, ui, set, home) } }
     if (data.replays.isNotEmpty()) Section(pad) { PacketReplay(data, ui, set) }
     if (ui.settings.view == View.TERRAIN && v.missingFixes > 0) Section(pad) { Unplaced(data, ui) }
     val notes = listOfNotNull(data.note, if (data.omitted > 0) "${data.omitted} quieter radios are left off the picture to keep it readable. Search still finds them." else null)
@@ -777,6 +778,48 @@ private fun Inspect(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
  * Bridge View (Astra 08, concept 07): a reversible what-if that leaves the selected node out, keeps every other node where it
  * is, and colours the groups that are left. It changes nothing on any radio and declares nothing down.
  */
+@Composable
+private fun DependencySim(data: NetData, ui: NetUi, set: (NetUi) -> Unit, home: String) {
+    val s = ui.settings
+    val eligible = remember(data.network, s.seconds, s.filter) { data.network.links.filter { it.seconds <= s.seconds && it.matches(s.filter) } }
+    val ends = remember(eligible) { eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet() + home }
+    val top = remember(eligible, s.removed) { critical(home, ends, eligible, s.removed) }
+    val lost = remember(eligible, s.out) { cutOff(home, ends, eligible, s.out) }
+    val name = { id: String -> data.network.byId[id]?.name ?: data.displayId(id) }
+    fun change(r: Set<String>) = set(ui.copy(settings = s.copy(removed = r, route = emptyList(), picked = null, focus = false)))
+    H3("Dependency simulator")
+    Desc("Take repeaters out of the shown graph to see who would lose their way to your radio. Only the links shown now count. Nothing is changed on any radio.")
+    if (top.isEmpty() && s.removed.isEmpty()) Text("No single node here cuts anyone off from your radio in these links.", color = NetPal.desc,
+        fontFamily = NetMono, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).testTag("net.deps.none"))
+    top.forEachIndexed { i, (id, n) ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${name(id)} · $n depend${if (n == 1) "s" else ""} on it", color = NetPal.fg, fontFamily = NetMono, fontSize = 12.sp,
+                modifier = Modifier.weight(1f), maxLines = 1)
+            Box(Modifier.heightIn(min = 40.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut).clickable { change(s.removed + id) }
+                .testTag("net.deps.out.$i").padding(horizontal = 12.dp, vertical = 9.dp)) {
+                Text("TAKE OUT", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+    }
+    if (s.removed.isNotEmpty()) {
+        val groups = remember(eligible, s.out) { components(ends - s.out, eligible.filter { it.id.from !in s.out && it.id.to !in s.out }).size }
+        Column(Modifier.padding(top = 10.dp).testTag("net.deps.result"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Small("WHAT-IF VIEW", NetPal.hi)
+            Text("Without ${s.removed.joinToString { name(it) }}: ${lost.size} node${if (lost.size == 1) "" else "s"} no longer reach your radio, " +
+                "$groups group${if (groups == 1) "" else "s"} left", color = NetPal.fg, fontFamily = NetMono, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            s.removed.forEach { id ->
+                Row(Modifier.clip(NetCut).clickable { change(s.removed - id) }.testTag("net.deps.back.$id").padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("↺ Put back ${name(id)}", color = NetPal.hi, fontFamily = NetMono, fontSize = 12.sp)
+                }
+            }
+            Row(Modifier.clip(NetCut).clickable { change(emptySet()) }.testTag("net.deps.restore").padding(vertical = 6.dp)) {
+                Text("Restore all", color = NetPal.hi, fontFamily = NetMono, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 @Composable
 private fun BridgePreview(data: NetData, ui: NetUi, set: (NetUi) -> Unit, node: Radio) {
     val s = ui.settings
