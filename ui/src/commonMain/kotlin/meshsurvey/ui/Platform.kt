@@ -60,6 +60,15 @@ interface PlatformServices {
     fun openLines(done: (LineSource?) -> Unit) = openText { t -> done(t?.let { text -> LineSource { read -> read(text.lineSequence()) } }) }
     /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
     fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
+    /**
+     * Opens a receive-only transport for a passive source (docs/SOURCES.md): [address] is "host:port" for TCP, a port (or
+     * "group:port" for multicast) for UDP, or a serial port id from [sourceSerialPorts]. Throws with a readable message. The
+     * transport has no way to send, so no passive source can transmit or change a device.
+     */
+    fun openSourceTransport(transport: meshsurvey.core.sources.SourceTransport, address: String, baud: Int, defaultPort: Int?):
+        meshsurvey.core.sources.ReceiveTransport = throw IllegalStateException("${transport.label} sources are not available on this device")
+    /** Serial ports a passive source can read from: id to label. */
+    fun sourceSerialPorts(): List<Pair<String, String>> = emptyList()
     /** Pick GPX or KML route files; platforms without their own titled dialog use [openFiles]. */
     fun openRouteFiles(done: (List<PickedFile>) -> Unit) = openFiles(done)
     /**

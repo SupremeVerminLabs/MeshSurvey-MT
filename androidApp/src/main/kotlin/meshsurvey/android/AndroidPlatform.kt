@@ -247,6 +247,35 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         android.provider.Settings.Global.getFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }.getOrDefault(false)
 
+    override fun openSourceTransport(transport: meshsurvey.core.sources.SourceTransport, address: String, baud: Int, defaultPort: Int?):
+        meshsurvey.core.sources.ReceiveTransport = when (transport) {
+        meshsurvey.core.sources.SourceTransport.TCP -> meshsurvey.core.sources.TcpReceive.parse(address, defaultPort).let { (h, p) -> meshsurvey.core.sources.TcpReceive(h, p, post) }
+        meshsurvey.core.sources.SourceTransport.UDP -> meshsurvey.core.sources.UdpReceive.parse(address, defaultPort).let { (g, p) ->
+            if (g == null) meshsurvey.core.sources.UdpReceive(p, null, post) else {
+                val wifi = app.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                val lock = wifi.createMulticastLock("meshsurvey-source").apply { setReferenceCounted(false) }
+                meshsurvey.core.sources.UdpReceive(p, g, post, beforeOpen = { lock.acquire() }, afterClose = { if (lock.isHeld) lock.release() })
+            }
+        }
+        meshsurvey.core.sources.SourceTransport.SERIAL -> {
+            val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
+            val driver = UsbSerialProber.getDefaultProber().findAllDrivers(usb).getOrNull(address.removePrefix("usb:").toIntOrNull() ?: -1)
+                ?: throw IllegalStateException("USB device no longer attached")
+            if (!usb.hasPermission(driver.device)) {
+                usb.requestPermission(driver.device, PendingIntent.getBroadcast(app, 0, Intent("meshsurvey.USB_PERMISSION").setPackage(app.packageName),
+                    PendingIntent.FLAG_IMMUTABLE))
+                throw IllegalStateException("Grant USB permission, then press Start again")
+            }
+            UsbSerialReceive(usb, driver.ports.first(), driver.device.productName ?: "USB serial", baud)
+        }
+        else -> throw IllegalStateException("${transport.label} sources are not available on Android yet")
+    }
+
+    override fun sourceSerialPorts(): List<Pair<String, String>> {
+        val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
+        return UsbSerialProber.getDefaultProber().findAllDrivers(usb).mapIndexed { i, d -> "usb:$i" to "${d.device.productName ?: "USB serial"} (${d.device.deviceName})" }
+    }
+
     override fun pickMbtiles(done: (String?) -> Unit) {
         // SQLite cannot open a content:// URI, so the chosen file is copied into app storage.
         val dir = File(app.filesDir, "maps").apply { mkdirs() }
@@ -404,6 +433,31 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     } catch (_: Exception) { false }
 
     override fun defaultGps(): GpsOption? = gpsOptions().first()
+}
+
+/** A USB serial port read by a passive source (docs/SOURCES.md). Read only: no wake-up burst, no writes at all. */
+class UsbSerialReceive(private val usb: UsbManager, private val port: UsbSerialPort, label: String, private val baud: Int) :
+    meshsurvey.core.sources.StreamReceiveBase(post) {
+    override val transport = meshsurvey.core.sources.SourceTransport.SERIAL
+    override val description = "USB $label at $baud"
+
+    override fun openInput(): InputStream {
+        val conn = usb.openDevice(port.driver.device) ?: throw IllegalStateException("Cannot open USB device")
+        port.open(conn)
+        port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+        runCatching { port.dtr = true }     // nRF52 native USB sends nothing until DTR is raised; a control line, not data
+        return object : InputStream() {
+            private val buf = ByteArray(1024)
+            override fun read(): Int { val b = ByteArray(1); return if (read(b, 0, 1) <= 0) -1 else b[0].toInt() and 0xff }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = port.read(buf, 1000)
+                if (n <= 0) return 0
+                val c = minOf(n, len); System.arraycopy(buf, 0, b, off, c); return c
+            }
+        }
+    }
+
+    override fun closeTransport() { try { port.close() } catch (_: Exception) {} }
 }
 
 /** Meshtastic over USB serial on Android (usb-serial-for-android drivers: CP210x, CH34x, FTDI, CDC-ACM). */

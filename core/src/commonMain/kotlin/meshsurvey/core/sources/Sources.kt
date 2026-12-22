@@ -111,6 +111,8 @@ interface SourceAdapter {
     val setupNote: String
     /** Default port for TCP or UDP, when there is a usual one. */
     val defaultPort: Int? get() = null
+    /** Serial speed to start with; the user can change it. */
+    val defaultBaud: Int get() = 115200
     /**
      * True when the receiving radio is where the user is (a TNC in the car, an SDR on the desk), so the station's position may
      * be recorded as where a packet was heard. False for receivers elsewhere (a fixed LoRaWAN gateway), which report their own.

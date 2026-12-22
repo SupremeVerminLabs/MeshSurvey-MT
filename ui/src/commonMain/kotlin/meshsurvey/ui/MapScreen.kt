@@ -650,9 +650,13 @@ fun MapScreen(model: UiModel) {
                                 meshsurvey.core.external.ImportedLayer.Kind.APRS_INTERNET -> Color(0xFF9E9E9E)
                                 meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY -> Color(0xFFFF8F00)
                                 meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD -> Color(0xFF00897B)
+                                meshsurvey.core.external.ImportedLayer.Kind.TAK_REPORT -> Color(0xFF1E88E5)
+                                meshsurvey.core.external.ImportedLayer.Kind.DEVICE_REPORTED -> Color(0xFF43A047)
                             }
-                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD) {
+                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD || ip.kind == meshsurvey.core.external.ImportedLayer.Kind.DEVICE_REPORTED) {
                                 drawCircle(col, 5.5f * u, p); drawCircle(Color.Black, 5.5f * u, p, style = Stroke(1.5f * u))
+                            } else if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.TAK_REPORT) {
+                                drawCircle(col, 5.5f * u, p, style = Stroke(2.5f * u))          // hollow: over the network, not heard on air
                             } else if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY) {
                                 drawRect(col, Offset(p.x - 5 * u, p.y - 5 * u), Size(10f * u, 10f * u), style = Stroke(2.5f * u))
                             } else {
