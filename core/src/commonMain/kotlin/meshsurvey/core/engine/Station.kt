@@ -60,6 +60,9 @@ class Station(
         onPositionHeard = { from, pos -> _receivers.value.firstOrNull { it !== e && it.radio.info.myNodeNum == from }?.radioGps?.onQualityHeard(pos) }
     }
     init { wire(primary) }
+
+    /** Passive sources of other protocols (APRS TNCs, LoRaWAN gateways, TAK, SDRs…), run beside the radios; off until started. */
+    val sources = meshsurvey.core.sources.SourceHub(store, clock)
     val receivers: StateFlow<List<SurveyEngine>> = _receivers
 
     /** A new, unconnected engine for one more radio. There is no hard limit; see [SUGGESTED_RADIOS]. */
@@ -101,6 +104,7 @@ class Station(
         // one failing receiver (a full disk, a bad state) must not stop the others, or the loop that calls this, for good
         _receivers.value.forEach { guarded { it.tick() } }
         closing.toList().forEach { e -> guarded { e.tick() }; if (!e.isClosing) closing.remove(e) }
+        guarded { sources.tick() }
     }
 
     /** Ticks that threw since the app started, and the last message (for diagnostics); a throw is counted, not fatal. */
@@ -112,10 +116,10 @@ class Station(
     }
 
     /** A position for the whole station: every receiver logs with it, except that a simulated position only reaches simulated radios (MET-11). */
-    fun onFix(f: Fix) = _receivers.value.forEach { it.onFix(f) }
+    fun onFix(f: Fix) { _receivers.value.forEach { it.onFix(f) }; sources.onFix(f) }
 
     /** The position source changed (or stopped): every receiver forgets the last fix. */
-    fun clearFix() = _receivers.value.forEach { it.clearFix() }
+    fun clearFix() { _receivers.value.forEach { it.clearFix() }; sources.clearFix() }
 
     fun onAppBackground() = _receivers.value.forEach { it.onAppBackground() }
     fun onAppForeground() = _receivers.value.forEach { it.onAppForeground() }

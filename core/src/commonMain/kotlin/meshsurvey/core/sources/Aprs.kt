@@ -128,6 +128,7 @@ object AprsKissAdapter : SourceAdapter {
     override val setupNote = "Dire Wolf's KISS TCP port (usually 8001), or a TNC or handheld already in KISS mode on a serial port. " +
         "MeshSurvey only listens: it sends no KISS commands and never transmits. For a saved log, use Import > APRS (Dire Wolf CSV)."
     override val defaultPort = 8001
+    override val defaultBaud = 9600
 
     private val internetPath = Regex("""^(TCPIP|TCPXX|qA[A-Za-z])\*?$""")
 
