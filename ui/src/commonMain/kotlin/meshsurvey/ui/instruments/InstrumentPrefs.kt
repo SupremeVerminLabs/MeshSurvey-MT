@@ -26,6 +26,10 @@ data class InstrumentPrefs(
     val radiosAsRack: Boolean = false,
     /** HUD readouts chosen (by key); empty means the standard set. */
     val hudItems: List<String> = emptyList(),
+    /** HUD in the high-contrast sunlight look (black on white, heavy type). */
+    val hudSunlight: Boolean = false,
+    /** HUD in feet and miles per hour instead of metres and km/h. */
+    val hudImperial: Boolean = false,
 ) {
     fun chosen(i: Instrument) = i.key !in off
     fun choose(i: Instrument, on: Boolean) = copy(off = if (on) off - i.key else off + i.key)
@@ -52,6 +56,8 @@ data class InstrumentPrefs(
         add("rack=$radiosAsRack")
         for (i in Instrument.entries) add("${i.key}=${chosen(i)}")
         if (hudItems.isNotEmpty()) add("hud.items=${hudItems.joinToString(",")}")
+        add("hud.sunlight=$hudSunlight")
+        add("hud.imperial=$hudImperial")
     }.joinToString("\n")
 
     companion object {
@@ -65,6 +71,8 @@ data class InstrumentPrefs(
                 quality = Quality.entries.firstOrNull { it.name == v["quality"] } ?: Quality.HIGH,
                 radiosAsRack = flag("rack", false),
                 hudItems = v["hud.items"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList(),
+                hudSunlight = flag("hud.sunlight", false),
+                hudImperial = flag("hud.imperial", false),
             )
         }
     }

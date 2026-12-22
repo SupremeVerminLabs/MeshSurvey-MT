@@ -204,6 +204,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openReadiness by mutableStateOf(false)
     /** "Want AI to look it over?" is open (with the diagnostics report when opened from Diagnostics). */
     var aiLookOver by mutableStateOf<AiAsk?>(null)
+    /** The survey heads-up display is open (full screen, from the Live tab). */
+    var hudOpen by mutableStateOf(false)
     /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */
     var openPredCheck by mutableStateOf(false)
     /** Toolkit: the map's loaded prediction comparison (square size in metres, square key to class), for "Where should I go back?". */
@@ -627,6 +629,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             }
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.aiLookOver?.let { ask -> AiLookOverDialog(model, ask) { model.aiLookOver = null } }
+            if (model.hudOpen) HudScreen(model) { model.hudOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequests.removeAll { it === req } } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
             // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)

@@ -140,6 +140,7 @@ fun AntennaAimDialog(model: UiModel, onClose: () -> Unit) {
                         OutlinedButton(onClick = { firstPass = if (firstPass == null) sweep else null; if (firstPass != null) marks.keys.filter { meshsurvey.core.toolkit.BearingSweep.indexOf(it) != null }.forEach { marks.remove(it) } },
                             modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (firstPass == null) "Keep as first pass and sweep again" else "Clear the first pass") }
                     }
+                    PolarSection(model, sweep, target!!)
                     if (open == null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW").forEach { d ->
