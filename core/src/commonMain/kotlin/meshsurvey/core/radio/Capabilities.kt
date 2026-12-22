@@ -26,10 +26,13 @@ object Capabilities {
     data class Row(val technology: Technology, val platform: Platform, val transport: Transport, val state: State, val note: String? = null)
 
     // Declared before ALL, which reads it while it is built.
-    /** Transports built for passive sources on each platform. Bluetooth LE for passive sources is not built yet. */
+    /**
+     * Transports built for passive sources on each platform. Windows Bluetooth LE runs through a helper process built for
+     * Meshtastic and MeshCore only, so passive Bluetooth sources there use a Bluetooth serial (COM) port instead.
+     */
     val PASSIVE_LIVE: Map<Platform, Set<Transport>> = mapOf(
         Platform.WINDOWS to setOf(Transport.SERIAL, Transport.TCP, Transport.UDP),
-        Platform.ANDROID to setOf(Transport.SERIAL, Transport.TCP, Transport.UDP),
+        Platform.ANDROID to setOf(Transport.SERIAL, Transport.TCP, Transport.UDP, Transport.BLE),
     )
 
     val ALL: List<Row> = buildList {

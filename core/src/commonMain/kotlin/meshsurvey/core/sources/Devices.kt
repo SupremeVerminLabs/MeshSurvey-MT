@@ -60,7 +60,7 @@ object LoraLineAdapter : SourceAdapter {
     override val id = "lora-msl1"
     override val label = "Custom LoRa board (JSON lines)"
     override val technology = Capabilities.Technology.CUSTOM_LORA
-    override val transports = setOf(SourceTransport.SERIAL, SourceTransport.TCP, SourceTransport.UDP, SourceTransport.FILE)
+    override val transports = setOf(SourceTransport.SERIAL, SourceTransport.BLE, SourceTransport.TCP, SourceTransport.UDP, SourceTransport.FILE)
     override val declared = setOf(SourceCapability.PACKETS, SourceCapability.IDENTITY, SourceCapability.RSSI, SourceCapability.SNR,
         SourceCapability.HOPS, SourceCapability.POSITIONS, SourceCapability.ENVIRONMENT, SourceCapability.TELEMETRY)
     override val setupNote = "A board whose sketch prints one {\"msl\":1,…} JSON line per received packet (see the user guide's " +

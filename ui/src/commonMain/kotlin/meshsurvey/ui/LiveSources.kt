@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +108,18 @@ fun LiveSourcesSection(model: UiModel) {
             FlowRow { ports.forEach { (id, label) -> TextButton(onClick = { address = id }) {
                 Text(label, fontWeight = if (id == address) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp) } } }
             OutlinedTextField(baud, { baud = it.filter(Char::isDigit).take(7) }, label = { Text("Speed (baud)") }, singleLine = true)
+        }
+        SourceTransport.BLE -> {
+            var devices by remember(a) { mutableStateOf<List<Pair<String, String>>?>(null) }
+            var scan by remember { mutableStateOf(0) }
+            LaunchedEffect(a, scan) { devices = null; devices = runCatching { model.platform.sourceBleDevices() }.getOrDefault(emptyList()) }
+            when {
+                devices == null -> Text("Looking for Bluetooth devices…", fontSize = 12.sp, color = Pal.muted)
+                devices!!.isEmpty() -> Text("No Bluetooth devices found. Turn the device's Bluetooth on and search again.", fontSize = 12.sp, color = Pal.muted)
+            }
+            FlowRow { devices.orEmpty().forEach { (id, label) -> TextButton(onClick = { address = id }) {
+                Text(label, fontWeight = if (id == address) FontWeight.Bold else FontWeight.Normal, fontSize = 12.sp) } } }
+            TextButton(onClick = { scan++ }) { Text("Search again", fontSize = 12.sp) }
         }
         SourceTransport.TCP, SourceTransport.UDP -> OutlinedTextField(address, { address = it.trim() }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             label = { Text(if (transport == SourceTransport.TCP) "Host:port" else "Port, or group:port for multicast") })
