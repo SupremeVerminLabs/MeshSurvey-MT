@@ -35,7 +35,7 @@ Legend: ✅ done and unit-tested · 🟡 built, needs real hardware · ⏳ next 
 | Reticulum file | file import (existing) | | |
 | SDR sensors (rtl_433) | ✅ JSON lines, syslog wrapper, environment values | 🟡 TCP, UDP | RSSI/SNR are relative dB. |
 | SDR spectrum (rtl_power, hackrf_sweep) | ✅ CSV bins | 🟡 TCP | Relative dB, in memory only. |
-| External GPS (NMEA) | ✅ GGA + GST, measured fixes only | 🟡 serial, TCP, UDP | Fixes show in the source's status; using them as the station position is ⏳ (Windows serial NMEA already is a position source). |
+| External GPS (NMEA) | ✅ GGA + GST, measured fixes only | 🟡 serial, TCP, UDP | While it runs, Settings > Position source offers it ("External GPS source: …"); only measured fixes count. |
 | Environmental sensors | ✅ via rtl_433 and custom boards | | Meshtastic telemetry stays in the radio engine. |
 | Custom LoRa boards | ✅ "msl" v1 JSON lines (below), Meshtastic header decode | 🟡 serial, TCP, UDP | |
 | Third-party logs | ✅ rtl_433, rtl_power, CoT, forwarder JSON through the same decoders | file replay | Plus the existing Dire Wolf, ChirpStack and Reticulum importers. |

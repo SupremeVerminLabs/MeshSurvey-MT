@@ -135,7 +135,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("Position source", (model.gpsOption?.label?.let { "$it · " } ?: "") + gpsLabel(engine.fix.collectAsState().value, engine, model), open, { open = it }) {
                 Text(model.gpsStatus, fontSize = 13.sp)
-                (listOf(RADIO_GPS_OPTION) + platform.gpsOptions()).forEach { g ->
+                (listOf(RADIO_GPS_OPTION) + platform.gpsOptions() + model.sourceGpsOptions()).forEach { g ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(g.label); if (model.gpsOption?.id == g.id) g.note?.let { Text(it, fontSize = 11.sp, color = Pal.muted) }

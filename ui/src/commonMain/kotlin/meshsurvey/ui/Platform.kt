@@ -29,6 +29,8 @@ data class ConnectionOption(
 data class GpsOption(val id: String, val label: String, val needsManual: Boolean = false, val note: String? = null)
 
 const val RADIO_GPS_ID = "radio"
+/** Position-source ids for a running passive GPS source: this prefix plus the source id. */
+const val SOURCE_GPS_PREFIX = "source:"
 
 /** Available on every platform: the connected radio's own GPS or configured fixed position. */
 val RADIO_GPS_OPTION = GpsOption(RADIO_GPS_ID, "Radio's own GPS (stationary receiver)",
