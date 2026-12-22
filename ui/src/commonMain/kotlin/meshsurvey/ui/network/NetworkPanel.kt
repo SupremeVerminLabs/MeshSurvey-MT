@@ -767,6 +767,43 @@ private fun Inspect(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
     val node = sub.node
     val home = data.anchor
     if (e == null && node != null && home != null && node.id != home) RouteToYou(data, ui, set, node, home)
+    if (e == null && node != null) BridgePreview(data, ui, set, node)
+}
+
+/**
+ * Bridge View (Astra 08, concept 07): a reversible what-if that leaves the selected node out, keeps every other node where it
+ * is, and colours the groups that are left. It changes nothing on any radio and declares nothing down.
+ */
+@Composable
+private fun BridgePreview(data: NetData, ui: NetUi, set: (NetUi) -> Unit, node: Radio) {
+    val s = ui.settings
+    val on = s.hidden == node.id
+    val eligible = data.network.links.filter { it.seconds <= s.seconds && it.matches(s.filter) }
+    val ends = eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet() + node.id
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(43.dp).clip(NetCut).border(1.dp, if (on) NetPal.hi else NetPal.dim, NetCut)
+        .clickable { set(ui.copy(settings = s.copy(hidden = if (on) null else node.id, route = emptyList(), picked = null, focus = false))) }
+        .testTag("net.bridge").padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Text((if (on) "Restore the graph" else "Preview without this node").uppercase(), color = if (on) NetPal.hi else NetPal.fg, fontFamily = NetHeading,
+            fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = .6.sp)
+    }
+    if (on) {
+        val split = bridgeSplit(node.id, ends, eligible)
+        Column(Modifier.padding(top = 10.dp).testTag("net.bridge.result"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Small("WHAT-IF VIEW", NetPal.hi)
+            Text("${split.after} group${if (split.after == 1) "" else "s"} without ${node.name}" +
+                if (split.after != split.before) " (${split.before} with it)" else ", the same as with it",
+                color = NetPal.fg, fontFamily = NetMono, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            split.groups.take(6).forEachIndexed { i, g ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Dot(Swatches.groups[i.mod(8)])
+                    Text("  ${g.size} node${if (g.size == 1) "" else "s"}: " + g.take(3).joinToString { data.network.byId[it]?.name ?: data.displayId(it) } +
+                        if (g.size > 3) "…" else "", color = NetPal.desc, fontSize = 12.sp, fontFamily = NetMono, maxLines = 1)
+                }
+            }
+            Desc("Only the links shown now count, so paths nobody has heard may still join these groups. Nothing is changed on any radio.")
+        }
+    }
 }
 
 /**
