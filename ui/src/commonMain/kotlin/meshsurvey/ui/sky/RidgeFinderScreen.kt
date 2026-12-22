@@ -87,8 +87,12 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
         value = loadArTerrain(model, fromLat, fromLon, settings.quality.rangeM, if (settings.quality == ArQuality.HIGH) 6 else 4)
     }
     val signals by produceState(emptyMap<String, NodeSignal.Summary>(), known) { value = loadSignals(model, known, now) }
-    val ar by produceState<ArData?>(null, terrain, signals, spotLat, spotLon, fix?.altitudeM?.roundToInt(), settings.quality, targets) {
-        value = buildArData(settings, fromLat, fromLon, fix?.altitudeM, targets, terrain, signals, now)
+    val crumbsOn = settings.has(ArLayer.CRUMBS); val terrainOn = settings.has(ArLayer.TERRAIN)
+    val crumbObs by produceState(emptyList<meshsurvey.core.model.Observation>(), crumbsOn, spotLat / 4, spotLon / 4, settings.quality) {
+        value = if (crumbsOn) loadCrumbObs(model, fromLat, fromLon, settings.quality.crumbRadiusM * 1.3) else emptyList()
+    }
+    val ar by produceState<ArData?>(null, terrain, signals, spotLat, spotLon, fix?.altitudeM?.roundToInt(), settings.quality, targets, crumbObs, terrainOn, crumbsOn) {
+        value = buildArData(settings, fromLat, fromLon, fix?.altitudeM, targets, terrain, signals, now, crumbObs)
     }
     val shown = ar?.marks?.values?.map { it.placed }?.sortedBy { it.distanceM } ?: placed
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -124,7 +128,6 @@ fun RidgeFinderContent(
             Pill("DONE", false, "rf.done") { onClose() }
         }
         if (settings != null) ArLayerChips(settings, AR_LAYERS, onSettings)
-        val showMarks = settings?.has(ArLayer.HORIZON) ?: true
         val shown = camera { f ->
             SideEffect { live = f }
             val frame = frozen ?: f
@@ -136,7 +139,7 @@ fun RidgeFinderContent(
                     val hit = pins.minByOrNull { p -> abs(x(fr, p.bearingDeg, size.width.toFloat()) - o.x) }
                     if (hit != null && abs(x(fr, hit.bearingDeg, size.width.toFloat()) - o.x) < 48.dp.toPx()) selectedId = hit.target.id
                 }
-            }) { if (frame != null && frame.usable) overlay(tm, frame, placed, selectedId, ar, showMarks) }
+            }) { if (frame != null && frame.usable) overlay(tm, frame, placed, selectedId, ar, settings) }
         }
         if (shown == null) BearingFan(placed, selectedId, { selectedId = it }, Modifier.fillMaxWidth().aspectRatio(1.25f).testTag("rf.fan"))
         val frame = frozen ?: live
@@ -144,7 +147,11 @@ fun RidgeFinderContent(
         if (fromMapCentre) Text("No GPS fix: bearings are from the map centre, not from where you stand.", color = RfInk.review, fontSize = 13.sp,
             modifier = Modifier.testTag("rf.nofix"))
         ar?.terrainNote?.let { Text(it, color = RfInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("ar.terrainNote")) }
-        if (ar != null && shown != null) Text(AR_LEGEND, color = RfInk.dim, fontSize = 11.sp, modifier = Modifier.testTag("ar.legend"))
+        if (ar != null && settings != null) {
+            if (settings.has(ArLayer.TERRAIN)) terrainSummary(ar)?.let { Text(it, color = RfInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("ar.terrain")) }
+            if (settings.has(ArLayer.CRUMBS)) Text(crumbSummary(ar), color = RfInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("ar.crumbs"))
+        }
+        if (ar != null && shown != null && settings?.has(ArLayer.HORIZON) != false) Text(AR_LEGEND, color = RfInk.dim, fontSize = 11.sp, modifier = Modifier.testTag("ar.legend"))
         placed.firstOrNull { it.target.id == selectedId }?.let { p -> Readout(p, frame, ar) }
         if (placed.isEmpty()) Text("No saved sites or nodes with a position yet. Nodes appear once your radio hears their position; sites appear when you save them in Site finder.",
             color = RfInk.dim, fontSize = 14.sp, modifier = Modifier.testTag("rf.empty"))
@@ -197,7 +204,7 @@ private fun Pill(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
 }
 
 /** The AR layers this build draws, in chip order. */
-internal val AR_LAYERS = listOf(ArLayer.HORIZON)
+internal val AR_LAYERS = listOf(ArLayer.HORIZON, ArLayer.TERRAIN, ArLayer.CRUMBS)
 
 private const val AR_LEGEND = "Solid ring: position and height as reported or planned. Dashed ring: height from terrain tiles (predicted). " +
     "On the dashed rail: height unknown. Amber with a slash: terrain in the way (predicted). Heard and SNR figures are measured by your radios."
@@ -205,7 +212,8 @@ private const val AR_LEGEND = "Solid ring: position and height as reported or pl
 /** Screen x of a true bearing on the compass tape: linear across the horizontal field of view. */
 private fun x(f: ArFrame, bearing: Double, w: Float): Float = (w / 2 + RidgeFinder.turn(bearing, f.trueBearingDeg!!) / f.hFovDeg * w).toFloat()
 
-private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFinder.Placed>, selectedId: String?, ar: ArData?, showMarks: Boolean) {
+private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFinder.Placed>, selectedId: String?, ar: ArData?, settings: ArSettings?) {
+    val showMarks = settings?.has(ArLayer.HORIZON) ?: true
     val w = size.width; val h = size.height
     // Compass tape.
     val tapeH = 34.dp.toPx()
@@ -225,6 +233,10 @@ private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFi
     }
     drawPath(Path().apply { moveTo(w / 2, tapeH + 8.dp.toPx()); lineTo(w / 2 - 6.dp.toPx(), tapeH); lineTo(w / 2 + 6.dp.toPx(), tapeH); close() }, RfInk.sel)
     val rail = tapeH + 34.dp.toPx()
+    if (ar != null && settings != null && f.headingSettled) {
+        if (settings.has(ArLayer.TERRAIN)) drawTerrainLayer(tm, f, ar.ridges, tapeH)
+        if (settings.has(ArLayer.CRUMBS)) drawCrumbLayer(tm, f, ar.crumbs, tapeH)
+    }
     if (!showMarks) return
     val used = ArrayList<Pair<Float, Float>>()
     var leftN = 0; var rightN = 0
