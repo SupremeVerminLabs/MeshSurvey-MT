@@ -101,7 +101,9 @@ class PlannerRenderTest {
         File(out, "planner-clip.gif").writeBytes(bytes)
         // the export puts the radio back where it was
         assertTrue(kotlin.math.abs(st.f - 0.3f) < 1e-6, "${st.f}")
-        onNodeWithTag("planner.cinema").performClick(); waitForIdle()
+        onNodeWithTag("planner.cinema").performClick()
+        st.playing = false     // a picture of the mode, not 45 s of playback
+        waitForIdle()
         assertTrue("PREDICTED" in text("planner.cinema.caption"))
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-cinema.png"))
     }
