@@ -138,7 +138,9 @@ actual fun ArCameraView(fix: Fix?, modifier: Modifier, content: @Composable BoxS
                 pose.bearingStatus == BearingStatus.UNAVAILABLE -> "Can't tell the bearing in this position."
                 else -> null
             }
-            val next = ArFrame(Declination.trueBearing(p.bearingDeg, decl), p.bearingDeg, p.elevationDeg, p.rollDeg, hF, vF, problem)
+            val settled = acc != SensorManager.SENSOR_STATUS_UNRELIABLE && acc != SensorManager.SENSOR_STATUS_ACCURACY_LOW &&
+                pose.bearingStatus != BearingStatus.ESTIMATED && pose.bearingStatus != BearingStatus.UNAVAILABLE
+            val next = ArFrame(Declination.trueBearing(p.bearingDeg, decl), p.bearingDeg, p.elevationDeg, p.rollDeg, hF, vF, problem, settled)
             val old = frame
             // only redraw when something moved (or every quarter second): a still phone costs nothing
             if (old == null || moved(old, next) || t - lastShown > 250_000_000L || old.problem != next.problem) { frame = next; lastShown = t }
