@@ -28,9 +28,9 @@ fun DrawScope.paintNetwork(
     frame: Frame, s: Settings, phone: Boolean, seconds: Float, showFlow: Boolean,
     camera: Camera = Camera(), labels: TextMeasurer? = null,
     hover: String? = null, reserved: List<Rect> = emptyList(),
-    relief: (DrawScope.() -> Unit)? = null,
-    /** Battery saver: no glows (halos and link glow) for slower phones. */
+    /** Low drawing quality: no glows (halos and link glow) for slower phones. */
     lite: Boolean = false,
+    relief: (DrawScope.() -> Unit)? = null,
 ) {
     val galaxy = s.view==View.GALAXY
     val terrain = s.view==View.TERRAIN
@@ -261,6 +261,6 @@ fun NetworkCanvas(
     }) {
         val f=data.project(settings,camera,size.width/density,size.height/density,phone,seconds)
         last[0]=f
-        paintNetwork(f,settings,phone,seconds,showFlow && !lite,camera,measurer,hover,reserved,relief,lite)
+        paintNetwork(f,settings,phone,seconds,showFlow && !lite,camera,measurer,hover,reserved,lite=lite,relief=relief)
     }
 }
