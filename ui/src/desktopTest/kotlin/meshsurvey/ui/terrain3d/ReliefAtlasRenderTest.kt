@@ -58,6 +58,56 @@ class ReliefAtlasRenderTest {
         assertTrue(closed)
     }
 
+    /** The recorded route with times (one point every 20 s) and receptions along it, for the flythrough. */
+    private val flyScene = ReliefScene(lat0, lon0, 3000.0, cells, demo.nodes, track,
+        track.mapIndexed { i, (la, lo) -> ReliefFix(1_700_000_000_000L + i * 20_000L, la, lo) },
+        track.mapIndexedNotNull { i, (la, lo) -> if (i % 3 == 0) ReliefEvent(1_700_000_000_000L + i * 20_000L, la, lo, listOf(5.0, -3.0, -9.0)[i % 3]) else null })
+
+    @Test fun viewsColumnsAndFlythrough() = runDesktopComposeUiTest(width = 1100, height = 640) {
+        setContent { ReliefAtlasView(flyScene, grid, "", {}, Modifier.fillMaxSize()) }
+        waitForIdle()
+        onNodeWithTag("relief.view.top").performClick(); onNodeWithTag("relief.columns").performClick(); waitForIdle()
+        shot("top-columns")
+        onNodeWithTag("relief.view.low").performClick(); waitForIdle()
+        shot("low-columns")
+        mainClock.autoAdvance = false                                    // let the replay run a few seconds, not all forty
+        onNodeWithTag("relief.fly").performClick()
+        mainClock.advanceTimeBy(6_000)
+        onNodeWithTag("relief.fly.play").performClick()                  // pause
+        mainClock.advanceTimeBy(100)
+        mainClock.autoAdvance = true; waitForIdle()
+        shot("fly")
+        assertTrue(onAllNodesWithTag("relief.fly.slider").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithTag("relief.tilt").fetchSemanticsNodes().isEmpty())   // the scrubber takes the tilt slider's place
+        val start = text("relief.fly.readout")
+        println("RELIEF-FLY: start=$start")
+        assertTrue("receptions so far" in start && "recorded, replayed" in start, start)
+        onNodeWithTag("relief.fly").performClick(); waitForIdle()   // END FLY brings the orbit controls back
+        assertTrue(onAllNodesWithTag("relief.tilt").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithTag("relief.fly.readout").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun cinemaHidesTheControlsAndExitBringsThemBack() = runDesktopComposeUiTest(width = 1100, height = 640) {
+        setContent { ReliefAtlasView(flyScene, grid, "", {}, Modifier.fillMaxSize()) }
+        waitForIdle()
+        mainClock.autoAdvance = false                                    // cinema turns the view; don't run it forever
+        onNodeWithTag("relief.cinema").performClick(); mainClock.advanceTimeBy(500)
+        assertTrue(onAllNodesWithTag("relief.inspector").fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodesWithTag("relief.close").fetchSemanticsNodes().isEmpty())
+        shot("cinema")
+        onNodeWithTag("relief.cinema.exit").performClick(); mainClock.advanceTimeBy(100)
+        mainClock.autoAdvance = true; waitForIdle()
+        assertTrue(onAllNodesWithTag("relief.inspector").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithTag("relief.close").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun noTimedRouteMeansNoFlyButton() = runDesktopComposeUiTest(width = 1100, height = 640) {
+        setContent { ReliefAtlasView(demo, grid, "", {}, Modifier.fillMaxSize()) }
+        waitForIdle()
+        assertTrue(onAllNodesWithTag("relief.fly").fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodesWithTag("relief.columns").fetchSemanticsNodes().isNotEmpty())
+    }
+
     @Test fun phoneLayoutAndFlatGroundNote() = runDesktopComposeUiTest(width = 400, height = 820) {
         val flat = HeightGrid.sample(frame, 20, 3000.0) { _, _ -> null }
         setContent { ReliefAtlasView(demo, flat, "No terrain on this device for this area, so the ground is flat.", {}, Modifier.fillMaxSize()) }

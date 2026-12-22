@@ -19,6 +19,8 @@ import kotlin.math.sqrt
 class PartScene {
     internal var pos = FloatArray(9 * 1024); internal var n = 0
     internal var col = FloatArray(3 * 1024); internal var metal = FloatArray(1024); internal var rough = FloatArray(1024)
+    /** Triangles in the scene. */
+    val triangleCount: Int get() = n
 
     private fun ensure(tris: Int) {
         if (n + tris <= metal.size) return

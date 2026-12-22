@@ -135,7 +135,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 }
                 Fold("Position source", (model.gpsOption?.label?.let { "$it · " } ?: "") + gpsLabel(engine.fix.collectAsState().value, engine, model), open, { open = it }) {
                 Text(model.gpsStatus, fontSize = 13.sp)
-                (listOf(RADIO_GPS_OPTION) + platform.gpsOptions()).forEach { g ->
+                (listOf(RADIO_GPS_OPTION) + platform.gpsOptions() + model.sourceGpsOptions()).forEach { g ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(g.label); if (model.gpsOption?.id == g.id) g.note?.let { Text(it, fontSize = 11.sp, color = Pal.muted) }
@@ -366,15 +366,14 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Button(onClick = { model.settingsOpen = false; model.quickChecksOpen = true },
                     modifier = Modifier.heightIn(min = 48.dp)) { Text("Start quick checks") }
                 }
-                Fold("Node builder preview", "Pre-alpha · look at a WisBlock part model from this device", open, { open = it }) {
-                Text("Open a part's .glb and .json (for example from Astra's hardware pack) to see it at real size, alone or on " +
-                    "RAK19007 slot A, with its measurements and any problems reading it. Part files stay on this device and nothing " +
-                    "here touches a radio.", fontSize = 12.sp)
+                Fold("Node builder", "Pre-alpha · hardware catalog, packs and WisBlock assembly", open, { open = it }) {
+                Text("Browse radios, boards, antennas, batteries, panels and cases, add hardware packs (such as Astra's WisBlock " +
+                    "models) and see parts at real size. Packs stay on this device and nothing here touches a radio.", fontSize = 12.sp)
                 Button(onClick = { model.settingsOpen = false; model.nodeBuilderOpen = true },
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Open node builder preview") }
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Open node builder") }
                 }
                 val capPlatform = capabilityPlatform(platform.platformName)
-                Fold("Radios and sources", sourcesSummary(capPlatform), open, { open = it }) { SourcesSection(capPlatform) }
+                Fold("Radios and sources", sourcesSummary(capPlatform), open, { open = it }) { SourcesSection(capPlatform); LiveSourcesSection(model) }
                 Fold("Updates", updatesSummary(model), open, { open = it }) { UpdatesSection(model) }
                 Fold("About", "${engine.appVersion} · schema v${engine.store.schemaVersion()}", open, { open = it }) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) Text(meshsurvey.core.toolkit.BuildVariant.TOOLKIT_LABEL + ": an " +

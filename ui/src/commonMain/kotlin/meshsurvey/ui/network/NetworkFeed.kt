@@ -101,6 +101,12 @@ object NetworkFeed {
 
     /** Packet replay: this receiver's Meshtastic traceroutes in the window that came back, newest first (at most [max]). */
     fun replays(store: SqlStore, r: Receiver, sinceMs: Long, nowMs: Long, max: Int = 8): List<meshsurvey.core.topology.TraceReplay.Replay> {
+        if (r.protocol == "meshcore") {
+            // Packet journey: the routes this MeshCore radio keeps for its contacts, newest first. "radio:meshcore" is its id in the graph.
+            val known = store.knownNodes("meshcore")
+            return ContactPaths.load(store::getMeta).filter { it.ms in sinceMs..nowMs && it.hops.isNotEmpty() }.sortedByDescending { it.ms }
+                .take(max).map { meshsurvey.core.topology.TraceReplay.ofContactPath(it, "radio:meshcore", known) }
+        }
         if (r.protocol != "meshtastic" || r.node == null) return emptyList()
         val me = Topology.mt(r.node)
         return probesOf(store, r, sinceMs, nowMs).sortedByDescending { it.sentMs }.mapNotNull { meshsurvey.core.topology.TraceReplay.of(it, me) }.take(max)

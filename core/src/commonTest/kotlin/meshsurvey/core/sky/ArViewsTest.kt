@@ -95,4 +95,65 @@ class ArViewsTest {
         assertEquals(Basis.MEASURED, NetworkHorizon.eye(700.0, 690.0).second)
         assertEquals(691.5 to Basis.PREDICTED, NetworkHorizon.eye(null, 690.0))
     }
+
+    /** Two ridges north: 300 m at 3 km, then a taller 600 m one at 8 km that still sits lower in the view, so it is hidden. */
+    private val twoRidges: (Double, Double) -> Double? = { la, lo ->
+        val n = LookAngle.of(lat0, lon0, null, la, lon0, null).distanceM * (if (la >= lat0) 1 else -1)
+        val e = abs(LookAngle.of(lat0, lon0, null, lat0, lo, null).distanceM)
+        when { e > 4_000 -> 100.0; n in 2_900.0..3_100.0 -> 300.0; n in 7_800.0..8_200.0 -> 600.0; else -> 100.0 }
+    }
+
+    @Test fun ridgelinesShowTheHiddenRidgeBehindTheNearOne() {
+        val scan = TerrainScan.scan(twoRidges, lat0, lon0, 101.5, 1.0, 15_000.0)
+        val lines = RidgeLines.of(scan)
+        val near = lines.filter { it.band == RidgeLines.bandOf(3_000.0) && it.points.any { p -> abs(RidgeFinder.turn(p.azimuthDeg, 0.0)) < 5 } }
+        val far = lines.filter { it.band == RidgeLines.bandOf(8_000.0) && it.points.any { p -> abs(RidgeFinder.turn(p.azimuthDeg, 0.0)) < 5 } }
+        assertTrue(near.isNotEmpty() && near.all { !it.hidden }, "$near")
+        assertTrue(far.isNotEmpty() && far.all { it.hidden }, "$far")
+        assertEquals("4 to 10 km", RidgeLines.bandLabel(RidgeLines.bandOf(8_000.0)))
+    }
+
+    private fun at(la: Double, lo: Double, snr: Double, ms: Long, acc: Double? = 5.0, source: Source = Source.LOCAL_RF) =
+        obs("mt:!a4c62e61", snr, ms, source).copy(lat = la, lon = lo, accuracyM = acc)
+
+    @Test fun breadcrumbsGroupNearbyReceptionsAndDropBadFixes() {
+        val o = listOf(at(38.90003, -120.8, 4.0, 1), at(38.90004, -120.80001, 6.0, 5), at(38.905, -120.8, -9.0, 3),
+            at(38.9001, -120.8, 1.0, 9, acc = 200.0), at(38.9001, -120.8, 30.0, 9, source = Source.SIMULATED), at(38.99, -120.8, 1.0, 1))
+        val c = Breadcrumbs.cells(o, lat0, lon0, 1_000.0, 10)
+        assertEquals(2, c.size, "$c")                                  // the 10 km one is out of range
+        assertEquals(2, c[0].count); assertEquals(5.0, c[0].medianSnr); assertEquals(5L, c[0].newestMs)
+        assertEquals(3, Breadcrumbs.step(c[1].medianSnr))
+        assertEquals(1, Breadcrumbs.cells(o, lat0, lon0, 1_000.0, 1).size)
+    }
+
+    @Test fun aimTrackFilesPacketsUnderTheHeadingAtTheTime() {
+        val hs = listOf(AimTrack.Heading(1_000, 2.0), AimTrack.Heading(2_000, 44.0), AimTrack.Heading(3_000, 91.0))
+        val rd = listOf(meshsurvey.core.toolkit.AntennaAim.Reading(1_100, 3.0, -90), meshsurvey.core.toolkit.AntennaAim.Reading(1_900, 7.0, -88),
+            meshsurvey.core.toolkit.AntennaAim.Reading(2_100, 9.0, -86), meshsurvey.core.toolkit.AntennaAim.Reading(9_000, 20.0, -60))
+        val d = AimTrack.directions(rd, hs).associateBy { it.label }
+        assertEquals(1, d["000°"]!!.count); assertEquals(2, d["045°"]!!.count); assertEquals(8.0, d["045°"]!!.medianSnr)
+        assertNull(d["090°"])                                         // the 9 s packet is too far from any heading sample
+        val bins = meshsurvey.core.toolkit.BearingSweep.bins(d.values.toList())
+        assertEquals(bins, AimTrack.decode(AimTrack.encode(bins)))
+        assertNull(AimTrack.decode("")); assertNull(AimTrack.decode("junk"))
+    }
+
+    @Test fun placementFindsTheRidgeAndChecksWhatItSees() {
+        // looking north and 3° up from 101.5 m: the ray meets the 500 m ridge at about 5 km
+        val spot = RepeaterPlacement.hit(ridge, lat0, lon0, 101.5, 0.0, 3.0, 15_000.0)
+        assertNotNull(spot); assertTrue(spot.distanceM in 4_750.0..5_250.0, "$spot"); assertEquals(500.0, spot.groundM); assertEquals(Basis.PREDICTED, spot.basis)
+        assertNull(RepeaterPlacement.hit(ridge, lat0, lon0, 101.5, 180.0, 1.0, 15_000.0))   // flat to the south: the ray goes over
+        val beyond = TerrainScan.destination(lat0, lon0, 0.0, 9_000.0)
+        val south = TerrainScan.destination(lat0, lon0, 180.0, 4_000.0)
+        val r = RepeaterPlacement.report(ridge, lat0, lon0, 1.5, spot, 6.0, listOf(Triple("Beyond", beyond.first, beyond.second), Triple("South", south.first, south.second)), 2026)
+        assertEquals(meshsurvey.core.plan.Clearance.Status.CLEAR, r.fromHere)
+        assertEquals(2, r.checked)
+        assertEquals(listOf("South"), r.seen)                        // the spot is the ridge's near edge: its own 400 m flat top hides Beyond
+        val w = r.winter!!; val s = r.summer!!
+        assertTrue(w.aboveHorizonMin in 500..640 && s.aboveHorizonMin in 840..940, "$w $s")   // ~9.5 h and ~14.8 h of daylight at 39° N
+        assertTrue(w.clearMin <= w.aboveHorizonMin)
+        assertEquals(20_443L, RepeaterPlacement.epochDay(2025, 12, 21))
+        val none = RepeaterPlacement.report(null, lat0, lon0, 1.5, RepeaterPlacement.along(lat0, lon0, 0.0, 500.0), 6.0, emptyList(), 2026)
+        assertNull(none.fromHere); assertNull(none.winter)
+    }
 }

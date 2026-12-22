@@ -225,6 +225,8 @@ fun SiteFinderDialog(model: UiModel, onClose: () -> Unit) {
 private fun SavedSitesList(model: UiModel, busy: Boolean, onShow: (SavedSite) -> Unit, onScanAgain: (SavedSite) -> Unit) {
     val list = model.savedSites()
     if (list.isEmpty()) return
+    var solarFor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<meshsurvey.ui.fieldviews.SolarPlace?>(null) }
+    solarFor?.let { p -> meshsurvey.ui.fieldviews.SolarWindowDialog(model, p) { solarFor = null } }
     HorizontalDivider()
     Text("Saved for a field check", fontWeight = FontWeight.Bold)
     list.forEachIndexed { i, s ->
@@ -236,12 +238,19 @@ private fun SavedSitesList(model: UiModel, busy: Boolean, onShow: (SavedSite) ->
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onShow(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Show on map") }
                 TextButton(enabled = !busy, onClick = { onScanAgain(s) }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Scan again") }
+                TextButton(onClick = { solarFor = meshsurvey.ui.fieldviews.SolarPlace("Site S${i + 1}", s.lat, s.lon) },
+                    modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Solar window") }
                 TextButton(onClick = { model.setSavedSites(list.map { if (it.id == s.id) it.copy(checked = !it.checked) else it }) },
                     modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (s.checked) "Mark not checked" else "Mark checked") }
                 TextButton(onClick = { model.setSavedSites(list.filterNot { it.id == s.id }) },
                     modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Remove", color = Pal.warn) }
             }
         }
+    }
+    var comparing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (comparing) meshsurvey.ui.fieldviews.SiteCompareDialog(model) { comparing = false }
+    OutlinedButton(onClick = { comparing = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+        Text("Compare these sites: repeaters in view, winter sun, access, evidence")
     }
     Text("Saved on this device only. \"Checked\" is your own note after visiting; it does not change any figure.", fontSize = 12.sp, color = Pal.muted)
     // Skyline: which way each saved site lies from where you are now (true bearings), turning with the phone's compass

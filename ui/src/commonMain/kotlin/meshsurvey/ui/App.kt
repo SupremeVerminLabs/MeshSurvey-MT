@@ -154,6 +154,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Repeater web: Network scope (the whole web one receiver heard) instead of My radio, and which receiver it shows. */
     var networkScope by mutableStateOf(false)
     var networkReceiver by mutableStateOf<String?>(null)
+    /** Network: show the Meshtastic and MeshCore webs side by side on one map area (dual-protocol universe). */
+    var networkDual by mutableStateOf(false)
     var activePreviewDemo by mutableStateOf(false)
     var deploymentsDemo by mutableStateOf(false)
     /** Projects on this device and the open one (Project Desk). */
@@ -198,6 +200,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openRevisit by mutableStateOf(false)
     var openRidgeFinder by mutableStateOf(false)
     var openReturnPass by mutableStateOf(false)
+    var openTimeMachine by mutableStateOf(false)
     /** Propagation planner: open request, and whether it is offered at all (Settings; on unless switched off). */
     var openPlanner by mutableStateOf(false)
     /** A virtual node for the planner (Node Builder hands builds over here): setting it with [openPlanner] opens the planner on it. */
@@ -210,6 +213,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openReadiness by mutableStateOf(false)
     /** "Want AI to look it over?" is open (with the diagnostics report when opened from Diagnostics). */
     var aiLookOver by mutableStateOf<AiAsk?>(null)
+    /** The survey heads-up display is open (full screen, from the Live tab). */
+    var hudOpen by mutableStateOf(false)
     /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */
     var openPredCheck by mutableStateOf(false)
     /** Toolkit: the map's loaded prediction comparison (square size in metres, square key to class), for "Where should I go back?". */
@@ -412,6 +417,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     }
     /** Session waiting for the end-of-session "contribute?" prompt. */
     var promptSession by mutableStateOf<String?>(null)
+    /** Session whose debrief opens by itself after the recording ended (spec item 25; off with the debrief's own tickbox). */
+    var debriefSession by mutableStateOf<String?>(null)
     fun localDay(ms: Long) = platform.formatDateTime(ms).take(10)
     fun ownNodes(): Set<Long> = station.receivers.value.mapNotNull { it.radio.info.myNodeNum }.toSet()
     /** Uploads or resumes one session; blocking network, so call from a background coroutine. */
@@ -424,6 +431,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
 
     fun startGps(opt: GpsOption, manual: Triple<Double, Double, Double?>? = null) {
         platform.stopGps()
+        station.sources.onSourceFix = null
         station.receivers.value.forEach { it.radioGps.stop() }
         if (gpsOption?.id != opt.id) station.clearFix()       // nothing from the previous source is attached to new data (MET-11)
         gpsOption = opt
@@ -433,13 +441,29 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
             val src = engine.takeIf { it.radioPosition.value != null } ?: station.receivers.value.firstOrNull { it.radioPosition.value != null } ?: engine
             radioGpsEngine = src
             src.radioGps.start({ station.onFix(it) }, { gpsStatus = (if (station.receivers.value.size > 1) "${src.radioLabel()}: " else "") + it })
+        } else if (opt.id.startsWith(SOURCE_GPS_PREFIX)) {
+            // A running passive GPS source (Settings > Radios and sources > Other sources): only its fixes are used.
+            val srcId = opt.id.removePrefix(SOURCE_GPS_PREFIX)
+            gpsStatus = "Waiting for a fix from ${opt.label.removePrefix("External GPS source: ")}"
+            station.sources.onSourceFix = { id, f ->
+                if (id == srcId) {
+                    station.onFix(meshsurvey.core.model.Fix(f.lat, f.lon, f.accuracyM, f.altitudeM, f.wallMs, station.clock.monotonicMs(),
+                        meshsurvey.core.model.FixSource.NMEA_SERIAL))
+                    gpsStatus = "Fix from the external GPS source" + (f.satellites?.let { ", $it satellites" } ?: "")
+                }
+            }
         } else platform.startGps(opt, manual, { station.onFix(it) }, { gpsStatus = it })
     }
+
+    /** Running passive sources that deliver receiver positions, offered as position sources. */
+    fun sourceGpsOptions(): List<GpsOption> = station.sources.statuses.value
+        .filter { meshsurvey.core.sources.SourceCapability.GPS_FIX in it.declared }
+        .map { GpsOption(SOURCE_GPS_PREFIX + it.id, "External GPS source: ${it.label}") }
 
     /** The radio whose GPS is the station position (when radio GPS is chosen). */
     var radioGpsEngine: SurveyEngine? = null
 
-    fun stopGps() { platform.stopGps(); station.receivers.value.forEach { it.radioGps.stop() }; station.clearFix(); gpsOption = null; gpsStatus = "GPS off" }
+    fun stopGps() { platform.stopGps(); station.sources.onSourceFix = null; station.receivers.value.forEach { it.radioGps.stop() }; station.clearFix(); gpsOption = null; gpsStatus = "GPS off" }
 
     /** Disconnects the selected radio; additional radios are removed, the first one stays as the empty slot. */
     fun disconnectSelected() {
@@ -535,6 +559,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (c.settings.destination != meshsurvey.core.community.Destination.OFF && c.settings.promptAfterSession && !c.settings.autoUploadActive &&
                 c.status(id) == null && model.promptSession == null) model.promptSession = id
         }
+        LaunchedEffect(ended) {
+            val id = ended ?: return@LaunchedEffect
+            if (meshsurvey.ui.fieldviews.debriefAuto(model)) model.debriefSession = id
+        }
     }
     // Auto-upload (only when the user gave the standing permission in Settings), off the UI thread. Independent of who
     // ticks the engine: on Android a service ticks it, and this loop used to never start there (audit GUI-04).
@@ -566,7 +594,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
-           CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant) {
+           CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant,
+               LocalQuality provides model.instruments.quality) {
             if (model.showWelcome) WelcomeDialog(model)
             // Android Back: sheets and dialogs close themselves first (their own handlers are innermost); then a child screen
             // returns to where it was opened from, another tab returns to the Map, and Back on the Map leaves the app.
@@ -633,8 +662,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             }
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.aiLookOver?.let { ask -> AiLookOverDialog(model, ask) { model.aiLookOver = null } }
+            if (model.hudOpen) HudScreen(model) { model.hudOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequests.removeAll { it === req } } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
+            if (model.promptSession == null) model.debriefSession?.let { id -> meshsurvey.ui.fieldviews.SurveyDebriefDialog(model, id) { model.debriefSession = null } }
             // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)
             // (process-wide flag: turning an Android phone rebuilds the screen and must not replay it)
             var introOn by remember { mutableStateOf(introAt != null || (allowAutoUpload && !IntroOnce.shown)) }
@@ -648,8 +679,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.quickChecksOpen) QuickChecksOverlay(model) { model.quickChecksOpen = false }
             if (model.nodeBuilderOpen) {
                 PlatformBackHandler(true) { model.nodeBuilderOpen = false }
-                meshsurvey.ui.builder.NodeBuilderPreviewPage({ done -> model.platform.openFiles(done) },
-                    LocalUiVariant.current == UiVariant.ANDROID) { model.nodeBuilderOpen = false }
+                meshsurvey.ui.builder.NodeBuilderPreviewPage(model.platform, model.station.store,
+                    LocalUiVariant.current == UiVariant.ANDROID, { model.station.clock.wallMs() }, { p -> model.engine.saveProfile(p) },
+                    { model.engine.nodes.value }, { model.engine.radio.info.myNodeNum }) { model.nodeBuilderOpen = false }
             }
            }
           }

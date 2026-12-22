@@ -50,7 +50,7 @@ object NetworkExport {
     ): ImageBitmap {
         val s = ui.settings
         val visible = data.network.visible(s)
-        val frame = visible.project(s, ui.camera, width.toFloat(), height.toFloat(), phone)
+        val frame = visible.project(s, ui.camera, width.toFloat(), height.toFloat(), phone, seconds)
         val w = width.toFloat(); val h = height.toFloat()
         val img = ImageBitmap((w * scale).roundToInt(), ((h + 120) * scale).roundToInt())
         val text = lines(data, ui, visible, savedAt)
@@ -63,7 +63,7 @@ object NetworkExport {
                 clipRect(0f, 0f, w * scale, h * scale) {
                     drawContext.size = Size(w * scale, h * scale)
                     paintNetwork(frame, s, phone, seconds, ui.flow, ui.camera, measurer, null, netReserved(w, h, phone),
-                        relief?.let { r -> { drawImage(r, dstSize = IntSize(w.roundToInt(), h.roundToInt())) } })
+                        relief = relief?.let { r -> { drawImage(r, dstSize = IntSize(w.roundToInt(), h.roundToInt())) } })
                 }
             }
             drawContext.size = Size(img.width.toFloat(), img.height.toFloat())
