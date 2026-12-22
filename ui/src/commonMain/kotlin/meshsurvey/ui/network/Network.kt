@@ -63,6 +63,8 @@ data class Settings(
     val replayStep: Int = 0,
     /** Bridge View's what-if: this node and its links are left out and the groups that remain are coloured. Nothing is changed on a radio. */
     val hidden: String? = null,
+    /** Living Galaxy: recently heard nodes glow, busy ones grow, and each group slowly circles its own centre. Galaxy only. */
+    val living: Boolean = false,
 ) {
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
     val guessHops get() = if (fill) 7 else if (singles) 1 else 0
@@ -133,7 +135,9 @@ data class Camera(val zoom: Float=1f, val dx: Float=0f, val dy: Float=0f,
         copy(yaw=yaw+x*.009f,pitch=(pitch+y*.009f).coerceIn(-1.5f,1.5f))
         else copy(dx=dx+x,dy=dy+y)
 }
-data class Point(val n: Radio, val x: Float,val y: Float,val z: Float,val r: Float,val stem: Float,val rgb: Int)
+data class Point(val n: Radio, val x: Float,val y: Float,val z: Float,val r: Float,val stem: Float,val rgb: Int,
+                 /** Living Galaxy: how lit the node is (0.25 long quiet to 1 just heard), and seconds since it was heard. */
+                 val life: Float = 1f, val age: Long? = null)
 data class Arc(val e: Link,val start: XY,val delta: XY,val bow: XY,val rgb: Int,val hot: Boolean) {
     fun at(t: Float) = XY(start.x + delta.x*t + bow.x*4*t*(1-t), start.y + delta.y*t + bow.y*4*t*(1-t))
     val volume get() = (ln1p((e.packets ?: 0).toDouble())/5.65).toFloat().coerceAtMost(1.6f)
@@ -168,7 +172,12 @@ data class Frame(val points: List<Point>, val arcs: List<Arc>) {
         return result
     }
 }
-fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: Boolean): Frame {
+fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: Boolean, t: Float = 0f): Frame {
+    val living = s.living && s.view == View.GALAXY
+    // Living Galaxy: each community's centre in the galaxy's ground plane, and the busiest node's packet count.
+    val centres = if (!living) emptyMap() else nodes.filter { it.group != null }.groupBy { it.group!! }
+        .mapValues { (_, g) -> XY(g.map { it.space.x }.average().toFloat(), g.map { it.space.z }.average().toFloat()) }
+    val busiest = if (!living) 0L else stats.values.maxOfOrNull { it.packets } ?: 0L
     // Bridge View: colour each group that remains without the hidden node.
     val groupOf=s.hidden?.let { components(nodes.map { n -> n.id }.toSet(), links).flatMapIndexed { i, g -> g.map { id -> id to i } }.toMap() }
     val points=nodes.map { n ->
@@ -184,7 +193,13 @@ fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: 
                 factor=1f
             }
             View.GALAXY -> {
-                val (a,b,d)=n.space
+                var (a,b,d)=n.space
+                if (living) {
+                    val o=n.group?.let { centres[it] } ?: XY(0f,0f)
+                    val turn=liveTurn(t,hypot(a-o.x,d-o.y))
+                    val ra=(a-o.x)*cos(turn)-(d-o.y)*sin(turn); val rd=(a-o.x)*sin(turn)+(d-o.y)*cos(turn)
+                    a=o.x+ra; d=o.y+rd
+                }
                 val u=a*cos(c.yaw)-d*sin(c.yaw)
                 val v=a*sin(c.yaw)+d*cos(c.yaw)
                 z=v*cos(c.pitch)-b*sin(c.pitch)
@@ -202,9 +217,11 @@ fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: 
             }
         }
         val st=stats.getValue(n.id)
-        val radius=Swatches.radius(n,st,s.size)*(if(phone) .74f else 1f)*c.zoom.pow(.35f).coerceIn(.65f,1.55f)*factor
+        val radius=Swatches.radius(n,st,s.size)*(if(phone) .74f else 1f)*c.zoom.pow(.35f).coerceIn(.65f,1.55f)*factor*
+            (if (living) liveSize(st.packets,busiest) else 1f)
         val tint=groupOf?.get(n.id)?.let { Swatches.groups[it.mod(8)] } ?: Swatches.node(n,st,s.hue)
-        Point(n,width/2+c.dx+x*c.zoom,height/2+c.dy+y*c.zoom,z,radius,stem*c.zoom,tint)
+        Point(n,width/2+c.dx+x*c.zoom,height/2+c.dy+y*c.zoom,z,radius,stem*c.zoom,tint,
+            if (living) liveGlow(st.age) else 1f, st.age)
     }.sortedWith(compareBy<Point> { it.n.id == s.selected }.thenBy { it.z })
     val byId=points.associateBy { it.n.id }
     val pairs=links.map { it.id }.toSet()
@@ -281,3 +298,15 @@ fun bridgeSplit(node: String, nodes: Set<String>, links: List<Link>): BridgeSpli
     val after = components(left, links.filter { !it.touches(node) })
     return BridgeSplit(before, after.size, after)
 }
+
+/** Living Galaxy: how lit a node is from seconds since it was last heard. 1 just now, halving every 15 minutes, never under 0.25. */
+fun liveGlow(ageSeconds: Long?): Float = if (ageSeconds == null) .25f else (.25 + .75 * .5.pow(ageSeconds.coerceAtLeast(0) / 900.0)).toFloat()
+
+/** Living Galaxy: size from packets heard, against the busiest node shown: 0.8 for none to 1.5 for the busiest. */
+fun liveSize(packets: Long, busiest: Long): Float = if (busiest <= 0) 1f else (.8 + .7 * sqrt(packets.coerceAtLeast(0).toDouble() / busiest)).toFloat()
+
+/** Living Galaxy: the angle (radians) a node has circled its group's centre after [t] seconds; nodes nearer the centre go faster. */
+fun liveTurn(t: Float, fromCentre: Float): Float = t * .22f / (.35f + fromCentre)
+
+/** A node heard in the last [LIVE_PULSE_S] seconds sends out a ring. */
+const val LIVE_PULSE_S = 20L

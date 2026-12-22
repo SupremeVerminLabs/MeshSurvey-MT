@@ -50,7 +50,7 @@ object NetworkExport {
     ): ImageBitmap {
         val s = ui.settings
         val visible = data.network.visible(s)
-        val frame = visible.project(s, ui.camera, width.toFloat(), height.toFloat(), phone)
+        val frame = visible.project(s, ui.camera, width.toFloat(), height.toFloat(), phone, seconds)
         val w = width.toFloat(); val h = height.toFloat()
         val img = ImageBitmap((w * scale).roundToInt(), ((h + 120) * scale).roundToInt())
         val text = lines(data, ui, visible, savedAt)
