@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 
 /** Line icons for the map's controls, drawn like the bottom tabs' icons (no icon library). */
-enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR, NORTH }
+enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR, NORTH, CUBE }
 
 @Composable
 fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
@@ -49,6 +49,7 @@ fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size
         val id = when (icon) {
             MapIcon.LAYERS -> "map-layers"; MapIcon.FILTER -> "map-filter"; MapIcon.CENTER -> "map-center"; MapIcon.LOCK -> "map-hold"
             MapIcon.FIT -> "map-fit"; MapIcon.INFO -> "map-legend"; MapIcon.GEAR -> "settings"; MapIcon.NORTH -> "map-north"
+            MapIcon.CUBE -> "map-3d"
         }
         FieldIcons.vector(id)?.let { androidx.compose.material3.Icon(it, null, modifier, tint = color); return }
     }
@@ -89,6 +90,11 @@ fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size
                 drawPath(north, color)
                 poly(0.34f, 0.56f, 0.66f, 0.56f, 0.5f, 0.94f)
                 drawCircle(color, w * 0.045f, Offset(0.5f * w, 0.06f * h))
+            }
+            MapIcon.CUBE -> { // a block with a hill on top: the 3D view
+                poly(0.5f, 0.12f, 0.9f, 0.32f, 0.5f, 0.52f, 0.1f, 0.32f)
+                poly(0.1f, 0.32f, 0.1f, 0.7f, 0.5f, 0.9f, 0.9f, 0.7f, 0.9f, 0.32f, closed = false)
+                line(0.5f, 0.52f, 0.5f, 0.9f)
             }
             MapIcon.GEAR -> {
                 drawCircle(color, w * 0.15f, center, style = stroke)

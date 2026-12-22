@@ -2,6 +2,8 @@
 
 package meshsurvey.ui
 
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -61,6 +63,8 @@ fun AntennaAimDialog(model: UiModel, onClose: () -> Unit) {
     val marks = remember { mutableStateMapOf<String, List<Pair<Long, Long>>>() }
     var label by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<String?>(null) }
+    /** A kept first bearing sweep, drawn as an outline under the second. */
+    var firstPass by remember { mutableStateOf<List<meshsurvey.core.toolkit.BearingSweep.Bin>?>(null) }
     var openFrom by remember { mutableStateOf(0L) }
 
     // Recent direct transmitters to choose from (last 15 minutes), refreshed every 5 s; readings every 2 s while aiming.
@@ -121,6 +125,21 @@ fun AntennaAimDialog(model: UiModel, onClose: () -> Unit) {
                     HorizontalDivider()
                     Text("Compare directions (optional)", fontWeight = FontWeight.Bold)
                     Text("Point one way, tap Start, wait for at least ${AntennaAim.MIN_SURE} packets, tap Stop. Repeat for each direction.", fontSize = 13.sp, color = Pal.muted)
+                    // Bearing sweep (Astra 08 concept 05): note readings by true heading in 15° bins; tap a spoke to pick the heading.
+                    val sweep = meshsurvey.core.toolkit.BearingSweep.bins(verdict.directions)
+                    Text("Bearing sweep: tap the heading your antenna points at (true north), then note readings there.", fontSize = 13.sp, color = Pal.muted)
+                    BearingSweepRose(sweep, firstPass, meshsurvey.core.toolkit.BearingSweep.indexOf(label), { i -> if (open == null) label = meshsurvey.core.toolkit.BearingSweep.label(i) })
+                    meshsurvey.core.toolkit.BearingSweep.peak(sweep)?.let { pk ->
+                        Text("Best sampled bin: ${meshsurvey.core.toolkit.BearingSweep.label(pk.index)} · ${pk.count} packets · ${fmt(pk.medianSnr!!, 1)} dB median. " +
+                            "It describes this setup here, not where a transmitter is.", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("aim.peak"))
+                    }
+                    val sampled = sweep.count { it.count > 0 }
+                    if (sampled > 0) {
+                        Text("$sampled of ${meshsurvey.core.toolkit.BearingSweep.BINS} bins sampled; empty bins stay empty, and a bin needs ${meshsurvey.core.toolkit.AntennaAim.MIN_SURE} packets to count.",
+                            fontSize = 12.sp, color = Pal.muted)
+                        OutlinedButton(onClick = { firstPass = if (firstPass == null) sweep else null; if (firstPass != null) marks.keys.filter { meshsurvey.core.toolkit.BearingSweep.indexOf(it) != null }.forEach { marks.remove(it) } },
+                            modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (firstPass == null) "Keep as first pass and sweep again" else "Clear the first pass") }
+                    }
                     if (open == null) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW").forEach { d ->
