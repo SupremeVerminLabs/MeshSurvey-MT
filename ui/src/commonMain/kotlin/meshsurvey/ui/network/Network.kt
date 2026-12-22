@@ -61,18 +61,20 @@ data class Settings(
     /** Packet replay: the legs of the traceroute being stepped through (a null end is an unnamed relay) and the current leg. */
     val replay: List<Pair<String?, String?>> = emptyList(),
     val replayStep: Int = 0,
+    /** Bridge View's what-if: this node and its links are left out and the groups that remain are coloured. Nothing is changed on a radio. */
+    val hidden: String? = null,
 ) {
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
     val guessHops get() = if (fill) 7 else if (singles) 1 else 0
     val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
-    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false, route = emptyList(), replay = emptyList(),
+    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false, route = emptyList(), replay = emptyList(), hidden = null,
         view = if (view == View.TERRAIN && r.map == null) View.WEB else view)
 }
 data class Stats(val peers: Int, val incoming: Int, val outgoing: Int, val packets: Long, val age: Long?)
 data class Visible(val nodes: List<Radio>, val links: List<Link>, val stats: Map<String, Stats>,
                    val missingFixes: Int, val incident: List<Link>)
 fun Network.visible(s: Settings): Visible {
-    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) }
+    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) && (s.hidden == null || !it.touches(s.hidden)) }
     val missing = eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet().filter { byId.getValue(it).map == null }.toSet()
     val usable = if (s.view == View.TERRAIN) eligible.filter { it.id.from !in missing && it.id.to !in missing } else eligible
     val inc = usable.groupBy { it.id.to }
@@ -86,7 +88,7 @@ fun Network.visible(s: Settings): Visible {
     val incident = usable.filter { it.touches(s.selected) }.sortedBy { it.seconds }
     val lines = if (s.focus && s.selected != null) incident else usable
     val ids = lines.flatMap { listOf(it.id.from, it.id.to) }.toSet()
-    return Visible(nodes.filter { (it.id in ids || it.id == s.selected) && (s.view != View.TERRAIN || it.map != null) },
+    return Visible(nodes.filter { it.id != s.hidden && (it.id in ids || it.id == s.selected) && (s.view != View.TERRAIN || it.map != null) },
         lines, metrics, missing.size, incident)
 }
 object Swatches {
@@ -167,6 +169,8 @@ data class Frame(val points: List<Point>, val arcs: List<Arc>) {
     }
 }
 fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: Boolean): Frame {
+    // Bridge View: colour each group that remains without the hidden node.
+    val groupOf=s.hidden?.let { components(nodes.map { n -> n.id }.toSet(), links).flatMapIndexed { i, g -> g.map { id -> id to i } }.toMap() }
     val points=nodes.map { n ->
         var z=0f
         var stem=0f
@@ -199,7 +203,8 @@ fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: 
         }
         val st=stats.getValue(n.id)
         val radius=Swatches.radius(n,st,s.size)*(if(phone) .74f else 1f)*c.zoom.pow(.35f).coerceIn(.65f,1.55f)*factor
-        Point(n,width/2+c.dx+x*c.zoom,height/2+c.dy+y*c.zoom,z,radius,stem*c.zoom,Swatches.node(n,st,s.hue))
+        val tint=groupOf?.get(n.id)?.let { Swatches.groups[it.mod(8)] } ?: Swatches.node(n,st,s.hue)
+        Point(n,width/2+c.dx+x*c.zoom,height/2+c.dy+y*c.zoom,z,radius,stem*c.zoom,tint)
     }.sortedWith(compareBy<Point> { it.n.id == s.selected }.thenBy { it.z })
     val byId=points.associateBy { it.n.id }
     val pairs=links.map { it.id }.toSet()
@@ -254,4 +259,25 @@ fun routeBetween(home: String, target: String, links: List<Link>): List<Link> {
     var at = target
     while (at != home) { val (prev, l) = via.getValue(at); out += l; at = prev }
     return out.reversed()
+}
+
+/**
+ * Groups of [nodes] joined by [links] taken either way (weakly connected components), largest first; a node with no link is a
+ * group of its own. Bridge View uses it to count what stays joined when one node is left out.
+ */
+fun components(nodes: Set<String>, links: List<Link>): List<Set<String>> {
+    val parent = HashMap<String, String>().apply { nodes.forEach { put(it, it) } }
+    fun find(x: String): String { var r = x; while (parent[r] != r) r = parent.getValue(r); var y = x; while (parent[y] != r) { val n = parent.getValue(y); parent[y] = r; y = n }; return r }
+    for (l in links) if (l.id.from in parent && l.id.to in parent) { val a = find(l.id.from); val b = find(l.id.to); if (a != b) parent[a] = b }
+    return nodes.groupBy { find(it) }.values.map { it.toSet() }.sortedWith(compareByDescending<Set<String>> { it.size }.thenBy { it.minOrNull() })
+}
+
+/** Bridge View: how many groups the shown links make with and without [node]. */
+data class BridgeSplit(val before: Int, val after: Int, val groups: List<Set<String>>)
+
+fun bridgeSplit(node: String, nodes: Set<String>, links: List<Link>): BridgeSplit {
+    val before = components(nodes, links).size
+    val left = nodes - node
+    val after = components(left, links.filter { !it.touches(node) })
+    return BridgeSplit(before, after.size, after)
 }
