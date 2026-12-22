@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +132,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Signal chart") })
             if (!short) androidx.compose.material3.FilterChip(waterfall, { setWaterfall(!waterfall) }, { Text("Waterfall") })
             if (short) androidx.compose.material3.FilterChip(statusOpen, { statusOpen = !statusOpen }, { Text("Status") })
+            if (hudOffered(model)) androidx.compose.material3.FilterChip(false, { model.hudOpen = true }, { Text("HUD") }, Modifier.testTag("live.hud"))
             if (activeReceivers(model).size > 1) {
                 androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
                 androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
@@ -145,6 +147,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             if (!short) TextButton(onClick = { setChart(!chart) }) { Text(if (chart) "Hide signal chart" else "Signal chart") }
             if (!short) TextButton(onClick = { setWaterfall(!waterfall) }) { Text(if (waterfall) "Hide waterfall" else "Waterfall") }
             if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
+            if (hudOffered(model)) TextButton(onClick = { model.hudOpen = true }, modifier = Modifier.testTag("live.hud")) { Text("HUD") }
         }
         if (chartShown && !showEvents) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp)) { LiveSignalChart(model, merged.map { (e, o) -> e.radioLabel() to o }) }
@@ -301,5 +304,36 @@ private fun LiveWaterfall(model: UiModel) {
             kotlinx.coroutines.delay(meshsurvey.ui.studies.Waterfall.SLICE_MS)
         }
     }
-    w?.let { meshsurvey.ui.studies.WaterfallStudy(it, model.reducedMotion, Modifier.fillMaxWidth()) }
+    // Packet waterfall (instrument view): offered beside the SNR ridges while its switch in Settings > Appearance is on
+    val offered = model.instruments.shown(meshsurvey.ui.instruments.Instrument.WATERFALL, model.visual.level)
+    var packets by remember { mutableStateOf(store.getMeta("live.waterfall.mode") != "ridges") }
+    fun setMode(p: Boolean) { packets = p; store.setMeta("live.waterfall.mode", if (p) "packets" else "ridges") }
+    if (offered) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.material3.FilterChip(packets, { setMode(true) }, { Text("Packets") }, Modifier.heightIn(min = Dimens.touch).testTag("waterfall.mode.packets"))
+        androidx.compose.material3.FilterChip(!packets, { setMode(false) }, { Text("SNR ridges") }, Modifier.heightIn(min = Dimens.touch).testTag("waterfall.mode.ridges"))
+    }
+    if (offered && packets) PacketWaterfallLive(model)
+    else w?.let { meshsurvey.ui.studies.WaterfallStudy(it, model.reducedMotion, Modifier.fillMaxWidth()) }
+}
+
+/** The packet waterfall, read from the log (every radio, the whole span) every 2 s off the UI thread. Reads only. */
+@Composable
+private fun PacketWaterfallLive(model: UiModel) {
+    val store = model.station.store
+    val receivers by model.station.receivers.collectAsState()
+    var span by remember { mutableStateOf(meshsurvey.ui.instruments.PacketWaterfall.Span.entries.firstOrNull { it.name == store.getMeta("live.waterfall.span") }
+        ?: meshsurvey.ui.instruments.PacketWaterfall.Span.SHORT) }
+    var w by remember { mutableStateOf<meshsurvey.ui.instruments.PacketWaterfall.Result?>(null) }
+    androidx.compose.runtime.LaunchedEffect(store, span, receivers) {
+        while (true) {
+            val now = model.station.clock.wallMs()
+            val radios = receivers.mapNotNull { it.radioStatus.value.info.myNodeNum }
+            w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val obs = store.observations(meshsurvey.core.store.ObsFilter(fromMs = now - span.windowMs, toMs = now))
+                meshsurvey.ui.instruments.PacketWaterfall.build(obs.map { o -> radios.indexOf(o.receiverNode).coerceAtLeast(0) to o }, now, span)
+            }
+            kotlinx.coroutines.delay(2_000)
+        }
+    }
+    w?.let { meshsurvey.ui.instruments.PacketWaterfallView(it, model.instruments, { s -> span = s; store.setMeta("live.waterfall.span", s.name) }) }
 }

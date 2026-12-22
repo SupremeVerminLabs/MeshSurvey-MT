@@ -16,11 +16,12 @@ object Capabilities {
     enum class Platform(val label: String) { ANDROID("Android"), WINDOWS("Windows") }
 
     enum class Technology(val label: String) {
-        MESHTASTIC("Meshtastic"), MESHCORE("MeshCore"), RETICULUM("Reticulum / RNode"), APRS("APRS"), LORAWAN("LoRaWAN (ChirpStack)"),
+        MESHTASTIC("Meshtastic"), MESHCORE("MeshCore"), RETICULUM("Reticulum / RNode"), APRS("APRS"), LORAWAN("LoRaWAN"),
+        TAK("ATAK / TAK"), SDR("SDR receivers"), GPS("External GPS"), CUSTOM_LORA("Custom LoRa boards"),
     }
 
     /** How the data arrives. FILE is an import of a saved file; the others are live radio links. */
-    enum class Transport(val label: String) { SERIAL("USB serial"), BLE("Bluetooth LE"), TCP("TCP / Wi-Fi"), FILE("Saved file") }
+    enum class Transport(val label: String) { SERIAL("USB serial"), BLE("Bluetooth LE"), TCP("TCP / Wi-Fi"), UDP("UDP (local network)"), FILE("Saved file") }
 
     data class Row(val technology: Technology, val platform: Platform, val transport: Transport, val state: State, val note: String? = null)
 

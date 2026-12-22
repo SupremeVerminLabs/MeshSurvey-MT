@@ -179,15 +179,16 @@ fun NetworkView(
     var spin by remember { mutableFloatStateOf(0f) }
     val seconds = clock ?: elapsed
     // Animation: one frame loop while orbiting or flowing; stops when both are off, the clock is frozen or motion is reduced.
-    LaunchedEffect(ui.orbit, ui.flow, ui.settings.view, clock, reducedMotion) {
-        if (clock != null || (!ui.orbit && !ui.flow)) return@LaunchedEffect
+    val alive = ui.settings.living && ui.galaxy && !reducedMotion
+    LaunchedEffect(ui.orbit, ui.flow, ui.settings.view, clock, reducedMotion, alive) {
+        if (clock != null || (!ui.orbit && !ui.flow && !alive)) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (isActive) {
             val next = withFrameNanos { it }
             val dt = ((next - last) / 1_000_000_000f).coerceIn(0f, .06f)
             last = next
             val s = state
-            if (s.flow) elapsed += dt
+            if (s.flow || (s.settings.living && s.galaxy && !reducedMotion)) elapsed += dt
             if (s.orbit && s.galaxy) spin += dt
         }
     }
@@ -457,6 +458,8 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
         Column(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp),
             verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
             val guesses = ui.galaxy && data.canFill
+            // Living Galaxy: off unless ticked, so the plain Galaxy stays as it was.
+            if (ui.galaxy) Tick("Living", ui.settings.living, phone, "netLiving") { set(state.copy(settings = state.settings.copy(living = it))) }
             if (guesses && !ui.settings.fill)
                 Tick("Add single hops", ui.settings.singles, phone, "netSingleHops") { set(state.singles(it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {

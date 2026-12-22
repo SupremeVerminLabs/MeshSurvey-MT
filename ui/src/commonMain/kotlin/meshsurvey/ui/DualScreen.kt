@@ -198,6 +198,7 @@ fun DualScreen(model: UiModel) {
             }
             return@Column
         }
+        if (arenaOffered(model, live.size)) ArenaSection(model, live)
         // One section per protocol: packets cannot match across protocols, so only same-protocol radios are paired. Each
         // pair keeps its own run; a radio of the other protocol connecting or dropping out never restarts it.
         val sections = DualPairing.sections(live, { it.dualProtocol() }, model.dualRuns.mapValues { (_, r) -> r.a to r.b })
