@@ -969,8 +969,14 @@ private fun PacketReplay(data: NetData, ui: NetUi, set: (NetUi) -> Unit) {
     val replay = data.replays.firstOrNull { it.probeId == chosen && it.legs.map { l -> l.from to l.to } == s.replay }
     // PLAY: one hop every 1.6 s, matching the pulse, round and round until paused or another route is picked.
     LaunchedEffect(auto, replay?.probeId) {
+        // Counted in frame time, so it pauses with the screen and follows a test's clock.
+        var last = -1L; var held = 0L
         while (auto && replay != null) {
-            delay(1600)
+            val now = withFrameMillis { it }
+            if (last >= 0) held += now - last
+            last = now
+            if (held < 1600) continue
+            held -= 1600
             val u = latest; val n = u.settings.replay.size
             if (n == 0) { auto = false; break }
             set(u.copy(settings = u.settings.copy(replayStep = (u.settings.replayStep + 1) % n)))
