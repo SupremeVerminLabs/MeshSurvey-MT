@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,6 +95,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
     val list = receivers
     val receiver = list?.firstOrNull { it.key == model.networkReceiver } ?: list?.firstOrNull()
     SourceBar(model, list.orEmpty(), receiver, demo = false) { model.networkReceiver = it.key }
+    val pairUp = list.orEmpty().let { l -> l.firstOrNull { it.protocol == "meshtastic" }?.let { a -> l.firstOrNull { it.protocol == "meshcore" }?.let { b -> a to b } } }
+    if (model.networkDual && pairUp != null) { DualLive(model, pairUp.first, pairUp.second, ui.settings.seconds, phone); return }
 
     if (list == null) { Waiting("Reading what this device recorded…"); return }
     if (receiver == null) {
@@ -220,10 +223,41 @@ private fun SourceBar(model: UiModel, receivers: List<Receiver>, current: Receiv
                 }
             }
         }
+        // Dual-protocol universe: offered only when both a Meshtastic and a MeshCore radio have recorded something.
+        if (!demo && receivers.any { it.protocol == "meshtastic" } && receivers.any { it.protocol == "meshcore" })
+            Text(if (model.networkDual) "One radio" else "Both protocols", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold,
+                fontSize = 15.sp, modifier = Modifier.heightIn(min = 40.dp).border(1.dp, NetPal.line, NetCut)
+                    .clickable { model.networkDual = !model.networkDual }.testTag("net.dual").padding(horizontal = 12.dp, vertical = 10.dp))
         Text(if (demo) "Close demo" else "Show a demo", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold,
             fontSize = 15.sp, modifier = Modifier.heightIn(min = 40.dp).border(1.dp, NetPal.line, NetCut)
                 .clickable { model.topologyDemo = !demo }.padding(horizontal = 12.dp, vertical = 10.dp))
     }
+}
+
+/** Both protocols' webs, read the same way as one, on one shared map area. Reads only; nothing is sent. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.DualLive(model: UiModel, mt: Receiver, mc: Receiver, seconds: Long, phone: Boolean) {
+    val store = model.station.store
+    var sides by remember(mt.key, mc.key, seconds) { mutableStateOf<List<DualUniverse.Side>?>(null) }
+    LaunchedEffect(mt.key, mc.key, seconds) {
+        sides = withContext(Dispatchers.Default) {
+            val now = model.station.clock.wallMs()
+            val known = runCatching { store.knownNodes() }.getOrDefault(emptyList())
+            val pos = known.mapNotNull { k ->
+                val la = k.lat ?: return@mapNotNull null; val lo = k.lon ?: return@mapNotNull null
+                val id = if (k.protocol == "meshcore") "mc:" + k.nodeId.lowercase().take(12) else "mt:" + k.nodeId.lowercase()
+                id to (la to lo)
+            }.toMap()
+            listOf(mt, mc).map { r ->
+                val g = runCatching { NetworkFeed.load(store, r, now, seconds, Evidence.ALL, LayoutCache(), null, null) }.getOrNull()
+                val net = (g as? LiveGraph.Ready)?.network ?: Network(emptyList(), emptyList())
+                val anchor = r.node?.takeIf { r.protocol == "meshtastic" }?.let { Topology.mt(it) } ?: "radio:${r.protocol}"
+                DualUniverse.Side(r.protocol, (if (r.protocol == "meshcore") "MeshCore · " else "Meshtastic · ") + r.name, net, anchor, pos)
+            }
+        }
+    }
+    val s = sides
+    if (s == null) Waiting("Reading both radios' webs…") else DualUniverseView(s, phone, Modifier.fillMaxWidth().weight(1f))
 }
 
 @Composable
