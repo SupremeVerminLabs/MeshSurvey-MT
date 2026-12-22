@@ -50,6 +50,7 @@ fun InstrumentViews(prefs: InstrumentPrefs, detail: Detail, save: (InstrumentPre
             Quality.LOW -> "Flat panels and steady lights. Easiest on older phones and the battery."
             Quality.MEDIUM -> "Shaped panels, lights flash on packets, fewer shading effects."
             Quality.HIGH -> "Full shading and depth."
-        }, fontSize = 12.sp, color = Pal.muted)
+        } + " The 3D view and the network graph follow this too: Medium draws a coarser 3D ground, Low the coarsest, and Low drops " +
+            "the network graph's glows and moving packets.", fontSize = 12.sp, color = Pal.muted)
     }
 }

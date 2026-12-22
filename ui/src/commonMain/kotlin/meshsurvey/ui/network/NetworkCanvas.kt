@@ -118,11 +118,17 @@ fun DrawScope.paintNetwork(
                 val hot=p.n.id==s.selected || p.n.id==hover || s.picked?.let { p.n.id==it.from || p.n.id==it.to }==true
                 val c=rgb(p.rgb)
                 val alpha=if(hot || s.picked==null) 1f else .45f
-                if(!lite && (galaxy || p.r>7f || hot)) halo(pos,p.r*(if(galaxy) 4.5f else 2.8f),c,if(galaxy) .67f else .32f)
+                // Living Galaxy: brightness follows how recently the node was heard; one just heard sends out a ring.
+                val lit=if(galaxy && s.living) p.life else 1f
+                if(!lite && (galaxy || p.r>7f || hot)) halo(pos,p.r*(if(galaxy) 4.5f*(.7f+.3f*lit) else 2.8f),c,(if(galaxy) .67f else .32f)*lit)
+                if(galaxy && s.living && p.age!=null && p.age<LIVE_PULSE_S) {
+                    val k=(seconds*.8f)%1f
+                    drawCircle(c,p.r*(1.4f+2.6f*k),pos,(1-k)*.8f,style=Stroke(1.4f))
+                }
                 if(hot) drawCircle(rgb(0xfff6d6),p.r+4,pos,style=Stroke(1.45f))
-                drawCircle(if(galaxy) c.copy(alpha=.72f) else rgb(0x09121f),p.r+1,pos,alpha)
-                drawCircle(c,p.r,pos,alpha)
-                if(galaxy) drawCircle(rgb(0xf9fbfc),p.r*.55f,pos,alpha)
+                drawCircle(if(galaxy) c.copy(alpha=.72f) else rgb(0x09121f),p.r+1,pos,alpha*(.35f+.65f*lit))
+                drawCircle(c,p.r,pos,alpha*(.45f+.55f*lit))
+                if(galaxy) drawCircle(rgb(0xf9fbfc),p.r*.55f,pos,alpha*lit)
             }
         }
         if(labels!=null) paintNames(frame,s,labels,phone,camera.zoom,hover,reserved)
@@ -177,7 +183,7 @@ fun NetworkCanvas(
 ) {
     val density=LocalDensity.current.density
     val measurer=rememberTextMeasurer(cacheSize=180)
-    val lite=meshsurvey.ui.LocalQuality.current==meshsurvey.ui.instruments.Quality.SAVER
+    val lite=meshsurvey.ui.LocalQuality.current==meshsurvey.ui.instruments.Quality.LOW
     val pick by rememberUpdatedState(onPick)
     val drag by rememberUpdatedState(onDrag)
     val shiftDrag by rememberUpdatedState(onShiftDrag)
@@ -253,7 +259,7 @@ fun NetworkCanvas(
             }
         }
     }) {
-        val f=data.project(settings,camera,size.width/density,size.height/density,phone)
+        val f=data.project(settings,camera,size.width/density,size.height/density,phone,seconds)
         last[0]=f
         paintNetwork(f,settings,phone,seconds,showFlow && !lite,camera,measurer,hover,reserved,relief,lite)
     }
