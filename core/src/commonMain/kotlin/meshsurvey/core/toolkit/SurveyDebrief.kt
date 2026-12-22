@@ -63,8 +63,9 @@ object SurveyDebrief {
             Cell(k, b.centerLat, b.centerLon, list.size, median(list.mapNotNull { it.snr }), median(list.mapNotNull { it.rssi?.toDouble() })?.roundToInt())
         }
         val solid = cells.filter { it.count >= MIN_SAMPLES && it.medianSnr != null }
-        val strongest = solid.sortedByDescending { it.medianSnr }.take(MAX_LIST)
-        val weakest = solid.sortedBy { it.medianSnr }.filter { it !in strongest }.take(MAX_LIST)
+        // With few squares, split them: the better half can be "strongest", the rest "weakest", never both.
+        val strongest = solid.sortedByDescending { it.medianSnr }.take(minOf(MAX_LIST, (solid.size + 1) / 2))
+        val weakest = solid.sortedBy { it.medianSnr }.filter { it !in strongest }.take(minOf(MAX_LIST, solid.size / 2))
         val thin = cells.filter { it.count < MIN_SAMPLES }.sortedBy { it.count }
 
         // Squares passed while the radio wasn't ready (inside a trip review gap): unknown.
