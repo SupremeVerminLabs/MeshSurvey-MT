@@ -28,7 +28,9 @@ fun DrawScope.paintNetwork(
     frame: Frame, s: Settings, phone: Boolean, seconds: Float, showFlow: Boolean,
     camera: Camera = Camera(), labels: TextMeasurer? = null,
     hover: String? = null, reserved: List<Rect> = emptyList(),
-    relief: (DrawScope.() -> Unit)? = null
+    relief: (DrawScope.() -> Unit)? = null,
+    /** Battery saver: no glows (halos and link glow) for slower phones. */
+    lite: Boolean = false,
 ) {
     val galaxy = s.view==View.GALAXY
     val terrain = s.view==View.TERRAIN
@@ -66,7 +68,7 @@ fun DrawScope.paintNetwork(
                 path.reset()
                 path.moveTo(start.x,start.y)
                 path.quadraticTo(start.x+u/2+2*a.bow.x,start.y+v/2+2*a.bow.y,start.x+u,start.y+v)
-                if(galaxy && !e.guessed) drawPath(path,c,alpha*.16f,Stroke(width*3),blendMode=BlendMode.Plus)
+                if(galaxy && !e.guessed && !lite) drawPath(path,c,alpha*.16f,Stroke(width*3),blendMode=BlendMode.Plus)
                 drawPath(path,c,alpha,Stroke(when { galaxy -> width*.79f; a.hot -> width+1.1f; else -> width },pathEffect=dash),
                     blendMode=if(galaxy) BlendMode.Plus else BlendMode.SrcOver)
                 if(a.hot && hypot(u,v)>40) {
@@ -116,7 +118,7 @@ fun DrawScope.paintNetwork(
                 val hot=p.n.id==s.selected || p.n.id==hover || s.picked?.let { p.n.id==it.from || p.n.id==it.to }==true
                 val c=rgb(p.rgb)
                 val alpha=if(hot || s.picked==null) 1f else .45f
-                if(galaxy || p.r>7f || hot) halo(pos,p.r*(if(galaxy) 4.5f else 2.8f),c,if(galaxy) .67f else .32f)
+                if(!lite && (galaxy || p.r>7f || hot)) halo(pos,p.r*(if(galaxy) 4.5f else 2.8f),c,if(galaxy) .67f else .32f)
                 if(hot) drawCircle(rgb(0xfff6d6),p.r+4,pos,style=Stroke(1.45f))
                 drawCircle(if(galaxy) c.copy(alpha=.72f) else rgb(0x09121f),p.r+1,pos,alpha)
                 drawCircle(c,p.r,pos,alpha)
@@ -175,6 +177,7 @@ fun NetworkCanvas(
 ) {
     val density=LocalDensity.current.density
     val measurer=rememberTextMeasurer(cacheSize=180)
+    val lite=meshsurvey.ui.LocalQuality.current==meshsurvey.ui.instruments.Quality.SAVER
     val pick by rememberUpdatedState(onPick)
     val drag by rememberUpdatedState(onDrag)
     val shiftDrag by rememberUpdatedState(onShiftDrag)
@@ -252,6 +255,6 @@ fun NetworkCanvas(
     }) {
         val f=data.project(settings,camera,size.width/density,size.height/density,phone)
         last[0]=f
-        paintNetwork(f,settings,phone,seconds,showFlow,camera,measurer,hover,reserved,relief)
+        paintNetwork(f,settings,phone,seconds,showFlow && !lite,camera,measurer,hover,reserved,relief,lite)
     }
 }
