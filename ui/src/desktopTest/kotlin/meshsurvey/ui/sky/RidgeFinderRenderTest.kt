@@ -117,7 +117,7 @@ class RidgeFinderRenderTest {
         waitForIdle()
         val terrain = text("ar.terrain"); val crumbs = text("ar.crumbs")
         println("AR TERRAIN: $terrain\nAR CRUMBS: $crumbs")
-        assertTrue("behind nearer ground" in terrain && "predicted" in terrain, terrain)
+        assertTrue("behind nearer ground" in terrain && "Predicted from terrain" in terrain, terrain)
         assertTrue("30 spots" in crumbs && "measured" in crumbs, crumbs)
         ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ar-terrain-crumbs.png"))
     }
