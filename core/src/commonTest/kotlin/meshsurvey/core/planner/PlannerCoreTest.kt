@@ -152,4 +152,41 @@ class PlannerCoreTest {
         val p = assertNotNull(PlannerMesh.project(o, g, 1_000.0, 0.0, 800f, 600f, 1_000.0, 0.0, (g.min + g.max) / 2))
         assertTrue(abs(p.x - 400f) < 1f && abs(p.y - 300f) < 1f, "${p.x} ${p.y}")
     }
+
+    @Test fun forecastSummaryFiguresAndStops() {
+        fun st(d: Double, db: Double, reach: Int = if (db >= 0) 1 else 0) = RouteForecast.Station(d, lat0, lon0, 500.0, db, "r", reach)
+        // 10 km route, stations every km: covered 0-3 km, gap 3-6 km, covered again with two repeaters 6-10 km
+        val list = (0..10).map { k -> val d = k * 1000.0; when { k < 3 -> st(d, 8.0 + k); k < 6 -> st(d, -5.0); else -> st(d, 12.0, 2) } }
+        val r = RouteForecast.summarise(list, 10_000.0)
+        assertTrue(abs(r.unfavourableM - 3_000.0) < 1, "${r.unfavourableM}")
+        assertTrue(abs(r.coveredShare - 0.7) < 0.01, "${r.coveredShare}")
+        val gap = assertNotNull(r.longestGap)
+        assertTrue(abs(gap.fromM - 2_500) < 1 && abs(gap.toM - 5_500) < 1, "$gap")
+        assertEquals(1, r.multi.size)
+        assertTrue(abs(r.multi[0].fromM - 5_500) < 1)
+        assertEquals(1_000.0, r.untilConnected(5_000.0))
+        assertNull(r.untilConnected(1_000.0))
+        assertEquals(3, r.stops.size)
+        assertTrue(r.stops.zipWithNext().all { (a, b) -> b.distM - a.distM >= 1_000 })
+    }
+
+    @Test fun forecastAcrossARidgeAndRouteLayers() {
+        val elevation = ridgeGround(150.0)
+        val elev = Elevation { la, lo -> elevation(la, lo) }
+        val route = PlannerRoute.of(listOf(RoutePoint(lat0, frame.lon(-2_500.0)), RoutePoint(lat0, frame.lon(2_500.0))))!!
+        val t = PlannerTarget("r1", "West repeater", lat0 + 0.01, frame.lon(-2_000.0), 10.0)
+        // a weak radio (0 dBm into a -110 dBm receiver), so the ridge decides; LoRa at full power would get over it
+        val weak = PlannerRadio(txPowerDbm = 0.0, sensitivityDbm = -110.0)
+        val r = assertNotNull(RouteForecast.run(route, weak, listOf(t), elev, maxStations = 40))
+        // the west half sees the repeater, the far side of the ridge does not
+        assertTrue(r.stations.first().bestDb > r.stations.last().bestDb + 10, "${r.stations.first().bestDb} ${r.stations.last().bestDb}")
+        assertTrue(r.unfavourableM > 500, "${r.unfavourableM}")
+        val g = AreaGrid.sample(frame, 41, 3_000.0, elevation)
+        val layers = assertNotNull(RouteLayers.run(g, route, PlannerRadio(), samples = 12))
+        assertTrue(layers.stations >= 10)
+        val sumBrief = (0 until 41 * 41).count { layers.colour(RouteLayers.Kind.BRIEF, it % 41, it / 41, BandScale.CLASSIC) != null }
+        val sumAll = (0 until 41 * 41).count { layers.colour(RouteLayers.Kind.COMBINED, it % 41, it / 41, BandScale.CLASSIC) != null }
+        assertTrue(sumAll > sumBrief && sumAll > 0)
+        assertNull(RouteLayers.run(g, route, PlannerRadio(), samples = 12) { true })
+    }
 }

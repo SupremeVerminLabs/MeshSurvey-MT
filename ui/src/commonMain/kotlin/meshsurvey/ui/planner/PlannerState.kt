@@ -45,6 +45,7 @@ class PlannerState(val model: UiModel?) {
         points = pts; routeName = name
         route = PlannerRoute.of(pts)
         f = 0f
+        trails = emptyList(); forecast = null; layers = null
         route?.let { area = PlannerArea.forRoute(it, maxHalfM) }
     }
 
@@ -83,6 +84,14 @@ class PlannerState(val model: UiModel?) {
     var cutaway by mutableStateOf(true)
     var selectedLink by mutableStateOf<String?>(null)
     fun selected(): meshsurvey.core.planner.PlannerLink? = links.firstOrNull { it.target.id == selectedLink } ?: links.firstOrNull()
+
+    /** Route connectivity forecast (spec 4) and the route's coverage layers and trails (spec 8). */
+    var forecast by mutableStateOf<meshsurvey.core.planner.RouteForecast.Result?>(null)
+    var layerKind by mutableStateOf<meshsurvey.core.planner.RouteLayers.Kind?>(null)
+    var layers by mutableStateOf<meshsurvey.core.planner.RouteLayers?>(null)
+    var trailsOn by mutableStateOf(false)
+    /** 0 dB outlines of earlier positions, oldest first, with where each was taken (local x, y). */
+    var trails by mutableStateOf<List<Pair<FloatArray, Pair<Double, Double>>>>(emptyList())
 
     var drawing by mutableStateOf(false)
     var orbit by mutableStateOf(Orbit(yawDeg = 20.0, pitchDeg = 42.0, distance = 2.4, exaggeration = 2.0))
