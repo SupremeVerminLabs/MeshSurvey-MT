@@ -32,6 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.produceState
+import meshsurvey.core.predict.TerrainSet
+import meshsurvey.core.sky.ArLayer
+import meshsurvey.core.sky.ArQuality
+import meshsurvey.core.sky.ArSettings
+import meshsurvey.core.sky.NodeSignal
 import meshsurvey.core.sky.RidgeFinder
 import meshsurvey.core.sky.ViewGeometry
 import meshsurvey.ui.UiModel
@@ -49,15 +55,21 @@ private object RfInk {
     val text = Color(0xFFF0FBFF); val dim = Color(0xFF9FB6C4); val sel = Color(0xFF71F3CD); val review = Color(0xFFFFBC70); val cmp = Color(0xFF72BDFF)
 }
 
-/** Ridge Finder from the Tools list: saved sites and known nodes with a position, from your GPS fix (or the map centre). */
+/**
+ * Ridge Finder from the Tools list: saved sites and known nodes with a position, from your GPS fix (or the map centre), with the
+ * AR layers (network horizon: heights, signal history, terrain in the way). Reads local data only.
+ */
 @Composable
 fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
+    val store = model.station.store
     val fix by model.engine.fix.collectAsState()
     val now = model.engine.clock.wallMs()
     val fromLat = fix?.lat ?: Mercator.lat(model.map.cy)
     val fromLon = fix?.lon ?: Mercator.lon(model.map.cx)
-    val targets = remember(model.station.store) {
-        val nodes = runCatching { model.station.store.knownNodes() }.getOrDefault(emptyList()).mapNotNull { n ->
+    var settings by remember { mutableStateOf(ArSettings.load(runCatching { store.getMeta(ArSettings.META_KEY) }.getOrNull())) }
+    val known = remember(store) { runCatching { store.knownNodes() }.getOrDefault(emptyList()) }
+    val targets = remember(known) {
+        val nodes = known.mapNotNull { n ->
             val la = n.lat ?: return@mapNotNull null; val lo = n.lon ?: return@mapNotNull null
             RidgeFinder.Target("${n.protocol}:${n.nodeId}", n.name ?: n.nodeId, la, lo, null, n.updatedMs, null, n.kind ?: n.protocol)
         }
@@ -69,8 +81,19 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
     val placed = remember(targets, fromLat, fromLon, fix?.altitudeM) {
         RidgeFinder.place(fromLat, fromLon, fix?.altitudeM, targets, null, now).filter { it.distanceM in 20.0..150_000.0 }.take(40)
     }
+    // ~50 m steps for the marks, ~1 km steps for the terrain tiles, so walking about doesn't redo everything every second
+    val spotLat = (fromLat * 2000).roundToInt(); val spotLon = (fromLon * 2000).roundToInt()
+    val terrain by produceState<TerrainSet?>(null, spotLat / 20, spotLon / 20, settings.quality) {
+        value = loadArTerrain(model, fromLat, fromLon, settings.quality.rangeM, if (settings.quality == ArQuality.HIGH) 6 else 4)
+    }
+    val signals by produceState(emptyMap<String, NodeSignal.Summary>(), known) { value = loadSignals(model, known, now) }
+    val ar by produceState<ArData?>(null, terrain, signals, spotLat, spotLon, fix?.altitudeM?.roundToInt(), settings.quality, targets) {
+        value = buildArData(settings, fromLat, fromLon, fix?.altitudeM, targets, terrain, signals, now)
+    }
+    val shown = ar?.marks?.values?.map { it.placed }?.sortedBy { it.distanceM } ?: placed
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        RidgeFinderContent(placed, fix == null, onClose, Modifier.fillMaxSize()) { content ->
+        RidgeFinderContent(shown, fix == null, onClose, Modifier.fillMaxSize(), ar = ar, settings = settings,
+            onSettings = { s -> settings = s; runCatching { store.setMeta(ArSettings.META_KEY, s.text()) } }) { content ->
             if (arCameraSupported) ArCameraView(fix, Modifier.fillMaxWidth()) { f -> content(f) } else null
         }
     }
@@ -83,6 +106,7 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
 @Composable
 fun RidgeFinderContent(
     placed: List<RidgeFinder.Placed>, fromMapCentre: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier,
+    ar: ArData? = null, settings: ArSettings? = null, onSettings: (ArSettings) -> Unit = {},
     camera: @Composable (overlay: @Composable BoxScope.(ArFrame?) -> Unit) -> Unit? = { null },
 ) {
     var selectedId by remember { mutableStateOf(placed.firstOrNull()?.target?.id) }
@@ -99,6 +123,8 @@ fun RidgeFinderContent(
             Spacer(Modifier.width(8.dp))
             Pill("DONE", false, "rf.done") { onClose() }
         }
+        if (settings != null) ArLayerChips(settings, AR_LAYERS, onSettings)
+        val showMarks = settings?.has(ArLayer.HORIZON) ?: true
         val shown = camera { f ->
             SideEffect { live = f }
             val frame = frozen ?: f
@@ -110,14 +136,16 @@ fun RidgeFinderContent(
                     val hit = pins.minByOrNull { p -> abs(x(fr, p.bearingDeg, size.width.toFloat()) - o.x) }
                     if (hit != null && abs(x(fr, hit.bearingDeg, size.width.toFloat()) - o.x) < 48.dp.toPx()) selectedId = hit.target.id
                 }
-            }) { if (frame != null && frame.usable) overlay(tm, frame, placed, selectedId) }
+            }) { if (frame != null && frame.usable) overlay(tm, frame, placed, selectedId, ar, showMarks) }
         }
         if (shown == null) BearingFan(placed, selectedId, { selectedId = it }, Modifier.fillMaxWidth().aspectRatio(1.25f).testTag("rf.fan"))
         val frame = frozen ?: live
         frame?.problem?.let { Text(it, color = RfInk.review, fontSize = 13.sp) }
         if (fromMapCentre) Text("No GPS fix: bearings are from the map centre, not from where you stand.", color = RfInk.review, fontSize = 13.sp,
             modifier = Modifier.testTag("rf.nofix"))
-        placed.firstOrNull { it.target.id == selectedId }?.let { p -> Readout(p, frame) }
+        ar?.terrainNote?.let { Text(it, color = RfInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("ar.terrainNote")) }
+        if (ar != null && shown != null) Text(AR_LEGEND, color = RfInk.dim, fontSize = 11.sp, modifier = Modifier.testTag("ar.legend"))
+        placed.firstOrNull { it.target.id == selectedId }?.let { p -> Readout(p, frame, ar) }
         if (placed.isEmpty()) Text("No saved sites or nodes with a position yet. Nodes appear once your radio hears their position; sites appear when you save them in Site finder.",
             color = RfInk.dim, fontSize = 14.sp, modifier = Modifier.testTag("rf.empty"))
         placed.forEachIndexed { i, p ->
@@ -130,6 +158,9 @@ fun RidgeFinderContent(
                     Text(p.target.name, color = RfInk.text, fontSize = 15.sp, maxLines = 1)
                     Text("${RidgeFinder.distance(p.distanceM)} · ${p.target.kind}" + (p.positionAgeS?.let { " · position ${RidgeFinder.age(it)} old" } ?: ""),
                         color = RfInk.dim, fontSize = 12.sp, maxLines = 1)
+                    val m = ar?.marks?.get(p.target.id)
+                    val line = if (ar != null && m != null) horizonLine(m, ar.nowMs) else ""
+                    if (line.isNotEmpty()) Text(line, color = if (m?.hidden == true) RfInk.review else RfInk.dim, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -139,7 +170,7 @@ fun RidgeFinderContent(
 }
 
 @Composable
-private fun Readout(p: RidgeFinder.Placed, frame: ArFrame?) {
+private fun Readout(p: RidgeFinder.Placed, frame: ArFrame?, ar: ArData?) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(RfInk.panel).padding(14.dp).testTag("rf.readout")) {
         val unsettled = frame != null && frame.usable && !frame.headingSettled
         Text(if (unsettled) "±${RidgeFinder.UNSETTLED_HALF_WIDTH_DEG.roundToInt()}°" else RidgeFinder.bearing(p.bearingDeg),
@@ -151,6 +182,8 @@ private fun Readout(p: RidgeFinder.Placed, frame: ArFrame?) {
             else if (turn != null) add(when { abs(turn) < 1 -> "Straight ahead"; turn > 0 -> "${turn.roundToInt()}° right of the camera centre"; else -> "${(-turn).roundToInt()}° left of the camera centre" })
             p.positionAgeS?.let { add("Its position was last updated ${RidgeFinder.age(it)} ago.") }
             if (p.elevationDeg == null) add("Its height isn't known, so it sits on the bearing rail.") else add("Look ${(p.elevationDeg!! * 10).roundToInt() / 10.0}° ${if (p.elevationDeg!! >= 0) "up" else "down"}.")
+            val m = ar?.marks?.get(p.target.id)
+            if (ar != null && m != null) addAll(horizonReadout(m, ar.eyeBasis, ar.nowMs))
         }
         lines.forEach { Text(it, color = RfInk.dim, fontSize = 13.sp) }
     }
@@ -163,10 +196,16 @@ private fun Pill(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center) { Text(text, color = RfInk.text, fontSize = 14.sp, letterSpacing = 1.sp) }
 }
 
+/** The AR layers this build draws, in chip order. */
+internal val AR_LAYERS = listOf(ArLayer.HORIZON)
+
+private const val AR_LEGEND = "Solid ring: position and height as reported or planned. Dashed ring: height from terrain tiles (predicted). " +
+    "On the dashed rail: height unknown. Amber with a slash: terrain in the way (predicted). Heard and SNR figures are measured by your radios."
+
 /** Screen x of a true bearing on the compass tape: linear across the horizontal field of view. */
 private fun x(f: ArFrame, bearing: Double, w: Float): Float = (w / 2 + RidgeFinder.turn(bearing, f.trueBearingDeg!!) / f.hFovDeg * w).toFloat()
 
-private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFinder.Placed>, selectedId: String?) {
+private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFinder.Placed>, selectedId: String?, ar: ArData?, showMarks: Boolean) {
     val w = size.width; val h = size.height
     // Compass tape.
     val tapeH = 34.dp.toPx()
@@ -186,12 +225,14 @@ private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFi
     }
     drawPath(Path().apply { moveTo(w / 2, tapeH + 8.dp.toPx()); lineTo(w / 2 - 6.dp.toPx(), tapeH); lineTo(w / 2 + 6.dp.toPx(), tapeH); close() }, RfInk.sel)
     val rail = tapeH + 34.dp.toPx()
+    if (!showMarks) return
     val used = ArrayList<Pair<Float, Float>>()
     var leftN = 0; var rightN = 0
     for (p in placed.sortedBy { it.target.id == selectedId }) {
         val sel = p.target.id == selectedId
         val turn = RidgeFinder.turn(p.bearingDeg, head)
-        val c = if (sel) RfInk.sel else RfInk.text
+        val mark = ar?.marks?.get(p.target.id)
+        val c = when { sel -> RfInk.sel; mark?.hidden == true -> RfInk.review; else -> RfInk.text }
         if (!f.headingSettled) {
             if (!sel) continue
             val x0 = x(f, p.bearingDeg - RidgeFinder.UNSETTLED_HALF_WIDTH_DEG, w); val x1 = x(f, p.bearingDeg + RidgeFinder.UNSETTLED_HALF_WIDTH_DEG, w)
@@ -214,11 +255,16 @@ private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFi
             ViewGeometry.project(head, f.elevationDeg!!, f.rollDeg!!, f.hFovDeg, f.vFovDeg, p.bearingDeg, el)?.let { (u, v) -> Offset(((u + 1) / 2 * w).toFloat(), ((1 - v) / 2 * h).toFloat()) }
         } ?: Offset(x(f, p.bearingDeg, w), rail)
         if (p.elevationDeg == null) drawLine(c.copy(alpha = .5f), Offset(o.x, tapeH), Offset(o.x, h), if (sel) 2.5f else 1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-        drawCircle(c, if (sel) 9.dp.toPx() else 6.dp.toPx(), o, style = Stroke(if (sel) 3f else 2f))
-        var ly = o.y - 26.dp.toPx()
-        while (used.any { abs(it.first - o.x) < 130.dp.toPx() && abs(it.second - ly) < 24.dp.toPx() }) ly += 26.dp.toPx()
+        // ring style says where the height came from: solid reported or planned, dashed from terrain (predicted)
+        val dashed = mark != null && mark.heightBasis == meshsurvey.core.sky.Basis.PREDICTED && mark.placed.target.kind != "saved site"
+        drawCircle(c, if (sel) 9.dp.toPx() else 6.dp.toPx(), o, style = Stroke(if (sel) 3f else 2f, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(7f, 5f)) else null))
+        if (mark?.hidden == true) drawLine(c, o + Offset(-5.dp.toPx(), 5.dp.toPx()), o + Offset(5.dp.toPx(), -5.dp.toPx()), 2f)
+        val second = if (mark != null && ar != null && (sel || placed.size <= 8)) horizonLine(mark, ar.nowMs).takeIf { it.isNotEmpty() } else null
+        val rowH = if (second != null) 40.dp.toPx() else 24.dp.toPx()
+        var ly = o.y - 26.dp.toPx() - (if (second != null) 8.dp.toPx() else 0f)
+        while (used.any { abs(it.first - o.x) < 130.dp.toPx() && abs(it.second - ly) < rowH }) ly += rowH + 2.dp.toPx()
         used += o.x to ly
-        pill(tm, "${p.target.name.uppercase()} · ${RidgeFinder.distance(p.distanceM)}", Offset(o.x, ly), c)
+        pill(tm, "${p.target.name.uppercase()} · ${RidgeFinder.distance(p.distanceM)}" + (second?.let { "\n$it" } ?: ""), Offset(o.x, ly), c)
     }
 }
 
