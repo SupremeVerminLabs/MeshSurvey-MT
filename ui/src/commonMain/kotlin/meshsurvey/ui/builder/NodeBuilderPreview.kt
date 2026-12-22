@@ -285,10 +285,18 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                 onDrag = { dx, dy -> az -= dx * 0.4; el = (el + dy * 0.4).coerceIn(-89.0, 89.0) },
                 onDragging = { dragging = it },
                 modifier = Modifier.fillMaxWidth().weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 listOf(Triple("Angle", 35.0, 30.0), Triple("Top", 0.0, 89.0), Triple("Front", 0.0, 0.0), Triple("Under", 35.0, -35.0))
                     .forEach { (label, a, e) -> TextButton(onClick = { az = a; el = e }) { Text(label) } }
                 if (ar != null) TextButton(onClick = { message = ar("WisBlock build", meshsurvey.core.hardware.GlbWriter.write(scene, "WisBlock build")) }) { Text("View in AR") }
+                if (view == View.ASSEMBLY && base != null) TextButton(onClick = {
+                    val now = nowMs()
+                    val id = builds.newId(now)
+                    val lines = listOf(meshsurvey.core.hardware.BuildLine(base.sku.lowercase())) +
+                        placed.entries.map { (slot, sku) -> meshsurvey.core.hardware.BuildLine(sku.lowercase(), slot = slot) }
+                    builds.save(meshsurvey.core.hardware.NodeBuild(id, "${base.sku} build", lines), now)
+                    builds.openId = id; tab = BuilderTab.BUILDS
+                }) { Text("Save as a build") }
             }
             Column(Modifier.fillMaxWidth().heightIn(max = if (phone) 170.dp else 220.dp).verticalScroll(rememberScrollState())) {
                 message?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }
