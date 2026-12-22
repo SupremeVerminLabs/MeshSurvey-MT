@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import meshsurvey.core.hardware.BuildExtras
 import meshsurvey.core.hardware.BuildPerformance
+import meshsurvey.core.hardware.Inventory
 import meshsurvey.core.hardware.BuildScene
 import meshsurvey.core.hardware.GlbWriter
 import meshsurvey.core.hardware.NodeBuild
@@ -67,6 +69,21 @@ class BuildsState(private val store: SqlStore) {
     }
 
     fun newId(nowMs: Long): String = "b" + nowMs.toString(36) + (builds.size + 1)
+
+    var owned by mutableStateOf(Inventory.decode(store.getMeta(Inventory.META_KEY)))
+        private set
+    fun setOwned(id: String, n: Int) {
+        owned = if (n <= 0) owned - id else owned + (id to n.coerceAtMost(999))
+        store.setMeta(Inventory.META_KEY, Inventory.encode(owned))
+    }
+
+    /** Adds builds from a file; clashing ids get new ones. Returns how many were read. */
+    fun importFile(text: String, nowMs: Long): Int {
+        val (merged, n) = NodeBuilds.importFile(builds, text) { i -> "b" + nowMs.toString(36) + "i" + i }
+        builds = merged
+        store.setMeta(NodeBuilds.META_KEY, NodeBuilds.encode(builds))
+        return n
+    }
 }
 
 private fun num(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
@@ -89,15 +106,18 @@ private fun figureText(f: BuildPerformance.Figure): String =
 @Composable
 fun BuildsTab(lib: BuilderLibrary, state: BuildsState, version: Int, phone: Boolean, nowMs: () -> Long,
               onAddParts: () -> Unit, saveProfile: (EquipmentProfile) -> Unit, saveBytes: (String, ByteArray) -> Unit,
-              viewInAr: ((String, ByteArray) -> String?)?, modifier: Modifier) {
+              viewInAr: ((String, ByteArray) -> String?)?, modifier: Modifier,
+              saveText: (String, String) -> Unit = { _, _ -> }, pickFiles: ((List<meshsurvey.ui.PickedFile>) -> Unit) -> Unit = { it(emptyList()) }) {
     val b = state.open
-    if (b == null) { BuildList(lib, state, version, nowMs, modifier); return }
-    BuildDetail(lib, state, b, version, phone, nowMs, onAddParts, saveProfile, saveBytes, viewInAr, modifier)
+    if (b == null) { BuildList(lib, state, version, nowMs, saveText, pickFiles, modifier); return }
+    BuildDetail(lib, state, b, version, phone, nowMs, onAddParts, saveProfile, saveBytes, viewInAr, saveText, modifier)
 }
 
 @Composable
-private fun BuildList(lib: BuilderLibrary, state: BuildsState, version: Int, nowMs: () -> Long, modifier: Modifier) {
+private fun BuildList(lib: BuilderLibrary, state: BuildsState, version: Int, nowMs: () -> Long, saveText: (String, String) -> Unit,
+                      pickFiles: ((List<meshsurvey.ui.PickedFile>) -> Unit) -> Unit, modifier: Modifier) {
     var confirm by remember { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("A build is a node made of catalog parts. It estimates power, battery and solar, the antenna side and cost, and " +
             "draws the parts at real size. Estimates are models from rough figures, never measurements.", fontSize = 12.sp)
@@ -105,6 +125,18 @@ private fun BuildList(lib: BuilderLibrary, state: BuildsState, version: Int, now
             val id = state.newId(nowMs())
             state.save(NodeBuild(id, "Build ${state.builds.size + 1}"), nowMs()); state.openId = id
         }, modifier = Modifier.heightIn(min = 48.dp)) { Text("New build") }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (state.builds.isNotEmpty()) OutlinedButton(onClick = { saveText("node-builds.json", NodeBuilds.encode(state.builds)) }) { Text("Save builds to a file") }
+            OutlinedButton(onClick = {
+                pickFiles { files ->
+                    val f = files.firstOrNull { it.name.endsWith(".json", true) } ?: return@pickFiles
+                    val n = state.importFile(f.read().decodeToString(), nowMs())
+                    note = if (n == 0) "No builds found in ${f.name}." else "Added $n builds from ${f.name}. Parts not in this device's catalog show as unknown until their pack is added."
+                }
+            }) { Text("Add builds from a file") }
+        }
+        note?.let { Text(it, fontSize = 12.sp) }
+        Text("Moving builds between a computer and a phone: save them to a file on one and add them on the other.", fontSize = 11.sp, color = Pal.muted)
         state.builds.forEach { b ->
             HorizontalDivider()
             val r = remember(b, version) { BuildPerformance.run(b, lib.catalog) }
@@ -132,7 +164,7 @@ private fun BuildList(lib: BuilderLibrary, state: BuildsState, version: Int, now
 @Composable
 private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, version: Int, phone: Boolean, nowMs: () -> Long,
                         onAddParts: () -> Unit, saveProfile: (EquipmentProfile) -> Unit, saveBytes: (String, ByteArray) -> Unit,
-                        viewInAr: ((String, ByteArray) -> String?)?, modifier: Modifier) {
+                        viewInAr: ((String, ByteArray) -> String?)?, saveText: (String, String) -> Unit, modifier: Modifier) {
     fun update(nb: NodeBuild) = state.save(nb, nowMs())
     val perf = remember(b, version) { BuildPerformance.run(b, lib.catalog) }
     var layout by remember { mutableStateOf(BuildScene.Layout.ASSEMBLED) }
@@ -175,8 +207,8 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                 Row(Modifier.fillMaxWidth().clickable { expanded = if (expanded == idx) null else idx }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(item?.name ?: "${line.itemId} (not in the catalog on this device)", fontSize = 13.sp)
-                        Text(listOfNotNull(item?.category?.label, line.metres?.let { "${show(it)} m" }, (b.priceUsd[line.itemId] ?: item?.costUsd)?.let { "$${show(it)} each" })
-                            .joinToString(" · "), fontSize = 11.sp, color = Pal.muted)
+                        Text(listOfNotNull(item?.category?.label, line.metres?.let { "${show(it)} m" }, (b.priceUsd[line.itemId] ?: item?.costUsd)?.let { "$${show(it)} each" },
+                            state.owned[line.itemId]?.let { "you have $it" }).joinToString(" · "), fontSize = 11.sp, color = Pal.muted)
                     }
                     TextButton(onClick = { update(b.copy(lines = b.lines.mapIndexed { i, l -> if (i == idx) l.copy(qty = (l.qty - 1).coerceAtLeast(1)) else l })) }) { Text("−") }
                     Text("${line.qty}", fontSize = 13.sp)
@@ -192,6 +224,12 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                         NumberField("Your price, USD", b.priceUsd[item.id]) { v ->
                             update(b.copy(priceUsd = if (v == null || v < 0) b.priceUsd - item.id else b.priceUsd + (item.id to v)))
                         }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val have = state.owned[item.id] ?: 0
+                        Text("You have $have", fontSize = 12.sp)
+                        TextButton(onClick = { state.setOwned(item.id, have - 1) }) { Text("−") }
+                        TextButton(onClick = { state.setOwned(item.id, have + 1) }) { Text("+") }
                     }
                     val alternatives = lib.catalog.inCategory(item.category).filter { it.id != item.id }.take(12)
                     if (alternatives.isNotEmpty()) {
@@ -258,6 +296,24 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                 }, fontSize = 12.sp)
             }
             (perf.notes + perf.unknownParts.map { "$it isn't in the catalog on this device" }).forEach { Text(it, fontSize = 12.sp, color = Pal.muted) }
+            if (state.owned.isNotEmpty() && b.lines.isNotEmpty()) {
+                val buy = Inventory.toBuy(b, state.owned)
+                Text(if (buy.isEmpty()) "You have every part for this build." else "Still to get: " +
+                    buy.entries.joinToString(", ") { (id, n) -> "$n × ${lib.catalog[id]?.model ?: id}" }, fontSize = 12.sp)
+            }
+            // ---- checklist ----
+            if (b.lines.isNotEmpty()) {
+                Text("Installation checklist", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                BuildExtras.checklist(b, lib.catalog).forEach { line ->
+                    val done = line in b.checked
+                    Row(Modifier.fillMaxWidth().clickable { update(b.copy(checked = if (done) b.checked - line else b.checked + line)) }.heightIn(min = 40.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (done) "☑" else "☐", fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
+                        Text(line, fontSize = 12.sp, color = if (done) Pal.muted else androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                Text("General good practice for these kinds of parts, not advice for one site.", fontSize = 11.sp, color = Pal.muted)
+            }
             // ---- compare ----
             val others = state.builds.filter { it.id != b.id }
             if (others.isNotEmpty()) {
@@ -285,6 +341,9 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                     val s = scene ?: return@OutlinedButton
                     saveBytes(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + ".glb", GlbWriter.write(s, b.name))
                 }) { Text("Save as 3D model") }
+                OutlinedButton(onClick = {
+                    saveText(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + " report.md", BuildExtras.report(b, lib.catalog, state.owned))
+                }) { Text("Save report") }
                 if (viewInAr != null) OutlinedButton(onClick = {
                     val s = scene ?: return@OutlinedButton
                     message = viewInAr(b.name, GlbWriter.write(s, b.name)) ?: "Pick an AR viewer to place it at real size; the 3D model is 1 unit to 1 metre."

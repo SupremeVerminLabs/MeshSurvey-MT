@@ -54,6 +54,8 @@ data class NodeBuild(
     val notes: String = "",
     val createdMs: Long = 0,
     val updatedMs: Long = 0,
+    /** Installation checklist lines the user has ticked, by their text. */
+    val checked: Set<String> = emptySet(),
 ) {
     fun withLine(line: BuildLine) = copy(lines = lines + line)
     fun without(index: Int) = copy(lines = lines.filterIndexed { i, _ -> i != index })
@@ -81,6 +83,7 @@ object NodeBuilds {
         put("outdoor", b.outdoor)
         if (b.notes.isNotBlank()) put("notes", b.notes)
         put("createdMs", b.createdMs); put("updatedMs", b.updatedMs)
+        if (b.checked.isNotEmpty()) put("checked", buildJsonArray { b.checked.forEach { add(JsonPrimitive(it)) } })
     }
 
     fun decode(text: String?): List<NodeBuild> {
@@ -107,10 +110,22 @@ object NodeBuilds {
             (o["priceUsd"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.doubleOrNull?.let { k to it } }?.toMap() ?: emptyMap(),
             o.p("outdoor")?.booleanOrNull ?: true, o.p("notes")?.contentOrNull ?: "",
             o.p("createdMs")?.longOrNull ?: 0, o.p("updatedMs")?.longOrNull ?: 0,
+            (o["checked"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: emptySet(),
         )
     }
 
     fun upsert(list: List<NodeBuild>, b: NodeBuild) = if (list.any { it.id == b.id }) list.map { if (it.id == b.id) b else it } else list + b
+
+    /**
+     * Builds read from a file (for moving them between a computer and a phone). Ids that clash with builds already here get a
+     * new id, so importing never overwrites a build; returns the merged list and how many were added.
+     */
+    fun importFile(existing: List<NodeBuild>, text: String, newId: (Int) -> String): Pair<List<NodeBuild>, Int> {
+        val incoming = decode(text)
+        var out = existing
+        incoming.forEachIndexed { i, b -> out = out + (if (out.any { it.id == b.id }) b.copy(id = newId(i)) else b) }
+        return out to incoming.size
+    }
 }
 
 /**

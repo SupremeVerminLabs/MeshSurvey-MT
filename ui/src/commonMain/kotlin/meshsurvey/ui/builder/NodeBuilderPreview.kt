@@ -204,7 +204,9 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                 BuilderTab.BUILDS -> {
                     BuildsTab(lib, builds, libVersion, phone, nowMs, onAddParts = { addNote = null; tab = BuilderTab.CATALOG }, saveProfile = saveProfile,
                         saveBytes = { name, bytes -> platform.saveBytes(name, "model/gltf-binary", bytes) {} }, viewInAr = ar,
-                        modifier = Modifier.fillMaxWidth().weight(1f))
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        saveText = { name, text -> platform.saveText(name, if (name.endsWith(".md")) "text/markdown" else "application/json", text) {} },
+                        pickFiles = pickFiles)
                     return@Column
                 }
                 BuilderTab.PACKS -> {
