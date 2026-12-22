@@ -63,7 +63,7 @@ object NetworkExport {
                 clipRect(0f, 0f, w * scale, h * scale) {
                     drawContext.size = Size(w * scale, h * scale)
                     paintNetwork(frame, s, phone, seconds, ui.flow, ui.camera, measurer, null, netReserved(w, h, phone),
-                        relief?.let { r -> { drawImage(r, dstSize = IntSize(w.roundToInt(), h.roundToInt())) } })
+                        relief = relief?.let { r -> { drawImage(r, dstSize = IntSize(w.roundToInt(), h.roundToInt())) } })
                 }
             }
             drawContext.size = Size(img.width.toFloat(), img.height.toFloat())

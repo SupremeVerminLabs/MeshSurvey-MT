@@ -28,7 +28,9 @@ fun DrawScope.paintNetwork(
     frame: Frame, s: Settings, phone: Boolean, seconds: Float, showFlow: Boolean,
     camera: Camera = Camera(), labels: TextMeasurer? = null,
     hover: String? = null, reserved: List<Rect> = emptyList(),
-    relief: (DrawScope.() -> Unit)? = null
+    /** Low drawing quality: no glows (halos and link glow) for slower phones. */
+    lite: Boolean = false,
+    relief: (DrawScope.() -> Unit)? = null,
 ) {
     val galaxy = s.view==View.GALAXY
     val terrain = s.view==View.TERRAIN
@@ -66,7 +68,7 @@ fun DrawScope.paintNetwork(
                 path.reset()
                 path.moveTo(start.x,start.y)
                 path.quadraticTo(start.x+u/2+2*a.bow.x,start.y+v/2+2*a.bow.y,start.x+u,start.y+v)
-                if(galaxy && !e.guessed) drawPath(path,c,alpha*.16f,Stroke(width*3),blendMode=BlendMode.Plus)
+                if(galaxy && !e.guessed && !lite) drawPath(path,c,alpha*.16f,Stroke(width*3),blendMode=BlendMode.Plus)
                 drawPath(path,c,alpha,Stroke(when { galaxy -> width*.79f; a.hot -> width+1.1f; else -> width },pathEffect=dash),
                     blendMode=if(galaxy) BlendMode.Plus else BlendMode.SrcOver)
                 if(a.hot && hypot(u,v)>40) {
@@ -118,7 +120,7 @@ fun DrawScope.paintNetwork(
                 val alpha=if(hot || s.picked==null) 1f else .45f
                 // Living Galaxy: brightness follows how recently the node was heard; one just heard sends out a ring.
                 val lit=if(galaxy && s.living) p.life else 1f
-                if(galaxy || p.r>7f || hot) halo(pos,p.r*(if(galaxy) 4.5f*(.7f+.3f*lit) else 2.8f),c,(if(galaxy) .67f else .32f)*lit)
+                if(!lite && (galaxy || p.r>7f || hot)) halo(pos,p.r*(if(galaxy) 4.5f*(.7f+.3f*lit) else 2.8f),c,(if(galaxy) .67f else .32f)*lit)
                 if(galaxy && s.living && p.age!=null && p.age<LIVE_PULSE_S) {
                     val k=(seconds*.8f)%1f
                     drawCircle(c,p.r*(1.4f+2.6f*k),pos,(1-k)*.8f,style=Stroke(1.4f))
@@ -177,7 +179,9 @@ fun NetworkCanvas(
     onHover: (String?)->Unit = {},
     onZoom: (factor: Float, x: Float, y: Float)->Unit = { _,_,_ -> },
     onShiftDrag: (Float,Float)->Unit = onDrag,
-    relief: (DrawScope.()->Unit)? = null
+    relief: (DrawScope.()->Unit)? = null,
+    /** Low drawing quality: no glows or moving lights. This file stays free of app settings (the kit compiles it alone). */
+    lite: Boolean = false,
 ) {
     val density=LocalDensity.current.density
     val measurer=rememberTextMeasurer(cacheSize=180)
@@ -258,6 +262,6 @@ fun NetworkCanvas(
     }) {
         val f=data.project(settings,camera,size.width/density,size.height/density,phone,seconds)
         last[0]=f
-        paintNetwork(f,settings,phone,seconds,showFlow,camera,measurer,hover,reserved,relief)
+        paintNetwork(f,settings,phone,seconds,showFlow && !lite,camera,measurer,hover,reserved,lite=lite,relief=relief)
     }
 }

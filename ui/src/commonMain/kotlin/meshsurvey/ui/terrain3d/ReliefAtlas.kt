@@ -83,16 +83,17 @@ private fun rgb(c: Int) = Color(0xFF000000 or c.toLong())
  */
 @Composable
 fun ReliefAtlas(model: UiModel, scene: ReliefScene, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    var grid by remember(scene.centerLat, scene.centerLon, scene.halfM) { mutableStateOf<HeightGrid?>(null) }
+    val cells = meshsurvey.ui.groundCells(meshsurvey.ui.LocalQuality.current)
+    var grid by remember(scene.centerLat, scene.centerLon, scene.halfM, cells) { mutableStateOf<HeightGrid?>(null) }
     var note by remember(scene.centerLat, scene.centerLon, scene.halfM) { mutableStateOf("Loading terrain…") }
-    LaunchedEffect(scene.centerLat, scene.centerLon, scene.halfM) {
-        val (g, msg) = withContext(Dispatchers.Default) { loadGrid(model, scene) }
+    LaunchedEffect(scene.centerLat, scene.centerLon, scene.halfM, cells) {
+        val (g, msg) = withContext(Dispatchers.Default) { loadGrid(model, scene, cells) }
         grid = g; note = msg
     }
     ReliefAtlasView(scene, grid, note, onClose, modifier, model.platform::utcOffsetMs)
 }
 
-private suspend fun loadGrid(model: UiModel, scene: ReliefScene): Pair<HeightGrid, String> {
+private suspend fun loadGrid(model: UiModel, scene: ReliefScene, n: Int = 56): Pair<HeightGrid, String> {
     val frame = LocalFrame(scene.centerLat, scene.centerLon)
     val latR = scene.halfM / 111_320.0; val lonR = scene.halfM / (111_320.0 * cos(scene.centerLat * kotlin.math.PI / 180).coerceAtLeast(0.01))
     val store = model.platform.terrain
@@ -102,7 +103,6 @@ private suspend fun loadGrid(model: UiModel, scene: ReliefScene): Pair<HeightGri
                 runCatching { store.load(la, lo) }.getOrNull()?.let { add(it) }
     }
     val set = if (tiles.isEmpty()) null else runCatching { TerrainSet(tiles) }.getOrNull()
-    val n = 56
     val g = HeightGrid.sample(frame, n, scene.halfM) { la, lo -> set?.elevation(la, lo) }
     val msg = when {
         set == null -> "No terrain on this device for this area, so the ground is flat. Turn on Download terrain automatically in Settings, or add terrain in Offline maps."

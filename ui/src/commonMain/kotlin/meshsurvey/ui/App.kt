@@ -588,7 +588,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
           // stay clear of the status bar, navigation/gesture bar, display cutout and on-screen keyboard (zero on desktop)
           BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
            // Phone-width layout below 600 dp (Android phones, narrow desktop windows): fewer labels, panels collapsed.
-           CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant) {
+           CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp), LocalPlatform provides platform, LocalUiVariant provides variant,
+               LocalQuality provides model.instruments.quality) {
             if (model.showWelcome) WelcomeDialog(model)
             // Android Back: sheets and dialogs close themselves first (their own handlers are innermost); then a child screen
             // returns to where it was opened from, another tab returns to the Map, and Back on the Map leaves the app.
