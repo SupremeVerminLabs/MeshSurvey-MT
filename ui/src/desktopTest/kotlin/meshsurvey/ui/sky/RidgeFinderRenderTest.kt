@@ -22,6 +22,8 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import meshsurvey.ui.ThemeCheck.renderInThemes
+import meshsurvey.ui.ThemeCheck.sameInEveryTheme
 
 /** Ridge Finder on desktop (no camera): the bearing fan and list, from stored positions only. */
 @OptIn(ExperimentalTestApi::class)
@@ -152,5 +154,10 @@ class RidgeFinderRenderTest {
         assertTrue("015°" in verdict && "measured" in verdict, verdict)
         assertTrue("predicted from terrain tiles" in pl && "known nodes" in pl && "shortest day" in pl, pl)
         ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ar-aim-place.png"))
+    }
+
+    @Test fun looksTheSameInEveryTheme() = runDesktopComposeUiTest(width = 520, height = 1100) {
+        val shots = renderInThemes("ridge-finder", "rf") { RidgeFinderContent(placed, fromMapCentre = true, onClose = {}, modifier = Modifier.fillMaxSize()) }
+        sameInEveryTheme("Ridge Finder", shots)
     }
 }

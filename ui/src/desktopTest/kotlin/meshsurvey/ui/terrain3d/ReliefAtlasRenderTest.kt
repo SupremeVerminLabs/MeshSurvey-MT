@@ -20,6 +20,8 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import meshsurvey.ui.ThemeCheck.renderInThemes
+import meshsurvey.ui.ThemeCheck.sameInEveryTheme
 
 /** The Relief Atlas with a made-up hill and route (no terrain store, no radio). */
 @OptIn(ExperimentalTestApi::class)
@@ -122,5 +124,10 @@ class ReliefAtlasRenderTest {
         waitForIdle()
         assertTrue("No measured squares" in text("relief.title"), text("relief.title"))
         shot("empty")
+    }
+
+    @Test fun looksTheSameInEveryTheme() = runDesktopComposeUiTest(width = 1100, height = 640) {
+        val shots = renderInThemes("relief", "relief") { ReliefAtlasView(flyScene, grid, "", {}, Modifier.fillMaxSize()) }
+        sameInEveryTheme("3D terrain", shots)
     }
 }
