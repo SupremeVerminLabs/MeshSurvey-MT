@@ -2060,8 +2060,13 @@ private fun reliefScene(model: UiModel, d: MapData): meshsurvey.ui.terrain3d.Rel
         meshsurvey.ui.terrain3d.ReliefNode(n.nodeId, n.name ?: n.nodeId, la, lo, g != null && (d.heardCounts[g] ?: 0) > 0)
     }.sortedByDescending { it.heard }.take(24)
     val track = d.track.filter { inside(it.lat, it.lon) }.let { t -> if (t.size <= 2000) t else t.filterIndexed { i, _ -> i % (t.size / 2000 + 1) == 0 } }
-        .map { it.lat to it.lon }
-    return meshsurvey.ui.terrain3d.ReliefScene(lat, lon, halfM, cells, nodes, track)
+    val fly = d.track.filter { inside(it.lat, it.lon) }.sortedBy { it.ms }.let { t -> if (t.size <= 3000) t else t.filterIndexed { i, _ -> i % (t.size / 3000 + 1) == 0 } }
+        .map { meshsurvey.ui.terrain3d.ReliefFix(it.ms, it.lat, it.lon) }
+    val events = d.obs.mapNotNull { o ->
+        val la = o.lat ?: return@mapNotNull null; val lo = o.lon ?: return@mapNotNull null
+        if (!inside(la, lo)) null else meshsurvey.ui.terrain3d.ReliefEvent(o.rxMs, la, lo, o.snr)
+    }.sortedBy { it.ms }.takeLast(5000)
+    return meshsurvey.ui.terrain3d.ReliefScene(lat, lon, halfM, cells, nodes, track.map { it.lat to it.lon }, fly, events)
 }
 
 private object Math2 { fun pow2(z: Double) = kotlin.math.exp(z * kotlin.math.ln(2.0)) }
