@@ -68,154 +68,8 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
                 hit?.let { (id, _) -> st.nodes.firstOrNull { it.target.id == id }?.let { st.toggleLock(it.target) } }
             }
         }) {
-        val g = st.grid ?: return@Canvas
-        val o = st.orbit
-        val w = size.width; val h = size.height
-        val zMid = (g.min + g.max) / 2
-        val here = st.position()
-        // The camera aims at the radio when following it, otherwise at the middle of the square.
-        val cx = if (st.follow && here != null) g.frame.x(here.lon) else 0.0
-        val cy = if (st.follow && here != null) g.frame.y(here.lat) else 0.0
-        val span = (g.max - g.min).coerceAtLeast(30.0)
-        val fp = st.footprint
-        val scale = st.scale
-        fun proj(x: Double, y: Double, z: Double): P2? = PlannerMesh.project(o, g, cx, cy, w, h, x, y, z)
-        fun projLL(lat: Double, lon: Double, lift: Double = 0.0): P2? {
-            val x = g.frame.x(lon); val y = g.frame.y(lat)
-            if (abs(x) > g.halfM || abs(y) > g.halfM) return null
-            return proj(x, y, g.at(x, y) + lift)
-        }
-        // Ground, tinted by the prediction in surface and volume views.
-        val fpShown = if (st.ridgeCoverage && st.ridgeFootprint != null) st.ridgeFootprint else fp
-        val tinted = st.view != PlannerView.WIREFRAME && fpShown != null
-        val layer = st.layers?.takeIf { st.layerKind != null && it.n == g.n }
-        val kind = st.layerKind
-        val mesh = PlannerMesh.build(g, o, w, h, cx, cy, if (tinted) 0.6 else 0.75) { i, j ->
-            when {
-                layer != null && kind != null -> layer.colour(kind, i, j, scale) ?: 0x26313A
-                tinted -> cellColour(fpShown!!, scale, i, j)
-                st.view == PlannerView.WIREFRAME -> 0x0B1620
-                else -> null
-            }
-        }
-        val path = Path()
-        for (q in 0 until mesh.size) {
-            val p = mesh.positions; val k = q * 8
-            path.reset(); path.moveTo(p[k], p[k + 1]); path.lineTo(p[k + 2], p[k + 3]); path.lineTo(p[k + 4], p[k + 5]); path.lineTo(p[k + 6], p[k + 7]); path.close()
-            val c = rgb(mesh.colors[q])
-            drawPath(path, c); drawPath(path, c, style = Stroke(0.8f))
-        }
-        val lift = span * 0.012
-        if (st.view == PlannerView.WIREFRAME && fp != null) drawWire(g, fp, scale, ::proj, lift)
-        if (st.view == PlannerView.VOLUME) st.volume.forEachIndexed { k, layer -> drawLayer(g, layer, scale, ::proj, span * 0.08 * (k + 1) + layer.listenerM, 0.24f) }
-        // Trails: 0 dB outlines of earlier positions, fading with age (spec 8).
-        st.trails.forEachIndexed { k, (seg, _) ->
-            val a = 0.12f + 0.4f * (k + 1) / st.trails.size
-            drawSegments(g, seg, ::proj, lift * 1.2, Color(0xFFB9F2EC).copy(alpha = a), 1.4f)
-        }
-        // Signal threshold outline (0 dB) in every view: where a link stops being likely.
-        if (fp != null) drawContour(g, fp, 0f, ::proj, lift * 1.5, Color.White.copy(alpha = .85f), 2f)
-        // Route.
-        val pts = (if (st.drawing) st.points else st.route?.let { r -> List(r.size) { RoutePoint(r.lat[it], r.lon[it]) } } ?: emptyList())
-            .mapNotNull { projLL(it.lat, it.lon, lift * 2)?.let { p -> Offset(p.x, p.y) } }
-        if (pts.size > 1) {
-            val rp = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
-            drawPath(rp, Color.Black.copy(alpha = .6f), style = Stroke(6.dp.toPx()))
-            drawPath(rp, Color.White, style = Stroke(2.5.dp.toPx(), pathEffect = if (st.drawing) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null))
-        }
-        // The route coloured by its connectivity forecast (spec 4), and the best places to stop.
-        val fc = st.forecast
-        if (!st.drawing && fc != null) {
-            val sp = fc.stations.map { s -> projLL(s.lat, s.lon, lift * 2.5)?.let { Offset(it.x, it.y) } }
-            for (k in 1 until sp.size) {
-                val a = sp[k - 1] ?: continue; val b = sp[k] ?: continue
-                drawLine(rgb(scale.of(fc.stations[k].bestDb)), a, b, 4.dp.toPx())
-            }
-            for (s in fc.stops) projLL(s.lat, s.lon, lift * 2.5)?.let { p ->
-                val c = Offset(p.x, p.y)
-                drawLine(Color.White, c, c + Offset(0f, -22.dp.toPx()), 2f)
-                drawRect(PInk.sel, c + Offset(0f, -22.dp.toPx()), Size(12.dp.toPx(), 8.dp.toPx()))
-            }
-        }
-        if (st.drawing && st.drawFor == DrawFor.ROUTE) pts.forEach { drawCircle(PInk.sel, 4.dp.toPx(), it) }
-        // Ridgeline or area being optimised, and the ranked spots as a heat scale (spec 7).
-        val rp = st.ridgePts.mapNotNull { projLL(it.lat, it.lon, lift * 2)?.let { p -> Offset(p.x, p.y) } }
-        if (rp.size > 1) {
-            val path2 = Path().apply { moveTo(rp[0].x, rp[0].y); rp.drop(1).forEach { lineTo(it.x, it.y) }; if (st.ridgeArea) close() }
-            drawPath(path2, Color(0xFFFFBC70), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))))
-        }
-        if (st.drawing && st.drawFor == DrawFor.RIDGE) rp.forEach { drawCircle(Color(0xFFFFBC70), 4.dp.toPx(), it) }
-        val ranked = st.ridge
-        val rh = ArrayList<Pair<Int, Offset>>()
-        if (ranked != null && ranked.isNotEmpty()) {
-            val top = ranked.first().score; val low = ranked.last().score
-            ranked.indices.reversed().forEach { k ->
-                val c = ranked[k]
-                val pp = projLL(c.lat, c.lon, lift * 3) ?: return@forEach
-                val o2 = Offset(pp.x, pp.y)
-                rh += k to o2
-                val t = if (top - low < 1e-9) 1.0 else (c.score - low) / (top - low)
-                val col = meshsurvey.core.view3d.Shade.mix(0x414487, 0xFDE725, t)
-                drawCircle(Color(0xFF0B1620), 6.dp.toPx(), o2); drawCircle(rgb(col), 4.5.dp.toPx(), o2)
-                if (k < 3) label(tm, "#${k + 1}", o2 + Offset(0f, -8.dp.toPx()), rgb(col))
-                if (k == st.ridgeIndex) drawCircle(Color.White, 11.dp.toPx(), o2, style = Stroke(2.5f))
-            }
-        }
-        ridgeHits.value = rh
-        // Grid vertices for taps while drawing (every other one is plenty).
-        if (st.drawing) verts.value = buildList { for (j in 0 until g.n step 2) for (i in 0 until g.n step 2) proj(g.xOf(i), g.yOf(j), g[i, j])?.let { add(Triple(i, j, Offset(it.x, it.y))) } }
-        // Known nodes: reachable ones green, others grey; locked ones get a label.
-        val nodeHits = ArrayList<Pair<String, Offset>>()
-        val exag = o.exaggeration
-        for (n in st.nodes) {
-            val p = projLL(n.target.lat, n.target.lon, n.target.heightM * exag) ?: continue
-            val locked = st.locked.any { it.id == n.target.id }
-            val reach = st.reach[n.target.id]
-            val c = when (reach) { true -> Color(0xFF3DFF6E); false -> Color(0xFFF0453A); null -> PInk.dim }
-            val op = Offset(p.x, p.y)
-            nodeHits += n.target.id to op
-            drawCircle(Color(0xFF0B1620), if (locked) 8.dp.toPx() else 6.dp.toPx(), op)
-            drawCircle(c, if (locked) 6.dp.toPx() else 4.dp.toPx(), op)
-            if (locked) label(tm, n.target.name.uppercase().take(18), op + Offset(0f, -14.dp.toPx()), PInk.sel)
-        }
-        hits.value = nodeHits
-        // Fresnel ellipsoid of the selected link and the terrain that intrudes into it (spec 3).
-        val sel = st.selected()
-        if (st.fresnel && sel != null && here != null) drawFresnel(g, sel, here.lat, here.lon, ::proj)
-        sel?.obstruction?.let { ob ->
-            if (sel.state != meshsurvey.core.planner.LinkState.FAVOURABLE) projLL(ob.lat, ob.lon, 0.0)?.let { p ->
-                val c = Offset(p.x, p.y)
-                drawCircle(Color(0xFFF0453A).copy(alpha = .3f), 16.dp.toPx(), c)
-                drawCircle(Color(0xFFF0453A), 6.dp.toPx(), c)
-                if (ob.deficitM > 0) label(tm, "${ob.deficitM.toInt()} M SHORT", c + Offset(0f, -12.dp.toPx()), Color(0xFFF0453A))
-            }
-        }
-        // The virtual radio and its links.
-        val pos = here
-        if (pos != null) {
-            val ground = projLL(pos.lat, pos.lon, 0.0)
-            val top = projLL(pos.lat, pos.lon, max(st.radio.antennaM * exag, span * 0.05))
-            if (ground != null && top != null) {
-                for (l in st.links) {
-                    val t = projLL(l.target.lat, l.target.lon, l.target.heightM * exag) ?: continue
-                    val col = linkColour(l.state)
-                    drawLine(Color.Black.copy(alpha = .5f), Offset(top.x, top.y), Offset(t.x, t.y), 6f)
-                    drawLine(col, Offset(top.x, top.y), Offset(t.x, t.y), 3f)
-                }
-                drawLine(Color.White, Offset(ground.x, ground.y), Offset(top.x, top.y), 3f)
-                drawCircle(Color(0xFF0B1620), 9.dp.toPx(), Offset(top.x, top.y))
-                drawCircle(PInk.sel, 7.dp.toPx(), Offset(top.x, top.y))
-                label(tm, "RADIO  ${fmtM(st.radio.antennaM)}", Offset(top.x, top.y - 12.dp.toPx()), Color.White)
-            }
-        }
-        // North arrow.
-        val c0 = o.project(0.0, 0.0, zMid, g.halfM, zMid, w, h); val c1 = o.project(0.0, g.halfM * .2, zMid, g.halfM, zMid, w, h)
-        if (c0 != null && c1 != null) {
-            val dx = c1.x - c0.x; val dy = c1.y - c0.y; val len = hypot(dx, dy).coerceAtLeast(1f)
-            val a = Offset(w - 34.dp.toPx(), 76.dp.toPx()); val tip = a + Offset(dx / len, dy / len) * 16.dp.toPx()
-            drawLine(PInk.text, a, tip, 2.5f); drawCircle(PInk.text, 3f, tip)
-            drawText(tm, "N", a + Offset(-20.dp.toPx(), -8.dp.toPx()), TextStyle(color = PInk.text, fontSize = 14.sp))
-        }
+        val out = paintPlanner(st, tm)
+        hits.value = out.nodes; ridgeHits.value = out.ridge; verts.value = out.verts
     }
 }
 
@@ -338,4 +192,174 @@ internal fun DrawScope.label(tm: TextMeasurer, text: String, bottomCentre: Offse
     drawRoundRect(Color(0xF00B1620), tl, sz, CornerRadius(6.dp.toPx()))
     drawRoundRect(color, tl, sz, CornerRadius(6.dp.toPx()), style = Stroke(1.5f))
     drawText(l, topLeft = tl + Offset(pad, pad * .8f))
+}
+
+
+/** Where things were drawn, for taps: nodes by id, ranked ridge spots by rank, grid vertices while drawing. */
+internal class PaintHits(val nodes: List<Pair<String, Offset>>, val ridge: List<Pair<Int, Offset>>, val verts: List<Triple<Int, Int, Offset>>)
+
+/** Paints the planner scene into any draw scope: the screen, or an off-screen picture for a clip. */
+internal fun DrawScope.paintPlanner(st: PlannerState, tm: TextMeasurer): PaintHits {
+    val g = st.grid ?: return PaintHits(emptyList(), emptyList(), emptyList())
+    val o = st.orbit
+    val w = size.width; val h = size.height
+    val zMid = (g.min + g.max) / 2
+    val here = st.position()
+    // The camera aims at the radio when following it, otherwise at the middle of the square.
+    val cx = if (st.follow && here != null) g.frame.x(here.lon) else 0.0
+    val cy = if (st.follow && here != null) g.frame.y(here.lat) else 0.0
+    val span = (g.max - g.min).coerceAtLeast(30.0)
+    val fp = st.footprint
+    val scale = st.scale
+    fun proj(x: Double, y: Double, z: Double): P2? = PlannerMesh.project(o, g, cx, cy, w, h, x, y, z)
+    fun projLL(lat: Double, lon: Double, lift: Double = 0.0): P2? {
+        val x = g.frame.x(lon); val y = g.frame.y(lat)
+        if (abs(x) > g.halfM || abs(y) > g.halfM) return null
+        return proj(x, y, g.at(x, y) + lift)
+    }
+    // Ground, tinted by the prediction in surface and volume views.
+    val fpShown = if (st.ridgeCoverage && st.ridgeFootprint != null) st.ridgeFootprint else fp
+    val tinted = st.view != PlannerView.WIREFRAME && fpShown != null
+    val layer = st.layers?.takeIf { st.layerKind != null && it.n == g.n }
+    val kind = st.layerKind
+    val mesh = PlannerMesh.build(g, o, w, h, cx, cy, if (tinted) 0.6 else 0.75) { i, j ->
+        when {
+            layer != null && kind != null -> layer.colour(kind, i, j, scale) ?: 0x26313A
+            tinted -> cellColour(fpShown!!, scale, i, j)
+            st.view == PlannerView.WIREFRAME -> 0x0B1620
+            else -> null
+        }
+    }
+    val path = Path()
+    for (q in 0 until mesh.size) {
+        val p = mesh.positions; val k = q * 8
+        path.reset(); path.moveTo(p[k], p[k + 1]); path.lineTo(p[k + 2], p[k + 3]); path.lineTo(p[k + 4], p[k + 5]); path.lineTo(p[k + 6], p[k + 7]); path.close()
+        val c = rgb(mesh.colors[q])
+        drawPath(path, c); drawPath(path, c, style = Stroke(0.8f))
+    }
+    val lift = span * 0.012
+    if (st.view == PlannerView.WIREFRAME && fp != null) drawWire(g, fp, scale, ::proj, lift)
+    if (st.view == PlannerView.VOLUME) st.volume.forEachIndexed { k, layer -> drawLayer(g, layer, scale, ::proj, span * 0.08 * (k + 1) + layer.listenerM, 0.24f) }
+    // Trails: 0 dB outlines of earlier positions, fading with age (spec 8).
+    st.trails.forEachIndexed { k, (seg, _) ->
+        val a = 0.12f + 0.4f * (k + 1) / st.trails.size
+        drawSegments(g, seg, ::proj, lift * 1.2, Color(0xFFB9F2EC).copy(alpha = a), 1.4f)
+    }
+    // Signal threshold outline (0 dB) in every view: where a link stops being likely.
+    if (fp != null) drawContour(g, fp, 0f, ::proj, lift * 1.5, Color.White.copy(alpha = .85f), 2f)
+    // Route.
+    val pts = (if (st.drawing) st.points else st.route?.let { r -> List(r.size) { RoutePoint(r.lat[it], r.lon[it]) } } ?: emptyList())
+        .mapNotNull { projLL(it.lat, it.lon, lift * 2)?.let { p -> Offset(p.x, p.y) } }
+    if (pts.size > 1) {
+        val rp = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
+        drawPath(rp, Color.Black.copy(alpha = .6f), style = Stroke(6.dp.toPx()))
+        drawPath(rp, Color.White, style = Stroke(2.5.dp.toPx(), pathEffect = if (st.drawing) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null))
+    }
+    // The route coloured by its connectivity forecast (spec 4), and the best places to stop.
+    val fc = st.forecast
+    if (!st.drawing && fc != null) {
+        val sp = fc.stations.map { s -> projLL(s.lat, s.lon, lift * 2.5)?.let { Offset(it.x, it.y) } }
+        for (k in 1 until sp.size) {
+            val a = sp[k - 1] ?: continue; val b = sp[k] ?: continue
+            drawLine(rgb(scale.of(fc.stations[k].bestDb)), a, b, 4.dp.toPx())
+        }
+        for (s in fc.stops) projLL(s.lat, s.lon, lift * 2.5)?.let { p ->
+            val c = Offset(p.x, p.y)
+            drawLine(Color.White, c, c + Offset(0f, -22.dp.toPx()), 2f)
+            drawRect(PInk.sel, c + Offset(0f, -22.dp.toPx()), Size(12.dp.toPx(), 8.dp.toPx()))
+        }
+    }
+    if (st.drawing && st.drawFor == DrawFor.ROUTE) pts.forEach { drawCircle(PInk.sel, 4.dp.toPx(), it) }
+    // Ridgeline or area being optimised, and the ranked spots as a heat scale (spec 7).
+    val rp = st.ridgePts.mapNotNull { projLL(it.lat, it.lon, lift * 2)?.let { p -> Offset(p.x, p.y) } }
+    if (rp.size > 1) {
+        val path2 = Path().apply { moveTo(rp[0].x, rp[0].y); rp.drop(1).forEach { lineTo(it.x, it.y) }; if (st.ridgeArea) close() }
+        drawPath(path2, Color(0xFFFFBC70), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))))
+    }
+    if (st.drawing && st.drawFor == DrawFor.RIDGE) rp.forEach { drawCircle(Color(0xFFFFBC70), 4.dp.toPx(), it) }
+    val ranked = st.ridge
+    val rh = ArrayList<Pair<Int, Offset>>()
+    if (ranked != null && ranked.isNotEmpty()) {
+        val top = ranked.first().score; val low = ranked.last().score
+        ranked.indices.reversed().forEach { k ->
+            val c = ranked[k]
+            val pp = projLL(c.lat, c.lon, lift * 3) ?: return@forEach
+            val o2 = Offset(pp.x, pp.y)
+            rh += k to o2
+            val t = if (top - low < 1e-9) 1.0 else (c.score - low) / (top - low)
+            val col = meshsurvey.core.view3d.Shade.mix(0x414487, 0xFDE725, t)
+            drawCircle(Color(0xFF0B1620), 6.dp.toPx(), o2); drawCircle(rgb(col), 4.5.dp.toPx(), o2)
+            if (k < 3) label(tm, "#${k + 1}", o2 + Offset(0f, -8.dp.toPx()), rgb(col))
+            if (k == st.ridgeIndex) drawCircle(Color.White, 11.dp.toPx(), o2, style = Stroke(2.5f))
+        }
+    }
+    // Grid vertices for taps while drawing (every other one is plenty).
+    val vertsOut: List<Triple<Int, Int, Offset>> = if (!st.drawing) emptyList() else buildList { for (j in 0 until g.n step 2) for (i in 0 until g.n step 2) proj(g.xOf(i), g.yOf(j), g[i, j])?.let { add(Triple(i, j, Offset(it.x, it.y))) } }
+    // Measured versus predicted squares (spec 9): small tiles on the ground, kept apart from the prediction colours.
+    val mv = st.mvp
+    if (mv != null && st.mvpShow && !st.cinema) for (c in mv.cells) {
+        if (c.kind == meshsurvey.core.planner.MeasuredVsPredicted.Kind.NEEDS_DATA && (c.i + c.j) % 2 == 1) continue
+        val p = proj(g.xOf(c.i), g.yOf(c.j), g[c.i, c.j] + lift * 2) ?: continue
+        val sz = if (c.kind == meshsurvey.core.planner.MeasuredVsPredicted.Kind.NEEDS_DATA) 3.dp.toPx() else 5.dp.toPx()
+        drawRect(Color(0xFF0B1620), Offset(p.x - sz - 1, p.y - sz - 1), Size(2 * sz + 2, 2 * sz + 2))
+        drawRect(rgb(c.kind.rgb), Offset(p.x - sz, p.y - sz), Size(2 * sz, 2 * sz))
+    }
+    // Known nodes: reachable ones green, others grey; locked ones get a label.
+    val nodeHits = ArrayList<Pair<String, Offset>>()
+    val exag = o.exaggeration
+    for (n in st.nodes) {
+        val p = projLL(n.target.lat, n.target.lon, n.target.heightM * exag) ?: continue
+        val locked = st.locked.any { it.id == n.target.id }
+        val reach = st.reach[n.target.id]
+        val c = when (reach) { true -> Color(0xFF3DFF6E); false -> Color(0xFFF0453A); null -> PInk.dim }
+        val op = Offset(p.x, p.y)
+        nodeHits += n.target.id to op
+        drawCircle(Color(0xFF0B1620), if (locked) 8.dp.toPx() else 6.dp.toPx(), op)
+        drawCircle(c, if (locked) 6.dp.toPx() else 4.dp.toPx(), op)
+        if (locked) label(tm, n.target.name.uppercase().take(18), op + Offset(0f, -14.dp.toPx()), PInk.sel)
+    }
+    // Fresnel ellipsoid of the selected link and the terrain that intrudes into it (spec 3).
+    val sel = st.selected()
+    if (st.fresnel && sel != null && here != null) drawFresnel(g, sel, here.lat, here.lon, ::proj)
+    sel?.obstruction?.let { ob ->
+        if (sel.state != meshsurvey.core.planner.LinkState.FAVOURABLE) projLL(ob.lat, ob.lon, 0.0)?.let { p ->
+            val c = Offset(p.x, p.y)
+            drawCircle(Color(0xFFF0453A).copy(alpha = .3f), 16.dp.toPx(), c)
+            drawCircle(Color(0xFFF0453A), 6.dp.toPx(), c)
+            if (ob.deficitM > 0) label(tm, "${ob.deficitM.toInt()} M SHORT", c + Offset(0f, -12.dp.toPx()), Color(0xFFF0453A))
+        }
+    }
+    // The virtual radio and its links.
+    val pos = here
+    if (pos != null) {
+        val ground = projLL(pos.lat, pos.lon, 0.0)
+        val top = projLL(pos.lat, pos.lon, max(st.radio.antennaM * exag, span * 0.05))
+        if (ground != null && top != null) {
+            // In cinema, every node predicted reachable lights up a line to the radio (spec 10).
+            if (st.cinema) for (n in st.nodes) if (st.reach[n.target.id] == true) {
+                val t = projLL(n.target.lat, n.target.lon, n.target.heightM * exag) ?: continue
+                drawLine(Color(0xFF3DFF6E).copy(alpha = .25f), Offset(top.x, top.y), Offset(t.x, t.y), 7f)
+                drawLine(Color(0xFF3DFF6E), Offset(top.x, top.y), Offset(t.x, t.y), 1.6f)
+            }
+            for (l in st.links) {
+                val t = projLL(l.target.lat, l.target.lon, l.target.heightM * exag) ?: continue
+                val col = linkColour(l.state)
+                drawLine(Color.Black.copy(alpha = .5f), Offset(top.x, top.y), Offset(t.x, t.y), 6f)
+                drawLine(col, Offset(top.x, top.y), Offset(t.x, t.y), 3f)
+            }
+            drawLine(Color.White, Offset(ground.x, ground.y), Offset(top.x, top.y), 3f)
+            drawCircle(Color(0xFF0B1620), 9.dp.toPx(), Offset(top.x, top.y))
+            drawCircle(PInk.sel, 7.dp.toPx(), Offset(top.x, top.y))
+            label(tm, "RADIO  ${fmtM(st.radio.antennaM)}", Offset(top.x, top.y - 12.dp.toPx()), Color.White)
+        }
+    }
+    // North arrow.
+    val c0 = o.project(0.0, 0.0, zMid, g.halfM, zMid, w, h); val c1 = o.project(0.0, g.halfM * .2, zMid, g.halfM, zMid, w, h)
+    if (c0 != null && c1 != null) {
+        val dx = c1.x - c0.x; val dy = c1.y - c0.y; val len = hypot(dx, dy).coerceAtLeast(1f)
+        val a = Offset(w - 34.dp.toPx(), 76.dp.toPx()); val tip = a + Offset(dx / len, dy / len) * 16.dp.toPx()
+        drawLine(PInk.text, a, tip, 2.5f); drawCircle(PInk.text, 3f, tip)
+        drawText(tm, "N", a + Offset(-20.dp.toPx(), -8.dp.toPx()), TextStyle(color = PInk.text, fontSize = 14.sp))
+    }
+    return PaintHits(nodeHits, rh, vertsOut)
 }

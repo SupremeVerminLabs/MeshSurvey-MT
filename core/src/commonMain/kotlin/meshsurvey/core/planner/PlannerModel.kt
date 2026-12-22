@@ -29,10 +29,12 @@ data class PlannerRadio(
     val listenerM: Double = 1.5,
     /** Trees and buildings assumed on the land between the ends, m (0 = bare earth). */
     val clutterM: Double = 0.0,
+    /** Offset learned from the user's own surveys (measured minus predicted), dB; 0 = uncalibrated. Shown as "calibrated". */
+    val calibrationDb: Double = 0.0,
 ) {
     val eirpDbm get() = txPowerDbm + txGainDbi - cableLossDb
-    /** Link margin for a basic transmission loss: what arrives minus the listener's limit. */
-    fun marginDb(lossDb: Double) = eirpDbm - lossDb + rxGainDbi - sensitivityDbm
+    /** Link margin for a basic transmission loss: what arrives minus the listener's limit (plus any calibration). */
+    fun marginDb(lossDb: Double) = eirpDbm - lossDb + rxGainDbi - sensitivityDbm + calibrationDb
     val wavelengthM get() = 299_792_458.0 / (freqMhz * 1e6)
 }
 

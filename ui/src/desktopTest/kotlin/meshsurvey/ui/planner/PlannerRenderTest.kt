@@ -90,4 +90,19 @@ class PlannerRenderTest {
         assertTrue(text("planner.along").contains("km"), text("planner.along"))
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-phone.png"))
     }
+
+    @Test fun cinemaClipIsAGifWithThePredictedCaption() = runDesktopComposeUiTest(width = 960, height = 600) {
+        val st = state()
+        var tm: androidx.compose.ui.text.TextMeasurer? = null
+        setContent { tm = androidx.compose.ui.text.rememberTextMeasurer(); PlannerBody(st, {}, Modifier.fillMaxSize()) }
+        waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") }
+        val bytes = kotlinx.coroutines.runBlocking { PlannerCinema.export(st, tm!!, PlannerCinema.Format.GIF, seconds = 1, width = 480, height = 270) }
+        assertTrue(bytes.size > 1000 && String(bytes, 0, 6) == "GIF89a", "${bytes.size}")
+        File(out, "planner-clip.gif").writeBytes(bytes)
+        // the export puts the radio back where it was
+        assertTrue(kotlin.math.abs(st.f - 0.3f) < 1e-6, "${st.f}")
+        onNodeWithTag("planner.cinema").performClick(); waitForIdle()
+        assertTrue("PREDICTED" in text("planner.cinema.caption"))
+        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-cinema.png"))
+    }
 }

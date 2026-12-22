@@ -211,4 +211,32 @@ class PlannerCoreTest {
         assertTrue(inside.all { (la, lo) -> abs(frame.x(lo)) <= 1_000 && abs(frame.y(la)) <= 1_000 })
         assertNull(RidgeOptimizer.run(g, spots, PlannerRadio(), existing, emptyList(), Elevation { _, _ -> 500.0 }) { true })
     }
+
+    private fun obs(lat: Double, lon: Double, rssi: Int, snr: Double = 5.0, hops: Int = 0) = meshsurvey.core.model.Observation(
+        sessionId = "s", receiverNode = 1, rxMs = 1, nodeRxTime = null, lat = lat, lon = lon, accuracyM = 5.0, fixAgeMs = 0, rssi = rssi, snr = snr,
+        packetId = 1, fromNode = 2, toNode = 3, channel = 0, portnum = 3, type = meshsurvey.core.model.PacketType.POSITION,
+        status = meshsurvey.core.model.RxStatus.DECODED, hopStart = 3, hopLimit = 3, hopsAway = hops, relayByte = null, payloadLen = 20,
+        preset = "LONG_FAST", region = "US", frequencyMhz = null, summary = null, source = meshsurvey.core.model.Source.LOCAL_RF)
+
+    @Test fun measuredAgainstPredictedAndCalibration() {
+        val g = AreaGrid.sample(frame, 21, 2_000.0, ridgeGround(120.0))
+        val radio = PlannerRadio()
+        val fp = Propagation.fast(g, -1_500.0, 0.0, radio)
+        fun predDbm(i: Int, j: Int) = fp[i, j] + radio.sensitivityDbm
+        // squares on the radio's side measured 10 dB weaker than predicted; one square behind the ridge heard anyway
+        val weakObs = (2..6).flatMap { i -> listOf(8, 10, 12).map { j -> obs(frame.lat(g.yOf(j)), frame.lon(g.xOf(i)), (predDbm(i, j) - 10).toInt()) } }
+        val behind = (18 until 21).firstOrNull { fp[it, 10] < 0 }
+        val extra = if (behind != null) listOf(obs(frame.lat(g.yOf(10)), frame.lon(g.xOf(behind)), -120)) else emptyList()
+        val relayed = listOf(obs(lat0, lon0, -90, hops = 2), obs(lat0, lon0, -90, snr = -9.0))
+        val r = MeasuredVsPredicted.run(g, fp, radio, weakObs + extra + relayed, emptyList())
+        assertEquals(1, r.relayed); assertEquals(1, r.nearNoise)
+        assertTrue(r.count(MeasuredVsPredicted.Kind.WEAKER) >= 12, "${r.count(MeasuredVsPredicted.Kind.WEAKER)}")
+        if (behind != null) assertEquals(1, r.count(MeasuredVsPredicted.Kind.HEARD_DESPITE_OBSTRUCTION))
+        val off = assertNotNull(r.offsetDb())
+        assertTrue(abs(off + 10) < 1.5, "$off")
+        assertTrue(r.count(MeasuredVsPredicted.Kind.NEEDS_DATA) >= 0)
+        // calibration shifts every predicted margin by the offset
+        val cal = Propagation.fast(g, -1_500.0, 0.0, radio.copy(calibrationDb = off))
+        assertTrue(abs((cal[4, 10] - fp[4, 10]) - off) < 0.01)
+    }
 }

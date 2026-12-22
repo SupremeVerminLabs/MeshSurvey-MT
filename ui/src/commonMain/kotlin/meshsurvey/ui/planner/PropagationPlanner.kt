@@ -155,6 +155,7 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
     // Calculation: quick on every move, detailed once still. collectLatest drops a detailed run as soon as the radio moves again.
     LaunchedEffect(Unit) {
         snapshotFlow { listOf(st.grid, st.route, st.f, st.radio, st.view, st.locked, st.dragging || st.playing, st.nodes) }.collectLatest { k ->
+            if (st.exporting) return@collectLatest
             val g = st.grid ?: return@collectLatest
             val pos = st.position() ?: return@collectLatest
             PlannerArea.follow(st.area ?: return@collectLatest, pos.lat, pos.lon)?.let { st.area = it; return@collectLatest }
@@ -193,7 +194,8 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
 
     BoxWithConstraints(modifier.background(PInk.bg).testTag("planner")) {
         val wide = maxWidth > 760.dp
-        if (wide) Row(Modifier.fillMaxSize()) {
+        if (st.cinema) Box(Modifier.fillMaxSize()) { CinemaStage(st, scope) }
+        else if (wide) Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) { Stage(st, onClose) }
             Box(Modifier.width(340.dp).fillMaxHeight().background(PInk.panel)) { Inspector(st, model, scope) }
         } else Column(Modifier.fillMaxSize()) {
@@ -217,6 +219,7 @@ private fun BoxScope.Stage(st: PlannerState, onClose: () -> Unit) {
     Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Chip("PREDICTED", false, "planner.predicted", PInk.predicted) {}
         PlannerView.entries.forEach { v -> Chip(v.label, st.view == v, "planner.view.${v.name.lowercase()}") { st.view = v } }
+        Chip("CINEMA", false, "planner.cinema") { st.cinema = true; st.follow = true; st.f = 0f; st.playing = true }
     }
     Row(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 54.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip("FOLLOW", st.follow, "planner.follow") { st.follow = !st.follow }
@@ -258,6 +261,39 @@ private fun BoxScope.Stage(st: PlannerState, onClose: () -> Unit) {
     }
 }
 
+/** Cinematic playback: controls hidden, the camera follows the radio, with recording to MP4 or GIF (spec 10). */
+@Composable
+private fun BoxScope.CinemaStage(st: PlannerState, scope: kotlinx.coroutines.CoroutineScope) {
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    PlannerScene(st, Modifier.fillMaxSize())
+    Text(st.routeName.uppercase(), color = PInk.text, fontSize = 16.sp, letterSpacing = 1.sp, modifier = Modifier.align(Alignment.TopStart).padding(14.dp))
+    Text("PREDICTED · model estimate from terrain, not measured", color = PInk.predicted, fontSize = 12.sp,
+        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp).testTag("planner.cinema.caption"))
+    Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val p = st.exportProgress
+        if (p != null) Chip("RECORDING ${(p * 100).roundToInt()} %", true, "planner.cinema.progress") {}
+        else {
+            Chip(if (st.playing) "PAUSE" else "PLAY", st.playing, "planner.cinema.play") { if (!st.playing && st.f >= 1f) st.f = 0f; st.playing = !st.playing }
+            PlannerCinema.Format.entries.forEach { fmt ->
+                Chip("RECORD ${fmt.label}", false, "planner.cinema.${fmt.ext}") {
+                    st.playing = false
+                    scope.launch {
+                        st.exportProgress = 0f
+                        val bytes = runCatching { PlannerCinema.export(st, tm, fmt, progress = { st.exportProgress = it }) }
+                        st.exportProgress = null
+                        bytes.onSuccess { b ->
+                            val m = st.model
+                            if (m == null) st.note = "Clip made (${b.size / 1024} KB)."
+                            else m.platform.saveBytes("meshsurvey-planner.${fmt.ext}", fmt.mime, b) { path -> st.note = if (path == null) "Clip not saved." else "Clip saved: $path" }
+                        }.onFailure { e -> st.note = "Couldn't make the clip: ${e.message}" }
+                    }
+                }
+            }
+        }
+        Chip("EXIT", true, "planner.cinema.exit") { st.cinema = false; st.playing = false; st.follow = false }
+    }
+}
+
 /** Turns a horizontal control upright (bottom = low). */
 private fun Modifier.vertical() = this
     .graphicsLayer { rotationZ = 270f; transformOrigin = TransformOrigin(0f, 0f) }
@@ -293,7 +329,8 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
                 val km2 = fp.areaKm2(g)
                 Readout("Predicted reach", "${fmt1(km2)} km² at 0 dB margin or better", "planner.area")
                 st.handheldKm2?.let { hh -> val d = km2 - hh; Readout("vs handheld", "${if (d >= 0) "+" else "−"}${fmt1(kotlin.math.abs(d))} km²", "planner.gain") }
-                Readout("Calculation", if (fp.detailed) "Terrain model (Longley-Rice)" else "Quick preview (knife edge)", "planner.quality")
+                Readout("Calculation", (if (fp.detailed) "Terrain model (Longley-Rice)" else "Quick preview (knife edge)") +
+                    (if (st.radio.calibrationDb != 0.0) ", calibrated ${fmtSigned(st.radio.calibrationDb)} dB" else ""), "planner.quality")
             }
             val inArea = st.reach.size
             if (inArea > 0) Readout("Reachable nodes", "${st.reach.values.count { it }} of $inArea in this area (predicted)", "planner.reach")
@@ -349,6 +386,40 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
                 }
                 Text("Weights: coverage 35 %, existing repeaters 20 %, destinations (locked nodes) 20 %, redundancy 10 %, open horizon 15 %" +
                     if (st.ridgeSolar) ", sun 15 %." else ".", color = PInk.dim, fontSize = 11.sp)
+            }
+        }
+        // Measured versus predicted (spec 9).
+        Text("MEASURED VS PREDICTED", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
+        val selT = st.selected()?.target
+        if (selT == null || model == null) Text("Lock a node to compare its prediction with what you recorded from it.", color = PInk.dim, fontSize = 12.sp)
+        else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip(if (st.mvpBusy) "COMPARING…" else "COMPARE ${selT.name.uppercase().take(14)}", st.mvpFor == selT.id, "planner.mvp.run") {
+                    if (!st.mvpBusy) runMvp(st, selT, scope)
+                }
+                if (st.mvp != null) Chip("ON TERRAIN", st.mvpShow, "planner.mvp.show") { st.mvpShow = !st.mvpShow }
+            }
+            st.mvp?.takeIf { st.mvpFor == selT.id }?.let { r ->
+                Column(Modifier.testTag("planner.mvp"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("${r.used} direct receptions, ${r.compared} squares with both a measurement and a prediction" +
+                        (if (r.relayed + r.nearNoise > 0) " (${r.relayed} relayed and ${r.nearNoise} near the noise left out)" else "") + ".",
+                        color = PInk.text, fontSize = 12.sp)
+                    meshsurvey.core.planner.MeasuredVsPredicted.Kind.entries.forEach { k ->
+                        val c = r.count(k)
+                        if (c > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(rgb(k.rgb), RoundedCornerShape(2.dp)))
+                            Text("  ${k.label}: $c square${if (c == 1) "" else "s"}", color = PInk.dim, fontSize = 12.sp)
+                        }
+                    }
+                    val off = r.offsetDb()
+                    if (off == null) Text("Not enough squares (5 or more) to suggest a calibration.", color = PInk.dim, fontSize = 11.sp)
+                    else Chip(if (st.radio.calibrationDb != 0.0) "CALIBRATED ${fmtSigned(st.radio.calibrationDb)} dB  (TAP TO UNDO)" else "CALIBRATE ${fmtSigned(off)} dB FROM MY SURVEYS",
+                        st.radio.calibrationDb != 0.0, "planner.mvp.calibrate") {
+                        st.radio = st.radio.copy(calibrationDb = if (st.radio.calibrationDb != 0.0) 0.0 else off)
+                    }
+                    Text("Calibration shifts every prediction by the typical difference you measured. It stays a prediction, and it also absorbs your own antenna and cable.",
+                        color = PInk.dim, fontSize = 11.sp)
+                }
             }
         }
         // Route connectivity forecast (spec 4).
@@ -489,6 +560,23 @@ private fun runRidge(st: PlannerState, scope: kotlinx.coroutines.CoroutineScope)
         }
         st.ridge = out; st.ridgeIndex = 0; st.ridgeBusy = false
         refreshRidgeCoverage(st, scope)
+    }
+}
+
+private fun runMvp(st: PlannerState, t: PlannerTarget, scope: kotlinx.coroutines.CoroutineScope) {
+    val g = st.grid ?: return
+    st.mvpBusy = true
+    scope.launch {
+        val (obs, track) = st.measurements(t)
+        // The prediction from the node itself (reciprocal path), at its own height, to a listener at the survey radio's height.
+        val radio = st.radio.copy(antennaM = t.heightM, listenerM = 1.5)
+        val elev = st.elevation()
+        val r = withContext(Dispatchers.Default) {
+            val fp = Propagation.detailed(g, g.frame.x(t.lon), g.frame.y(t.lat), radio, elev, stepM = 90.0)
+                ?: Propagation.fast(g, g.frame.x(t.lon), g.frame.y(t.lat), radio)
+            meshsurvey.core.planner.MeasuredVsPredicted.run(g, fp, radio, obs, track)
+        }
+        st.mvp = r; st.mvpFor = t.id; st.mvpBusy = false; st.mvpShow = true
     }
 }
 
