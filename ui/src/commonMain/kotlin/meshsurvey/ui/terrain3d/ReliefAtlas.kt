@@ -121,6 +121,7 @@ fun ReliefAtlasView(scene: ReliefScene, grid: HeightGrid?, note: String, onClose
     var selected by remember { mutableStateOf(scene.cells.minByOrNull { it.medianSnr ?: 99.0 }?.key) }
     var spin by remember { mutableStateOf(false) }
     var columns by remember { mutableStateOf(false) }
+    var cinema by remember { mutableStateOf(false) }
     LaunchedEffect(spin) {
         while (spin && isActive) { withFrameMillis { }; orbit = orbit.copy(yawDeg = (orbit.yawDeg + 0.25) % 360) }
     }
@@ -150,10 +151,17 @@ fun ReliefAtlasView(scene: ReliefScene, grid: HeightGrid?, note: String, onClose
     val shown = if (pose != null && fly != null) Flythrough.shown(fly.events, pose.ms) else null
     val controls = Controls(orbit, { orbit = it }, spin, { spin = it }, columns, { columns = it }, fly != null, flying,
         { flying = it; playing = it; if (it) { flyT = 0f; yaw = null; spin = false } }, playing, { playing = it }, flyT, { flyT = it; yaw = null },
-        pose, shown?.size, utcOffsetMs, onClose)
+        pose, shown?.size, utcOffsetMs, onClose, { cinema = true; if (!flying) spin = true })
     BoxWithConstraints(modifier.background(Ink.bg).testTag("relief")) {
         val wide = maxWidth > 760.dp
-        if (wide) Row(Modifier.fillMaxSize()) {
+        // Cinema: the scene alone, full size, turning slowly (or flying the route), for screen recordings. One faint chip brings the controls back.
+        if (cinema) Box(Modifier.fillMaxSize()) {
+            Scene(scene, grid, view, selected, columns, shown, pose, { if (!flying) orbit = it }, { selected = it })
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp).clip8().background(Ink.bg.copy(alpha = .35f))
+                .clickable { cinema = false; spin = false }.testTag("relief.cinema.exit").padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Text("EXIT", color = Ink.text.copy(alpha = .55f), fontSize = 11.sp, letterSpacing = 1.sp)
+            }
+        } else if (wide) Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) { Scene(scene, grid, view, selected, columns, shown, pose, { if (!flying) orbit = it }, { selected = it }) ; Overlay(controls) }
             Box(Modifier.width(320.dp).fillMaxHeight().background(Ink.panel).padding(20.dp)) { Inspector(scene, grid, selected, note) }
         } else Column(Modifier.fillMaxSize()) {
@@ -168,7 +176,7 @@ private class Controls(val orbit: Orbit, val setOrbit: (Orbit) -> Unit, val spin
                        val columns: Boolean, val setColumns: (Boolean) -> Unit, val canFly: Boolean, val flying: Boolean,
                        val setFlying: (Boolean) -> Unit, val playing: Boolean, val setPlaying: (Boolean) -> Unit, val flyT: Float,
                        val setFlyT: (Float) -> Unit, val pose: Flythrough.Pose?, val shownCount: Int?, val utcOffsetMs: (Long) -> Long,
-                       val onClose: () -> Unit)
+                       val onClose: () -> Unit, val onCinema: () -> Unit)
 
 /** The flythrough plays a whole route in this long; pause and the slider take it anywhere. */
 const val FLY_MS = 40_000L
@@ -191,6 +199,7 @@ private fun BoxScope.Overlay(c: Controls) {
                 Chip("LOW", false, "relief.view.low") { c.setOrbit(Orbit.LOW.copy(exaggeration = orbit.exaggeration)) }
             }
             Chip("COLUMNS", c.columns, "relief.columns") { c.setColumns(!c.columns) }
+            Chip("CINEMA", false, "relief.cinema") { c.onCinema() }
             if (c.canFly) Chip(if (c.flying) "END FLY" else "FLY ROUTE", c.flying, "relief.fly") { c.setFlying(!c.flying) }
         }
     }
