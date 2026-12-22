@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -169,10 +170,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
                 if (hop > 0) add("$hop dashed grey link${if (hop == 1) " is a guess" else "s are guesses"} from hop counts, not measured. Tick Show only observed paths to hide them")
                 if (g.unnamed > 0) add("${g.unnamed} link${if (g.unnamed == 1) "" else "s"} left out: an end couldn't be named for certain")
             }
+            val replays by produceState(emptyList<meshsurvey.core.topology.TraceReplay.Replay>(), g, seconds) {
+                value = withContext(Dispatchers.Default) {
+                    val now = model.engine.clock.wallMs()
+                    runCatching { NetworkFeed.replays(model.station.store, receiver, now - seconds * 1000, now) }.getOrDefault(emptyList())
+                }
+            }
             val data = NetData(g.network, anchor, g.all, demo = false, receiverName = receiver.name, omitted = g.omitted,
                 batteryKnown = g.batteryKnown, relief = relief, reliefKey = Triple(receiver.key, plane, t != null),
                 displayId = NetworkFeed::shortId, note = notes.joinToString(". ").ifEmpty { null },
-                canFill = receiver.protocol == "meshtastic")
+                canFill = receiver.protocol == "meshtastic", replays = replays)
             NetworkView(data, ui, setUi, phone, Modifier.fillMaxWidth().weight(1f), reduced, savePng = save, savedAt = savedAt, saveClip = saveClip)
         }
     }

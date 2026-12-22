@@ -99,6 +99,13 @@ object NetworkFeed {
         store.observations(ObsFilter(fromMs = sinceMs, toMs = nowMs, receiverNode = r.node, protocol = r.protocol, sources = setOf(Source.LOCAL_RF)))
             .filter { it.receiverNode == r.node && it.protocol == r.protocol && it.source == Source.LOCAL_RF }
 
+    /** Packet replay: this receiver's Meshtastic traceroutes in the window that came back, newest first (at most [max]). */
+    fun replays(store: SqlStore, r: Receiver, sinceMs: Long, nowMs: Long, max: Int = 8): List<meshsurvey.core.topology.TraceReplay.Replay> {
+        if (r.protocol != "meshtastic" || r.node == null) return emptyList()
+        val me = Topology.mt(r.node)
+        return probesOf(store, r, sinceMs, nowMs).sortedByDescending { it.sentMs }.mapNotNull { meshsurvey.core.topology.TraceReplay.of(it, me) }.take(max)
+    }
+
     private fun probesOf(store: SqlStore, r: Receiver, sinceMs: Long, nowMs: Long) =
         store.probes(sinceMs = sinceMs, untilMs = nowMs).filter { it.radioNode == r.node && it.kind.protocol.tag == r.protocol }
 

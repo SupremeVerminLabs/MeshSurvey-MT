@@ -86,6 +86,31 @@ fun DrawScope.paintNetwork(
                     drawCircle(rgb(0xf4ffff),if(a.hot) 1.9f else 1.15f,p,opacity)
                 }
             }
+            // Packet replay: the current leg bright with a pulse; a leg with an unnamed relay is a broken connector, no pulse.
+            if (s.replay.isNotEmpty()) {
+                val at=frame.points.associateBy { it.n.id }
+                val step=s.replayStep.coerceIn(0,s.replay.size-1)
+                s.replay.forEachIndexed { i,(a,b) ->
+                    val pa=a?.let { at[it] }; val pb=b?.let { at[it] }
+                    val c=rgb(if (i==step) 0x71f3cd else 0x72bdff)
+                    if (pa!=null && pb!=null) {
+                        drawLine(c.copy(alpha=if (i==step) 1f else .45f),Offset(pa.x,pa.y),Offset(pb.x,pb.y),if (i==step) 3.2f else 1.6f)
+                        if (i==step) {
+                            val t=(seconds%1.6f)/1.6f
+                            val p=Offset(pa.x+(pb.x-pa.x)*t,pa.y+(pb.y-pa.y)*t)
+                            halo(p,10f,c,.8f); drawCircle(rgb(0xf4ffff),2.4f,p)
+                        }
+                    } else {
+                        val known=pa ?: pb
+                        if (known!=null) {
+                            val dir=if (pa!=null) 1f else -1f
+                            drawLine(rgb(0xffbc70),Offset(known.x,known.y),Offset(known.x+dir*26f,known.y-14f),1.8f,
+                                pathEffect=PathEffect.dashPathEffect(floatArrayOf(4f,4f)))
+                            drawCircle(rgb(0xffbc70),3f,Offset(known.x+dir*30f,known.y-16f),style=Stroke(1.4f))
+                        }
+                    }
+                }
+            }
             for (p in frame.points) {
                 val pos=Offset(p.x,p.y)
                 val hot=p.n.id==s.selected || p.n.id==hover || s.picked?.let { p.n.id==it.from || p.n.id==it.to }==true
