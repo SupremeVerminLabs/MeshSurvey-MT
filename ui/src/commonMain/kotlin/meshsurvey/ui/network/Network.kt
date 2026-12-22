@@ -58,11 +58,14 @@ data class Settings(
     val seed: Int = 0,
     /** "How does it reach me?": the links of the route from your radio to the selected node, drawn bright; empty = off. */
     val route: List<PairId> = emptyList(),
+    /** Packet replay: the legs of the traceroute being stepped through (a null end is an unnamed relay) and the current leg. */
+    val replay: List<Pair<String?, String?>> = emptyList(),
+    val replayStep: Int = 0,
 ) {
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
     val guessHops get() = if (fill) 7 else if (singles) 1 else 0
     val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
-    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false, route = emptyList(),
+    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false, route = emptyList(), replay = emptyList(),
         view = if (view == View.TERRAIN && r.map == null) View.WEB else view)
 }
 data class Stats(val peers: Int, val incoming: Int, val outgoing: Int, val packets: Long, val age: Long?)
