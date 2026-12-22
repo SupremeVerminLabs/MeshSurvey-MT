@@ -19,9 +19,6 @@ data class DisplayPrefs(val showMoreGui: Boolean = false, val hidden: Set<String
 }
 
 enum class Panel { COMPARE, LINK_TEST }
-/** How much the heavier views draw: Full, Balanced, or Battery saver for slower phones. Presentation only. */
-enum class Quality(val label: String) { FULL("Full"), BALANCED("Balanced"), SAVER("Battery saver") }
-
 enum class Detail(val label: String) { MINIMAL("Minimal"), STANDARD("Standard"), ENHANCED("Enhanced"), CUSTOM("Custom") }
 
 data class VisualSettings(
@@ -30,7 +27,6 @@ data class VisualSettings(
     val link: DisplayPrefs = DisplayPrefs(),
     val motion: Boolean = true,
     val intro: Boolean = true,
-    val quality: Quality = Quality.FULL,
 ) {
     fun saved(panel: Panel) = if (panel == Panel.COMPARE) compare else link
 
@@ -54,7 +50,6 @@ data class VisualSettings(
         put("level", level.name)
         put("intro", intro.toString())
         put("motion", motion.toString())
-        put("quality", quality.name)
         for (p in Panel.entries) {
             put(p.name + ".master", saved(p).showMoreGui.toString())
             for (k in Extra.entries) put(p.name + "." + k.key, saved(p).chosen(k).toString())
@@ -70,8 +65,7 @@ data class VisualSettings(
             fun read(p: Panel) = DisplayPrefs(flag(p.name + ".master", false),
                 Extra.entries.filterNot { flag(p.name + "." + it.key, true) }.map { it.key }.toSet())
             return VisualSettings(Detail.entries.firstOrNull { it.name == values["level"] } ?: Detail.STANDARD,
-                read(Panel.COMPARE), read(Panel.LINK_TEST), flag("motion", true), flag("intro", true),
-                Quality.entries.firstOrNull { it.name == values["quality"] } ?: Quality.FULL)
+                read(Panel.COMPARE), read(Panel.LINK_TEST), flag("motion", true), flag("intro", true))
         }
 
         /** Reads [text]; nothing stored, or a damaged record, gives the standard layout. */
