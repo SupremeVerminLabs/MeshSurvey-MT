@@ -25,11 +25,11 @@ class RidgeFinderRenderTest {
         (config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } + children.map { it.allText() }).joinToString(" ")
     private fun ComposeUiTest.text(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().joinToString(" | ") { it.allText() }
 
-    private val now = 100_000_000L
+    private val now = 400_000_000L
     private val placed = RidgeFinder.place(38.9, -120.8, 700.0, listOf(
         RidgeFinder.Target("a", "Heron Heights", 38.92, -120.715, 1100.0, now - 360_000, kind = "saved site"),
         RidgeFinder.Target("b", "Pine Ridge", 38.96, -120.83, null, now - 3_600_000, kind = "REPEATER"),
-        RidgeFinder.Target("c", "Valley Base", 38.86, -120.86, null, now - 90_000_000, kind = "CLIENT"),
+        RidgeFinder.Target("c", "Valley Base", 38.86, -120.86, null, now - 259_200_000, kind = "CLIENT"),
     ), null, now)
 
     @Test fun listAndFanWorkWithoutACamera() = runDesktopComposeUiTest(width = 520, height = 1100) {
