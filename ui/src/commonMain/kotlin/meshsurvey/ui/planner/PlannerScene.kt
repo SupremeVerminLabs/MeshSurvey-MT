@@ -222,8 +222,10 @@ internal fun DrawScope.paintPlanner(st: PlannerState, tm: TextMeasurer): PaintHi
     val tinted = st.view != PlannerView.WIREFRAME && fpShown != null
     val layer = st.layers?.takeIf { st.layerKind != null && it.n == g.n }
     val kind = st.layerKind
+    val net = st.network?.takeIf { st.showNetwork && it.n == g.n }
     val mesh = PlannerMesh.build(g, o, w, h, cx, cy, if (tinted) 0.6 else 0.75) { i, j ->
         when {
+            net != null -> net.coverCount[j * g.n + i].let { c -> when { c <= 0 -> 0x26313A; c == 1 -> scale.of(meshsurvey.core.planner.Band.FAVOURABLE); c == 2 -> 0x72BDFF; else -> 0xB98CFF } }
             layer != null && kind != null -> layer.colour(kind, i, j, scale) ?: 0x26313A
             tinted -> cellColour(fpShown!!, scale, i, j)
             st.view == PlannerView.WIREFRAME -> 0x0B1620
@@ -295,6 +297,19 @@ internal fun DrawScope.paintPlanner(st: PlannerState, tm: TextMeasurer): PaintHi
     }
     // Grid vertices for taps while drawing (every other one is plenty).
     val vertsOut: List<Triple<Int, Int, Offset>> = if (!st.drawing) emptyList() else buildList { for (j in 0 until g.n step 2) for (i in 0 until g.n step 2) proj(g.xOf(i), g.yOf(j), g[i, j])?.let { add(Triple(i, j, Offset(it.x, it.y))) } }
+    // Network plan nodes and their modelled links (platform spec 8): proposed amber, existing teal.
+    val scn = st.scenario
+    if (scn != null && st.showNetwork) {
+        val at = scn.nodes.associate { it.id to projLL(it.lat, it.lon, it.profile.antennaM * o.exaggeration) }
+        st.network?.links?.forEach { l -> val a = at[l.a]; val b = at[l.b]; if (a != null && b != null) drawLine(Color(0xFF72BDFF), Offset(a.x, a.y), Offset(b.x, b.y), 2f,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))) }
+        for (nd in scn.nodes) {
+            val p = at[nd.id] ?: continue
+            val c = if (nd.proposed) PInk.predicted else PInk.sel
+            drawCircle(Color(0xFF0B1620), 8.dp.toPx(), Offset(p.x, p.y)); drawCircle(c.copy(alpha = if (nd.enabled) 1f else .4f), 6.dp.toPx(), Offset(p.x, p.y))
+            label(tm, nd.name.uppercase().take(16), Offset(p.x, p.y - 12.dp.toPx()), c)
+        }
+    }
     // Measured versus predicted squares (spec 9): small tiles on the ground, kept apart from the prediction colours.
     val mv = st.mvp
     if (mv != null && st.mvpShow && !st.cinema) for (c in mv.cells) {
