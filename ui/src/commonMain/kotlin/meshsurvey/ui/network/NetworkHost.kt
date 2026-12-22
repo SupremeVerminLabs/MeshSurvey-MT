@@ -182,7 +182,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
             val data = NetData(g.network, anchor, g.all, demo = false, receiverName = receiver.name, omitted = g.omitted,
                 batteryKnown = g.batteryKnown, relief = relief, reliefKey = Triple(receiver.key, plane, t != null),
                 displayId = NetworkFeed::shortId, note = notes.joinToString(". ").ifEmpty { null },
-                canFill = receiver.protocol == "meshtastic", replays = replays)
+                canFill = receiver.protocol == "meshtastic", replays = replays, nowMs = model.engine.clock.wallMs())
             NetworkView(data, ui, setUi, phone, Modifier.fillMaxWidth().weight(1f), reduced, savePng = save, savedAt = savedAt, saveClip = saveClip)
         }
     }
