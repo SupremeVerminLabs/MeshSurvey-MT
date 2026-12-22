@@ -69,6 +69,8 @@ interface PlatformServices {
         meshsurvey.core.sources.ReceiveTransport = throw IllegalStateException("${transport.label} sources are not available on this device")
     /** Serial ports a passive source can read from: id to label. */
     fun sourceSerialPorts(): List<Pair<String, String>> = emptyList()
+    /** Bluetooth LE devices a passive source can listen to (paired ones, and nearby ones offering BLE KISS or Nordic UART). */
+    suspend fun sourceBleDevices(): List<Pair<String, String>> = emptyList()
     /** Pick GPX or KML route files; platforms without their own titled dialog use [openFiles]. */
     fun openRouteFiles(done: (List<PickedFile>) -> Unit) = openFiles(done)
     /**
