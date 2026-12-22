@@ -72,6 +72,8 @@ interface PlatformServices {
     val alwaysOn: AlwaysOnSupport? get() = null
     /** Firmware installs by UF2 drive (toolkit build, computers only). */
     val firmware: FirmwareSupport? get() = null
+    /** Hardware packs (models and catalog entries for the node builder) kept on this device; null where not supported. */
+    val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */

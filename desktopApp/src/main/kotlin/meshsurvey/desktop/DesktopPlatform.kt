@@ -229,6 +229,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         done(d.files.orEmpty().map { f -> meshsurvey.ui.PickedFile(f.name) { f.readBytes() } })
     }
 
+    override val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore = meshsurvey.ui.builder.FilePackStore(File(home, "hardware-packs"))
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(home, "terrain"),
         "MeshSurvey/$APP_VERSION (terrain for coverage prediction)"))
     /** Always-on observer (toolkit build only): tray setting and the Windows sign-in start. */

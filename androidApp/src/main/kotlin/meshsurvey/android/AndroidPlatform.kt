@@ -240,6 +240,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
         fileUi?.saveLines(suggestedName, mime, write, done) ?: done(null)
     override fun openLines(done: (meshsurvey.ui.LineSource?) -> Unit) = fileUi?.openLines(done) ?: done(null)
     override fun openFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) = fileUi?.openMany(done) ?: done(emptyList())
+    override val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore = meshsurvey.ui.builder.FilePackStore(File(app.filesDir, "hardware-packs"))
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
         "MeshSurvey (Android; terrain for coverage prediction)"))
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 6)

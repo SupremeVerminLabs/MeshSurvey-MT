@@ -64,6 +64,9 @@ import meshsurvey.core.hardware.PartSidecar
 import meshsurvey.core.hardware.SoftRender
 import meshsurvey.ui.Pal
 import meshsurvey.ui.PickedFile
+import meshsurvey.ui.PlatformServices
+import meshsurvey.core.store.SqlStore
+import androidx.compose.material3.OutlinedButton
 import meshsurvey.ui.network.imageFromArgb
 import kotlin.math.max
 import kotlin.math.min
@@ -112,6 +115,8 @@ private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: F
 
 private enum class View { ALONE, SLOT_A, ASSEMBLY }
 
+private enum class BuilderTab(val label: String) { CATALOG("Catalog"), ASSEMBLE("WisBlock assembly"), PACKS("Packs") }
+
 /**
  * Settings > Node builder preview (pre-alpha). Loads part .glb and .json files from this device. With a base sidecar
  * (schema 2) among them, shows the modules on the base in their slots, using the slots each module's sidecar allows;
@@ -119,8 +124,13 @@ private enum class View { ALONE, SLOT_A, ASSEMBLY }
  * Reads files only: nothing here talks to a radio, and no part files ship with the app.
  */
 @Composable
-fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phone: Boolean, onClose: () -> Unit) {
+fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: Boolean, onClose: () -> Unit) {
+    val pickFiles: ((List<PickedFile>) -> Unit) -> Unit = { done -> platform.openFiles(done) }
     val scope = rememberCoroutineScope()
+    val lib = remember { BuilderLibrary(store, platform.hardwarePacks) }
+    var libVersion by remember { mutableStateOf(0) }
+    LaunchedEffect(libVersion) { runCatching { lib.reload() }; if (libVersion == 0) libVersion = 1 }
+    var tab by remember { mutableStateOf(BuilderTab.CATALOG) }
     var parts by remember { mutableStateOf<List<LoadedPart>>(emptyList()) }
     var shown by remember { mutableStateOf(0) }
     var placed by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // slot -> module sku
@@ -136,8 +146,8 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
     val modules = parts.filter { !it.isBase && it.sidecar != null }
     val placedSides = placed.mapNotNull { (slot, sku) -> modules.firstOrNull { it.sku == sku }?.sidecar?.let { slot to it } }.toMap()
 
-    fun open() = pickFiles { files ->
-        if (files.isEmpty()) return@pickFiles
+    fun load(files: List<PickedFile>) {
+        if (files.isEmpty()) return
         busy = true; message = null
         scope.launch {
             withContext(Dispatchers.Default) { runCatching { LoadedPart.all(files) } }
@@ -153,21 +163,38 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
             busy = false
         }
     }
+    fun open() = pickFiles { load(it) }
 
     Surface(Modifier.fillMaxSize().testTag("nodeBuilderPreview"), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = if (phone) 12.dp else 20.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Node builder preview", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pre-alpha · reads part files from this device only", fontSize = 12.sp, color = Pal.muted)
+                    Text("Node builder", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Pre-alpha · parts, packs and builds kept on this device", fontSize = 12.sp, color = Pal.muted)
                 }
                 TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                BuilderTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, { Text(t.label) }) }
+            }
+            when (tab) {
+                BuilderTab.CATALOG -> { CatalogTab(lib, libVersion, phone, null, Modifier.fillMaxWidth().weight(1f)); return@Column }
+                BuilderTab.PACKS -> {
+                    PacksTab(lib, pickFiles, { name, text -> platform.saveText(name, "application/json", text) {} }, { libVersion++ },
+                        Modifier.fillMaxWidth().weight(1f))
+                    return@Column
+                }
+                BuilderTab.ASSEMBLE -> {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) {
                 Button(onClick = { open() }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(if (busy) "Loading…" else if (parts.isEmpty()) "Open part files" else "Open others")
                 }
+                if (lib.packs.any { it.sidecars.isNotEmpty() }) OutlinedButton(onClick = {
+                    busy = true
+                    scope.launch { val files = runCatching { lib.packParts() }.getOrDefault(emptyList()); busy = false; load(files) }
+                }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Use my packs") }
                 if (parts.isNotEmpty()) {
                     if (base != null) FilterChip(selected = view == View.ASSEMBLY, onClick = { view = View.ASSEMBLY },
                         label = { Text("On ${base.sku}") })
@@ -178,7 +205,7 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
                 }
             }
             if (parts.isEmpty()) {
-                Text("Pick a part's .glb file and its .json together, or several parts at once. Include a base board's files " +
+                Text("Pick a part's .glb file and its .json together, or several parts at once, or use the parts in your packs. Include a base board's files " +
                     "to see modules in its slots. Models are read at 1 unit = 1 metre and checked against the sizes in each .json.",
                     fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                 message?.let { Text(it, color = Pal.bad, fontSize = 13.sp) }
@@ -261,7 +288,7 @@ fun NodeBuilderPreviewPage(pickFiles: ((List<PickedFile>) -> Unit) -> Unit, phon
 
 /** The software-rendered picture, redrawn off the main thread at the latest angle; rougher while a drag is under way. */
 @Composable
-private fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Boolean, gizmoMm: Double,
+internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Boolean, gizmoMm: Double,
                          onDrag: (Float, Float) -> Unit, onDragging: (Boolean) -> Unit, modifier: Modifier) {
     val tm = rememberTextMeasurer()
     val density = LocalDensity.current

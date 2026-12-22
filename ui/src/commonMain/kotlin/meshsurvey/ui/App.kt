@@ -639,7 +639,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.quickChecksOpen) QuickChecksOverlay(model) { model.quickChecksOpen = false }
             if (model.nodeBuilderOpen) {
                 PlatformBackHandler(true) { model.nodeBuilderOpen = false }
-                meshsurvey.ui.builder.NodeBuilderPreviewPage({ done -> model.platform.openFiles(done) },
+                meshsurvey.ui.builder.NodeBuilderPreviewPage(model.platform, model.station.store,
                     LocalUiVariant.current == UiVariant.ANDROID) { model.nodeBuilderOpen = false }
             }
            }

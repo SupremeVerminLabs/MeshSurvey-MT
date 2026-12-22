@@ -102,6 +102,28 @@ class PartPreviewRenderTest {
         assertTrue(report.isNotEmpty())
     }
 
+    /** Plain shapes for built-in catalog entries at every visual level (no vendor files involved), for CI pictures. */
+    @Test
+    fun catalogPlaceholders() {
+        val cat = HardwareCatalog(listOf(BuiltInHardware.items))
+        val picks = listOf("rak19007", "heltec-v3", "wismesh-repeater-mini", "ant-omni-5", "solar-5w", "batt-18650-3000")
+        val notes = mutableListOf<String>()
+        for (id in picks) {
+            val item = cat[id]!!
+            for (level in listOf(VisualLevel.BARE, VisualLevel.POPULATED, VisualLevel.EXPLODED, VisualLevel.TRANSPARENT, VisualLevel.DEPLOYED)) {
+                val scene = HwVisuals.placeholder(item, level)
+                assertTrue(scene.n > 0, "$id $level draws something")
+                if (id in setOf("rak19007", "heltec-v3", "wismesh-repeater-mini") || level == VisualLevel.POPULATED) {
+                    val (centre, ppmm) = SoftRender.fit(scene, 35.0, 30.0, 480, 360, 0.1)
+                    val img = SoftRender.render(scene, PartCamera(centre, 35.0, 30.0, ppmm), 480, 360, 2, gizmoMm = 10.0)
+                    save(img, "catalog-$id-${level.name.lowercase()}", listOf("${item.name} · ${level.label}") + listOfNotNull(HwVisuals.placeholderNote(item)), ppmm)
+                }
+            }
+            notes += "${item.id}: ${HwVisuals.drawSizeMm(item).joinToString(" x ")} mm" + (HwVisuals.placeholderNote(item)?.let { " ($it)" } ?: "")
+        }
+        File(out, "catalog-report.txt").writeText(notes.joinToString("\n") + "\n")
+    }
+
     private data class Quad(val name: String, val az: Double, val el: Double, val zoom: Boolean)
 
     private fun save(img: PartImage, name: String, caption: List<String>, ppmm: Double) {

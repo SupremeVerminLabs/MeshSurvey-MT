@@ -5,6 +5,13 @@ before any catalogue or AR work is built on them.
 
 ## What exists now
 
+- A hardware catalog (Settings > Node builder > Catalog): WisBlock base boards, cores and modules, WisMesh repeaters and
+  handhelds, Heltec, LilyGO, Seeed and Station G2 radios, development boards, LoRa transceivers, antennas, cable,
+  connectors, batteries, solar panels, chargers, cases and mounts. Only well-known figures are filled in; the rest shows as
+  "not filled in". See [HARDWARE_PACKS.md](HARDWARE_PACKS.md) for packs and hardware files.
+- Seven visual levels per part (bare, populated, exploded, in its case, see-through, installed, simple). A pack can give
+  a model for each; otherwise a plain shape is drawn from the part's size, and the screen says when that size is a guess.
+
 - `core/.../hardware/Glb.kt`: a small glTF 2.0 binary reader (meshes, node transforms, base colour, metal and roughness).
   Anything it can't use (textures, extensions, animation, non-triangle meshes) is reported as a plain-language warning
   instead of being dropped silently. Required extensions stop the load.
@@ -30,8 +37,7 @@ before any catalogue or AR work is built on them.
 
 ## Not built yet
 
-- Importing a pack as a whole (manifest, SHA-256 check, size limits, kept on the device, saved builds). For now parts are
-  picked as files each time.
+- Saved builds (lists of catalog parts) with power, solar, antenna and cost estimates.
 - AR and the realistic lit view.
 
 ## Placeholders
