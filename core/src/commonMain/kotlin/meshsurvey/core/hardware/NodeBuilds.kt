@@ -224,6 +224,8 @@ object BuildPerformance {
             Figure("panelNeeded", "Panel that would cover the darkest month", solar?.panelNeededW, "W", from, powerMissing),
             Figure("txDbm", "Radio output", tx, "dBm", listOfNotNull(radio?.name, "your setting".takeIf { b.txDbm != null }), listOfNotNull("the radio's top power".takeIf { tx == null })),
             Figure("gain", "Antenna gain", gain, "dBi", listOfNotNull(ant?.name), listOfNotNull("an antenna with a gain figure".takeIf { gain == null })),
+            Figure("horizonGain", "Antenna gain toward the horizon", ant?.antenna?.gainToward(0.0), "dBi", listOfNotNull(ant?.name?.let { "$it's beam widths (a model)" }),
+                listOfNotNull("the antenna's vertical beam width".takeIf { ant?.antenna?.beamV == null })),
             Figure("lineLoss", "Cable and connector loss", lineLoss, "dB", parts.filter { it.second.feedline != null || it.second.category == HwCategory.CONNECTOR }.map { it.second.name }),
             Figure("eirp", "Effective radiated power (EIRP)", eirp, "dBm", listOfNotNull(radio?.name, ant?.name), listOfNotNull("radio output".takeIf { tx == null }, "antenna gain".takeIf { gain == null })),
             Figure("height", "Antenna height", b.antennaHeightM, "m", listOf("your setting"), listOfNotNull("an antenna height".takeIf { b.antennaHeightM == null })),

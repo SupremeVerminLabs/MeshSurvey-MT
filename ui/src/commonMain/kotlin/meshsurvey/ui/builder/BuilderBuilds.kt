@@ -294,6 +294,12 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                     SolarPlan.Verdict.SHORT_IN_WINTER -> "On these figures the panel falls short in winter."
                     SolarPlan.Verdict.SHORT_ALL_YEAR -> "On these figures the panel falls short all year."
                 }, fontSize = 12.sp)
+                if (b.lines.any { id -> lib.catalog[id.itemId]?.solar != null }) {
+                    val names = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+                    Text("Panel minus use by month, Wh a day: " + s.months.joinToString("  ") { m ->
+                        val v = m.balanceWh; names[m.index] + " " + (if (v >= 0) "+" else "") + show(v)
+                    }, fontSize = 11.sp, color = Pal.muted)
+                }
             }
             (perf.notes + perf.unknownParts.map { "$it isn't in the catalog on this device" }).forEach { Text(it, fontSize = 12.sp, color = Pal.muted) }
             if (state.owned.isNotEmpty() && b.lines.isNotEmpty()) {
@@ -341,6 +347,14 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                     val s = scene ?: return@OutlinedButton
                     saveBytes(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + ".glb", GlbWriter.write(s, b.name))
                 }) { Text("Save as 3D model") }
+                OutlinedButton(onClick = {
+                    val s = scene ?: return@OutlinedButton
+                    val (centre, ppmm) = meshsurvey.core.hardware.SoftRender.fit(s, az, el, 1600, 1200, 0.08)
+                    val img = meshsurvey.core.hardware.SoftRender.render(s, meshsurvey.core.hardware.PartCamera(centre, az, el, ppmm), 1600, 1200, 2, 20.0)
+                    val png = meshsurvey.ui.encodePng(meshsurvey.ui.network.imageFromArgb(img.width, img.height, img.argb))
+                    if (png != null) saveBytes(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + ".png", png)
+                    else message = "Couldn't make a picture on this device."
+                }) { Text("Save picture") }
                 OutlinedButton(onClick = {
                     saveText(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + " report.md", BuildExtras.report(b, lib.catalog, state.owned))
                 }) { Text("Save report") }

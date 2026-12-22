@@ -80,7 +80,7 @@ All optional except `id`, `category` and `model`.
 | `mounts` | `[{ "name", "atMm": [x, y, z], "holeMm" }]` |
 | `power` | `{ "volts", "listenMa", "txExtraMa", "sleepMa", "gpsMa", "screenMa", "inputVolts" }` |
 | `radio` | `{ "chip", "bandsMhz": ["915"], "maxTxDbm", "protocols" }` |
-| `antenna` | `{ "gainDbi", "bandMhz", "connector", "kind", "lengthMm" }` |
+| `antenna` | `{ "gainDbi", "bandMhz", "connector", "kind", "lengthMm", "beamH", "beamV", "downtiltDeg" }` (beam widths in degrees; a simple pattern model uses them) |
 | `feedline` | `{ "coax": "LMR240", "metres" }` (coax names from the RF calculator) |
 | `battery` | `{ "mah", "volts", "chemistry" }` |
 | `solar` | `{ "watts", "volts" }` |

@@ -114,7 +114,30 @@ data class HwPower(
 
 /** The LoRa side: chip, bands it covers and its highest output in dBm at the chip. */
 data class HwRadio(val chip: String, val bandsMhz: List<String> = emptyList(), val maxTxDbm: Double? = null, val protocols: List<String> = emptyList())
-data class HwAntenna(val gainDbi: Double? = null, val bandMhz: String? = null, val connector: String? = null, val kind: String? = null, val lengthMm: Double? = null)
+data class HwAntenna(
+    val gainDbi: Double? = null, val bandMhz: String? = null, val connector: String? = null, val kind: String? = null, val lengthMm: Double? = null,
+    /** Half-power beam widths in degrees: across (horizontal; 360 for an omni) and up and down (vertical). */
+    val beamH: Double? = null, val beamV: Double? = null,
+    /** How far the main beam points below the horizon, in degrees (electrical plus mechanical). */
+    val downtiltDeg: Double? = null,
+) {
+    /**
+     * Rough gain toward a direction [elevationDeg] above the horizon and [offAxisDeg] off the beam's heading, from the beam
+     * widths: a Gaussian main lobe (3 dB down at half the beam width) with a floor 25 dB under the peak. A model for
+     * planning, not a measured pattern; null when the gain or the vertical beam width isn't filled in.
+     */
+    fun gainToward(elevationDeg: Double, offAxisDeg: Double = 0.0): Double? {
+        val g = gainDbi ?: return null
+        val v = beamV ?: return null
+        val tilt = downtiltDeg ?: 0.0
+        fun loss(angle: Double, beam: Double) = 3.0 * (2 * angle / beam) * (2 * angle / beam)
+        val dv = loss(elevationDeg + tilt, v)
+        val h = beamH ?: 360.0
+        val off = ((offAxisDeg % 360) + 540) % 360 - 180
+        val dh = if (h >= 360) 0.0 else loss(off, h)
+        return g - minOf(25.0, dv + dh)
+    }
+}
 /** A cable: its type (matching the RF calculator's list where it can) and length in metres. */
 data class HwFeedline(val coax: String, val metres: Double? = null)
 data class HwBattery(val mah: Double, val volts: Double, val chemistry: String)
@@ -173,7 +196,8 @@ object HwJson {
         val size = (o.nums("sizeMm", 3) ?: o.nums("sizeMm", 2))?.also { s -> require(s.all { it > 0 && it < 5000 }) { "sizes must be between 0 and 5000 mm" } }
         val power = o.obj("power")?.let { p -> HwPower(p.num("volts") ?: 3.7, p.num("listenMa"), p.num("txExtraMa"), p.num("sleepMa"), p.num("gpsMa"), p.num("screenMa"), p.str("inputVolts")) }
         val radio = o.obj("radio")?.let { r -> HwRadio(r.str("chip") ?: "", r.strs("bandsMhz"), r.num("maxTxDbm"), r.strs("protocols")) }
-        val ant = o.obj("antenna")?.let { a -> HwAntenna(a.num("gainDbi"), a.str("bandMhz"), a.str("connector"), a.str("kind"), a.num("lengthMm")) }
+        val ant = o.obj("antenna")?.let { a -> HwAntenna(a.num("gainDbi"), a.str("bandMhz"), a.str("connector"), a.str("kind"), a.num("lengthMm"),
+            a.num("beamH")?.takeIf { it in 1.0..360.0 }, a.num("beamV")?.takeIf { it in 1.0..180.0 }, a.num("downtiltDeg")?.takeIf { it in -90.0..90.0 }) }
         val feed = o.obj("feedline")?.let { f -> HwFeedline(f.str("coax") ?: throw IllegalArgumentException("feedline needs coax"), f.num("metres")) }
         val batt = o.obj("battery")?.let { b ->
             HwBattery(b.num("mah")?.takeIf { it > 0 } ?: throw IllegalArgumentException("battery needs mah"), b.num("volts") ?: 3.7, b.str("chemistry") ?: "Li-ion")
@@ -226,7 +250,8 @@ object HwJson {
         i.radio?.let { r -> put("radio", buildJsonObject { put("chip", r.chip); if (r.bandsMhz.isNotEmpty()) put("bandsMhz", strs(r.bandsMhz)); r.maxTxDbm?.let { put("maxTxDbm", it) }
             if (r.protocols.isNotEmpty()) put("protocols", strs(r.protocols)) }) }
         i.antenna?.let { a -> put("antenna", buildJsonObject { a.gainDbi?.let { put("gainDbi", it) }; a.bandMhz?.let { put("bandMhz", it) }; a.connector?.let { put("connector", it) }
-            a.kind?.let { put("kind", it) }; a.lengthMm?.let { put("lengthMm", it) } }) }
+            a.kind?.let { put("kind", it) }; a.lengthMm?.let { put("lengthMm", it) }
+            a.beamH?.let { put("beamH", it) }; a.beamV?.let { put("beamV", it) }; a.downtiltDeg?.let { put("downtiltDeg", it) } }) }
         i.feedline?.let { f -> put("feedline", buildJsonObject { put("coax", f.coax); f.metres?.let { put("metres", it) } }) }
         i.battery?.let { b -> put("battery", buildJsonObject { put("mah", b.mah); put("volts", b.volts); put("chemistry", b.chemistry) }) }
         i.solar?.let { s -> put("solar", buildJsonObject { put("watts", s.watts); s.volts?.let { put("volts", it) } }) }

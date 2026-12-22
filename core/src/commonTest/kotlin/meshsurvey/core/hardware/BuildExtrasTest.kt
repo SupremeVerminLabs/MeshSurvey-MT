@@ -39,4 +39,21 @@ class BuildExtrasTest {
         assertEquals(listOf("b1", "new0", "b9"), merged.map { it.id })
         assertEquals(b.checked, NodeBuilds.decode(file).first().checked)
     }
+
+    @Test
+    fun antennaPatternModel() {
+        val omni = HwAntenna(gainDbi = 5.8, beamV = 30.0)
+        assertEquals(5.8, omni.gainToward(0.0)!!, 1e-9)
+        assertEquals(5.8 - 3.0, omni.gainToward(15.0)!!, 1e-9, "3 dB down at half the vertical beam width")
+        assertEquals(5.8 - 25.0, omni.gainToward(80.0)!!, 1e-9, "floor")
+        val yagi = HwAntenna(gainDbi = 9.0, beamH = 60.0, beamV = 50.0, downtiltDeg = 0.0)
+        assertEquals(9.0 - 3.0, yagi.gainToward(0.0, 30.0)!!, 1e-9)
+        assertEquals(yagi.gainToward(0.0, 30.0), yagi.gainToward(0.0, -330.0))
+        assertEquals(null, HwAntenna(gainDbi = 3.0).gainToward(0.0))
+        val tilted = HwAntenna(gainDbi = 6.0, beamV = 20.0, downtiltDeg = 10.0)
+        assertEquals(6.0, tilted.gainToward(-10.0)!!, 1e-9)
+        val parsed = HwJson.parse("""[{"id":"a","category":"antenna","model":"A","antenna":{"gainDbi":6,"beamV":20,"downtiltDeg":10,"beamH":400}}]""", "u").items.single()
+        assertEquals(null, parsed.antenna!!.beamH, "out-of-range beam width is dropped")
+        assertEquals(parsed, HwJson.parse(HwJson.write(listOf(parsed)), "u").items.single())
+    }
 }
