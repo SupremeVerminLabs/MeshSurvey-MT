@@ -271,6 +271,7 @@ fun MapScreen(model: UiModel) {
     var ovlDialog by remember { mutableStateOf(false) }
     var revDialog by remember { mutableStateOf(false) }
     var ridgeDialog by remember { mutableStateOf(false) }
+    var returnDialog by remember { mutableStateOf(false) }
     var tripDialog by remember { mutableStateOf(false) }
     var inspectNode by remember { mutableStateOf<KnownNode?>(null) }
     var stackPick by remember { mutableStateOf<List<KnownNode>?>(null) }
@@ -278,6 +279,7 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openTripReview) { if (model.openTripReview) { tripDialog = true; model.openTripReview = false } }
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openRidgeFinder) { if (model.openRidgeFinder) { ridgeDialog = true; model.openRidgeFinder = false } }
+    LaunchedEffect(model.openReturnPass) { if (model.openReturnPass) { returnDialog = true; model.openReturnPass = false } }
     var linkDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
     var readyDialog by remember { mutableStateOf(false) }
@@ -1034,6 +1036,7 @@ fun MapScreen(model: UiModel) {
     if (ovlDialog) OverlapDialog(model) { ovlDialog = false }
     if (revDialog) RevisitDialog(model) { revDialog = false }
     if (ridgeDialog) meshsurvey.ui.sky.RidgeFinderDialog(model) { ridgeDialog = false }
+    if (returnDialog) ReturnPassDialog(model) { returnDialog = false }
     if (linkDialog) LinkPlanDialog(model) { linkDialog = false }
     if (readyDialog) ReadinessDialog(model) { readyDialog = false }
     if (tripDialog) TripReviewDialog(model) { tripDialog = false }

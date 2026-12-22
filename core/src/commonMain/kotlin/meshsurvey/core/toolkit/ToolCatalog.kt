@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER, RETURN_PASS }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -52,6 +52,9 @@ object ToolCatalog {
         Tool("compare", "Compare radios", Group.COMPARE, Air.RX_ONLY,
             "Two radios of the same kind side by side: which hears more, and by how much.", Target.COMPARE,
             setOf(Need.TWO_RADIOS_SAME_PROTOCOL), listOf("a/b", "ab", "antenna", "dual", "side by side")),
+        Tool("return-pass", "Return pass", Group.COMPARE, Air.OFFLINE,
+            "Survey a route twice and compare the runs square by square, with the squares that can't be compared and why.",
+            Target.RETURN_PASS, keywords = listOf("repeat", "again", "compare", "route", "change", "after", "revisit", "drive")),
         Tool("before-after", "Before and after (one radio)", Group.COMPARE, Air.RX_ONLY,
             "Listen, change one thing (antenna, height, cable, spot), listen again: same transmitters compared by signal.",
             Target.BEFORE_AFTER, setOf(Need.RADIO), listOf("antenna", "swap", "a/b", "height", "cable", "mast", "solo")),

@@ -197,6 +197,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Toolkit "Where should I go back?": open request and the saved revisit list (cached). */
     var openRevisit by mutableStateOf(false)
     var openRidgeFinder by mutableStateOf(false)
+    var openReturnPass by mutableStateOf(false)
     /** Open the go-back list already set to "Along a trip" (screenshots). */
     var revisitAlongTrip = false
     var openLinkPlan by mutableStateOf(false)
