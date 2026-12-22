@@ -432,6 +432,7 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
         NetworkCanvas(
             data = visible, settings = ui.settings, camera = ui.camera, phone = phone,
             seconds = seconds, showFlow = ui.flow, modifier = Modifier.fillMaxSize().testTag("netGraph"),
+            lite = meshsurvey.ui.LocalQuality.current == meshsurvey.ui.instruments.Quality.LOW,
             hover = ui.hover, reserved = netReserved(w, h, phone),
             onPick = { id, edge -> set(state.tap(id, edge, net, phone = phone)) },
             onDrag = { x, y -> set(state.drag(x, y, shift = false)) },

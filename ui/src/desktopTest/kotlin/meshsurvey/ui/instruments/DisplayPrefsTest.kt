@@ -16,6 +16,10 @@ class DisplayPrefsTest {
         println("LAYERS model: nothing stored or a damaged record opens the standard layout")
     }
 
+    @Test fun theSharedQualitySetsTheGroundDetail() {
+        assertEquals(listOf(28, 40, 56), Quality.entries.map { meshsurvey.ui.groundCells(it) })
+    }
+
     @Test fun everyMaskAndSwitchSurvivesARestartOnBothScreens() {
         var checked = 0
         for (panel in Panel.entries) for (mask in 0 until 16) for (master in listOf(false, true)) {
