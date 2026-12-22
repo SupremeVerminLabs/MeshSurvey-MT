@@ -179,11 +179,12 @@ fun NetworkCanvas(
     onHover: (String?)->Unit = {},
     onZoom: (factor: Float, x: Float, y: Float)->Unit = { _,_,_ -> },
     onShiftDrag: (Float,Float)->Unit = onDrag,
-    relief: (DrawScope.()->Unit)? = null
+    relief: (DrawScope.()->Unit)? = null,
+    /** Low drawing quality: no glows or moving lights. This file stays free of app settings (the kit compiles it alone). */
+    lite: Boolean = false,
 ) {
     val density=LocalDensity.current.density
     val measurer=rememberTextMeasurer(cacheSize=180)
-    val lite=meshsurvey.ui.LocalQuality.current==meshsurvey.ui.instruments.Quality.LOW
     val pick by rememberUpdatedState(onPick)
     val drag by rememberUpdatedState(onDrag)
     val shiftDrag by rememberUpdatedState(onShiftDrag)
