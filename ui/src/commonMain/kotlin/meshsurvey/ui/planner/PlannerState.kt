@@ -1,0 +1,140 @@
+package meshsurvey.ui.planner
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import meshsurvey.core.model.KnownNode
+import meshsurvey.core.plan.Elevation
+import meshsurvey.core.plan.RoutePoint
+import meshsurvey.core.planner.AreaGrid
+import meshsurvey.core.planner.BandScale
+import meshsurvey.core.planner.Footprint
+import meshsurvey.core.planner.PlannerArea
+import meshsurvey.core.planner.PlannerLink
+import meshsurvey.core.planner.PlannerRadio
+import meshsurvey.core.planner.PlannerRoute
+import meshsurvey.core.planner.PlannerTarget
+import meshsurvey.core.predict.TerrainSet
+import meshsurvey.core.predict.TerrainTile
+import meshsurvey.core.view3d.LocalFrame
+import meshsurvey.core.view3d.Orbit
+import meshsurvey.ui.UiModel
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+
+/** Surface, volume or wireframe (spec 2). */
+enum class PlannerView(val label: String) { SURFACE("SURFACE"), VOLUME("VOLUME"), WIREFRAME("WIREFRAME") }
+
+/** A known node with a position, as a possible destination. [repeater] marks the ones whose role says they relay. */
+class PlannerNode(val target: PlannerTarget, val repeater: Boolean, val protocol: String)
+
+/**
+ * Everything the propagation planner shows, as Compose state. The screen reads it; [PropagationPlanner] runs the calculations.
+ * Nothing here talks to a radio: the planner reads stored nodes and terrain only.
+ */
+class PlannerState(val model: UiModel?) {
+    /** The route as given (drawn, imported or saved); [route] is the evenly resampled version the slider moves along. */
+    var points by mutableStateOf<List<RoutePoint>>(emptyList())
+    var routeName by mutableStateOf("")
+    var route by mutableStateOf<PlannerRoute?>(null)
+        private set
+    fun setRoute(pts: List<RoutePoint>, name: String) {
+        points = pts; routeName = name
+        route = PlannerRoute.of(pts)
+        f = 0f
+        route?.let { area = PlannerArea.forRoute(it, maxHalfM) }
+    }
+
+    /** Position along the route, 0..1. */
+    var f by mutableStateOf(0f)
+    var dragging by mutableStateOf(false)
+    var playing by mutableStateOf(false)
+    var speed by mutableStateOf(1f)
+
+    var radio by mutableStateOf(PlannerRadio())
+    var view by mutableStateOf(PlannerView.SURFACE)
+    var scale by mutableStateOf(BandScale.CLASSIC)
+
+    var area by mutableStateOf<PlannerArea.Spec?>(null)
+    var grid by mutableStateOf<AreaGrid?>(null)
+    var terrainNote by mutableStateOf("Loading terrain…")
+    /** Tiles read so far, by (south, west): kept for the session so moving the area does not read files again. */
+    val tiles = HashMap<Pair<Int, Int>, TerrainTile?>()
+    var terrain: TerrainSet? = null
+
+    var footprint by mutableStateOf<Footprint?>(null)
+    /** Area a handheld would cover from the same spot, for the antenna slider's gain or loss. */
+    var handheldKm2 by mutableStateOf<Double?>(null)
+    var volume by mutableStateOf<List<Footprint>>(emptyList())
+
+    var nodes by mutableStateOf<List<PlannerNode>>(emptyList())
+    var locked by mutableStateOf<List<PlannerTarget>>(emptyList())
+    var links by mutableStateOf<List<PlannerLink>>(emptyList())
+    /** Quick reachability of every known node in the area, by id. */
+    var reach by mutableStateOf<Map<String, Boolean>>(emptyMap())
+
+    var drawing by mutableStateOf(false)
+    var orbit by mutableStateOf(Orbit(yawDeg = 20.0, pitchDeg = 42.0, distance = 2.4, exaggeration = 2.0))
+    var note by mutableStateOf("")
+
+    val android = model?.platform?.platformName?.contains("Android", ignoreCase = true) ?: false
+    /** Phones keep a smaller square and grid; Windows simulates a bigger area at a finer grid (spec, implementation direction). */
+    val maxHalfM = if (android) 8_000.0 else 20_000.0
+    val maxGrid = if (android) 56 else 84
+    val stride = if (android) 2 else 1
+
+    /** Where the radio is now, or null without a route. */
+    fun position(): PlannerRoute.Pos? = route?.at(f.toDouble())
+
+    /** Real terrain where tiles are loaded, else the planner grid where it has data; null where nothing is known. */
+    fun elevation(): Elevation {
+        val set = terrain; val g = grid
+        return Elevation { la, lo ->
+            set?.known(la, lo) ?: g?.let { gg -> val x = gg.frame.x(lo); val y = gg.frame.y(la); if (gg.knownAt(x, y)) gg.at(x, y) else null }
+        }
+    }
+
+    /** Reads the tiles a square needs (once each) and samples the planner grid. */
+    suspend fun loadArea(spec: PlannerArea.Spec): Pair<AreaGrid, String> = withContext(Dispatchers.Default) {
+        val latR = spec.halfM / 111_320.0
+        val lonR = spec.halfM / (111_320.0 * cos(spec.centerLat * PI / 180).coerceAtLeast(0.01))
+        val store = model?.platform?.terrain
+        for (la in floor(spec.centerLat - latR).toInt()..floor(spec.centerLat + latR).toInt())
+            for (lo in floor(spec.centerLon - lonR).toInt()..floor(spec.centerLon + lonR).toInt()) {
+                val k = la to lo
+                if (!tiles.containsKey(k)) tiles[k] = if (store == null) null else runCatching { store.load(la, lo) }.getOrNull()
+            }
+        val have = tiles.values.filterNotNull()
+        terrain = if (have.isEmpty()) null else runCatching { TerrainSet(have) }.getOrNull()
+        val n = PlannerArea.gridSize(spec.halfM, maxGrid)
+        val set = terrain
+        val g = AreaGrid.sample(LocalFrame(spec.centerLat, spec.centerLon), n, spec.halfM) { la, lo -> set?.elevation(la, lo) }
+        val msg = when {
+            set == null -> "No terrain on this device for this area, so nothing can be predicted. Turn on Download terrain automatically in Settings, or add terrain in Offline maps."
+            g.knownCount < n * n -> "Part of this area has no terrain data; it shows grey (insufficient data)."
+            else -> ""
+        }
+        g to msg
+    }
+
+    /** Stored nodes with a position, repeaters first. */
+    suspend fun loadNodes() {
+        val list = withContext(Dispatchers.Default) { runCatching { model?.station?.store?.knownNodes() }.getOrNull() ?: emptyList() }
+        nodes = list.mapNotNull { n -> toNode(n) }.sortedByDescending { it.repeater }
+    }
+
+    private fun toNode(n: KnownNode): PlannerNode? {
+        val la = n.lat ?: return null; val lo = n.lon ?: return null
+        if (la == 0.0 && lo == 0.0) return null
+        val k = n.kind.orEmpty().lowercase()
+        val rep = "repeater" in k || "router" in k || "room" in k
+        return PlannerNode(PlannerTarget(n.protocol + ":" + n.nodeId, n.name ?: n.nodeId, la, lo, if (rep) 6.0 else 1.5), rep, n.protocol)
+    }
+
+    fun toggleLock(t: PlannerTarget) {
+        locked = if (locked.any { it.id == t.id }) locked.filterNot { it.id == t.id } else locked + t
+    }
+}
