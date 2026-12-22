@@ -189,4 +189,26 @@ class PlannerCoreTest {
         assertTrue(sumAll > sumBrief && sumAll > 0)
         assertNull(RouteLayers.run(g, route, PlannerRadio(), samples = 12) { true })
     }
+
+    @Test fun ridgeOptimiserPrefersTheSummit() {
+        // one round hill 300 m high at the centre
+        val hill = { la: Double, lo: Double -> val x = frame.x(lo); val y = frame.y(la); 500.0 + 300.0 * kotlin.math.exp(-(x * x + y * y) / (2 * 600.0 * 600.0)) }
+        val g = AreaGrid.sample(frame, 41, 4_000.0, hill)
+        val line = listOf(RoutePoint(lat0, frame.lon(-3_000.0)), RoutePoint(lat0, frame.lon(3_000.0)))
+        val spots = RidgeOptimizer.alongLine(g, line, 250.0)
+        assertTrue(spots.size in 20..30, "${spots.size}")
+        val existing = listOf(PlannerTarget("e", "Existing", lat0 + 0.03, lon0, 10.0))
+        val ranked = assertNotNull(RidgeOptimizer.run(g, spots, PlannerRadio(antennaM = 6.0), existing, emptyList(), Elevation { la, lo -> hill(la, lo) }))
+        val top = ranked.first()
+        assertTrue(abs(frame.x(top.lon)) < 600, "best at ${frame.x(top.lon)}")
+        assertTrue(top.score >= ranked.last().score && top.score <= 1.0001)
+        assertTrue(top.horizonDeg <= ranked.last().horizonDeg + 1e-9)
+        // area candidates stay inside the ring
+        val ring = listOf(RoutePoint(frame.lat(-1_000.0), frame.lon(-1_000.0)), RoutePoint(frame.lat(-1_000.0), frame.lon(1_000.0)),
+            RoutePoint(frame.lat(1_000.0), frame.lon(1_000.0)), RoutePoint(frame.lat(1_000.0), frame.lon(-1_000.0)))
+        val inside = RidgeOptimizer.insideArea(g, ring, 50)
+        assertTrue(inside.isNotEmpty() && inside.size <= 50)
+        assertTrue(inside.all { (la, lo) -> abs(frame.x(lo)) <= 1_000 && abs(frame.y(la)) <= 1_000 })
+        assertNull(RidgeOptimizer.run(g, spots, PlannerRadio(), existing, emptyList(), Elevation { _, _ -> 500.0 }) { true })
+    }
 }
