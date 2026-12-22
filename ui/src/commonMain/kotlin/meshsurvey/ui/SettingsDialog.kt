@@ -114,6 +114,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Play again") }
                 }
                 meshsurvey.ui.instruments.VisualDetail(model.visual) { model.saveVisual(it) }
+                meshsurvey.ui.instruments.InstrumentViews(model.instruments, model.visual.level) { model.saveInstruments(it) }
                 }
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
@@ -360,12 +361,11 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                 Button(onClick = { model.settingsOpen = false; model.quickChecksOpen = true },
                     modifier = Modifier.heightIn(min = 48.dp)) { Text("Start quick checks") }
                 }
-                Fold("Node builder preview", "Pre-alpha · look at a WisBlock part model from this device", open, { open = it }) {
-                Text("Open a part's .glb and .json (for example from Astra's hardware pack) to see it at real size, alone or on " +
-                    "RAK19007 slot A, with its measurements and any problems reading it. Part files stay on this device and nothing " +
-                    "here touches a radio.", fontSize = 12.sp)
+                Fold("Node builder", "Pre-alpha · hardware catalog, packs and WisBlock assembly", open, { open = it }) {
+                Text("Browse radios, boards, antennas, batteries, panels and cases, add hardware packs (such as Astra's WisBlock " +
+                    "models) and see parts at real size. Packs stay on this device and nothing here touches a radio.", fontSize = 12.sp)
                 Button(onClick = { model.settingsOpen = false; model.nodeBuilderOpen = true },
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Open node builder preview") }
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Open node builder") }
                 }
                 val capPlatform = capabilityPlatform(platform.platformName)
                 Fold("Radios and sources", sourcesSummary(capPlatform), open, { open = it }) { SourcesSection(capPlatform) }

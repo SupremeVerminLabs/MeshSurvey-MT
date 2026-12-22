@@ -272,6 +272,7 @@ fun MapScreen(model: UiModel) {
     var revDialog by remember { mutableStateOf(false) }
     var ridgeDialog by remember { mutableStateOf(false) }
     var returnDialog by remember { mutableStateOf(false) }
+    var timeMachine by remember { mutableStateOf(false) }
     var tripDialog by remember { mutableStateOf(false) }
     var inspectNode by remember { mutableStateOf<KnownNode?>(null) }
     var stackPick by remember { mutableStateOf<List<KnownNode>?>(null) }
@@ -280,6 +281,7 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openRidgeFinder) { if (model.openRidgeFinder) { ridgeDialog = true; model.openRidgeFinder = false } }
     LaunchedEffect(model.openReturnPass) { if (model.openReturnPass) { returnDialog = true; model.openReturnPass = false } }
+    LaunchedEffect(model.openTimeMachine) { if (model.openTimeMachine) { timeMachine = true; model.openTimeMachine = false } }
     var linkDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
     var readyDialog by remember { mutableStateOf(false) }
@@ -1037,6 +1039,7 @@ fun MapScreen(model: UiModel) {
     if (revDialog) RevisitDialog(model) { revDialog = false }
     if (ridgeDialog) meshsurvey.ui.sky.RidgeFinderDialog(model) { ridgeDialog = false }
     if (returnDialog) ReturnPassDialog(model) { returnDialog = false }
+    if (timeMachine) TimeMachineDialog(model) { timeMachine = false }
     if (linkDialog) LinkPlanDialog(model) { linkDialog = false }
     if (readyDialog) ReadinessDialog(model) { readyDialog = false }
     if (tripDialog) TripReviewDialog(model) { tripDialog = false }
@@ -2060,8 +2063,13 @@ private fun reliefScene(model: UiModel, d: MapData): meshsurvey.ui.terrain3d.Rel
         meshsurvey.ui.terrain3d.ReliefNode(n.nodeId, n.name ?: n.nodeId, la, lo, g != null && (d.heardCounts[g] ?: 0) > 0)
     }.sortedByDescending { it.heard }.take(24)
     val track = d.track.filter { inside(it.lat, it.lon) }.let { t -> if (t.size <= 2000) t else t.filterIndexed { i, _ -> i % (t.size / 2000 + 1) == 0 } }
-        .map { it.lat to it.lon }
-    return meshsurvey.ui.terrain3d.ReliefScene(lat, lon, halfM, cells, nodes, track)
+    val fly = d.track.filter { inside(it.lat, it.lon) }.sortedBy { it.ms }.let { t -> if (t.size <= 3000) t else t.filterIndexed { i, _ -> i % (t.size / 3000 + 1) == 0 } }
+        .map { meshsurvey.ui.terrain3d.ReliefFix(it.ms, it.lat, it.lon) }
+    val events = d.obs.mapNotNull { o ->
+        val la = o.lat ?: return@mapNotNull null; val lo = o.lon ?: return@mapNotNull null
+        if (!inside(la, lo)) null else meshsurvey.ui.terrain3d.ReliefEvent(o.rxMs, la, lo, o.snr)
+    }.sortedBy { it.ms }.takeLast(5000)
+    return meshsurvey.ui.terrain3d.ReliefScene(lat, lon, halfM, cells, nodes, track.map { it.lat to it.lon }, fly, events)
 }
 
 private object Math2 { fun pow2(z: Double) = kotlin.math.exp(z * kotlin.math.ln(2.0)) }
