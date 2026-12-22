@@ -150,7 +150,7 @@ object ClearanceLab {
 
     /** The smallest near-end height (to [maxM]) that keeps the whole path's margin at or above 0, or null if none does. */
     fun neededNear(profile: List<Double?>, totalM: Double, freqMHz: Double, setup: Setup, maxM: Double = 300.0, k: Double = Clearance.STANDARD_K): Double? {
-        fun ok(h: Double) = envelope(profile, totalM, freqMHz, setup.copy(heightAM = h), k, maxPoints = 8)?.let { it.minMarginM >= 0 } ?: return false
+        fun ok(h: Double): Boolean = envelope(profile, totalM, freqMHz, setup.copy(heightAM = h), k, maxPoints = 8)?.let { it.minMarginM >= 0 } ?: false
         if (!ok(maxM)) return null
         if (ok(0.0)) return 0.0
         var lo = 0.0; var hi = maxM
