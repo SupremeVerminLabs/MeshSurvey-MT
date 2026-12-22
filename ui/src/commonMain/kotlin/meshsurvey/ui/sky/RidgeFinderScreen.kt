@@ -132,7 +132,7 @@ fun RidgeFinderContent(
     Column(modifier.background(RfInk.bg).verticalScroll(rememberScrollState()).padding(12.dp).testTag("rf"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("CAMERA  ·  REPEATER BEARINGS", color = RfInk.sel, fontSize = 12.sp, letterSpacing = 1.sp)
+                Text("CAMERA  ·  AR NETWORK VIEWS", color = RfInk.sel, fontSize = 12.sp, letterSpacing = 1.sp)
                 Text("Ridge Finder", color = RfInk.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             Pill(if (frozen != null) "UNFREEZE" else "FREEZE", frozen != null, "rf.freeze") { frozen = if (frozen != null) null else live }
