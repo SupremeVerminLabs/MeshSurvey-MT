@@ -105,4 +105,20 @@ class PlannerRenderTest {
         assertTrue("PREDICTED" in text("planner.cinema.caption"))
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-cinema.png"))
     }
+
+    @Test fun networkPlanAndProfiles() = runDesktopComposeUiTest(width = 1280, height = 900) {
+        val st = state()
+        setContent { PlannerBody(st, {}, Modifier.fillMaxSize()) }
+        waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") }
+        onNodeWithTag("planner.profile.high-power").performClick(); waitForIdle()
+        assertTrue("30 dBm" in text("planner.profile.summary"), text("planner.profile.summary"))
+        onNodeWithTag("planner.net.new").performClick(); waitForIdle()
+        onNodeWithTag("planner.net.addHere").performClick(); waitForIdle()
+        onNodeWithTag("planner.net.addLocked").performClick()
+        waitUntil(timeoutMillis = 30_000) { text("planner.net.summary").contains("km²") }
+        println("NETWORK: ${text("planner.net.summary")}")
+        assertTrue("modelled group" in text("planner.net.summary"))
+        onNodeWithTag("planner.net.show").performClick(); waitForIdle()
+        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-network.png"))
+    }
 }

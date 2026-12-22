@@ -239,4 +239,44 @@ class PlannerCoreTest {
         val cal = Propagation.fast(g, -1_500.0, 0.0, radio.copy(calibrationDb = off))
         assertTrue(abs((cal[4, 10] - fp[4, 10]) - off) < 0.01)
     }
+
+    @Test fun profilesDriveTheRadioAndSurviveJson() {
+        val hp = RadioProfiles.builtIn.first { it.id == "high-power" }
+        val r = hp.toward()
+        assertEquals(30.0, r.txPowerDbm); assertEquals(10.0, r.antennaM)
+        assertEquals(RadioProfile.HANDHELD.receiverLimitDbm, r.sensitivityDbm)
+        // SF7 hears less far than SF11
+        val sf7 = RadioProfiles.builtIn.first { it.id == "mt-short-fast" }
+        assertTrue(sf7.receiverLimitDbm > RadioProfile.HANDHELD.receiverLimitDbm + 8)
+        // two-way: the weaker direction decides (the handheld's 22 dBm back to the 30 dBm node)
+        assertTrue(hp.twoWayMarginDb(RadioProfile.HANDHELD, 120.0) < hp.toward().marginDb(120.0))
+        val mine = RadioProfile("nb-1", "My solar build", "meshcore", 22.0, 6.0, 1.2, 915.0, 62.5, 8, null, 6.0, 5.0, 189.0, "node-builder")
+        val back = RadioProfiles.decode(RadioProfiles.encode(listOf(mine, hp)))
+        assertEquals(listOf(mine, hp), back)
+        assertEquals(0, RadioProfiles.decode("{\"items\":[{\"id\":\"x\",\"tx\":99}]}").size)   // out of range: skipped
+    }
+
+    @Test fun networkPlanOverlapCostAndProtocolSeparation() {
+        val g = AreaGrid.sample(frame, 31, 4_000.0) { _, _ -> 500.0 }
+        val elev = Elevation { _, _ -> 500.0 }
+        val rep = RadioProfiles.builtIn.first { it.id == "solar-repeater" }
+        val mt = rep.copy(protocol = "meshtastic", costUsd = 150.0)
+        val mc = rep.copy(protocol = "meshcore")
+        val nodes = listOf(
+            NetworkPlan.Node("a", "A", lat0, frame.lon(-1_000.0), mt),
+            NetworkPlan.Node("b", "B", lat0, frame.lon(1_000.0), mt),
+            NetworkPlan.Node("c", "C", frame.lat(1_500.0), lon0, mc, proposed = false))
+        val s = NetworkPlan.Scenario("s1", "Ridge plan", nodes)
+        val r = assertNotNull(NetworkPlan.run(g, s, elev))
+        assertTrue(r.redundantKm2 > 0 && r.redundantKm2 <= r.coveredKm2)
+        assertEquals(300.0, r.costUsd); assertEquals(0, r.uncosted)
+        // A and B (same protocol) are linked; C (another protocol) is never linked to them
+        assertTrue(r.links.any { setOf(it.a, it.b) == setOf("a", "b") })
+        assertTrue(r.links.none { it.a == "c" || it.b == "c" })
+        assertEquals(1, r.groups["meshtastic"]!!.size); assertEquals(1, r.groups["meshcore"]!!.size)
+        val (all, less) = assertNotNull(NetworkPlan.withoutNode(g, s, "a", elev))
+        assertTrue(all >= less)
+        val back = NetworkPlan.decode(NetworkPlan.encode(listOf(s)))
+        assertEquals(listOf(s), back)
+    }
 }

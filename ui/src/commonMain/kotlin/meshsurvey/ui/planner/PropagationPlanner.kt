@@ -87,8 +87,19 @@ fun PropagationPlanner(model: UiModel, onClose: () -> Unit, modifier: Modifier =
     LaunchedEffect(Unit) {
         st.scale = if (model.signalPalette == meshsurvey.core.map.SignalPalette.COLOUR_SAFE) BandScale.COLOUR_SAFE else BandScale.CLASSIC
         st.loadNodes()
+        st.loadSaved()
+        val req = model.plannerRequest
         val shown = model.shownRoute
-        if (shown != null && shown.points.size >= 2) st.setRoute(shown.points, shown.name) else exampleRoute(model, st)
+        if (req != null) {
+            // A virtual node from Node Builder (or another tool): use its radio, stand it where it was placed, start a plan with it.
+            model.plannerRequest = null
+            st.profiles = st.profiles.filterNot { it.id == req.profile.id } + req.profile
+            st.useProfile(req.profile)
+            val la = req.lat ?: Mercator.lat(model.map.cy); val lo = req.lon ?: Mercator.lon(model.map.cx)
+            st.setRoute(listOf(RoutePoint(la, lo)), req.name)
+            st.scenario = meshsurvey.core.planner.NetworkPlan.Scenario("nb-${req.profile.id}", req.name,
+                listOf(meshsurvey.core.planner.NetworkPlan.Node(req.profile.id, req.name, la, lo, req.profile, proposed = true)))
+        } else if (shown != null && shown.points.size >= 2) st.setRoute(shown.points, shown.name) else exampleRoute(model, st)
     }
     PlannerBody(st, onClose, modifier)
 }
@@ -106,6 +117,7 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
         st.trails = emptyList()
         val (g, msg) = st.loadArea(a)
         st.grid = g; st.terrainNote = msg
+        if (st.scenario != null) runNetwork(st, this)
     }
     // Playback: the whole route in about 45 s at 1×.
     LaunchedEffect(st.playing, st.speed) {
@@ -342,6 +354,7 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Mount.entries.forEach { m -> Chip(m.label, st.radio.antennaM == m.metres, "planner.mount.${m.name.lowercase()}") { st.radio = st.radio.copy(antennaM = m.metres) } }
         }
+        ProfileSection(st, model)
         // Locked repeaters (spec 3).
         Text("REPEATER LOCK", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
         if (st.links.isEmpty()) Text(if (st.nodes.isEmpty()) "No saved nodes with a position yet." else "Tap a node on the terrain, or one below, to lock it as a destination.",
@@ -460,6 +473,7 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
         }
         if (st.layerKind != null) Text(if (st.layers == null) "Working out the layer from ${if (st.android) 24 else 40} points along the route…"
             else "From ${st.layers!!.stations} points along the route. Reachable means 0 dB margin or better.", color = PInk.dim, fontSize = 11.sp)
+        NetworkSection(st, scope)
         // Vegetation assumption for profiles (spec 5).
         Text("TREES OR BUILDINGS", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

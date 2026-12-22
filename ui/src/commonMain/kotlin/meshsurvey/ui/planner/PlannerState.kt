@@ -118,6 +118,31 @@ class PlannerState(val model: UiModel?) {
     var mvpShow by mutableStateOf(true)
     var mvpBusy by mutableStateOf(false)
 
+    /** Radio profiles (platform spec, section 2) and network scenarios (section 8). */
+    var profiles by mutableStateOf(meshsurvey.core.planner.RadioProfiles.builtIn)
+    var profileId by mutableStateOf("handheld")
+    var scenarios by mutableStateOf<List<meshsurvey.core.planner.NetworkPlan.Scenario>>(emptyList())
+    var scenario by mutableStateOf<meshsurvey.core.planner.NetworkPlan.Scenario?>(null)
+    var network by mutableStateOf<meshsurvey.core.planner.NetworkPlan.Result?>(null)
+    var showNetwork by mutableStateOf(false)
+
+    fun loadSaved() {
+        val store = model?.station?.store ?: return
+        profiles = meshsurvey.core.planner.RadioProfiles.builtIn + meshsurvey.core.planner.RadioProfiles.decode(store.getMeta(meshsurvey.core.planner.RadioProfiles.META_KEY))
+        scenarios = meshsurvey.core.planner.NetworkPlan.decode(store.getMeta(meshsurvey.core.planner.NetworkPlan.META_KEY))
+    }
+    fun saveProfiles() {
+        model?.station?.store?.setMeta(meshsurvey.core.planner.RadioProfiles.META_KEY,
+            meshsurvey.core.planner.RadioProfiles.encode(profiles.filter { it.source != "built-in" }))
+    }
+    fun saveScenarios() { model?.station?.store?.setMeta(meshsurvey.core.planner.NetworkPlan.META_KEY, meshsurvey.core.planner.NetworkPlan.encode(scenarios)) }
+
+    /** Uses a profile for the virtual radio, keeping the listener, clutter and calibration. */
+    fun useProfile(p: meshsurvey.core.planner.RadioProfile) {
+        profileId = p.id
+        radio = p.toward(listenerM = radio.listenerM, clutterM = radio.clutterM).copy(calibrationDb = radio.calibrationDb)
+    }
+
     var drawing by mutableStateOf(false)
     var orbit by mutableStateOf(Orbit(yawDeg = 20.0, pitchDeg = 42.0, distance = 2.4, exaggeration = 2.0))
     var note by mutableStateOf("")
