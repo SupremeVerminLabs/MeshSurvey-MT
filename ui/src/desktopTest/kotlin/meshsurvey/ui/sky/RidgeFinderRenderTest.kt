@@ -37,12 +37,12 @@ class RidgeFinderRenderTest {
         waitForIdle()
         val row0 = text("rf.row.0"); val readout = text("rf.readout")
         println("RIDGE: row0=$row0 readout=$readout nofix=${text("rf.nofix")}")
-        assertTrue("Pine Ridge" in row0 || "Heron" in row0, row0)
-        assertTrue("° T" in readout && "km" in readout, readout)
+        assertTrue("Valley Base" in row0, row0)                       // nearest first (6.8 km, then Pine Ridge, then Heron Heights)
+        assertTrue("days" in row0, row0)                              // its stored position is old, and says so
+        assertTrue("° T" in readout && "km" in readout && "days ago" in readout, readout)
         assertTrue("map centre" in text("rf.nofix"))
         onNodeWithTag("rf.row.2").performClick(); waitForIdle()
-        assertTrue("Valley Base" in text("rf.readout"), text("rf.readout"))
-        assertTrue("days" in text("rf.readout"), text("rf.readout"))   // its stored position is old, and says so
+        assertTrue("Heron Heights" in text("rf.readout"), text("rf.readout"))
         ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ridge-fan.png"))
     }
 
