@@ -63,9 +63,13 @@ data class Settings(
     val replayStep: Int = 0,
     /** Bridge View's what-if: this node and its links are left out and the groups that remain are coloured. Nothing is changed on a radio. */
     val hidden: String? = null,
+    /** Dependency simulator: nodes taken out of the shown graph for a what-if (with [hidden]). Nothing is changed on a radio. */
+    val removed: Set<String> = emptySet(),
     /** Living Galaxy: recently heard nodes glow, busy ones grow, and each group slowly circles its own centre. Galaxy only. */
     val living: Boolean = false,
 ) {
+    /** Every node left out of the what-if: Bridge View's one plus the dependency simulator's. */
+    val out get() = if (hidden == null) removed else removed + hidden
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
     val guessHops get() = if (fill) 7 else if (singles) 1 else 0
     val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
@@ -76,7 +80,8 @@ data class Stats(val peers: Int, val incoming: Int, val outgoing: Int, val packe
 data class Visible(val nodes: List<Radio>, val links: List<Link>, val stats: Map<String, Stats>,
                    val missingFixes: Int, val incident: List<Link>)
 fun Network.visible(s: Settings): Visible {
-    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) && (s.hidden == null || !it.touches(s.hidden)) }
+    val gone = s.out
+    val eligible = links.filter { it.seconds <= s.seconds && it.matches(s.filter) && it.id.from !in gone && it.id.to !in gone }
     val missing = eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet().filter { byId.getValue(it).map == null }.toSet()
     val usable = if (s.view == View.TERRAIN) eligible.filter { it.id.from !in missing && it.id.to !in missing } else eligible
     val inc = usable.groupBy { it.id.to }
@@ -90,7 +95,7 @@ fun Network.visible(s: Settings): Visible {
     val incident = usable.filter { it.touches(s.selected) }.sortedBy { it.seconds }
     val lines = if (s.focus && s.selected != null) incident else usable
     val ids = lines.flatMap { listOf(it.id.from, it.id.to) }.toSet()
-    return Visible(nodes.filter { it.id != s.hidden && (it.id in ids || it.id == s.selected) && (s.view != View.TERRAIN || it.map != null) },
+    return Visible(nodes.filter { it.id !in gone && (it.id in ids || it.id == s.selected) && (s.view != View.TERRAIN || it.map != null) },
         lines, metrics, missing.size, incident)
 }
 object Swatches {
@@ -179,7 +184,7 @@ fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: 
         .mapValues { (_, g) -> XY(g.map { it.space.x }.average().toFloat(), g.map { it.space.z }.average().toFloat()) }
     val busiest = if (!living) 0L else stats.values.maxOfOrNull { it.packets } ?: 0L
     // Bridge View: colour each group that remains without the hidden node.
-    val groupOf=s.hidden?.let { components(nodes.map { n -> n.id }.toSet(), links).flatMapIndexed { i, g -> g.map { id -> id to i } }.toMap() }
+    val groupOf=if (s.out.isEmpty()) null else components(nodes.map { n -> n.id }.toSet(), links).flatMapIndexed { i, g -> g.map { id -> id to i } }.toMap()
     val points=nodes.map { n ->
         var z=0f
         var stem=0f
@@ -299,6 +304,27 @@ fun bridgeSplit(node: String, nodes: Set<String>, links: List<Link>): BridgeSpli
     return BridgeSplit(before, after.size, after)
 }
 
+/** Dependency simulator: the nodes that no longer reach [anchor] over [links] (either way) once [removed] are taken out. */
+fun cutOff(anchor: String, nodes: Set<String>, links: List<Link>, removed: Set<String>): Set<String> {
+    if (anchor in removed) return nodes - removed
+    val left = links.filter { it.id.from !in removed && it.id.to !in removed }
+    val adj = HashMap<String, MutableList<String>>()
+    for (l in left) { adj.getOrPut(l.id.from) { mutableListOf() } += l.id.to; adj.getOrPut(l.id.to) { mutableListOf() } += l.id.from }
+    val seen = HashSet<String>().apply { add(anchor) }
+    val queue = ArrayDeque(listOf(anchor))
+    while (queue.isNotEmpty()) for (n in adj[queue.removeFirst()].orEmpty()) if (seen.add(n)) queue += n
+    return nodes - removed - seen
+}
+
+/**
+ * Dependency simulator: which single nodes the most others depend on to reach [anchor]: each node with how many it would cut off
+ * if it alone went quiet (on top of [removed]), most first, only those that cut off any. Your own radio is never listed.
+ */
+fun critical(anchor: String, nodes: Set<String>, links: List<Link>, removed: Set<String> = emptySet(), limit: Int = 5): List<Pair<String, Int>> {
+    val base = cutOff(anchor, nodes, links, removed).size
+    return (nodes - removed - anchor).map { n -> n to cutOff(anchor, nodes, links, removed + n).size - base }
+        .filter { it.second > 0 }.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).take(limit)
+}
 /** Living Galaxy: how lit a node is from seconds since it was last heard. 1 just now, halving every 15 minutes, never under 0.25. */
 fun liveGlow(ageSeconds: Long?): Float = if (ageSeconds == null) .25f else (.25 + .75 * .5.pow(ageSeconds.coerceAtLeast(0) / 900.0)).toFloat()
 
