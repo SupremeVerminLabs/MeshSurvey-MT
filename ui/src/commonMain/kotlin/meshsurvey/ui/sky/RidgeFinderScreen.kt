@@ -34,6 +34,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.produceState
 import meshsurvey.core.predict.TerrainSet
+import meshsurvey.core.sky.AimTrack
 import meshsurvey.core.sky.ArLayer
 import meshsurvey.core.sky.ArQuality
 import meshsurvey.core.sky.ArSettings
@@ -95,9 +96,19 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
         value = buildArData(settings, fromLat, fromLon, fix?.altitudeM, targets, terrain, signals, now, crumbObs)
     }
     val shown = ar?.marks?.values?.map { it.placed }?.sortedBy { it.distanceM } ?: placed
+    val headings = remember { mutableListOf<AimTrack.Heading>() }
+    val aim = rememberArAim(model, known, settings.has(ArLayer.ANTENNA), headings)
+    val place = rememberArPlace(ar, targets, settings.has(ArLayer.PLACE), now)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         RidgeFinderContent(shown, fix == null, onClose, Modifier.fillMaxSize(), ar = ar, settings = settings,
-            onSettings = { s -> settings = s; runCatching { store.setMeta(ArSettings.META_KEY, s.text()) } }) { content ->
+            onSettings = { s -> settings = s; runCatching { store.setMeta(ArSettings.META_KEY, s.text()) } }, aim = aim, place = place,
+            onFrame = { f ->
+                // heading samples for the alignment sweep: settled compass only, at most ten a second, the last hour or so
+                if (aim?.running == true && f.headingSettled) {
+                    val t = model.engine.clock.wallMs()
+                    if (headings.lastOrNull()?.let { t - it.ms >= 100 } != false) { headings += AimTrack.Heading(t, f.trueBearingDeg!!); if (headings.size > 36_000) headings.removeAt(0) }
+                }
+            }) { content ->
             if (arCameraSupported) ArCameraView(fix, Modifier.fillMaxWidth()) { f -> content(f) } else null
         }
     }
@@ -111,6 +122,7 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
 fun RidgeFinderContent(
     placed: List<RidgeFinder.Placed>, fromMapCentre: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier,
     ar: ArData? = null, settings: ArSettings? = null, onSettings: (ArSettings) -> Unit = {},
+    aim: ArAim? = null, place: ArPlace? = null, onFrame: (ArFrame) -> Unit = {},
     camera: @Composable (overlay: @Composable BoxScope.(ArFrame?) -> Unit) -> Unit? = { null },
 ) {
     var selectedId by remember { mutableStateOf(placed.firstOrNull()?.target?.id) }
@@ -129,17 +141,23 @@ fun RidgeFinderContent(
         }
         if (settings != null) ArLayerChips(settings, AR_LAYERS, onSettings)
         val shown = camera { f ->
-            SideEffect { live = f }
+            SideEffect { live = f; if (f != null && f.usable) onFrame(f) }
             val frame = frozen ?: f
             val now by rememberUpdatedState(frame)
             val pins by rememberUpdatedState(placed)
+            val placing by rememberUpdatedState(place)
             Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
                 detectTapGestures { o ->
                     val fr = now?.takeIf { it.usable } ?: return@detectTapGestures
+                    placing?.let { pl ->
+                        val (b, e) = ViewGeometry.direction(fr.trueBearingDeg!!, fr.elevationDeg!!, fr.rollDeg!!, fr.hFovDeg, fr.vFovDeg,
+                            (o.x / size.width * 2 - 1).toDouble(), (1 - o.y / size.height * 2).toDouble())
+                        pl.onTap(b, e); return@detectTapGestures
+                    }
                     val hit = pins.minByOrNull { p -> abs(x(fr, p.bearingDeg, size.width.toFloat()) - o.x) }
                     if (hit != null && abs(x(fr, hit.bearingDeg, size.width.toFloat()) - o.x) < 48.dp.toPx()) selectedId = hit.target.id
                 }
-            }) { if (frame != null && frame.usable) overlay(tm, frame, placed, selectedId, ar, settings) }
+            }) { if (frame != null && frame.usable) overlay(tm, frame, placed, selectedId, ar, settings, aim, place) }
         }
         if (shown == null) BearingFan(placed, selectedId, { selectedId = it }, Modifier.fillMaxWidth().aspectRatio(1.25f).testTag("rf.fan"))
         val frame = frozen ?: live
@@ -153,6 +171,8 @@ fun RidgeFinderContent(
         }
         if (ar != null && shown != null && settings?.has(ArLayer.HORIZON) != false) Text(AR_LEGEND, color = RfInk.dim, fontSize = 11.sp, modifier = Modifier.testTag("ar.legend"))
         placed.firstOrNull { it.target.id == selectedId }?.let { p -> Readout(p, frame, ar) }
+        if (aim != null) ArAimPanel(aim, placed.firstOrNull { it.target.id == selectedId })
+        if (place != null) ArPlacePanel(place)
         if (placed.isEmpty()) Text("No saved sites or nodes with a position yet. Nodes appear once your radio hears their position; sites appear when you save them in Site finder.",
             color = RfInk.dim, fontSize = 14.sp, modifier = Modifier.testTag("rf.empty"))
         placed.forEachIndexed { i, p ->
@@ -204,7 +224,7 @@ private fun Pill(text: String, on: Boolean, tag: String, onClick: () -> Unit) {
 }
 
 /** The AR layers this build draws, in chip order. */
-internal val AR_LAYERS = listOf(ArLayer.HORIZON, ArLayer.TERRAIN, ArLayer.CRUMBS)
+internal val AR_LAYERS = ArLayer.entries.toList()
 
 private const val AR_LEGEND = "Solid ring: position and height as reported or planned. Dashed ring: height from terrain tiles (predicted). " +
     "On the dashed rail: height unknown. Amber with a slash: terrain in the way (predicted). Heard and SNR figures are measured by your radios."
@@ -212,7 +232,8 @@ private const val AR_LEGEND = "Solid ring: position and height as reported or pl
 /** Screen x of a true bearing on the compass tape: linear across the horizontal field of view. */
 private fun x(f: ArFrame, bearing: Double, w: Float): Float = (w / 2 + RidgeFinder.turn(bearing, f.trueBearingDeg!!) / f.hFovDeg * w).toFloat()
 
-private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFinder.Placed>, selectedId: String?, ar: ArData?, settings: ArSettings?) {
+private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFinder.Placed>, selectedId: String?, ar: ArData?, settings: ArSettings?,
+                              aim: ArAim? = null, place: ArPlace? = null) {
     val showMarks = settings?.has(ArLayer.HORIZON) ?: true
     val w = size.width; val h = size.height
     // Compass tape.
@@ -236,6 +257,10 @@ private fun DrawScope.overlay(tm: TextMeasurer, f: ArFrame, placed: List<RidgeFi
     if (ar != null && settings != null && f.headingSettled) {
         if (settings.has(ArLayer.TERRAIN)) drawTerrainLayer(tm, f, ar.ridges, tapeH)
         if (settings.has(ArLayer.CRUMBS)) drawCrumbLayer(tm, f, ar.crumbs, tapeH)
+    }
+    if (f.headingSettled) {
+        if (place != null) drawPlaceLayer(tm, f, place, ar?.eyeAltM, tapeH)
+        if (aim != null) drawAimLayer(tm, f, aim, placed.firstOrNull { it.target.id == selectedId }, tapeH)
     }
     if (!showMarks) return
     val used = ArrayList<Pair<Float, Float>>()
