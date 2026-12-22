@@ -3,6 +3,8 @@ package meshsurvey.ui.network
 import meshsurvey.core.model.Source
 import meshsurvey.core.store.ObsFilter
 import meshsurvey.core.store.SqlStore
+import meshsurvey.core.topology.ContactPaths
+import meshsurvey.core.topology.NeighbourReports
 import meshsurvey.core.topology.Topology
 
 /**
@@ -150,13 +152,16 @@ object NetworkFeed {
     ): LiveGraph {
         val since = nowMs - windowS * 1000
         val listed = direct.filter { r.protocol == "meshtastic" && it.receiverNode == r.node && it.lastMs in since..nowMs }
-        val stamp = stamp(store, r, since, nowMs) + ":" + directStamp(listed)
+        val reports = if (r.protocol == "meshtastic") NeighbourReports.load(store::getMeta).filter { it.ms in since..nowMs && it.neighbours.isNotEmpty() } else emptyList()
+        val paths = if (r.protocol == "meshcore") ContactPaths.load(store::getMeta).filter { it.ms in since..nowMs } else emptyList()
+        val stamp = stamp(store, r, since, nowMs) + ":" + directStamp(listed) +
+            ":${reports.size}:${reports.maxOfOrNull { it.ms } ?: 0}:${paths.size}:${paths.maxOfOrNull { it.ms } ?: 0}"
         val obs = records(store, r, since, nowMs)
         val probes = probesOf(store, r, since, nowMs)
         val window = windowLabel(windowS)
-        if (obs.isEmpty() && probes.isEmpty() && listed.none { it.hops == 0 || fill })
+        if (obs.isEmpty() && probes.isEmpty() && reports.isEmpty() && paths.isEmpty() && listed.none { it.hops == 0 || fill })
             return LiveGraph.Empty(r, "${r.name} recorded nothing in the last $window. The web fills in as your radio hears other radios. Nothing is sent.", stamp)
-        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed, fill, maxGuessHops, rule, seed)
+        val graph = Topology.build(obs, probes, store.knownNodes(r.protocol), since, listed, fill, maxGuessHops, rule, seed, reports, paths)
         return fromGraph(graph, r, nowMs, windowS, filter, cache, selected, elevation, stamp, fill)
     }
 

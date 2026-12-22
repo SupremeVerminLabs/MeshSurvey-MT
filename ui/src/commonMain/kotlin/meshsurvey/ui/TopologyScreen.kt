@@ -116,10 +116,13 @@ private fun MyRadioLinks(model: UiModel) {
             val at = model.station.clock.wallMs()
             val since = at - rangeH * 3_600_000L
             val direct = withContext(Dispatchers.Default) { meshsurvey.ui.network.NetworkFeed.direct(liveEngines, since, at) }
-            val key = meshsurvey.ui.network.NetworkFeed.directStamp(direct)
+            val reports = withContext(Dispatchers.Default) { meshsurvey.core.topology.NeighbourReports.load(store::getMeta).filter { it.ms >= since } }
+            val paths = withContext(Dispatchers.Default) { meshsurvey.core.topology.ContactPaths.load(store::getMeta).filter { it.ms >= since } }
+            val key = meshsurvey.ui.network.NetworkFeed.directStamp(direct) + ":${reports.size}:${reports.maxOfOrNull { it.ms } ?: 0}:${paths.size}"
             if (key != built) {
                 graph = withContext(Dispatchers.Default) {
-                    Topology.build(store.observations(ObsFilter(fromMs = since)), store.probes(sinceMs = since), store.knownNodes(), since, direct)
+                    Topology.build(store.observations(ObsFilter(fromMs = since)), store.probes(sinceMs = since), store.knownNodes(), since, direct,
+                        neighbourReports = reports, contactPaths = paths)
                 }
                 built = key
             }
