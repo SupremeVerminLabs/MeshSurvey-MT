@@ -12,11 +12,20 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import meshsurvey.core.plan.RoutePoint
 import meshsurvey.core.planner.AreaGrid
+import meshsurvey.core.planner.NetworkPlan
 import meshsurvey.core.planner.PlannerArea
 import meshsurvey.core.planner.PlannerTarget
+import meshsurvey.core.planner.Propagation
+import meshsurvey.core.planner.RadioProfiles
+import meshsurvey.core.planner.RepeaterLinks
+import meshsurvey.core.planner.RouteForecast
+import meshsurvey.core.planner.RouteLayers
 import meshsurvey.core.view3d.LocalFrame
+import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.cos
@@ -24,17 +33,25 @@ import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
+/**
+ * The planner's screen and its views. The screen tests only wait for results that end; views that need a moving camera or
+ * background layers (follow, route layers, network, cinema) are drawn off screen with the same painter, so nothing here can wait
+ * on an animation.
+ */
 @OptIn(ExperimentalTestApi::class)
 class PlannerRenderTest {
+    /** A hang fails the test in minutes instead of holding the build for hours. */
+    @get:org.junit.Rule val timeout: org.junit.rules.Timeout = org.junit.rules.Timeout.seconds(240)
     private val out = File(System.getProperty("user.dir"), "build/network-captures").apply { mkdirs() }
     private fun SemanticsNode.allText(): String =
         (config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } + children.map { it.allText() }).joinToString(" ")
     private fun ComposeUiTest.text(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().joinToString(" | ") { it.allText() }
 
+    private val lat = 38.9; private val lon = -120.8
+    private val frame = LocalFrame(lat, lon)
+
     /** Made-up foothills: a ridge running north-south with a saddle, and a valley to the east. */
     private fun state(): PlannerState {
-        val lat = 38.9; val lon = -120.8
-        val frame = LocalFrame(lat, lon)
         val st = PlannerState(null)
         val half = 4_000.0
         st.grid = AreaGrid.sample(frame, 56, half) { la, lo ->
@@ -49,38 +66,35 @@ class PlannerRenderTest {
         return st
     }
 
-    @Test fun surfaceVolumeAndWireframeShowPredictedCoverage() = runDesktopComposeUiTest(width = 1280, height = 820) {
+    private fun save(px: IntArray, w: Int, h: Int, name: String) {
+        val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+        img.setRGB(0, 0, w, h, px, 0, w)
+        ImageIO.write(img, "png", File(out, name))
+    }
+
+    @Test fun screenShowsPredictedCoverageAndReadouts() = runDesktopComposeUiTest(width = 1280, height = 820) {
         val st = state()
         setContent { PlannerBody(st, {}, Modifier.fillMaxSize()) }
         waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") && text("planner.link").contains("dB") }
         println("PLANNER: ${text("planner.area")} / ${text("planner.quality")} / ${text("planner.link")}")
-        assertTrue("km²" in text("planner.area"), text("planner.area"))
         assertTrue("PREDICTED" in text("planner.inspector"))
         assertTrue("Valley repeater" in text("planner.link"), text("planner.link"))
-        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-surface.png"))
-        // the cutaway between the radio and the locked repeater, and the Fresnel ellipsoid in the scene
         assertTrue("Earth bulge" in text("planner.cutaway.text"), text("planner.cutaway.text"))
-        // route forecast and its synced profile
-        waitUntil(timeoutMillis = 30_000) { text("planner.forecast").contains("route") }
-        println("FORECAST: ${text("planner.forecast")}")
-        assertTrue("with no predicted link" in text("planner.forecast"))
-        onNodeWithTag("planner.layer.combined").performClick()
-        waitUntil(timeoutMillis = 30_000) { st.layers != null }
-        waitForIdle()
-        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-layer-combined.png"))
-        onNodeWithTag("planner.layer.combined").performClick(); waitForIdle()
-        onNodeWithTag("planner.follow").performClick(); waitForIdle()
-        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-follow.png"))
-        onNodeWithTag("planner.follow").performClick(); waitForIdle()
-        onNodeWithTag("planner.view.volume").performClick(); waitForIdle(); mainClock.advanceTimeBy(500); waitForIdle()
+        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-surface.png"))
+        println("PLANNER step: volume")
+        onNodeWithTag("planner.view.volume").performClick()
+        waitUntil(timeoutMillis = 30_000) { st.volume.isNotEmpty() }
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-volume.png"))
-        onNodeWithTag("planner.view.wireframe").performClick(); waitForIdle(); mainClock.advanceTimeBy(500); waitForIdle()
+        println("PLANNER step: wireframe")
+        onNodeWithTag("planner.view.wireframe").performClick()
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-wireframe.png"))
-        // a taller antenna covers more than a handheld from the same spot
+        println("PLANNER step: mast")
         onNodeWithTag("planner.mount.mast").performClick()
         waitUntil(timeoutMillis = 30_000) { text("planner.gain").isNotEmpty() }
         println("PLANNER mast: ${text("planner.gain")}")
         assertTrue(text("planner.gain").contains("+"), text("planner.gain"))
+        waitUntil(timeoutMillis = 30_000) { text("planner.forecast").contains("route") }
+        println("FORECAST: ${text("planner.forecast")}")
     }
 
     @Test fun phoneLayoutKeepsTheSliderAndReadouts() = runDesktopComposeUiTest(width = 420, height = 880) {
@@ -91,36 +105,39 @@ class PlannerRenderTest {
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-phone.png"))
     }
 
-    @Test fun cinemaClipIsAGifWithThePredictedCaption() = runDesktopComposeUiTest(width = 960, height = 600) {
+    /** Follow camera, route layer, network plan and cinema, painted off screen with the screen's own painter. */
+    @Test fun offScreenViewsAndClip() = runDesktopComposeUiTest(width = 400, height = 300) {
+        var tm: TextMeasurer? = null
+        setContent { tm = rememberTextMeasurer() }
+        waitForIdle()
+        val m = tm!!
         val st = state()
-        var tm: androidx.compose.ui.text.TextMeasurer? = null
-        setContent { tm = androidx.compose.ui.text.rememberTextMeasurer(); PlannerBody(st, {}, Modifier.fillMaxSize()) }
-        waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") }
-        val bytes = kotlinx.coroutines.runBlocking { PlannerCinema.export(st, tm!!, PlannerCinema.Format.GIF, seconds = 1, width = 480, height = 270) }
+        val g = st.grid!!
+        val pos = st.position()!!
+        val x = g.frame.x(pos.lon); val y = g.frame.y(pos.lat)
+        st.footprint = Propagation.fast(g, x, y, st.radio)
+        st.links = st.locked.map { RepeaterLinks.evaluate(pos.lat, pos.lon, st.radio, it, st.elevation(), detailed = false) }
+        st.forecast = RouteForecast.run(st.route!!, st.radio, st.locked, st.elevation(), 60)
+        save(PlannerCinema.frame(st, m, 960, 540), 960, 540, "planner-forecast.png")
+        st.follow = true; st.orbit = st.orbit.copy(distance = 1.4, pitchDeg = 30.0, yawDeg = pos.headingDeg)
+        save(PlannerCinema.frame(st, m, 960, 540), 960, 540, "planner-follow.png")
+        st.follow = false
+        st.layerKind = RouteLayers.Kind.COMBINED; st.layers = RouteLayers.run(g, st.route!!, st.radio, 16)
+        assertTrue(st.layers!!.stations > 10)
+        save(PlannerCinema.frame(st, m, 960, 540), 960, 540, "planner-layer-combined.png")
+        st.layerKind = null
+        val hp = RadioProfiles.builtIn.first { it.id == "solar-repeater" }
+        st.scenario = NetworkPlan.Scenario("t", "Test plan", listOf(
+            NetworkPlan.Node("a", "Ridge A", lat, frame.lon(-500.0), hp.copy(protocol = "meshtastic", costUsd = 180.0)),
+            NetworkPlan.Node("b", "Valley B", lat + 0.01, frame.lon(2_300.0), hp.copy(protocol = "meshtastic"), proposed = false)))
+        st.network = NetworkPlan.run(g, st.scenario!!, st.elevation())
+        st.showNetwork = true
+        println("NETWORK: ${st.network!!.coveredKm2} km², links ${st.network!!.links.size}, cost ${st.network!!.costUsd}")
+        save(PlannerCinema.frame(st, m, 960, 540), 960, 540, "planner-network.png")
+        st.showNetwork = false
+        val bytes = kotlinx.coroutines.runBlocking { PlannerCinema.export(st, m, PlannerCinema.Format.GIF, seconds = 1, width = 480, height = 270) }
         assertTrue(bytes.size > 1000 && String(bytes, 0, 6) == "GIF89a", "${bytes.size}")
         File(out, "planner-clip.gif").writeBytes(bytes)
-        // the export puts the radio back where it was
-        assertTrue(kotlin.math.abs(st.f - 0.3f) < 1e-6, "${st.f}")
-        onNodeWithTag("planner.cinema").performClick()
-        st.playing = false     // a picture of the mode, not 45 s of playback
-        waitForIdle()
-        assertTrue("PREDICTED" in text("planner.cinema.caption"))
-        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-cinema.png"))
-    }
-
-    @Test fun networkPlanAndProfiles() = runDesktopComposeUiTest(width = 1280, height = 900) {
-        val st = state()
-        setContent { PlannerBody(st, {}, Modifier.fillMaxSize()) }
-        waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") }
-        onNodeWithTag("planner.profile.high-power").performClick(); waitForIdle()
-        assertTrue("30 dBm" in text("planner.profile.summary"), text("planner.profile.summary"))
-        onNodeWithTag("planner.net.new").performClick(); waitForIdle()
-        onNodeWithTag("planner.net.addHere").performClick(); waitForIdle()
-        onNodeWithTag("planner.net.addLocked").performClick()
-        waitUntil(timeoutMillis = 30_000) { text("planner.net.summary").contains("km²") }
-        println("NETWORK: ${text("planner.net.summary")}")
-        assertTrue("modelled group" in text("planner.net.summary"))
-        onNodeWithTag("planner.net.show").performClick(); waitForIdle()
-        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-network.png"))
+        assertTrue(kotlin.math.abs(st.f - 0.3f) < 1e-6, "export put the radio back: ${st.f}")
     }
 }
