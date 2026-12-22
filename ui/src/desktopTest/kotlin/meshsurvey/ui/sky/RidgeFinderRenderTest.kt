@@ -21,8 +21,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class RidgeFinderRenderTest {
     private val out = File(System.getProperty("user.dir"), "build/network-captures").apply { mkdirs() }
-    private fun ComposeUiTest.text(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
-        .joinToString(" | ") { n -> n.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString(" ") { it.text } }
+    private fun androidx.compose.ui.semantics.SemanticsNode.allText(): String =
+        (config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } + children.map { it.allText() }).joinToString(" ")
+    private fun ComposeUiTest.text(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().joinToString(" | ") { it.allText() }
 
     private val now = 100_000_000L
     private val placed = RidgeFinder.place(38.9, -120.8, 700.0, listOf(

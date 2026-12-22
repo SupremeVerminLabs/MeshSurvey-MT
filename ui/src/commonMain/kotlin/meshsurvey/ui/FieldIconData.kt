@@ -36,6 +36,8 @@ internal object FieldIconData {
         "prediction" to ("M 12 4 a 8 8 0 0 0 -7.6 10.5 M 12 4 a 8 8 0 0 1 7.6 10.5 M 8 12 a 4 4 0 0 1 8 0 M 8 21 l 4 -9 l 4 9 M 10 18 h 4" to ""),
         "readiness" to ("M 9 2 h 6 q 1 0 1 1 v 2 q 0 1 -1 1 h -6 q -1 0 -1 -1 v -2 q 0 -1 1 -1 Z M 8 4 H 6 q -2 0 -2 2 v 14 q 0 2 2 2 h 12 q 2 0 2 -2 V 6 q 0 -2 -2 -2 h -2 M 8 13 l 3 3 l 5 -6" to ""),
         "remote-admin" to ("M 2 6 h 3 M 11 6 h 11 M 2 17 h 11 M 19 17 h 3 M 5 6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 13 17 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" to ""),
+        // Stand-in drawn by Claude in the same style for Ridge Finder, until Astra draws the real one: a ridge and a bearing arrow.
+        "ridge-finder" to ("M 2 20 L 8 11 L 12 16 L 15 12 L 22 20 Z M 12 2 v 7 M 9.5 4.5 L 12 2 l 2.5 2.5" to ""),
         "revisit" to ("M 14 17.9 Q 8 11.72 8 8 a 6 6 0 0 1 12 0 Q 20 11.72 14 17.9 Z M 17 21 H 8 a 5 5 0 0 1 -5 -5 v -4 M 1.25 14 l 2 -3 l 3 2.25" to "M 12.25 8 a 1.75 1.75 0 1 0 3.5 0 a 1.75 1.75 0 1 0 -3.5 0 Z"),
         "rf-calc" to ("M 6 2 h 12 q 2 0 2 2 v 16 q 0 2 -2 2 h -12 q -2 0 -2 -2 v -16 q 0 -2 2 -2 Z M 8 7 h 8" to "M 6.92 12 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 10.92 12 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 14.92 12 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 6.92 17 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 10.92 17 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 14.92 17 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z"),
         "routes" to ("M 2 18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 16 6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 16 6 H 6 a 3 3 0 0 0 0 6 h 12 a 3 3 0 0 1 0 6 H 8" to ""),
