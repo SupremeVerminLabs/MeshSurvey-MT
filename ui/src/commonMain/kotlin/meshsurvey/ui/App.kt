@@ -154,6 +154,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Repeater web: Network scope (the whole web one receiver heard) instead of My radio, and which receiver it shows. */
     var networkScope by mutableStateOf(false)
     var networkReceiver by mutableStateOf<String?>(null)
+    /** Network: show the Meshtastic and MeshCore webs side by side on one map area (dual-protocol universe). */
+    var networkDual by mutableStateOf(false)
     var activePreviewDemo by mutableStateOf(false)
     var deploymentsDemo by mutableStateOf(false)
     /** Projects on this device and the open one (Project Desk). */
