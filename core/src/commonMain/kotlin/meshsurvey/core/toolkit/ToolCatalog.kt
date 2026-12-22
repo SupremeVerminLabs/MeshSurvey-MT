@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER, RETURN_PASS, PROPAGATION_PLANNER }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER, RETURN_PASS, TIME_MACHINE, PROPAGATION_PLANNER }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -55,6 +55,9 @@ object ToolCatalog {
         Tool("return-pass", "Return pass", Group.COMPARE, Air.OFFLINE,
             "Survey a route twice and compare the runs square by square, with the squares that can't be compared and why.",
             Target.RETURN_PASS, keywords = listOf("repeat", "again", "compare", "route", "change", "after", "revisit", "drive")),
+        Tool("time-machine", "Coverage time machine", Group.COMPARE, Air.OFFLINE,
+            "Step through your survey days and watch the measured squares grow, get stronger or get weaker.",
+            Target.TIME_MACHINE, keywords = listOf("history", "time", "growth", "change", "over time", "replay", "days", "expand")),
         Tool("before-after", "Before and after (one radio)", Group.COMPARE, Air.RX_ONLY,
             "Listen, change one thing (antenna, height, cable, spot), listen again: same transmitters compared by signal.",
             Target.BEFORE_AFTER, setOf(Need.RADIO), listOf("antenna", "swap", "a/b", "height", "cable", "mast", "solo")),
@@ -85,8 +88,9 @@ object ToolCatalog {
             "High ground you can reach that would cover the most new area for handhelds, from terrain on this device.",
             Target.SITE_FINDER, keywords = listOf("repeater", "site", "hill", "mast", "viewshed", "line of sight", "plan")),
         Tool("ridge-finder", "Ridge Finder", Group.PLAN, Air.OFFLINE,
-            "Point the camera to see saved sites and nodes by true bearing, with distance and how old each position is. A list and a bearing fan work without a camera.",
-            Target.RIDGE_FINDER, keywords = listOf("ar", "camera", "bearing", "compass", "point", "find", "ridge", "repeater", "direction", "where")),
+            "Point the camera to see saved sites and nodes by true bearing, with distance, height, last heard and signal. AR layers add hidden ridges, past readings, antenna alignment and a virtual repeater. A list and a bearing fan work without a camera.",
+            Target.RIDGE_FINDER, keywords = listOf("ar", "camera", "bearing", "compass", "point", "find", "ridge", "repeater", "direction", "where",
+                "horizon", "augmented", "breadcrumb", "align", "aim", "terrain", "place")),
         Tool("revisit", "Where should I go back?", Group.PLAN, Air.OFFLINE,
             "Squares near the map centre where another visit adds most: one visit only, nothing heard, or heard long ago.",
             Target.REVISIT, keywords = listOf("revisit", "go back", "thin", "old", "stale", "gaps", "route")),

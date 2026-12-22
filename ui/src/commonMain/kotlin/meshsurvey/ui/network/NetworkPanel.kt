@@ -64,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import meshsurvey.core.topology.TraceReplay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -131,6 +132,8 @@ data class NetData(
     val canFill: Boolean = false,
     /** Packet replay: traceroutes in the window that came back, newest first. */
     val replays: List<meshsurvey.core.topology.TraceReplay.Replay> = emptyList(),
+    /** When this data was read, for "came back 4 min ago" in Packet journey. */
+    val nowMs: Long = 0,
 ) {
     companion object {
         fun demo() = NetworkDemo.network.let { net ->
@@ -176,15 +179,16 @@ fun NetworkView(
     var spin by remember { mutableFloatStateOf(0f) }
     val seconds = clock ?: elapsed
     // Animation: one frame loop while orbiting or flowing; stops when both are off, the clock is frozen or motion is reduced.
-    LaunchedEffect(ui.orbit, ui.flow, ui.settings.view, clock, reducedMotion) {
-        if (clock != null || (!ui.orbit && !ui.flow)) return@LaunchedEffect
+    val alive = ui.settings.living && ui.galaxy && !reducedMotion
+    LaunchedEffect(ui.orbit, ui.flow, ui.settings.view, clock, reducedMotion, alive) {
+        if (clock != null || (!ui.orbit && !ui.flow && !alive)) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (isActive) {
             val next = withFrameNanos { it }
             val dt = ((next - last) / 1_000_000_000f).coerceIn(0f, .06f)
             last = next
             val s = state
-            if (s.flow) elapsed += dt
+            if (s.flow || (s.settings.living && s.galaxy && !reducedMotion)) elapsed += dt
             if (s.orbit && s.galaxy) spin += dt
         }
     }
@@ -428,6 +432,7 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
         NetworkCanvas(
             data = visible, settings = ui.settings, camera = ui.camera, phone = phone,
             seconds = seconds, showFlow = ui.flow, modifier = Modifier.fillMaxSize().testTag("netGraph"),
+            lite = meshsurvey.ui.LocalQuality.current == meshsurvey.ui.instruments.Quality.LOW,
             hover = ui.hover, reserved = netReserved(w, h, phone),
             onPick = { id, edge -> set(state.tap(id, edge, net, phone = phone)) },
             onDrag = { x, y -> set(state.drag(x, y, shift = false)) },
@@ -454,6 +459,8 @@ private fun Graph(data: NetData, ui: NetUi, set: (NetUi) -> Unit, visible: Visib
         Column(Modifier.align(Alignment.BottomStart).padding(start = if (phone) 12.dp else 20.dp, bottom = if (phone) 12.dp else 17.dp),
             verticalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
             val guesses = ui.galaxy && data.canFill
+            // Living Galaxy: off unless ticked, so the plain Galaxy stays as it was.
+            if (ui.galaxy) Tick("Living", ui.settings.living, phone, "netLiving") { set(state.copy(settings = state.settings.copy(living = it))) }
             if (guesses && !ui.settings.fill)
                 Tick("Add single hops", ui.settings.singles, phone, "netSingleHops") { set(state.singles(it)) }
             Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 8.dp)) {
@@ -623,7 +630,9 @@ private fun Details(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
     Section(pad) { Metrics(data, ui, set, phone) }
     Box(Modifier.onGloballyPositioned { onInspectAt(it.positionInParent().y) }) { Section(pad) { Inspect(data, ui, set, v, phone) } }
     if (ui.settings.picked == null) Section(pad) { RecentLinks(data, ui, set, v) }
+    data.anchor?.let { home -> if (data.network.byId.containsKey(home)) Section(pad) { DependencySim(data, ui, set, home) } }
     if (data.replays.isNotEmpty()) Section(pad) { PacketReplay(data, ui, set) }
+    if (data.network.links.isNotEmpty()) Section(pad) { Evolution(ui, set) }
     if (ui.settings.view == View.TERRAIN && v.missingFixes > 0) Section(pad) { Unplaced(data, ui) }
     val notes = listOfNotNull(data.note, if (data.omitted > 0) "${data.omitted} quieter radios are left off the picture to keep it readable. Search still finds them." else null)
     if (notes.isNotEmpty()) Section(pad) { H3("Left out"); notes.forEach { Desc("$it.") } }
@@ -777,6 +786,91 @@ private fun Inspect(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
  * Bridge View (Astra 08, concept 07): a reversible what-if that leaves the selected node out, keeps every other node where it
  * is, and colours the groups that are left. It changes nothing on any radio and declares nothing down.
  */
+/**
+ * Network evolution (Vermin's spec item 14): replay the time window so links appear in the order they were first heard and fade
+ * once they go quiet. 30 seconds for the whole window; the slider takes it anywhere. Off: the graph as now.
+ */
+@Composable
+private fun Evolution(ui: NetUi, set: (NetUi) -> Unit) {
+    val s = ui.settings
+    val latest by rememberUpdatedState(ui)
+    var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(50)
+            val u = latest; val w = u.settings.seconds
+            val next = ((u.settings.evolve ?: w) - (w * 50 / EVOLVE_PLAY_MS).coerceAtLeast(1)).coerceAtLeast(0)
+            set(u.copy(settings = u.settings.copy(evolve = next)))
+            if (next == 0L) playing = false
+        }
+    }
+    H3("Network evolution")
+    Desc("Replay this time window: links appear when first heard and fade once they go quiet. Reads what's recorded; nothing is sent.")
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut).background(if (playing) NetPal.hi.copy(alpha = .18f) else Color.Transparent)
+            .clickable {
+                if (!playing && (s.evolve == null || s.evolve == 0L)) set(ui.copy(settings = s.copy(evolve = s.seconds)))
+                playing = !playing
+            }.testTag("net.evolve.play").padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(if (playing) "PAUSE" else "PLAY", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        if (s.evolve != null) Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.dim, NetCut)
+            .clickable { playing = false; set(ui.copy(settings = s.copy(evolve = null))) }.testTag("net.evolve.off").padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text("AS NOW", color = NetPal.fg, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+    }
+    s.evolve?.let { c ->
+        androidx.compose.material3.Slider((s.seconds - c).toFloat(), { playing = false; set(ui.copy(settings = s.copy(evolve = (s.seconds - it.toLong()).coerceIn(0, s.seconds)))) },
+            valueRange = 0f..s.seconds.toFloat(), modifier = Modifier.fillMaxWidth().testTag("net.evolve.slider"))
+        Text(if (c == 0L) "Now" else NetText.age(c) + " ago", color = NetPal.desc, fontFamily = NetMono, fontSize = 12.sp, modifier = Modifier.testTag("net.evolve.at"))
+    }
+}
+
+/** A network evolution replay plays the whole time window in this long. */
+const val EVOLVE_PLAY_MS = 30_000L
+
+@Composable
+private fun DependencySim(data: NetData, ui: NetUi, set: (NetUi) -> Unit, home: String) {
+    val s = ui.settings
+    val eligible = remember(data.network, s.seconds, s.filter) { data.network.links.filter { it.seconds <= s.seconds && it.matches(s.filter) } }
+    val ends = remember(eligible) { eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet() + home }
+    val top = remember(eligible, s.removed) { critical(home, ends, eligible, s.removed) }
+    val lost = remember(eligible, s.out) { cutOff(home, ends, eligible, s.out) }
+    val name = { id: String -> data.network.byId[id]?.name ?: data.displayId(id) }
+    fun change(r: Set<String>) = set(ui.copy(settings = s.copy(removed = r, route = emptyList(), picked = null, focus = false)))
+    H3("Dependency simulator")
+    Desc("Take repeaters out of the shown graph to see who would lose their way to your radio. Only the links shown now count. Nothing is changed on any radio.")
+    if (top.isEmpty() && s.removed.isEmpty()) Text("No single node here cuts anyone off from your radio in these links.", color = NetPal.desc,
+        fontFamily = NetMono, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).testTag("net.deps.none"))
+    top.forEachIndexed { i, (id, n) ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${name(id)} · $n depend${if (n == 1) "s" else ""} on it", color = NetPal.fg, fontFamily = NetMono, fontSize = 12.sp,
+                modifier = Modifier.weight(1f), maxLines = 1)
+            Box(Modifier.heightIn(min = 40.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut).clickable { change(s.removed + id) }
+                .testTag("net.deps.out.$i").padding(horizontal = 12.dp, vertical = 9.dp)) {
+                Text("TAKE OUT", color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+    }
+    if (s.removed.isNotEmpty()) {
+        val groups = remember(eligible, s.out) { components(ends - s.out, eligible.filter { it.id.from !in s.out && it.id.to !in s.out }).size }
+        Column(Modifier.padding(top = 10.dp).testTag("net.deps.result"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Small("WHAT-IF VIEW", NetPal.hi)
+            Text("Without ${s.removed.joinToString { name(it) }}: ${lost.size} node${if (lost.size == 1) "" else "s"} no longer reach your radio, " +
+                "$groups group${if (groups == 1) "" else "s"} left", color = NetPal.fg, fontFamily = NetMono, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            s.removed.forEach { id ->
+                Row(Modifier.clip(NetCut).clickable { change(s.removed - id) }.testTag("net.deps.back.$id").padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("↺ Put back ${name(id)}", color = NetPal.hi, fontFamily = NetMono, fontSize = 12.sp)
+                }
+            }
+            Row(Modifier.clip(NetCut).clickable { change(emptySet()) }.testTag("net.deps.restore").padding(vertical = 6.dp)) {
+                Text("Restore all", color = NetPal.hi, fontFamily = NetMono, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 @Composable
 private fun BridgePreview(data: NetData, ui: NetUi, set: (NetUi) -> Unit, node: Radio) {
     val s = ui.settings
@@ -947,42 +1041,97 @@ private fun Sheet(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, mo
 }
 
 /**
- * Packet replay (Astra 08, concept 06): step through a traceroute's reported route in the graph. Only the reply's arrival time is
- * known, so each leg gets the same time; an unnamed relay is a gap the pulse doesn't cross. Reduced motion steps through rows.
+ * Packet journey (Vermin's spec item 12, grown from Astra 08 concept 06): pick a traceroute that came back, or a route a MeshCore
+ * radio keeps for a contact, and follow it hop by hop in the graph. PLAY steps through the hops on its own; tapping a hop opens
+ * what is known about it. Only the reply's arrival time is known, so each leg gets the same time; an unnamed relay is a gap the
+ * pulse doesn't cross. Reduced motion steps through rows.
  */
 @Composable
 private fun PacketReplay(data: NetData, ui: NetUi, set: (NetUi) -> Unit) {
     val s = ui.settings
+    val latest by rememberUpdatedState(ui)
     val name = { id: String? -> if (id == null) "unknown relay" else if (id == data.anchor) "Your radio" else data.network.byId[id]?.name ?: data.displayId(id) }
-    H3("Packet replay")
-    Desc("Traceroutes that came back in this window. Pick one to step through its reported route. Each leg gets equal time because only the reply's arrival is known.")
+    var chosen by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf<Int?>(null) }
+    var auto by remember { mutableStateOf(false) }
+    val replay = data.replays.firstOrNull { it.probeId == chosen && it.legs.map { l -> l.from to l.to } == s.replay }
+    // PLAY: one hop every 1.6 s, matching the pulse, round and round until paused or another route is picked.
+    LaunchedEffect(auto, replay?.probeId) {
+        // Counted in frame time, so it pauses with the screen and follows a test's clock.
+        var last = -1L; var held = 0L
+        while (auto && replay != null) {
+            val now = withFrameMillis { it }
+            if (last >= 0) held += now - last
+            last = now
+            if (held < 1600) continue
+            held -= 1600
+            val u = latest; val n = u.settings.replay.size
+            if (n == 0) { auto = false; break }
+            set(u.copy(settings = u.settings.copy(replayStep = (u.settings.replayStep + 1) % n)))
+        }
+    }
+    H3("Packet journey")
+    Desc("Routes that came back or that your radio keeps. Pick one to follow it hop by hop. Each leg gets equal time because only the reply's arrival is known.")
     data.replays.forEach { r ->
         val legs = r.legs.map { it.from to it.to }
-        val on = s.replay == legs
+        val on = s.replay == legs && chosen == r.probeId
+        val what = when (r.kind) { TraceReplay.Kind.TRACEROUTE -> "Traceroute"; TraceReplay.Kind.CONTACT_PATH -> "Message route" }
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(NetCut).background(if (on) NetPal.hi.copy(alpha = .14f) else Color.Transparent)
-            .clickable { set(ui.copy(settings = s.copy(replay = if (on) emptyList() else legs, replayStep = 0, route = emptyList(), picked = null))) }
+            .clickable {
+                chosen = if (on) null else r.probeId; open = null; auto = false
+                set(ui.copy(settings = s.copy(replay = if (on) emptyList() else legs, replayStep = 0, route = emptyList(), picked = null)))
+            }
             .testTag("net.replay.${r.probeId}").padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("→ ${name(r.target)} · ${r.legs.size} leg${if (r.legs.size == 1) "" else "s"}" + (if (r.unknownLegs > 0) " · ${r.unknownLegs} unknown" else ""),
+            Text("$what → ${name(r.target)} · ${r.legs.size} leg${if (r.legs.size == 1) "" else "s"}" + (if (r.unknownLegs > 0) " · ${r.unknownLegs} unknown" else ""),
                 color = NetPal.fg, fontFamily = NetMono, fontSize = 12.sp)
         }
     }
     if (s.replay.isNotEmpty()) {
         val step = s.replayStep.coerceIn(0, s.replay.size - 1)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("◀ Step" to -1, "Step ▶" to 1).forEach { (label, d) ->
-                Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut).clickable {
-                    set(ui.copy(settings = s.copy(replayStep = (step + d).coerceIn(0, s.replay.size - 1))))
-                }.testTag(if (d < 0) "net.replay.prev" else "net.replay.next").padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text(label.uppercase(), color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            listOf(Triple("◀ Step", -1, "net.replay.prev"), Triple(if (auto) "Pause" else "Play", 0, "net.replay.play"), Triple("Step ▶", 1, "net.replay.next"))
+                .forEach { (label, d, tag) ->
+                    Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut)
+                        .background(if (d == 0 && auto) NetPal.hi.copy(alpha = .18f) else Color.Transparent).clickable {
+                            if (d == 0) auto = !auto
+                            else { auto = false; set(ui.copy(settings = s.copy(replayStep = (step + d).coerceIn(0, s.replay.size - 1)))) }
+                        }.testTag(tag).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(label.uppercase(), color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+        }
+        replay?.let { r ->
+            Text((if (r.kind == TraceReplay.Kind.TRACEROUTE) "Came back " else "Route kept as of ") + NetText.age(((data.nowMs - r.sentMs) / 1000).coerceAtLeast(0)) + " ago",
+                color = NetPal.desc, fontFamily = NetMono, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp).testTag("net.replay.when"))
+        }
+        // The hop list follows the pulse; tap a hop for what is known about it.
+        Column(Modifier.padding(top = 8.dp).testTag("net.replay.legs"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            s.replay.forEachIndexed { i, (a, b) ->
+                Column(Modifier.fillMaxWidth().clip(NetCut).clickable { open = if (open == i) null else i; auto = false
+                    set(ui.copy(settings = s.copy(replayStep = i))) }.testTag("net.replay.leg.$i").padding(vertical = 4.dp)) {
+                    Text("${i + 1}. ${name(a)} → ${name(b)}" + if (a == null || b == null) "  (not in the record)" else "",
+                        color = if (i == step) NetPal.hi else NetPal.desc, fontFamily = NetMono, fontSize = 12.sp,
+                        fontWeight = if (i == step) FontWeight.Bold else FontWeight.Normal)
+                    if (open == i) Text(hopDetail(data, r = replay, i = i, a = a, b = b), color = NetPal.fg, fontFamily = NetSans, fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp).testTag("net.replay.detail"))
                 }
             }
         }
-        Column(Modifier.padding(top = 8.dp).testTag("net.replay.legs"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            s.replay.forEachIndexed { i, (a, b) ->
-                Text("${i + 1}. ${name(a)} → ${name(b)}" + if (a == null || b == null) "  (not in the record)" else "",
-                    color = if (i == step) NetPal.hi else NetPal.desc, fontFamily = NetMono, fontSize = 12.sp,
-                    fontWeight = if (i == step) FontWeight.Bold else FontWeight.Normal)
-            }
-        }
     }
+}
+
+/** What is known about one hop of a journey: the SNR the trace reported, and what the graph holds about that link. */
+private fun hopDetail(data: NetData, r: TraceReplay.Replay?, i: Int, a: String?, b: String?): String {
+    if (a == null || b == null) return "This relay isn't named in the record, so the route isn't drawn across it."
+    val parts = ArrayList<String>()
+    r?.legs?.getOrNull(i)?.snr?.let { parts += "SNR ${NetText.snr(it)} dB at the far end, reported back in the traceroute." }
+    if (r?.kind == TraceReplay.Kind.CONTACT_PATH) parts += "Taken from the route your radio stores for this contact, not measured."
+    val link = data.network.links.firstOrNull { (it.id.from == a && it.id.to == b) || (it.id.from == b && it.id.to == a) }
+    if (link == null) parts += "The graph has no other link between these two in this time window."
+    else {
+        parts += NetText.evidence(link) + " link, last seen " + NetText.age(link.seconds) + " ago" +
+            (link.packets?.takeIf { it > 0 }?.let { ", $it packet${if (it == 1) "" else "s"}" } ?: "") + "."
+        link.snr?.let { parts += "Best SNR on that link ${NetText.snr(it)} dB." }
+    }
+    return parts.joinToString(" ")
 }

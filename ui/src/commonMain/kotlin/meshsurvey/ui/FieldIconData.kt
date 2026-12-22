@@ -41,6 +41,8 @@ internal object FieldIconData {
         // Stand-in drawn by Claude in the same style for Ridge Finder, until Astra draws the real one: a ridge and a bearing arrow.
         "ridge-finder" to ("M 2 20 L 8 11 L 12 16 L 15 12 L 22 20 Z M 12 2 v 7 M 9.5 4.5 L 12 2 l 2.5 2.5" to ""),
         // Stand-in drawn by Claude in the same style for Return pass, until Astra draws the real one: two offset tracks joined by bars.
+        // Stand-in drawn by Claude in the same style for the coverage time machine, until Astra draws the real one: a clock over squares.
+        "time-machine" to ("M 3 14 h 6 v 6 h -6 Z M 10 14 h 6 v 6 h -6 Z M 15 2 a 5 5 0 1 0 0.01 0 M 15 4.5 v 2.5 l 2 1.5" to ""),
         "return-pass" to ("M 3 18 Q 8 6 13 12 T 21 6 M 3 21 Q 8 9 13 15 T 21 9 M 8 10.5 v 3 M 13 12 v 3 M 18 8 v 3" to ""),
         "revisit" to ("M 14 17.9 Q 8 11.72 8 8 a 6 6 0 0 1 12 0 Q 20 11.72 14 17.9 Z M 17 21 H 8 a 5 5 0 0 1 -5 -5 v -4 M 1.25 14 l 2 -3 l 3 2.25" to "M 12.25 8 a 1.75 1.75 0 1 0 3.5 0 a 1.75 1.75 0 1 0 -3.5 0 Z"),
         "rf-calc" to ("M 6 2 h 12 q 2 0 2 2 v 16 q 0 2 -2 2 h -12 q -2 0 -2 -2 v -16 q 0 -2 2 -2 Z M 8 7 h 8" to "M 6.92 12 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 10.92 12 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 14.92 12 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 6.92 17 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 10.92 17 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z M 14.92 17 a 1.08 1.08 0 1 0 2.16 0 a 1.08 1.08 0 1 0 -2.16 0 Z"),

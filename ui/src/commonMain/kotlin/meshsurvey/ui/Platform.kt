@@ -29,6 +29,8 @@ data class ConnectionOption(
 data class GpsOption(val id: String, val label: String, val needsManual: Boolean = false, val note: String? = null)
 
 const val RADIO_GPS_ID = "radio"
+/** Position-source ids for a running passive GPS source: this prefix plus the source id. */
+const val SOURCE_GPS_PREFIX = "source:"
 
 /** Available on every platform: the connected radio's own GPS or configured fixed position. */
 val RADIO_GPS_OPTION = GpsOption(RADIO_GPS_ID, "Radio's own GPS (stationary receiver)",
@@ -60,6 +62,17 @@ interface PlatformServices {
     fun openLines(done: (LineSource?) -> Unit) = openText { t -> done(t?.let { text -> LineSource { read -> read(text.lineSequence()) } }) }
     /** Pick one or more files of any kind (terrain imports); an empty list when cancelled or not supported. */
     fun openFiles(done: (List<PickedFile>) -> Unit) = done(emptyList())
+    /**
+     * Opens a receive-only transport for a passive source (docs/SOURCES.md): [address] is "host:port" for TCP, a port (or
+     * "group:port" for multicast) for UDP, or a serial port id from [sourceSerialPorts]. Throws with a readable message. The
+     * transport has no way to send, so no passive source can transmit or change a device.
+     */
+    fun openSourceTransport(transport: meshsurvey.core.sources.SourceTransport, address: String, baud: Int, defaultPort: Int?):
+        meshsurvey.core.sources.ReceiveTransport = throw IllegalStateException("${transport.label} sources are not available on this device")
+    /** Serial ports a passive source can read from: id to label. */
+    fun sourceSerialPorts(): List<Pair<String, String>> = emptyList()
+    /** Bluetooth LE devices a passive source can listen to (paired ones, and nearby ones offering BLE KISS or Nordic UART). */
+    suspend fun sourceBleDevices(): List<Pair<String, String>> = emptyList()
     /** Pick GPX or KML route files; platforms without their own titled dialog use [openFiles]. */
     fun openRouteFiles(done: (List<PickedFile>) -> Unit) = openFiles(done)
     /**
@@ -72,6 +85,15 @@ interface PlatformServices {
     val alwaysOn: AlwaysOnSupport? get() = null
     /** Firmware installs by UF2 drive (toolkit build, computers only). */
     val firmware: FirmwareSupport? get() = null
+    /** Whether [viewModelInAr] can hand a model to an AR or 3D viewer on this device. */
+    val canViewInAr: Boolean get() = false
+    /**
+     * Opens a real-size glTF model (1 unit = 1 metre) in an AR or 3D viewer the user picks (Android). Returns null when a viewer
+     * was offered, or a plain reason it couldn't be. Nothing is uploaded: the file is shared from the app's cache only.
+     */
+    fun viewModelInAr(name: String, glb: ByteArray): String? = "AR isn't available on this device; use the 3D view or save the model."
+    /** Hardware packs (models and catalog entries for the node builder) kept on this device; null where not supported. */
+    val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */
