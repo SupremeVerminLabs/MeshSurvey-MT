@@ -239,6 +239,7 @@ internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
         ToolCatalog.Target.REVISIT -> { model.tabRequest = Tab.MAP; model.openRevisit = true }
         ToolCatalog.Target.RIDGE_FINDER -> { model.tabRequest = Tab.MAP; model.openRidgeFinder = true }
         ToolCatalog.Target.RETURN_PASS -> { model.tabRequest = Tab.MAP; model.openReturnPass = true }
+        ToolCatalog.Target.TIME_MACHINE -> { model.tabRequest = Tab.MAP; model.openTimeMachine = true }
         ToolCatalog.Target.LINK_PLAN -> { model.tabRequest = Tab.MAP; model.openLinkPlan = true }
         ToolCatalog.Target.READINESS -> { model.tabRequest = Tab.MAP; model.openReadiness = true }
         ToolCatalog.Target.TRIP_REVIEW -> { model.tabRequest = Tab.MAP; model.openTripReview = true }

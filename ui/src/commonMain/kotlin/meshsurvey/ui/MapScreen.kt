@@ -272,6 +272,7 @@ fun MapScreen(model: UiModel) {
     var revDialog by remember { mutableStateOf(false) }
     var ridgeDialog by remember { mutableStateOf(false) }
     var returnDialog by remember { mutableStateOf(false) }
+    var timeMachine by remember { mutableStateOf(false) }
     var tripDialog by remember { mutableStateOf(false) }
     var inspectNode by remember { mutableStateOf<KnownNode?>(null) }
     var stackPick by remember { mutableStateOf<List<KnownNode>?>(null) }
@@ -280,6 +281,7 @@ fun MapScreen(model: UiModel) {
     LaunchedEffect(model.openRevisit) { if (model.openRevisit) { revDialog = true; model.openRevisit = false } }
     LaunchedEffect(model.openRidgeFinder) { if (model.openRidgeFinder) { ridgeDialog = true; model.openRidgeFinder = false } }
     LaunchedEffect(model.openReturnPass) { if (model.openReturnPass) { returnDialog = true; model.openReturnPass = false } }
+    LaunchedEffect(model.openTimeMachine) { if (model.openTimeMachine) { timeMachine = true; model.openTimeMachine = false } }
     var linkDialog by remember { mutableStateOf(false) }
     LaunchedEffect(model.openLinkPlan) { if (model.openLinkPlan) { linkDialog = true; model.openLinkPlan = false } }
     var readyDialog by remember { mutableStateOf(false) }
@@ -650,9 +652,13 @@ fun MapScreen(model: UiModel) {
                                 meshsurvey.core.external.ImportedLayer.Kind.APRS_INTERNET -> Color(0xFF9E9E9E)
                                 meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY -> Color(0xFFFF8F00)
                                 meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD -> Color(0xFF00897B)
+                                meshsurvey.core.external.ImportedLayer.Kind.TAK_REPORT -> Color(0xFF1E88E5)
+                                meshsurvey.core.external.ImportedLayer.Kind.DEVICE_REPORTED -> Color(0xFF43A047)
                             }
-                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD) {
+                            if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.RETICULUM_HEARD || ip.kind == meshsurvey.core.external.ImportedLayer.Kind.DEVICE_REPORTED) {
                                 drawCircle(col, 5.5f * u, p); drawCircle(Color.Black, 5.5f * u, p, style = Stroke(1.5f * u))
+                            } else if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.TAK_REPORT) {
+                                drawCircle(col, 5.5f * u, p, style = Stroke(2.5f * u))          // hollow: over the network, not heard on air
                             } else if (ip.kind == meshsurvey.core.external.ImportedLayer.Kind.LORAWAN_GATEWAY) {
                                 drawRect(col, Offset(p.x - 5 * u, p.y - 5 * u), Size(10f * u, 10f * u), style = Stroke(2.5f * u))
                             } else {
@@ -1037,6 +1043,7 @@ fun MapScreen(model: UiModel) {
     if (revDialog) RevisitDialog(model) { revDialog = false }
     if (ridgeDialog) meshsurvey.ui.sky.RidgeFinderDialog(model) { ridgeDialog = false }
     if (returnDialog) ReturnPassDialog(model) { returnDialog = false }
+    if (timeMachine) TimeMachineDialog(model) { timeMachine = false }
     if (linkDialog) LinkPlanDialog(model) { linkDialog = false }
     if (readyDialog) ReadinessDialog(model) { readyDialog = false }
     if (tripDialog) TripReviewDialog(model) { tripDialog = false }

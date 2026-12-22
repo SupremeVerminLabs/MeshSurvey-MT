@@ -293,3 +293,212 @@ object NetworkHorizon {
     /** True when [a] and [b] (degrees) are within [tol] of each other round the circle. */
     fun near(a: Double, b: Double, tol: Double) = abs(RidgeFinder.turn(a, b)) <= tol
 }
+
+/**
+ * Terrain see-through (item 7): the scan's crests joined into ridgelines, one family per distance band, so ridges behind the
+ * visible skyline can be drawn as a wireframe over the camera. PREDICTED from terrain tiles.
+ */
+object RidgeLines {
+    /** Band edges in metres: near, middle, far, distant. */
+    val BANDS = doubleArrayOf(0.0, 1_500.0, 4_000.0, 10_000.0, 25_000.0, Double.MAX_VALUE)
+
+    data class Point(val azimuthDeg: Double, val elevationDeg: Double, val distanceM: Double, val visible: Boolean)
+    data class Line(val band: Int, val points: List<Point>) {
+        /** True when the whole line stands behind nearer terrain. */
+        val hidden: Boolean get() = points.none { it.visible }
+    }
+
+    fun bandOf(distanceM: Double): Int = (1 until BANDS.size).first { distanceM < BANDS[it] } - 1
+
+    /** "near", "1.5 to 4 km", ... for labels. */
+    fun bandLabel(band: Int): String = when (band) { 0 -> "within 1.5 km"; 1 -> "1.5 to 4 km"; 2 -> "4 to 10 km"; 3 -> "10 to 25 km"; else -> "beyond 25 km" }
+
+    /**
+     * For each band and each ray, the highest crest in that band; neighbouring rays join when both have one and their distances
+     * are within a factor of [JOIN_RATIO] (so two different ridges in one band don't get stitched together).
+     */
+    fun of(scan: TerrainScan): List<Line> {
+        val out = ArrayList<Line>()
+        for (b in 0 until BANDS.size - 1) {
+            val best = (0 until scan.rays).map { r -> scan.crests[r].filter { bandOf(it.distanceM) == b }.maxByOrNull { it.elevationDeg } }
+            var cur = ArrayList<Point>()
+            for (r in 0 until scan.rays) {
+                val c = best[r]
+                val prev = cur.lastOrNull()
+                if (c == null || (prev != null && max(c.distanceM, prev.distanceM) / kotlin.math.min(c.distanceM, prev.distanceM) > JOIN_RATIO)) {
+                    if (cur.size >= 2) out += Line(b, cur)
+                    cur = ArrayList()
+                }
+                if (c != null) cur += Point(scan.azimuthOf(r), c.elevationDeg, c.distanceM, c.visible)
+            }
+            if (cur.size >= 2) out += Line(b, cur)
+        }
+        return out
+    }
+
+    const val JOIN_RATIO = 1.5
+}
+
+/** Survey breadcrumbs (item 10): past receptions gathered into small ground cells round a spot. Signal and position MEASURED. */
+object Breadcrumbs {
+    const val CELL_M = 25.0
+    /** Receptions logged with a worse GPS accuracy than this are left out: they can't be pinned to a 25 m cell. */
+    const val MAX_ACCURACY_M = 50.0
+
+    data class Crumb(val lat: Double, val lon: Double, val count: Int, val medianSnr: Double?, val medianRssi: Double?, val newestMs: Long, val distanceM: Double)
+
+    /** Cells within [radiusM] of ([lat], [lon]) that hold receptions, nearest first, at most [max]. Simulated receptions never count. */
+    fun cells(obs: List<Observation>, lat: Double, lon: Double, radiusM: Double, max: Int, cellM: Double = CELL_M): List<Crumb> {
+        val mLat = 111_320.0; val mLon = 111_320.0 * cos(rad(lat))
+        val groups = HashMap<Long, MutableList<Observation>>()
+        for (o in obs) {
+            if (o.source == Source.SIMULATED) continue
+            val la = o.lat ?: continue; val lo = o.lon ?: continue
+            if ((o.accuracyM ?: 0.0) > MAX_ACCURACY_M) continue
+            val x = ((lo - lon) * mLon / cellM).roundToInt(); val y = ((la - lat) * mLat / cellM).roundToInt()
+            groups.getOrPut(x.toLong() * 1_000_003L + y) { ArrayList() } += o
+        }
+        return groups.values.map { g ->
+            val la = g.sumOf { it.lat!! } / g.size; val lo = g.sumOf { it.lon!! } / g.size
+            Crumb(la, lo, g.size, NodeSignal.median(g.mapNotNull { it.snr }), NodeSignal.median(g.mapNotNull { it.rssi?.toDouble() }), g.maxOf { it.rxMs },
+                LookAngle.of(lat, lon, null, la, lo, null).distanceM)
+        }.filter { it.distanceM <= radiusM }.sortedBy { it.distanceM }.take(max)
+    }
+
+    /** Colour step for an SNR, shared by the dot and the legend: 0 strong (≥ 5 dB), 1 fair (0 to 5), 2 weak (−7 to 0), 3 very weak, 4 no SNR. */
+    fun step(snr: Double?): Int = when { snr == null -> 4; snr >= 5 -> 0; snr >= 0 -> 1; snr >= -7 -> 2; else -> 3 }
+}
+
+/**
+ * AR antenna alignment (item 8): files each packet heard from one node under the way the camera pointed when it arrived, so a
+ * slow turn with the phone held along a directional antenna fills a [meshsurvey.core.toolkit.BearingSweep] by itself. RX only.
+ * The bins describe this antenna setup here; they can't locate the transmitter.
+ */
+object AimTrack {
+    const val META_KEY = "ar.sweep"
+    /** A packet further than this from any heading sample isn't filed: the phone may have been anywhere then. */
+    const val MAX_GAP_MS = 1_500L
+
+    data class Heading(val ms: Long, val trueDeg: Double)
+
+    /** Readings grouped by the 15° bin of the nearest heading sample (within [maxGapMs]), as sweep directions ("075°"). */
+    fun directions(readings: List<meshsurvey.core.toolkit.AntennaAim.Reading>, headings: List<Heading>, maxGapMs: Long = MAX_GAP_MS): List<meshsurvey.core.toolkit.AntennaAim.Direction> {
+        if (headings.isEmpty()) return emptyList()
+        val hs = headings.sortedBy { it.ms }
+        val times = LongArray(hs.size) { hs[it].ms }
+        val byBin = HashMap<Int, MutableList<meshsurvey.core.toolkit.AntennaAim.Reading>>()
+        for (r in readings) {
+            var i = times.binarySearch(r.ms); if (i < 0) i = -i - 1
+            val near = listOfNotNull(hs.getOrNull(i - 1), hs.getOrNull(i)).minByOrNull { abs(it.ms - r.ms) } ?: continue
+            if (abs(near.ms - r.ms) > maxGapMs) continue
+            byBin.getOrPut(meshsurvey.core.toolkit.BearingSweep.binOf(near.trueDeg)) { ArrayList() } += r
+        }
+        return byBin.map { (b, rs) ->
+            meshsurvey.core.toolkit.AntennaAim.Direction(meshsurvey.core.toolkit.BearingSweep.label(b), rs.size,
+                NodeSignal.median(rs.mapNotNull { it.snr }), NodeSignal.median(rs.mapNotNull { it.rssi?.toDouble() }))
+        }
+    }
+
+    /** "075=4.5/12" per filled bin, one per line, for keeping a pass in the settings store. */
+    fun encode(bins: List<meshsurvey.core.toolkit.BearingSweep.Bin>): String =
+        bins.filter { it.count > 0 }.joinToString("\n") { "${it.index}=${it.medianSnr ?: ""}/${it.count}" }
+
+    fun decode(text: String?): List<meshsurvey.core.toolkit.BearingSweep.Bin>? {
+        if (text.isNullOrBlank()) return null
+        val m = text.lineSequence().mapNotNull { l ->
+            val (k, v) = l.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            val i = k.trim().toIntOrNull()?.takeIf { it in 0 until meshsurvey.core.toolkit.BearingSweep.BINS } ?: return@mapNotNull null
+            val (snr, n) = v.split('/', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            i to meshsurvey.core.toolkit.BearingSweep.Bin(i, snr.toDoubleOrNull(), n.toIntOrNull() ?: return@mapNotNull null)
+        }.toMap()
+        if (m.isEmpty()) return null
+        return (0 until meshsurvey.core.toolkit.BearingSweep.BINS).map { m[it] ?: meshsurvey.core.toolkit.BearingSweep.Bin(it, null, 0) }
+    }
+}
+
+/**
+ * AR repeater placement (item 9): where a tap in the camera meets the terrain, and what a repeater there could see. All of it is
+ * PREDICTED from terrain tiles (bare earth: no trees or buildings), and the sunlight is calculated geometry without cloud.
+ */
+object RepeaterPlacement {
+    data class Spot(val lat: Double, val lon: Double, val bearingDeg: Double, val distanceM: Double, val groundM: Double?, val basis: Basis)
+
+    /** Assumed antenna height at the known nodes, which don't report one. */
+    const val NODE_ANTENNA_M = 2.0
+    const val FREQ_MHZ = 915.0
+
+    /**
+     * The first point along the ray ([bearingDeg], [elevationDeg]) from an eye at [eyeAltM] where the terrain rises to the ray,
+     * up to [maxM]. Null when the ray never meets the ground in range or there are no tiles on the way.
+     */
+    fun hit(ground: (Double, Double) -> Double?, lat: Double, lon: Double, eyeAltM: Double, bearingDeg: Double, elevationDeg: Double, maxM: Double): Spot? {
+        var d = 15.0
+        while (d <= maxM) {
+            val (la, lo) = TerrainScan.destination(lat, lon, bearingDeg, d)
+            val h = ground(la, lo) ?: return null
+            if (TerrainScan.angleTo(eyeAltM, h, d) >= elevationDeg) return Spot(la, lo, bearingDeg, d, h, Basis.PREDICTED)
+            d += max(10.0, d * 0.01)
+        }
+        return null
+    }
+
+    /** A spot on a bearing at a chosen distance when there is no terrain to find the ground: height unknown. */
+    fun along(lat: Double, lon: Double, bearingDeg: Double, distanceM: Double): Spot {
+        val (la, lo) = TerrainScan.destination(lat, lon, bearingDeg, distanceM)
+        return Spot(la, lo, bearingDeg, distanceM, null, Basis.UNKNOWN)
+    }
+
+    /** Terrain line of sight between two points [hA]/[hB] metres above the ground there (status UNKNOWN without tiles). */
+    fun sight(ground: (Double, Double) -> Double?, aLat: Double, aLon: Double, hA: Double, bLat: Double, bLon: Double, hB: Double): meshsurvey.core.plan.Clearance.Result {
+        val la = LookAngle.of(aLat, aLon, null, bLat, bLon, null)
+        val n = (la.distanceM / 60).roundToInt().coerceIn(2, 200)
+        val profile = (0..n).map { i -> TerrainScan.destination(aLat, aLon, la.bearingDeg, la.distanceM * i / n).let { (y, x) -> ground(y, x) } }
+        return meshsurvey.core.plan.Clearance.analyze(profile, la.distanceM.coerceAtLeast(1.0), FREQ_MHZ, hA, hB)
+    }
+
+    data class Sun(val clearMin: Int, val aboveHorizonMin: Int)
+
+    data class Report(
+        val spot: Spot, val mastM: Double,
+        /** Line of sight from where you stand, or null without terrain. */
+        val fromHere: meshsurvey.core.plan.Clearance.Status?,
+        /** Known nodes it would have terrain line of sight to, of those checked (within [range]). */
+        val seen: List<String>, val checked: Int, val rangeM: Double,
+        /** Sun clear of the terrain horizon on the shortest and longest days of the year, or null without terrain. */
+        val winter: Sun?, val summer: Sun?,
+    )
+
+    /**
+     * Everything the placement readout says. [eyeAboveGroundM] is how high your eye stands above the terrain where you are.
+     * [targets] are known positions (name to lat/lon); [year] picks the solstices; [lonForDay] sets local days by longitude.
+     */
+    fun report(ground: ((Double, Double) -> Double?)?, lat: Double, lon: Double, eyeAboveGroundM: Double, spot: Spot, mastM: Double,
+               targets: List<Triple<String, Double, Double>>, year: Int, rangeM: Double = 30_000.0): Report {
+        if (ground == null || spot.groundM == null) return Report(spot, mastM, null, emptyList(), 0, rangeM, null, null)
+        val here = sight(ground, lat, lon, eyeAboveGroundM, spot.lat, spot.lon, mastM).status
+        val near = targets.filter { LookAngle.of(spot.lat, spot.lon, null, it.second, it.third, null).distanceM in 50.0..rangeM }.take(60)
+        val seen = near.filter { sight(ground, spot.lat, spot.lon, mastM, it.second, it.third, NODE_ANTENNA_M).status.let { s ->
+            s == meshsurvey.core.plan.Clearance.Status.CLEAR || s == meshsurvey.core.plan.Clearance.Status.FRESNEL_INTRUSION } }.map { it.first }
+        val sky = TerrainScan.scan(ground, spot.lat, spot.lon, spot.groundM + mastM, ArQuality.LOW.azStepDeg, ArQuality.LOW.rangeM).toSkyline(0)
+        fun day(m: Int, d: Int): Sun {
+            val start = epochDay(year, m, d) * 86_400_000L - (spot.lon / 15.0 * 3_600_000L).toLong()
+            val e = SunArc.exposure(SunArc.day(start, start + 86_400_000L, spot.lat, spot.lon), sky)
+            return Sun(e.clearMin, e.aboveHorizonMin)
+        }
+        val north = spot.lat >= 0
+        return Report(spot, mastM, here, seen, near.size, rangeM, if (north) day(12, 21) else day(6, 21), if (north) day(6, 21) else day(12, 21))
+    }
+
+    /** Days since 1970-01-01 for a civil date (Howard Hinnant). */
+    fun epochDay(y: Int, m: Int, d: Int): Long {
+        val yy = if (m <= 2) y - 1 else y
+        val era = (if (yy >= 0) yy else yy - 399) / 400
+        val yoe = yy - era * 400
+        val doy = (153 * (m + (if (m > 2) -3 else 9)) + 2) / 5 + d - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146_097L + doe - 719_468L
+    }
+
+    /** "6 h 10 min". */
+    fun hm(min: Int) = if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+}

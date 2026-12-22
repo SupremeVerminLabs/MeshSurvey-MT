@@ -87,6 +87,20 @@ class ReliefAtlasRenderTest {
         assertTrue(onAllNodesWithTag("relief.fly.readout").fetchSemanticsNodes().isEmpty())
     }
 
+    @Test fun cinemaHidesTheControlsAndExitBringsThemBack() = runDesktopComposeUiTest(width = 1100, height = 640) {
+        setContent { ReliefAtlasView(flyScene, grid, "", {}, Modifier.fillMaxSize()) }
+        waitForIdle()
+        mainClock.autoAdvance = false                                    // cinema turns the view; don't run it forever
+        onNodeWithTag("relief.cinema").performClick(); mainClock.advanceTimeBy(500)
+        assertTrue(onAllNodesWithTag("relief.inspector").fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodesWithTag("relief.close").fetchSemanticsNodes().isEmpty())
+        shot("cinema")
+        onNodeWithTag("relief.cinema.exit").performClick(); mainClock.advanceTimeBy(100)
+        mainClock.autoAdvance = true; waitForIdle()
+        assertTrue(onAllNodesWithTag("relief.inspector").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithTag("relief.close").fetchSemanticsNodes().isNotEmpty())
+    }
+
     @Test fun noTimedRouteMeansNoFlyButton() = runDesktopComposeUiTest(width = 1100, height = 640) {
         setContent { ReliefAtlasView(demo, grid, "", {}, Modifier.fillMaxSize()) }
         waitForIdle()
