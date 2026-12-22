@@ -119,6 +119,21 @@ class TrialEvidenceTest {
         assertEquals(Verdict.INCONCLUSIVE, c.verdict)
     }
 
+    /** Audit 2026-12-21: the link check read a direct-only test (which asks for no reply) as 0 received. */
+    @Test fun linkCheckCountsADirectOnlyTestFromBsLogOrNotAtAll() {
+        fun run(st: SqlStore, s: TestSession) = meshsurvey.core.projects.LinkCheck.fromTest(s, st.testTx(s.id),
+            meshsurvey.core.projects.DirectionReview.Direction.HOME_DESTINATION, meshsurvey.core.projects.LinkCheck.Group("m", "s", "p"),
+            SessionCompare.forTests(st, st.testTx(s.id), ackMs))
+        val none = store(); val (s0, _) = aSession(none, 10)
+        assertNull(run(none, s0), "no log from the other end: unknown, never zero")
+        val st = store(); val (s, _) = aSession(st, 10); bLogging(st, 0, 10); (0..8).forEach { bHeard(st, it) }
+        val r = run(st, s)!!
+        assertEquals(10, r.knownSends); assertEquals(9, r.received)
+        val part = store(); val (s2, _) = aSession(part, 10); bLogging(part, 0, 5); (0..3).forEach { bHeard(part, it) }
+        val p = run(part, s2)!!
+        assertEquals(5, p.knownSends); assertEquals(4, p.received); assertTrue(!p.completeWindow, "half the sends weren't covered")
+    }
+
     @Test fun compareFindsBsLogEvenWhenBHeardNothing() {
         val st = store(); val (_, tx) = aSession(st, 6); bLogging(st, 0, 6)
         val r = SessionCompare.forTests(st, tx, ackMs)

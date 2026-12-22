@@ -39,6 +39,7 @@ import meshsurvey.core.projects.Project
 import meshsurvey.core.projects.ProjectBundle
 import meshsurvey.core.projects.ProjectGuide
 import meshsurvey.core.projects.Projects
+import meshsurvey.ui.photoToJpeg
 import meshsurvey.ui.Button
 import meshsurvey.ui.Condensed
 import meshsurvey.ui.Dimens
@@ -266,8 +267,12 @@ private fun FilesCard(model: UiModel, p: Project) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 val sites = st.deployments().filter { it.projectId == p.id }
-                val photos = sites.flatMap { it.photos }.mapNotNull { ph -> store.getMeta(Deployments.photoKey(ph.id))?.let { ph.id to it } }.toMap()
+                val photos = sites.flatMap { it.photos }.mapNotNull { ph -> store.getMeta(Deployments.photoKey(ph.id))?.let { ph.id to photoToJpeg(it) } }.toMap()
                 val text = ProjectBundle.write(p, sites, photos, model.station.clock.wallMs())
+                if (text.length > Projects.MAX_FILE_CHARS) {   // the app would refuse to open it again
+                    msg = "Not saved: with ${photos.size} photos the file would be over ${Projects.MAX_FILE_CHARS / 1_000_000} MB, too big to open again. Remove some photos first."
+                    return@OutlinedButton
+                }
                 model.platform.saveText("meshsurvey-project-" + p.title.filter { it.isLetterOrDigit() }.take(24).lowercase() + ".json", "application/json", text) { path ->
                     msg = path?.let { "Saved $it" } ?: "Not saved"
                 }
@@ -286,7 +291,7 @@ private fun FilesCard(model: UiModel, p: Project) {
         preview?.let { pv ->
             Column(Modifier.widthIn(max = 640.dp).border(1.dp, Pal.warn, RoundedCornerShape(4.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("CHECK BEFORE REPLACING", style = Condensed, fontSize = 11.sp, color = Pal.warn)
-                pv.lines().forEach { Text(it, fontSize = 13.sp) }
+                pv.lines(st.list, st.deployments()).forEach { Text(it, fontSize = 13.sp) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val sites = Deployments.decode(store.getMeta(Deployments.META_KEY))

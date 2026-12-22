@@ -228,6 +228,9 @@ object Schema {
 /** SQL form of [meshsurvey.core.map.Heard.group]: MeshCore by first key byte, Meshtastic by last node-number byte. */
 private const val HEARD_GROUP_SQL = "(CASE WHEN heard_id LIKE 'mc:%' THEN substr(heard_id,1,5) ELSE 'mt:~' || substr(heard_id,-2) END)"
 
+/** Longest text read from one row at once, in characters (at most 4 bytes each, so inside Android's window of about 2 MB). */
+private const val TEXT_PIECE = 400_000L
+
 class SqlStore(private val db: SqlDriver) {
 
     init { migrate() }
@@ -245,7 +248,24 @@ class SqlStore(private val db: SqlDriver) {
 
     fun schemaVersion(): Int = db.query("PRAGMA user_version") { it.int(0) ?: 0 }.first()
 
-    fun getMeta(key: String): String? = db.query("SELECT value FROM kv WHERE key=?", listOf(key)) { it.string(0) }.firstOrNull()
+    fun getMeta(key: String): String? = bigText("value", "kv", "key=?", key)
+
+    /**
+     * One text value of any size. Android hands query results over in a window of about 2 MB and throws when one row is bigger
+     * (a photo, a large coverage prediction), so long values are read in pieces. A piece is at most 4 bytes a character.
+     */
+    private fun bigText(column: String, table: String, where: String, arg: Any): String? {
+        val (whole, length) = db.query("SELECT CASE WHEN length($column) <= $TEXT_PIECE THEN $column END, length($column) FROM $table WHERE $where",
+            listOf(arg)) { it.string(0) to it.long(1) }.firstOrNull() ?: return null
+        if (whole != null || length == null) return whole
+        return buildString {
+            var at = 1L
+            while (at <= length) {
+                append(db.query("SELECT substr($column, ?, $TEXT_PIECE) FROM $table WHERE $where", listOf(at, arg)) { it.string(0) }.firstOrNull() ?: return null)
+                at += TEXT_PIECE
+            }
+        }
+    }
     fun setMeta(key: String, value: String) { db.execute("INSERT OR REPLACE INTO kv(key,value) VALUES(?,?)", listOf(key, value)) }
 
     private fun b(v: Boolean) = if (v) 1 else 0
@@ -439,7 +459,8 @@ class SqlStore(private val db: SqlDriver) {
     }
 
     fun communityCache(area: String): Triple<String, String?, Long>? =
-        db.query("SELECT json,version,fetched_ms FROM community_cache WHERE area=?", listOf(area)) { Triple(it.string(0)!!, it.string(1), it.long(2)!!) }.firstOrNull()
+        db.query("SELECT version,fetched_ms FROM community_cache WHERE area=?", listOf(area)) { it.string(0) to it.long(1)!! }.firstOrNull()
+            ?.let { (version, at) -> bigText("json", "community_cache", "area=?", area)?.let { Triple(it, version, at) } }
     fun saveCommunityCache(area: String, json: String, version: String?, fetchedMs: Long) {
         db.execute("INSERT OR REPLACE INTO community_cache(area,json,version,fetched_ms) VALUES(?,?,?,?)", listOf(area, json, version, fetchedMs))
     }
@@ -509,7 +530,7 @@ class SqlStore(private val db: SqlDriver) {
     fun predictions(): List<StoredPrediction> = db.query("SELECT id,name,file_name,imported_ms,target FROM prediction ORDER BY imported_ms DESC") { r ->
         StoredPrediction(r.long(0)!!, r.string(1)!!, r.string(2), r.long(3)!!, r.string(4))
     }
-    fun predictionGeoJson(id: Long): String? = db.query("SELECT geojson FROM prediction WHERE id=?", listOf(id)) { it.string(0) }.firstOrNull()
+    fun predictionGeoJson(id: Long): String? = bigText("geojson", "prediction", "id=?", id)
     fun setPredictionTarget(id: Long, target: String?) { db.execute("UPDATE prediction SET target=? WHERE id=?", listOf(target, id)) }
     fun deletePrediction(id: Long) { db.execute("DELETE FROM prediction WHERE id=?", listOf(id)) }
 

@@ -1,5 +1,8 @@
 package meshsurvey.core.projects
 
+import meshsurvey.core.abtest.CompareResult
+import meshsurvey.core.abtest.Outcome
+import meshsurvey.core.model.DeliveryMode
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -74,10 +77,21 @@ object LinkCheck {
 
     /**
      * A run from a recorded link test this app sent: known sends are the messages actually put on the air, receipts the ones
-     * the far end confirmed. Null for a test this app only received (its send count isn't known here).
+     * the far end confirmed. A direct-only test asks for no confirmation, so it is counted from the other end's log ([cmp],
+     * [meshsurvey.core.abtest.SessionCompare.forTests]) and only over the sends that log covers, as on the results page.
+     * Null when the counts aren't known here: a test this app only received, or a direct-only test without that log.
      */
-    fun fromTest(t: TestSession, txs: List<TestTx>, direction: Direction, group: Group): LinkRun? {
+    fun fromTest(t: TestSession, txs: List<TestTx>, direction: Direction, group: Group, cmp: CompareResult? = null): LinkRun? {
         val mine = txs.filter { it.testSessionId == t.id }
+        if (t.deliveryMode == DeliveryMode.DIRECT_ONLY) {
+            val ids = mine.filter { it.status != TxStatus.NOT_TRANSMITTED && it.status != TxStatus.REJECTED }.map { it.id }.toSet()
+            val rows = cmp?.rows?.filter { it.tx.id in ids }.orEmpty()
+            val heard = rows.count { it.outcome == Outcome.RECEIVED_AT_B || it.outcome == Outcome.ACK_BUT_NOT_LOGGED || it.outcome == Outcome.RECEIVED_PATH_UNKNOWN }
+            val covered = heard + rows.count { it.outcome == Outcome.NOT_RECEIVED }
+            if (covered == 0) return null
+            return LinkRun("test:" + t.id, t.startedMs, direction, group.protocol, group.setup, group.placement, covered, heard,
+                completeWindow = t.endedMs != null && covered == ids.size, testSessionId = t.id)
+        }
         val sent = mine.count { it.status != TxStatus.NOT_TRANSMITTED && it.status != TxStatus.REJECTED }
         if (sent == 0) return null
         val got = mine.count { it.status == TxStatus.DELIVERED }

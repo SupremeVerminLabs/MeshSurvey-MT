@@ -3,6 +3,23 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: audit fixes, 2026-12-21 (branch audit-fixes-2)
+
+Each was reproduced or traced in the code first; regression tests cover the ones in the core.
+* **Projects:** a wrong device clock no longer hides (and two saves later deletes) projects; an entry the app can't read is
+  written back, not dropped. Opening an older project file keeps installs, visits, photos, link runs and surveys recorded since;
+  the preview names the installs that stay. One missing photo no longer blocks a file, photos are stored and saved as JPEG,
+  and a file too big to open again isn't saved.
+* **Passport:** Save in the edit form keeps visits, photos and installs recorded while it was open, and an untouched "days ago"
+  doesn't move the install date. A receiver gap reads CAN'T TELL (was VISIT DUE), also in the saved text list.
+* **Radio swap:** chat and pings forget the last radio's channels, contacts and messages; nothing goes to a guessed slot.
+* **#wardriving is no longer added on connect** unless you turn that on under Pings (it was on by default). The Add button stays.
+* **Link check:** direct-only tests are counted from the other end's log, or not at all; they used to count as 0 received.
+* **Android:** values over the 2 MB row window (photos, large predictions, community tiles) are read in pieces.
+* **Camera and skyline:** a tap is no longer cancelled by hand movement; chart edits keep working after Save.
+* Minute review with one receiver no longer mentions "the others"; coverage cells billions apart are refused.
+* Verification: core **Compiled** and tested; camera taps and the Android big-value read are **Unverified** on a phone.
+
 ## Unreleased: Project Desk (branch project-desk)
 
 * **Projects:** one record per goal across the app, with a start (I'm new / I have a radio / I run a mesh / Resume), one
@@ -11,7 +28,7 @@ Verification status keys: **Implemented** · **Compiled** (by a real compiler; s
   service runs, maintenance and marked-down states. Silence only counts while your receiver listened the whole time.
 * **Two-way link check** and **coverage replay** (before and after), with the handoff's checks as tests.
 * **Sun arc and skyline** on the Solar page, and candidate sites in the camera (Android), using FieldSurveyCamera's math.
-* No schema change (key-value records), so an older alpha keeps working on the same database. See docs/PROJECT_DESK.md.
+* No new tables (key-value records). Alphas before 604 can't open the current database: see docs/PROJECT_DESK.md.
   **Unit tested offline and in CI; screens rendered by CI; camera views not yet tried on a phone.**
 
 ## Unreleased: bundle preview and redacted export (branch bundle-preview, Astra 07 protocol roadmap P3)

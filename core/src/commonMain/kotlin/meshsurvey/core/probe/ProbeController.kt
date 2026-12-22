@@ -45,7 +45,7 @@ data class ProbeState(
     /** 0 = also send while standing still. */
     val minDistanceM: Int = ActiveProfile.LIBERAL.minDistanceM,
     /** MeshCore: add #wardriving to an empty slot when the radio connects (kept on the radio). */
-    val autoChannel: Boolean = true,
+    val autoChannel: Boolean = false,
     val recent: List<ProbeResult> = emptyList(),
     val message: String? = null,
     val shareCoordinates: Boolean = false,
@@ -119,7 +119,7 @@ class ProbeController(
         shareCoordinates = store.getMeta(SHARE_COORDS_KEY) == "1",
         rssiFilter = store.getMeta(RSSI_FILTER_KEY) != "0",
         carpeater = store.getMeta(CARPEATER_KEY)?.ifEmpty { null },
-        autoChannel = store.getMeta(AUTO_CHANNEL_KEY) != "0",
+        autoChannel = store.getMeta(AUTO_CHANNEL_KEY) == "1",
         smartRecentH = store.getMeta(SMART_RECENT_KEY)?.toIntOrNull()?.takeIf { it in SMART_RECENT_OPTIONS_H }
             ?: (SMART_RECENT_MS / 3600_000).toInt(),
     )))
@@ -156,6 +156,8 @@ class ProbeController(
 
     // MeshCore channel set-up on connect, once per connection
     private var autoChecked = false
+    /** The Meshtastic channel was known before the connection dropped: look it up again once the radio is ready. */
+    private var recheck = false
     private var autoAddPending = false
 
     private fun publish(f: (ProbeState) -> ProbeState) { _state.value = f(_state.value) }
@@ -483,9 +485,23 @@ class ProbeController(
         if (_state.value.active) activeStep(now)
     }
 
-    /** MeshCore: once per connection, when sending is allowed, read the channels and add #wardriving if it is missing. */
+    /**
+     * The connection went away: slots belong to the radio they were read from. The next one may be a different radio, where the
+     * same slot is someone's private channel, so nothing is sent until its own list has been read.
+     */
+    fun onRadioState(state: meshsurvey.core.radio.RadioState) {
+        if (state == meshsurvey.core.radio.RadioState.READY) return
+        autoChecked = false; autoAddPending = false; mcReadMono = null; mcChannels.clear()
+        val s = _state.value
+        if (s.channelSlot == null && s.freeSlot == null) return
+        recheck = true
+        publish { it.copy(channelSlot = null, freeSlot = null) }
+    }
+
+    /** MeshCore: once per connection, when sending is allowed, read the channels; add #wardriving only if the user turned that on. */
     private fun autoChannelStep() {
         if (!radio.isReady) { autoChecked = false; autoAddPending = false; return }
+        if (recheck && radio.protocol == MeshProtocol.MESHTASTIC) { recheck = false; checkChannel(); return }   // local list, no traffic
         if (autoChecked || radio.protocol != MeshProtocol.MESHCORE) return
         if (!experimentalAllowed() || radio.transmitBlock() != null || blocked() != null) return
         autoAddPending = true

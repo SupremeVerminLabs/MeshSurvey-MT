@@ -194,16 +194,32 @@ object Deployments {
 
     fun nextId(list: List<Deployment>) = (list.maxOfOrNull { it.id } ?: 0L) + 1
 
+    /** [current] with the plan and settings typed in the edit form ([form]); everything recorded since the form opened stays. */
+    fun withPlan(current: Deployment, form: Deployment) = current.copy(name = form.name, site = form.site, nodeNum = form.nodeNum, lat = form.lat,
+        lon = form.lon, installedMs = form.installedMs, heightM = form.heightM, antenna = form.antenna, power = form.power, notes = form.notes,
+        parts = form.parts, firmware = form.firmware, spares = form.spares, serviceEveryDays = form.serviceEveryDays,
+        checkInEveryMin = form.checkInEveryMin, projectId = form.projectId)
+
+    /** The one or two words on an install's card for its reminders [r]. */
+    fun status(r: List<Reminder>): String = when {
+        r.any { it.bad } -> "NEEDS A LOOK"
+        Reminder.OPERATOR_DOWN in r -> "MARKED DOWN"
+        Reminder.MAINTENANCE in r -> "MAINTENANCE"
+        Reminder.VISIT_DUE in r -> "VISIT DUE"
+        r.isNotEmpty() -> "CAN'T TELL"
+        else -> "FINE"
+    }
+
     fun upsert(list: List<Deployment>, d: Deployment) = if (list.any { it.id == d.id }) list.map { if (it.id == d.id) d else it } else list + d
 
     fun addVisit(list: List<Deployment>, id: Long, visit: Visit) =
         list.map { if (it.id == id) it.copy(visits = (it.visits + visit).sortedBy { v -> v.ms }) else it }
 
     /** A plain-text list to save or print, newest visit last under each record. [fmt] formats a time. */
-    fun report(list: List<Deployment>, nodes: Map<Long, NodeRecord>, nowMs: Long, fmt: (Long) -> String): String = buildString {
+    fun report(list: List<Deployment>, nodes: Map<Long, NodeRecord>, nowMs: Long, receiver: Receiver? = null, fmt: (Long) -> String): String = buildString {
         appendLine("MeshSurvey deployment records")
         appendLine("Saved ${fmt(nowMs)} · ${list.count { !it.retired }} in service, ${list.count { it.retired }} retired")
-        sorted(list, nodes, nowMs).forEach { d ->
+        sorted(list, nodes, nowMs, receiver = receiver).forEach { d ->
             appendLine()
             appendLine(d.name + (if (d.retired) " (retired)" else "") + (if (d.site.isNotBlank()) " · ${d.site}" else ""))
             appendLine("  Installed ${fmt(d.installedMs)}")
@@ -213,7 +229,7 @@ object Deployments {
             if (d.antenna.isNotBlank()) appendLine("  Antenna: ${d.antenna}")
             if (d.power.isNotBlank()) appendLine("  Power: ${d.power}")
             if (d.notes.isNotBlank()) appendLine("  Notes: ${d.notes}")
-            val r = reminders(d, d.nodeNum?.let(nodes::get), nowMs)
+            val r = reminders(d, d.nodeNum?.let(nodes::get), nowMs, receiver = receiver)
             if (r.isNotEmpty()) appendLine("  Needs: " + r.joinToString("; ") { it.label.lowercase() })
             d.visits.forEach { v -> appendLine("  Visit ${fmt(v.ms)}: ${v.note}") }
         }

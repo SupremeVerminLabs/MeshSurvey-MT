@@ -502,6 +502,7 @@ class SurveyEngine(
     // ---------------- RadioListener ----------------
 
     override fun onRadioState(state: RadioState, detail: String) {
+        probes.onRadioState(state)
         val wasReady = logger.radioReady
         if (state == RadioState.READY && !wasReady) {
             logger.radioReady = true

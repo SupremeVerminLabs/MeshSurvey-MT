@@ -113,7 +113,9 @@ fun DeploymentsScreen(model: UiModel) {
         editing?.let { e ->
             val isNew = list.none { it.id == e.id }
             DeploymentForm(model, e, nodes, isNew = isNew, onCancel = { editing = null }) { d ->
-                save(Deployments.upsert(list, if (isNew) Passport.create(d, model.station.clock.wallMs()) else d)); editing = null; open = d.id
+                // visits, photos and installs recorded while the form was open are in the list, not in the form's copy
+                val now = list.firstOrNull { it.id == d.id }
+                save(Deployments.upsert(list, if (now == null) Passport.create(d, model.station.clock.wallMs()) else Deployments.withPlan(now, d))); editing = null; open = d.id
             }
         }
 
@@ -134,7 +136,7 @@ fun DeploymentsScreen(model: UiModel) {
                 Text("Add an install")
             }
             if (list.isNotEmpty()) OutlinedButton(onClick = {
-                val text = Deployments.report(list, nodes, nowMs, model.platform::formatDateTime)
+                val text = Deployments.report(list, nodes, nowMs, receiver, model.platform::formatDateTime)
                 model.platform.saveText("meshsurvey-deployments.txt", "text/plain", text) { p -> msg = p?.let { "Saved $it" } ?: "Not saved" }
             }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Save as text") }
             OutlinedButton(onClick = { model.deploymentsDemo = !demo; open = null; editing = null }, modifier = Modifier.heightIn(min = Dimens.touch)) {
@@ -178,6 +180,7 @@ fun DeploymentsScreen(model: UiModel) {
             }
             DeploymentCard(model, d, d.nodeNum?.let(nodes::get), rem[d.id].orEmpty(), nowMs, open == d.id, feeds[d.id], radioMhz,
                 demo = demo, onSave = { nd -> save(Deployments.upsert(list, nd)) },
+                onPhoto = { ph -> save(list.map { if (it.id == d.id) it.copy(photos = it.photos + ph) else it }) },
                 onFeed = { f -> saveFeeds(feeds + (d.id to f)) },
                 onToggle = { open = if (open == d.id) null else d.id },
                 onEdit = { editing = d },
@@ -193,7 +196,7 @@ fun DeploymentsScreen(model: UiModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem: List<Deployments.Reminder>, nowMs: Long, open: Boolean,
-                           feed: FeedLine?, radioMhz: Double?, demo: Boolean = false, onSave: (Deployment) -> Unit = {}, onFeed: (FeedLine) -> Unit,
+                           feed: FeedLine?, radioMhz: Double?, demo: Boolean = false, onSave: (Deployment) -> Unit = {}, onPhoto: (SitePhoto) -> Unit = {}, onFeed: (FeedLine) -> Unit,
                            onToggle: () -> Unit, onEdit: () -> Unit, onVisit: (String) -> Unit, onRetire: () -> Unit, onDelete: () -> Unit) {
     val tone = when { d.retired -> Pal.muted; rem.any { it.bad } -> Pal.bad; rem.isNotEmpty() -> Pal.warn; else -> Pal.ok }
     val fmt = model.platform::formatDateTime
@@ -204,7 +207,7 @@ private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(10.dp).background(tone, CircleShape))
             Text(d.name.uppercase(), style = Condensed, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(when { d.retired -> "RETIRED"; rem.any { it.bad } -> "NEEDS A LOOK"; rem.isNotEmpty() -> "VISIT DUE"; else -> "FINE" },
+            Text(if (d.retired) "RETIRED" else Deployments.status(rem),
                 style = Condensed, fontSize = 12.sp, color = tone, maxLines = 1)
         }
         if (d.site.isNotBlank()) Text(d.site, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -231,7 +234,7 @@ private fun DeploymentCard(model: UiModel, d: Deployment, node: NodeRecord?, rem
             if (d.parts.isNotBlank()) Text("Boards and modules (plan): ${d.parts}", fontSize = 13.sp)
             if (d.firmware.isNotBlank()) Text("Firmware (plan): ${d.firmware}", fontSize = 13.sp)
             meshsurvey.ui.instruments.HardwareCard(d.name, hardwareNotes(d, node, nowMs), feed, radioMhz, onFeed)
-            PassportPart(model, d, demo, diff, onSave)
+            PassportPart(model, d, demo, diff, onSave, onPhoto)
             Text("VISITS", style = Condensed, fontSize = 11.sp, color = Pal.muted)
             if (d.visits.isEmpty()) Text("None yet.", fontSize = 13.sp, color = Pal.muted)
             d.visits.asReversed().forEach { v -> Text("${fmt(v.ms)} · " + (if (v.kind == "service") "service: " else "") + v.note, fontSize = 13.sp) }
@@ -268,7 +271,8 @@ private fun DeploymentForm(model: UiModel, start: Deployment, nodes: Map<Long, N
     var notes by remember(start.id) { mutableStateOf(start.notes) }
     var lat by remember(start.id) { mutableStateOf(start.lat?.let(::fmt5) ?: "") }
     var lon by remember(start.id) { mutableStateOf(start.lon?.let(::fmt5) ?: "") }
-    var daysAgo by remember(start.id) { mutableStateOf(((nowMs - start.installedMs) / Deployments.DAY_MS).coerceAtLeast(0).toString()) }
+    val daysAtStart = remember(start.id) { ((nowMs - start.installedMs) / Deployments.DAY_MS).coerceAtLeast(0).toString() }
+    var daysAgo by remember(start.id) { mutableStateOf(daysAtStart) }
     var nodeNum by remember(start.id) { mutableStateOf(start.nodeNum) }
     var parts by remember(start.id) { mutableStateOf(start.parts) }
     var firmware by remember(start.id) { mutableStateOf(start.firmware) }
@@ -322,7 +326,8 @@ private fun DeploymentForm(model: UiModel, start: Deployment, nodes: Map<Long, N
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = name.isNotBlank() && posOk, onClick = {
                 onSave(start.copy(name = name.trim(), site = site.trim(), nodeNum = nodeNum, lat = la, lon = lo,
-                    installedMs = nowMs - (daysAgo.toLongOrNull() ?: 0L) * Deployments.DAY_MS, heightM = height.toDoubleOrNull(),
+                    // whole days only: an untouched field must not move the date
+                    installedMs = daysAgo.toLongOrNull()?.takeIf { daysAgo != daysAtStart }?.let { nowMs - it * Deployments.DAY_MS } ?: start.installedMs, heightM = height.toDoubleOrNull(),
                     antenna = antenna.trim(), power = power.trim(), notes = notes.trim(), parts = parts.trim(), firmware = firmware.trim(),
                     spares = spares.split(',').map { it.trim() }.filter { it.isNotEmpty() }, serviceEveryDays = serviceDays.toIntOrNull()?.takeIf { it > 0 },
                     checkInEveryMin = checkIn.toIntOrNull()?.takeIf { it > 0 }, projectId = projectId))
@@ -372,7 +377,8 @@ private fun trimNum(v: Double) = if (v == kotlin.math.floor(v)) v.toLong().toStr
 /** Installed revisions, confirm-install, tag, tasks, spares, photos and status marks for one install. */
 @OptIn(ExperimentalLayoutApi::class, kotlin.io.encoding.ExperimentalEncodingApi::class)
 @Composable
-private fun PassportPart(model: UiModel, d: Deployment, demo: Boolean, diff: List<Passport.Field>, onSave: (Deployment) -> Unit) {
+private fun PassportPart(model: UiModel, d: Deployment, demo: Boolean, diff: List<Passport.Field>, onSave: (Deployment) -> Unit,
+                         onPhoto: (SitePhoto) -> Unit) {
     val store = model.station.store
     val fmt = model.platform::formatDateTime
     var msg by remember(d.id) { mutableStateOf<String?>(null) }
@@ -453,11 +459,11 @@ private fun PassportPart(model: UiModel, d: Deployment, demo: Boolean, diff: Lis
         if (!demo && d.photos.size < 12) OutlinedButton(onClick = {
             model.platform.openFiles { files ->
                 val f = files.firstOrNull() ?: return@openFiles
-                val stored = runCatching { photoToStored(f.read(), 900) }.getOrNull()
+                val stored = runCatching { photoToStored(f.read(), 900, jpeg = true) }.getOrNull()
                 if (stored == null) { msg = "That file isn't a picture this app can read. Try a PNG or JPEG."; return@openFiles }
                 val id = meshsurvey.core.util.newId()
                 store.setMeta(Deployments.photoKey(id), stored)
-                onSave(d.copy(photos = d.photos + SitePhoto(id, model.station.clock.wallMs())))
+                onPhoto(SitePhoto(id, model.station.clock.wallMs()))   // added to the record as it is now: picking a file takes a while
             }
         }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Add photo") }
     }

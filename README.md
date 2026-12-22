@@ -134,7 +134,7 @@ transmission from the app. RX-only is off by default; experimental transmit feat
   changes, erase and firmware updates are refused.
 * **Channels:** Meshtastic: the private "meshsurvey" channel for channel pings, added to an empty slot when you confirm, and
   only when the radio listed all 8 slots. MeshCore: the public #wardriving channel, added to a slot the radio reports empty
-  (automatically once experimental transmit is on; switch that off under Pings). A used slot is never replaced.
+  when you press Add under Pings (adding it on connect is there as a switch, off by default). A used slot is never replaced.
 * Never: MQTT, node-info requests, firmware updates, password or frequency changes on another node.
 
 ## Documentation

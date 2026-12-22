@@ -17,12 +17,13 @@ the handoff is an interaction reference only; none of its HTML, demo data, RAK m
 
 ## Storage, migration and rollback
 
-* No database schema change. Projects are JSON in the key-value table under `projects` (the copy before each save is kept
+* Project Desk itself adds no database tables. Projects are JSON in the key-value table under `projects` (the copy before each save is kept
   under `projects.prev`; a damaged save opens the previous copy and says so), the open project under `project.current`,
   site photos under `deploy.photo.<id>`, skylines under `skylines`. Passport fields are optional additions to the existing
   `deployments` record, so older records read unchanged.
-* **Rollback:** installing an older alpha keeps working on the same database (it ignores the new keys), and updating again
-  brings everything back. One catch: editing any install in an older app saves the whole install list without the Passport
+* **Rollback:** go back no further than alpha 604. That build moved the database to version 14 (records imported from other
+  networks), and an alpha from before it (603 and earlier) refuses the newer database and closes at start. From 604 to 616 the
+  same database works (the new keys are ignored), and updating again brings everything back. One catch: editing any install in an older app saves the whole install list without the Passport
   additions (revisions, tags, tasks, spares, photos list), for every install. Save a project file first if you go back.
 
 ## Camera math

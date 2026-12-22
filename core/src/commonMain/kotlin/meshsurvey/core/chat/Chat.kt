@@ -14,6 +14,7 @@ import meshsurvey.core.util.hexToBytes
 import meshsurvey.core.radio.MeshProtocol
 import meshsurvey.core.radio.RadioClient
 import meshsurvey.core.radio.RadioListener
+import meshsurvey.core.radio.RadioState
 import meshsurvey.core.radio.ReceivedPacket
 import meshsurvey.core.util.Clock
 import meshsurvey.core.util.Sha256
@@ -78,6 +79,8 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
     private val unread = HashMap<Int, Int>()
     private val mcChannels = HashMap<Int, MeshCoreTx.ChannelInfo>()
     private var mcRead = false
+    /** The radio the messages in [log] came through. */
+    private var lastNode: Long? = null
     var open: Int? = null; private set
     private val _state = MutableStateFlow(ChatState(MeshProtocol.MESHTASTIC, emptyList(), emptyList(), emptyMap()))
     val state: StateFlow<ChatState> = _state
@@ -139,6 +142,24 @@ class ChatController(private val radio: RadioClient, private val clock: Clock, p
     private fun refusal() = "The radio did not take it (not connected, receive-only is on, or Stop is on)."
 
     // ---------------------------------------------------------------- radio events
+
+    /** Channels and contacts belong to the radio they were read from: they are dropped with the connection and read again. */
+    override fun onRadioState(state: RadioState, detail: String) {
+        when (state) {
+            RadioState.CONNECTING, RadioState.DISCONNECTED, RadioState.FAILED -> {
+                mcChannels.clear(); mcKeys.clear(); mcRead = false; publish()
+            }
+            RadioState.READY -> {
+                // A different radio: the messages on screen were on the other one's channels, so they would sit under wrong names.
+                val me = radio.info.myNodeNum
+                if (me != null && lastNode != null && me != lastNode) { log.clear(); unread.clear() }
+                if (me != null) lastNode = me
+                if (open != null && radio.protocol == MeshProtocol.MESHCORE && !mcRead) mcRead = radio.mcReadChannels()
+                publish()
+            }
+            else -> {}
+        }
+    }
 
     override fun onPacket(rx: ReceivedPacket) {
         val p = rx.packet
