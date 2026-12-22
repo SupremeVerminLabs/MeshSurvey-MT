@@ -72,6 +72,15 @@ interface PlatformServices {
     val alwaysOn: AlwaysOnSupport? get() = null
     /** Firmware installs by UF2 drive (toolkit build, computers only). */
     val firmware: FirmwareSupport? get() = null
+    /** Whether [viewModelInAr] can hand a model to an AR or 3D viewer on this device. */
+    val canViewInAr: Boolean get() = false
+    /**
+     * Opens a real-size glTF model (1 unit = 1 metre) in an AR or 3D viewer the user picks (Android). Returns null when a viewer
+     * was offered, or a plain reason it couldn't be. Nothing is uploaded: the file is shared from the app's cache only.
+     */
+    fun viewModelInAr(name: String, glb: ByteArray): String? = "AR isn't available on this device; use the 3D view or save the model."
+    /** Hardware packs (models and catalog entries for the node builder) kept on this device; null where not supported. */
+    val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
     val terrain: TerrainStore? get() = null
     /** Threads a prediction may use. */
