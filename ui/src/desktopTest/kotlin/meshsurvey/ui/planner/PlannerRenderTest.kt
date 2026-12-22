@@ -52,19 +52,24 @@ class PlannerRenderTest {
     @Test fun surfaceVolumeAndWireframeShowPredictedCoverage() = runDesktopComposeUiTest(width = 1280, height = 820) {
         val st = state()
         setContent { PlannerBody(st, {}, Modifier.fillMaxSize()) }
-        waitUntil(30_000) { text("planner.area").contains("km²") && text("planner.link").contains("dB") }
+        waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") && text("planner.link").contains("dB") }
         println("PLANNER: ${text("planner.area")} / ${text("planner.quality")} / ${text("planner.link")}")
         assertTrue("km²" in text("planner.area"), text("planner.area"))
         assertTrue("PREDICTED" in text("planner.inspector"))
         assertTrue("Valley repeater" in text("planner.link"), text("planner.link"))
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-surface.png"))
+        // the cutaway between the radio and the locked repeater, and the Fresnel ellipsoid in the scene
+        assertTrue("Earth bulge" in text("planner.cutaway.text"), text("planner.cutaway.text"))
+        onNodeWithTag("planner.follow").performClick(); waitForIdle()
+        ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-follow.png"))
+        onNodeWithTag("planner.follow").performClick(); waitForIdle()
         onNodeWithTag("planner.view.volume").performClick(); waitForIdle(); mainClock.advanceTimeBy(500); waitForIdle()
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-volume.png"))
         onNodeWithTag("planner.view.wireframe").performClick(); waitForIdle(); mainClock.advanceTimeBy(500); waitForIdle()
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-wireframe.png"))
         // a taller antenna covers more than a handheld from the same spot
         onNodeWithTag("planner.mount.mast").performClick()
-        waitUntil(30_000) { text("planner.gain").isNotEmpty() }
+        waitUntil(timeoutMillis = 30_000) { text("planner.gain").isNotEmpty() }
         println("PLANNER mast: ${text("planner.gain")}")
         assertTrue(text("planner.gain").contains("+"), text("planner.gain"))
     }
@@ -72,7 +77,7 @@ class PlannerRenderTest {
     @Test fun phoneLayoutKeepsTheSliderAndReadouts() = runDesktopComposeUiTest(width = 420, height = 880) {
         val st = state()
         setContent { PlannerBody(st, {}, Modifier.fillMaxSize()) }
-        waitUntil(30_000) { text("planner.area").contains("km²") }
+        waitUntil(timeoutMillis = 30_000) { text("planner.area").contains("km²") }
         assertTrue(text("planner.along").contains("km"), text("planner.along"))
         ImageIO.write(onNodeWithTag("planner").captureToImage().toAwtImage(), "png", File(out, "planner-phone.png"))
     }

@@ -1,6 +1,7 @@
 package meshsurvey.core.planner
 
 import meshsurvey.core.plan.Clearance
+import meshsurvey.core.plan.ClearanceLab
 import meshsurvey.core.plan.Elevation
 import meshsurvey.core.plan.LinkPlan
 import meshsurvey.core.predict.CoveragePredictor
@@ -36,6 +37,10 @@ class PlannerLink(
     /** Terrain at evenly spaced points from the radio to the target (ends included). */
     val profile: List<Double?>,
     val detailed: Boolean,
+    /** Ground, clutter, the direct ray and the Fresnel radius along the path, for the cutaway and the 3D ellipsoid (Clearance Lab's). */
+    val envelope: ClearanceLab.Envelope? = null,
+    /** Lowest antenna height for the virtual radio that keeps 60 % of the Fresnel zone clear (terrain model run only); null if none to 300 m. */
+    val minAntennaM: Double? = null,
 ) {
     val reachable get() = !marginDb.isNaN() && marginDb >= 0
 }
@@ -75,7 +80,10 @@ object RepeaterLinks {
             val (la, lo) = pts[cl.worstIndex]
             Obstruction(la, lo, d * cl.worstIndex / (n - 1), withClutter[cl.worstIndex]!!, -cl.minFresnelMarginM)
         } else null
-        return PlannerLink(t, d, brg, margin, excess, state, cl, chart, obs, prof, detailed)
+        val setup = ClearanceLab.Setup(radio.antennaM.coerceIn(0.0, 300.0), t.heightM.coerceIn(0.0, 300.0), 0.6, radio.clutterM.coerceIn(0.0, 80.0))
+        val env = ClearanceLab.envelope(prof, d, radio.freqMhz, setup, maxPoints = 200)
+        val need = if (detailed) ClearanceLab.neededNear(prof, d, radio.freqMhz, setup) else null
+        return PlannerLink(t, d, brg, margin, excess, state, cl, chart, obs, prof, detailed, env, need)
     }
 
     /**

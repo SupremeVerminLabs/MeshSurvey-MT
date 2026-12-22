@@ -76,6 +76,14 @@ class PlannerState(val model: UiModel?) {
     /** Quick reachability of every known node in the area, by id. */
     var reach by mutableStateOf<Map<String, Boolean>>(emptyMap())
 
+    /** Camera follows the radio from behind; otherwise it overlooks the whole square (spec 3). */
+    var follow by mutableStateOf(false)
+    /** Show the Fresnel ellipsoid of the selected link and the cutaway under the view (specs 3 and 5). */
+    var fresnel by mutableStateOf(true)
+    var cutaway by mutableStateOf(true)
+    var selectedLink by mutableStateOf<String?>(null)
+    fun selected(): meshsurvey.core.planner.PlannerLink? = links.firstOrNull { it.target.id == selectedLink } ?: links.firstOrNull()
+
     var drawing by mutableStateOf(false)
     var orbit by mutableStateOf(Orbit(yawDeg = 20.0, pitchDeg = 42.0, distance = 2.4, exaggeration = 2.0))
     var note by mutableStateOf("")

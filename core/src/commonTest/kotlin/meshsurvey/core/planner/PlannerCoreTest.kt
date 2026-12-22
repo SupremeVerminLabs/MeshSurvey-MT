@@ -104,6 +104,13 @@ class PlannerCoreTest {
         val open = RepeaterLinks.evaluate(lat0, frame.lon(-2_000.0), PlannerRadio(antennaM = 10.0), t.copy(heightM = 30.0), Elevation { _, _ -> 500.0 }, detailed = true)
         assertEquals(LinkState.FAVOURABLE, open.state)
         assertTrue(open.reachable)
+        // the terrain-model run also says how tall the radio's antenna must be to clear 60 % of the zone over the ridge
+        val det = RepeaterLinks.evaluate(lat0, frame.lon(-2_000.0), PlannerRadio(), t, elev, detailed = true, stepM = 20.0)
+        val need = assertNotNull(det.minAntennaM)
+        assertTrue(need > 100, "$need")
+        assertNotNull(det.envelope)
+        val clear = RepeaterLinks.evaluate(lat0, frame.lon(-2_000.0), PlannerRadio(antennaM = need + 5), t, elev, detailed = true, stepM = 20.0)
+        assertTrue(clear.clearance.minFresnelMarginM > -2, "${clear.clearance.minFresnelMarginM}")
         // missing terrain on the path: unknown, never favourable
         val gap = RepeaterLinks.evaluate(lat0, frame.lon(-2_000.0), PlannerRadio(), t, Elevation { la, lo -> if (abs(frame.x(lo)) < 50) null else 500.0 }, false, 20.0)
         assertEquals(LinkState.UNKNOWN, gap.state)
@@ -133,5 +140,16 @@ class PlannerCoreTest {
         v[4 * n + 7] = Float.NaN
         assertTrue(Contours.segments(v, n, 0f).size < seg.size)
         assertEquals(0, Contours.segments(FloatArray(n * n) { 5f }, n, 0f).size)
+    }
+
+    @Test fun meshFollowsTheCameraCentre() {
+        val g = AreaGrid.sample(frame, 21, 2_000.0, ridgeGround(50.0))
+        val o = meshsurvey.core.view3d.Orbit()
+        val a = PlannerMesh.build(g, o, 800f, 600f, 0.0, 0.0)
+        val b = PlannerMesh.build(g, o, 800f, 600f, 1_000.0, 0.0)
+        assertTrue(a.size > 20 * 20 && b.size > 0)
+        // the point the camera aims at lands in the middle of the view
+        val p = assertNotNull(PlannerMesh.project(o, g, 1_000.0, 0.0, 800f, 600f, 1_000.0, 0.0, (g.min + g.max) / 2))
+        assertTrue(abs(p.x - 400f) < 1f && abs(p.y - 300f) < 1f, "${p.x} ${p.y}")
     }
 }
