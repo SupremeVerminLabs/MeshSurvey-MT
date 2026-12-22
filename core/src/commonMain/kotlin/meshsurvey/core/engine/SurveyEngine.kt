@@ -620,6 +620,12 @@ class SurveyEngine(
             p.payload?.let { pl -> runCatching { meshsurvey.core.proto.MeshProto.decodeTelemetryDeviceMetrics(pl) }.getOrNull()?.let { updateMetrics(it) } }
         if (p.portnum == meshsurvey.core.proto.Port.POSITION && p.from != radio.info.myNodeNum)
             onPositionHeard?.let { cb -> p.payload?.let { pl -> runCatching { meshsurvey.core.proto.MeshProto.decodePositionInfo(pl) }.getOrNull()?.let { cb(p.from, it) } } }
+        if (p.portnum == meshsurvey.core.proto.Port.NEIGHBORINFO && !p.viaMqtt) p.payload?.let { pl ->
+            meshsurvey.core.topology.NeighbourReports.decode(p.from, pl, clock.wallMs())?.let { r ->
+                runCatching { meshsurvey.core.topology.NeighbourReports.record(store::getMeta, store::setMeta, r, clock.wallMs()) }
+                _dataVersion.value++
+            }
+        }
         logger.onPacket(rx, radio.info)
         ab.onPacket(rx)
         probes.onPacket(rx)
@@ -649,6 +655,13 @@ class SurveyEngine(
             store.upsertNodeName(id, name, null, meshsurvey.core.radio.MeshCore.nodeType(type), clock.wallMs())
         }
         _dataVersion.value++
+    }
+
+    override fun onMeshCoreContactPath(publicKeyHex: String, outPathLen: Int, outPath: ByteArray) {
+        val hops = meshsurvey.core.topology.ContactPaths.hops(outPathLen, outPath) ?: return
+        val now = clock.wallMs()
+        runCatching { meshsurvey.core.topology.ContactPaths.record(store::getMeta, store::setMeta,
+            meshsurvey.core.topology.ContactPaths.Path(publicKeyHex.lowercase(), hops, now), now) }
     }
 
     override fun onMeshCoreBattery(millivolts: Int) {

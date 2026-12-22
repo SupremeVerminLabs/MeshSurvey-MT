@@ -78,6 +78,8 @@ interface RadioListener {
     fun onMeshCoreRx(rx: MeshCore.RxPacket, phoneTimeMs: Long, duringSetup: Boolean) {}
     /** MeshCore: a node the radio knows (contact list) or just heard advertising itself. */
     fun onMeshCoreNode(publicKeyHex: String, type: Int, name: String?, lat: Double?, lon: Double?, fromContacts: Boolean) {}
+    /** MeshCore: the route the radio learned to a contact (see [MeshCore.Contact.outPathLen]). Read from the contact list only. */
+    fun onMeshCoreContactPath(publicKeyHex: String, outPathLen: Int, outPath: ByteArray) {}
     /** MeshCore: battery voltage reported by the radio. */
     fun onMeshCoreBattery(millivolts: Int) {}
     /** MeshCore answers used by active probing (channel table, discovery, trace, OK/ERR/SENT after a command). */
@@ -776,6 +778,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
                 mcContacts++
                 mcStageMs = clock.monotonicMs()
                 listeners.forEach { it.onMeshCoreNode(c.keyHex, c.type, c.name.ifEmpty { null }, c.lat, c.lon, true) }
+                listeners.forEach { it.onMeshCoreContactPath(c.keyHex, c.outPathLen, c.outPath) }
             }
             MeshCore.RESP_END_OF_CONTACTS -> if (mcStage == McStage.CONTACTS) mcReady("$mcContacts known nodes")
             MeshCore.RESP_ERR -> if (mcStage == McStage.CONTACTS) mcReady("contact list not available") else listeners.forEach { it.onMeshCoreResponse(f) }

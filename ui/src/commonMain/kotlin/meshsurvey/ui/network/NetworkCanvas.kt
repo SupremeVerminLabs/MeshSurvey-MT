@@ -60,7 +60,7 @@ fun DrawScope.paintNetwork(
                 val start=a.start
                 val width=(.58f+a.volume*1.22f)*(if(phone) .77f else 1f)
                 val dim=if(e.seconds>=3600) .43f else 1f
-                val strength=when { a.hot -> .91f; s.picked!=null -> .12f; galaxy -> .60f; terrain -> .47f; else -> .34f }
+                val strength=when { a.hot -> .91f; s.picked!=null || s.route.isNotEmpty() -> .12f; galaxy -> .60f; terrain -> .47f; else -> .34f }
                 val alpha=dim*strength*(if(e.guessed) .7f else 1f)
                 val dash=if(e.guessed) PathEffect.dashPathEffect(floatArrayOf(5f,4f)) else null
                 path.reset()
