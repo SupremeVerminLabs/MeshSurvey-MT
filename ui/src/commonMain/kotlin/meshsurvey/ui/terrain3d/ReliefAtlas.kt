@@ -243,7 +243,8 @@ private fun Inspector(scene: ReliefScene, grid: HeightGrid?, selected: Long?, no
     Column(Modifier.testTag("relief.inspector"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("LOCAL RF  /  MEASURED SQUARES", color = Ink.review, fontSize = 12.sp, letterSpacing = 1.sp)
         if (c == null) {
-            Text(if (scene.cells.isEmpty()) "No measured squares here yet" else "Tap a square", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(if (scene.cells.isEmpty()) "No measured squares here yet" else "Tap a square", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("relief.title"))
             Text(if (scene.cells.isEmpty()) "Squares appear as your radio hears other radios while you move. The terrain and saved nodes still show."
                 else "Each dot is one measured square. Its colour is the median SNR of the receptions heard there.", color = Ink.dim, fontSize = 14.sp)
         } else {
