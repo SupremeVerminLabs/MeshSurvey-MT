@@ -12,6 +12,8 @@ import meshsurvey.core.model.Fix
 class ArFrame(
     val trueBearingDeg: Double?, val magneticBearingDeg: Double?, val elevationDeg: Double?, val rollDeg: Double?,
     val hFovDeg: Double, val vFovDeg: Double, val problem: String?,
+    /** False while the compass reports low accuracy or the bearing is only estimated: draw a wide sector, not a precise marker. */
+    val headingSettled: Boolean = true,
 ) {
     val usable: Boolean get() = trueBearingDeg != null && elevationDeg != null && rollDeg != null
 }
