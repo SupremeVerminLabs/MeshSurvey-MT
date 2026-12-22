@@ -121,4 +121,36 @@ class RidgeFinderRenderTest {
         assertTrue("30 spots" in crumbs && "measured" in crumbs, crumbs)
         ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ar-terrain-crumbs.png"))
     }
+
+    /** Antenna alignment and a placed repeater over a stand-in frame: the sweep band and rose, the aim line, the mast and its readout. */
+    @Test fun alignmentAndPlacementDrawAndExplain() = runDesktopComposeUiTest(width = 520, height = 2200) {
+        val lat0 = 38.9; val lon0 = -120.8
+        val ground: (Double, Double) -> Double? = { la, lo ->
+            val n = meshsurvey.core.sky.LookAngle.of(lat0, lon0, null, la, lon0, null).distanceM * (if (la >= lat0) 1 else -1)
+            val e = kotlin.math.abs(meshsurvey.core.sky.LookAngle.of(lat0, lon0, null, lat0, lo, null).distanceM)
+            if (n in 4_800.0..5_200.0 && e < 3_000) 500.0 else 100.0
+        }
+        val bins = (0 until meshsurvey.core.toolkit.BearingSweep.BINS).map { i ->
+            if (i in 21..23 || i in 0..3) meshsurvey.core.toolkit.BearingSweep.Bin(i, -6.0 + (if (i == 1) 9.0 else i % 5 * 1.5), 4 + i % 4) else meshsurvey.core.toolkit.BearingSweep.Bin(i, null, 0)
+        }
+        val aim = ArAim(listOf("mt:!a4c62e61" to 14), { "Pine Ridge" }, "mt:!a4c62e61", true, bins, bins.map { if (it.count > 0) it.copy(medianSnr = it.medianSnr!! - 2) else it },
+            (0 until 8).map { meshsurvey.core.toolkit.AntennaAim.Reading(it.toLong(), -4.0 + it, -100) }, null)
+        val spot = meshsurvey.core.sky.RepeaterPlacement.hit(ground, lat0, lon0, 101.5, 10.0, 3.0, 15_000.0)!!
+        val report = meshsurvey.core.sky.RepeaterPlacement.report(ground, lat0, lon0, 1.5, spot, 6.0, listOf(Triple("Valley Base", 38.86, -120.86)), 2026)
+        val place = ArPlace(report, false, 6.0, null)
+        val frame = ArFrame(5.0, 352.0, 1.0, 0.0, 62.0, 48.0, null)
+        val data = ArData(marks.associateBy { it.placed.target.id }, null, meshsurvey.core.sky.Basis.MEASURED, null, now, ground, 101.5, lat0, lon0)
+        setContent {
+            RidgeFinderContent(marks.map { it.placed }, fromMapCentre = false, onClose = {}, modifier = Modifier.fillMaxSize(), ar = data,
+                settings = meshsurvey.core.sky.ArSettings(setOf(meshsurvey.core.sky.ArLayer.ANTENNA, meshsurvey.core.sky.ArLayer.PLACE)), aim = aim, place = place) { overlay ->
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(380.dp).background(androidx.compose.ui.graphics.Color(0xFF3A4A3F))) { overlay(frame) }
+            }
+        }
+        waitForIdle()
+        val verdict = text("ar.aim.verdict"); val pl = text("ar.place")
+        println("AR AIM: $verdict\nAR PLACE: $pl")
+        assertTrue("015°" in verdict && "measured" in verdict, verdict)
+        assertTrue("predicted from terrain tiles" in pl && "known nodes" in pl && "shortest day" in pl, pl)
+        ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ar-aim-place.png"))
+    }
 }
