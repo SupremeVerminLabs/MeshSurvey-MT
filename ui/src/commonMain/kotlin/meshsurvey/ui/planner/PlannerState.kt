@@ -107,6 +107,17 @@ class PlannerState(val model: UiModel?) {
     var ridgeCoverage by mutableStateOf(false)
     var ridgeFootprint by mutableStateOf<Footprint?>(null)
 
+    /** Cinematic playback (spec 10) and clip export. While exporting, the exporter drives the radio and the live calculation waits. */
+    var cinema by mutableStateOf(false)
+    var exporting by mutableStateOf(false)
+    var exportProgress by mutableStateOf<Float?>(null)
+
+    /** Measured versus predicted for one node (spec 9). */
+    var mvp by mutableStateOf<meshsurvey.core.planner.MeasuredVsPredicted.Result?>(null)
+    var mvpFor by mutableStateOf<String?>(null)
+    var mvpShow by mutableStateOf(true)
+    var mvpBusy by mutableStateOf(false)
+
     var drawing by mutableStateOf(false)
     var orbit by mutableStateOf(Orbit(yawDeg = 20.0, pitchDeg = 42.0, distance = 2.4, exaggeration = 2.0))
     var note by mutableStateOf("")
@@ -163,6 +174,20 @@ class PlannerState(val model: UiModel?) {
         val k = n.kind.orEmpty().lowercase()
         val rep = "repeater" in k || "router" in k || "room" in k
         return PlannerNode(PlannerTarget(n.protocol + ":" + n.nodeId, n.name ?: n.nodeId, la, lo, if (rep) 6.0 else 1.5), rep, n.protocol)
+    }
+
+    /** Recorded receptions heard directly from a node, and the track with the radio ready, for measured versus predicted. */
+    suspend fun measurements(t: PlannerTarget): Pair<List<meshsurvey.core.model.Observation>, List<meshsurvey.core.model.TrackPoint>> = withContext(Dispatchers.Default) {
+        val store = model?.station?.store ?: return@withContext emptyList<meshsurvey.core.model.Observation>() to emptyList()
+        val protocol = t.id.substringBefore(':'); val nodeId = t.id.substringAfter(':')
+        val g = grid
+        val box = g?.let { doubleArrayOf(it.frame.lat(-it.halfM), it.frame.lat(it.halfM), it.frame.lon(-it.halfM), it.frame.lon(it.halfM)) }
+        val filter = if (protocol == "meshcore")
+            meshsurvey.core.store.ObsFilter(heardGroups = setOf("mc:" + nodeId.take(2).lowercase()), withPositionOnly = true, bbox = box, limit = 50_000)
+        else meshsurvey.core.store.ObsFilter(heardIds = setOf("mt:$nodeId"), withPositionOnly = true, bbox = box, limit = 50_000)
+        val obs = runCatching { store.observations(filter) }.getOrDefault(emptyList())
+        val track = runCatching { store.track() }.getOrDefault(emptyList()).filter { tp -> g == null || g.inside(g.frame.x(tp.lon), g.frame.y(tp.lat)) }
+        obs to track
     }
 
     fun toggleLock(t: PlannerTarget) {
