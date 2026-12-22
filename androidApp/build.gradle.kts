@@ -81,5 +81,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.coroutines.android)
     implementation(libs.usb.serial)
+    // Node builder AR placement (optional at runtime: phones without Google Play Services for AR get the 3D view).
+    implementation(libs.arcore)
     implementation(compose.material3)
 }
