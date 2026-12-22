@@ -198,6 +198,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openRevisit by mutableStateOf(false)
     var openRidgeFinder by mutableStateOf(false)
     var openReturnPass by mutableStateOf(false)
+    var openTimeMachine by mutableStateOf(false)
     /** Open the go-back list already set to "Along a trip" (screenshots). */
     var revisitAlongTrip = false
     var openLinkPlan by mutableStateOf(false)
