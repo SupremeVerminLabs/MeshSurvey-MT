@@ -40,13 +40,13 @@ class ReliefAtlasRenderTest {
     private val cells = track.filterIndexed { i, _ -> i % 2 == 0 }.mapIndexed { i, (la, lo) ->
         ReliefCell(i.toLong(), la, lo, listOf(4.0, 1.5, -2.0, -4.5, -8.5, -11.0, null)[i % 7], 8, 9)
     }
-    private val scene = ReliefScene(lat0, lon0, 3000.0, cells,
+    private val demo = ReliefScene(lat0, lon0, 3000.0, cells,
         listOf(ReliefNode("mt:!0d000003", "Heron Heights", frame.lat(900.0), frame.lon(600.0), true),
             ReliefNode("mt:!0d000004", "Valley base", frame.lat(-2000.0), frame.lon(-1800.0), false)), track)
 
     @Test fun drawsTheMeasuredSquaresOnTheHillAndPicksTheWeakestFirst() = runDesktopComposeUiTest(width = 1100, height = 640) {
         var closed = false
-        setContent { ReliefAtlasView(scene, grid, "", { closed = true }, Modifier.fillMaxSize()) }
+        setContent { ReliefAtlasView(demo, grid, "", { closed = true }, Modifier.fillMaxSize()) }
         waitForIdle()
         val first = text("relief.value")
         println("RELIEF: first=$first inspector=${text("relief.inspector").take(160)}")
@@ -60,7 +60,7 @@ class ReliefAtlasRenderTest {
 
     @Test fun phoneLayoutAndFlatGroundNote() = runDesktopComposeUiTest(width = 400, height = 820) {
         val flat = HeightGrid.sample(frame, 20, 3000.0) { _, _ -> null }
-        setContent { ReliefAtlasView(scene, flat, "No terrain on this device for this area, so the ground is flat.", {}, Modifier.fillMaxSize()) }
+        setContent { ReliefAtlasView(demo, flat, "No terrain on this device for this area, so the ground is flat.", {}, Modifier.fillMaxSize()) }
         waitForIdle()
         println("RELIEF-PHONE: note=${text("relief.note")}")
         assertTrue("flat" in text("relief.note"))
@@ -68,7 +68,7 @@ class ReliefAtlasRenderTest {
     }
 
     @Test fun noSquaresStillShowsTerrainAndSays() = runDesktopComposeUiTest(width = 1100, height = 640) {
-        setContent { ReliefAtlasView(ReliefScene(lat0, lon0, 3000.0, emptyList(), scene.nodes, emptyList()), grid, "", {}, Modifier.fillMaxSize()) }
+        setContent { ReliefAtlasView(ReliefScene(lat0, lon0, 3000.0, emptyList(), demo.nodes, emptyList()), grid, "", {}, Modifier.fillMaxSize()) }
         waitForIdle()
         assertTrue("No measured squares" in text("relief.inspector"), text("relief.inspector"))
         shot("empty")
