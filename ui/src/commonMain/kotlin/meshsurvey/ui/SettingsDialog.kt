@@ -114,6 +114,7 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Play again") }
                 }
                 meshsurvey.ui.instruments.VisualDetail(model.visual) { model.saveVisual(it) }
+                meshsurvey.ui.instruments.InstrumentViews(model.instruments, model.visual.level) { model.saveInstruments(it) }
                 }
                 GroupHeader("Radios and position")
                 Fold("Radios", activeReceivers(model).joinToString { it.radioLabel() }.ifEmpty { "no radio connected" }, open, { open = it }) {
