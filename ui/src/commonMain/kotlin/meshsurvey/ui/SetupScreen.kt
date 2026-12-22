@@ -60,8 +60,10 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
         if (Field.on) {
             FieldRadios(model, radios, onConnect = { connectOpen = true })
         } else Step("1", "Radio") {
-            if (radios.isEmpty()) Text("No radio connected.", fontSize = 13.sp, color = Pal.muted)
-            radios.forEach { e ->
+            if (rackOffered(model)) RackToggle(model)
+            if (rackOffered(model) && model.instruments.radiosAsRack) RackSection(model, radios, onConnect = { connectOpen = true })
+            else if (radios.isEmpty()) Text("No radio connected.", fontSize = 13.sp, color = Pal.muted)
+            if (!(rackOffered(model) && model.instruments.radiosAsRack)) radios.forEach { e ->
                 val st by e.radioStatus.collectAsState()
                 val m by e.radioMetrics.collectAsState()
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -75,7 +77,7 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
                     TextButton(onClick = { model.engine = e; model.disconnectSelected() }) { Text("Disconnect") }
                 }
             }
-            Button(onClick = { connectOpen = true }) { Text(if (radios.isEmpty()) "Connect radio" else "Connect another radio") }
+            if (!(rackOffered(model) && model.instruments.radiosAsRack)) Button(onClick = { connectOpen = true }) { Text(if (radios.isEmpty()) "Connect radio" else "Connect another radio") }
         }
         Step("2", "Position") {
             // the same short GPS state as the map pill (off, no permission, location off, waiting, stale, accuracy)
@@ -109,7 +111,13 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
 @Composable
 private fun FieldRadios(model: UiModel, radios: List<meshsurvey.core.engine.SurveyEngine>, onConnect: () -> Unit) {
     val max = 4
-    GearPanel("R1", "RADIOS · ${radios.size} OF $max CONNECTED") {
+    GearPanel("R1", "RADIOS · ${radios.size} OF $max CONNECTED", right = { if (rackOffered(model)) RackToggle(model) }) {
+        if (rackOffered(model) && model.instruments.radiosAsRack) {
+            Text(if (radios.size > 1) "Tap a unit to make it the radio the other screens use." else "Up to $max radios at once, MeshCore and Meshtastic together.",
+                fontSize = 13.sp, color = Pal.muted)
+            RackSection(model, radios, onConnect)
+            return@GearPanel
+        }
         Text(if (radios.size > 1) "Tap a card to make it the radio the other screens use."
             else "Up to $max radios at once, MeshCore and Meshtastic together.", fontSize = 13.sp, color = Pal.muted)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -171,5 +179,15 @@ private fun Step(n: String, title: String, content: @Composable () -> Unit) {
             Text("$n  $title", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             content()
         }
+    }
+}
+
+/** Cards or Rack: how the Radios tab shows the connected radios. Saved with the instrument settings. */
+@Composable
+private fun RackToggle(model: UiModel) {
+    val rack = model.instruments.radiosAsRack
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        GearPill("Cards", !rack) { model.saveInstruments(model.instruments.copy(radiosAsRack = false)) }
+        GearPill("Rack", rack) { model.saveInstruments(model.instruments.copy(radiosAsRack = true)) }
     }
 }
