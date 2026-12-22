@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -77,6 +77,9 @@ object ToolCatalog {
         Tool("site-finder", "Find a repeater site", Group.PLAN, Air.OFFLINE,
             "High ground you can reach that would cover the most new area for handhelds, from terrain on this device.",
             Target.SITE_FINDER, keywords = listOf("repeater", "site", "hill", "mast", "viewshed", "line of sight", "plan")),
+        Tool("ridge-finder", "Ridge Finder", Group.PLAN, Air.OFFLINE,
+            "Point the camera to see saved sites and nodes by true bearing, with distance and how old each position is. A list and a bearing fan work without a camera.",
+            Target.RIDGE_FINDER, keywords = listOf("ar", "camera", "bearing", "compass", "point", "find", "ridge", "repeater", "direction", "where")),
         Tool("revisit", "Where should I go back?", Group.PLAN, Air.OFFLINE,
             "Squares near the map centre where another visit adds most: one visit only, nothing heard, or heard long ago.",
             Target.REVISIT, keywords = listOf("revisit", "go back", "thin", "old", "stale", "gaps", "route")),

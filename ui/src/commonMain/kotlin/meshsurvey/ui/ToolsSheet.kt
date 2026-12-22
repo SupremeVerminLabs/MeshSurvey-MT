@@ -237,6 +237,7 @@ internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
         ToolCatalog.Target.SIGNAL_DISTANCE -> { model.tabRequest = Tab.MAP; model.openSignalDistance = true }
         ToolCatalog.Target.OVERLAP -> { model.tabRequest = Tab.MAP; model.openOverlap = true }
         ToolCatalog.Target.REVISIT -> { model.tabRequest = Tab.MAP; model.openRevisit = true }
+        ToolCatalog.Target.RIDGE_FINDER -> { model.tabRequest = Tab.MAP; model.openRidgeFinder = true }
         ToolCatalog.Target.LINK_PLAN -> { model.tabRequest = Tab.MAP; model.openLinkPlan = true }
         ToolCatalog.Target.READINESS -> { model.tabRequest = Tab.MAP; model.openReadiness = true }
         ToolCatalog.Target.TRIP_REVIEW -> { model.tabRequest = Tab.MAP; model.openTripReview = true }
