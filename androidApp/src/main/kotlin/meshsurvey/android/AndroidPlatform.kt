@@ -284,7 +284,39 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             }
             UsbSerialReceive(usb, driver.ports.first(), driver.device.productName ?: "USB serial", baud)
         }
+        meshsurvey.core.sources.SourceTransport.BLE -> {
+            val addr = address.trim().ifEmpty { throw IllegalStateException("Pick a Bluetooth device") }
+            BleReceive(app, addr, bleNames[addr] ?: addr)
+        }
         else -> throw IllegalStateException("${transport.label} sources are not available on Android yet")
+    }
+
+    private val bleNames = HashMap<String, String>()
+
+    /** Paired devices plus a short scan for devices advertising the BLE KISS or Nordic UART service. Listing only. */
+    override suspend fun sourceBleDevices(): List<Pair<String, String>> {
+        val bt = (app.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter ?: return emptyList()
+        if (!bt.isEnabled) return emptyList()
+        val found = LinkedHashMap<String, String>()
+        try { bt.bondedDevices?.forEach { found[it.address] = (it.name?.trim()?.ifEmpty { null } ?: it.address) + " (paired)" } } catch (_: SecurityException) {}
+        val scanner = try { bt.bluetoothLeScanner } catch (_: SecurityException) { null }
+        val wanted = setOf(BleReceive.KISS_SERVICE, BleLink.NUS_SERVICE)
+        val cb = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, r: ScanResult) {
+                val uuids = r.scanRecord?.serviceUuids.orEmpty().map { it.uuid }
+                if (uuids.none { it in wanted }) return
+                val kind = if (BleReceive.KISS_SERVICE in uuids) "BLE KISS" else "Nordic UART"
+                val nm = listOfNotNull(r.device.name, r.scanRecord?.deviceName).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: r.device.address
+                found["${r.device.address}"] = "$nm · $kind · ${r.rssi} dBm"
+            }
+        }
+        try {
+            scanner?.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+            kotlinx.coroutines.delay(4000)
+        } catch (_: SecurityException) {
+        } finally { try { scanner?.stopScan(cb) } catch (_: Exception) {} }
+        found.forEach { (a, l) -> bleNames[a] = l.substringBefore(" · ").removeSuffix(" (paired)") }
+        return found.toList()
     }
 
     override fun sourceSerialPorts(): List<Pair<String, String>> {
