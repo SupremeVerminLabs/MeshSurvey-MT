@@ -15,6 +15,8 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import meshsurvey.ui.ThemeCheck.renderInThemes
+import meshsurvey.ui.ThemeCheck.sameInEveryTheme
 
 /** Dual-protocol universe (Vermin's spec item 15): both webs on one shared map area. */
 @OptIn(ExperimentalTestApi::class)
@@ -51,5 +53,10 @@ class DualUniverseTest {
         assertTrue("nothing here means the two can talk" in t("dual.note"))
         ImageIO.write(onNodeWithTag("dual").captureToImage().toAwtImage(), "png",
             File(System.getProperty("user.dir"), "build/network-captures").apply { mkdirs() }.resolve("dual-universe.png"))
+    }
+
+    @Test fun looksTheSameInEveryTheme() = runDesktopComposeUiTest(width = 1100, height = 600) {
+        val shots = renderInThemes("dual-universe", "dual") { DualUniverseView(listOf(mt, mc), phone = false, modifier = Modifier.fillMaxSize()) }
+        sameInEveryTheme("Both protocols", shots)
     }
 }

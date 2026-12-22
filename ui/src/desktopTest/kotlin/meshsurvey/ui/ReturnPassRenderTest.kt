@@ -17,6 +17,7 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import meshsurvey.ui.ThemeCheck.renderInThemes
 
 @OptIn(ExperimentalTestApi::class)
 class ReturnPassRenderTest {
@@ -36,5 +37,13 @@ class ReturnPassRenderTest {
         assertTrue("−6.0 dB" in text("rp.summary"), text("rp.summary"))
         assertTrue("3 squares" in text("rp.excluded"))
         ImageIO.write(onNodeWithTag("rp").captureToImage().toAwtImage(), "png", File(out, "return-pass.png"))
+    }
+
+    /** Themed dialog body: pictures in every theme for review. */
+    @Test fun drawsInEveryTheme() = runDesktopComposeUiTest(width = 460, height = 900) {
+        val runs = listOf(RunChoice("a", "2026-12-20 10:00", 120), RunChoice("b", "2026-12-21 10:05", 140))
+        val r = ReturnPass.Result(listOf(ReturnPass.Cell(1, 2.0, -4.0, 8, 9)), emptyList(), emptyList())
+        val shots = renderInThemes("return-pass", "rp") { Surface { ReturnPassBody(runs, "a", "b", {}, {}, r, 250, Modifier.fillMaxSize()) } }
+        kotlin.test.assertEquals(ThemeCheck.themes.size, shots.size)
     }
 }

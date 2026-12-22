@@ -19,6 +19,7 @@ import javax.imageio.ImageIO
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import meshsurvey.ui.ThemeCheck.renderInThemes
 
 /** The coverage time machine with four made-up survey days. */
 @OptIn(ExperimentalTestApi::class)
@@ -59,5 +60,12 @@ class TimeMachineRenderTest {
         setContent { TimeMachineBody(CoverageHistory.build(emptyList(), Grid(250.0)) { it }, { "" }, Modifier.fillMaxSize()) }
         waitForIdle()
         assertTrue("No measured squares" in text("tm.empty"))
+    }
+
+    /** Themed dialog body around a fixed dark map: pictures in every theme for review, and the words are all there in each. */
+    @Test fun drawsInEveryTheme() = runDesktopComposeUiTest(width = 900, height = 760) {
+        val shots = renderInThemes("time-machine", "tm") { androidx.compose.material3.Surface { TimeMachineBody(history, { "day ${it / day}" }, Modifier.fillMaxSize()) } }
+        kotlin.test.assertEquals(ThemeCheck.themes.size, shots.size)
+        assertTrue("Day 4 of 4" in text("tm.day"))
     }
 }
