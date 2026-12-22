@@ -91,4 +91,34 @@ class RidgeFinderRenderTest {
         onNodeWithTag("ar.quality").performClick(); waitForIdle()
         assertTrue(settings.quality == meshsurvey.core.sky.ArQuality.HIGH)
     }
+
+    /** Terrain see-through and breadcrumbs over a stand-in frame looking north at two ridges, the far one hidden behind the near one. */
+    @Test fun terrainAndCrumbLayersDrawAndExplain() = runDesktopComposeUiTest(width = 520, height = 1500) {
+        val lat0 = 38.9; val lon0 = -120.8
+        val ground: (Double, Double) -> Double? = { la, lo ->
+            val n = meshsurvey.core.sky.LookAngle.of(lat0, lon0, null, la, lon0, null).distanceM * (if (la >= lat0) 1 else -1)
+            val e = kotlin.math.abs(meshsurvey.core.sky.LookAngle.of(lat0, lon0, null, lat0, lo, null).distanceM)
+            when { e > 4_000 -> 100.0; n in 2_900.0..3_100.0 -> 300.0; n in 7_800.0..8_200.0 -> 600.0; else -> 100.0 }
+        }
+        val scan = meshsurvey.core.sky.TerrainScan.scan(ground, lat0, lon0, 101.5, 1.0, 15_000.0)
+        val cells = (0 until 30).map { i ->
+            val (la, lo) = meshsurvey.core.sky.TerrainScan.destination(lat0, lon0, -20.0 + i * 1.5, 60.0 + i * 25.0)
+            meshsurvey.core.sky.Breadcrumbs.Crumb(la, lo, 3 + i, -10.0 + i * 0.6, -100.0, now - i * 60_000L, 60.0 + i * 25.0)
+        }
+        val data = ArData(emptyMap(), scan, meshsurvey.core.sky.Basis.MEASURED, null, now, ground, 101.5, lat0, lon0,
+            meshsurvey.core.sky.RidgeLines.of(scan), placeCrumbs(cells, lat0, lon0, 101.5, ground), 1_000.0)
+        val settings = meshsurvey.core.sky.ArSettings(setOf(meshsurvey.core.sky.ArLayer.TERRAIN, meshsurvey.core.sky.ArLayer.CRUMBS))
+        val frame = ArFrame(0.0, 347.0, -2.0, 0.0, 62.0, 48.0, null)
+        setContent {
+            RidgeFinderContent(emptyList(), fromMapCentre = false, onClose = {}, modifier = Modifier.fillMaxSize(), ar = data, settings = settings) { overlay ->
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(380.dp).background(androidx.compose.ui.graphics.Color(0xFF3A4A3F))) { overlay(frame) }
+            }
+        }
+        waitForIdle()
+        val terrain = text("ar.terrain"); val crumbs = text("ar.crumbs")
+        println("AR TERRAIN: $terrain\nAR CRUMBS: $crumbs")
+        assertTrue("behind nearer ground" in terrain && "predicted" in terrain, terrain)
+        assertTrue("30 spots" in crumbs && "measured" in crumbs, crumbs)
+        ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ar-terrain-crumbs.png"))
+    }
 }

@@ -95,4 +95,34 @@ class ArViewsTest {
         assertEquals(Basis.MEASURED, NetworkHorizon.eye(700.0, 690.0).second)
         assertEquals(691.5 to Basis.PREDICTED, NetworkHorizon.eye(null, 690.0))
     }
+
+    /** Two ridges north: 300 m at 3 km, then a taller 600 m one at 8 km that still sits lower in the view, so it is hidden. */
+    private val twoRidges: (Double, Double) -> Double? = { la, lo ->
+        val n = LookAngle.of(lat0, lon0, null, la, lon0, null).distanceM * (if (la >= lat0) 1 else -1)
+        val e = abs(LookAngle.of(lat0, lon0, null, lat0, lo, null).distanceM)
+        when { e > 4_000 -> 100.0; n in 2_900.0..3_100.0 -> 300.0; n in 7_800.0..8_200.0 -> 600.0; else -> 100.0 }
+    }
+
+    @Test fun ridgelinesShowTheHiddenRidgeBehindTheNearOne() {
+        val scan = TerrainScan.scan(twoRidges, lat0, lon0, 101.5, 1.0, 15_000.0)
+        val lines = RidgeLines.of(scan)
+        val near = lines.filter { it.band == RidgeLines.bandOf(3_000.0) && it.points.any { p -> abs(RidgeFinder.turn(p.azimuthDeg, 0.0)) < 5 } }
+        val far = lines.filter { it.band == RidgeLines.bandOf(8_000.0) && it.points.any { p -> abs(RidgeFinder.turn(p.azimuthDeg, 0.0)) < 5 } }
+        assertTrue(near.isNotEmpty() && near.all { !it.hidden }, "$near")
+        assertTrue(far.isNotEmpty() && far.all { it.hidden }, "$far")
+        assertEquals("4 to 10 km", RidgeLines.bandLabel(RidgeLines.bandOf(8_000.0)))
+    }
+
+    private fun at(la: Double, lo: Double, snr: Double, ms: Long, acc: Double? = 5.0, source: Source = Source.LOCAL_RF) =
+        obs("mt:!a4c62e61", snr, ms, source).copy(lat = la, lon = lo, accuracyM = acc)
+
+    @Test fun breadcrumbsGroupNearbyReceptionsAndDropBadFixes() {
+        val o = listOf(at(38.90003, -120.8, 4.0, 1), at(38.90004, -120.80001, 6.0, 5), at(38.905, -120.8, -9.0, 3),
+            at(38.9001, -120.8, 1.0, 9, acc = 200.0), at(38.9001, -120.8, 30.0, 9, source = Source.SIMULATED), at(38.99, -120.8, 1.0, 1))
+        val c = Breadcrumbs.cells(o, lat0, lon0, 1_000.0, 10)
+        assertEquals(2, c.size, "$c")                                  // the 10 km one is out of range
+        assertEquals(2, c[0].count); assertEquals(5.0, c[0].medianSnr); assertEquals(5L, c[0].newestMs)
+        assertEquals(3, Breadcrumbs.step(c[1].medianSnr))
+        assertEquals(1, Breadcrumbs.cells(o, lat0, lon0, 1_000.0, 1).size)
+    }
 }
