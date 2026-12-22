@@ -194,7 +194,7 @@ object ReviewTimeline {
             Kind.RECEIVER_GAP -> gaps.joinToString(" and ") { it.observer.label } + (if (gaps.size == 1) " was" else " were") + " not logging for all of this minute."
             Kind.NOT_ENOUGH_HISTORY -> "There isn't enough history yet to call this minute unusual."
             Kind.BOTH_DIPPED -> "Every receiver heard less than usual in this minute."
-            Kind.ONE_DIPPED -> dips.joinToString(" and ") { it.observer.label } + " heard less than usual while the others didn't."
+            Kind.ONE_DIPPED -> dips.joinToString(" and ") { it.observer.label } + " heard less than usual" + (if (full.size == 1) " in this minute." else " while the others didn't.")
             Kind.USUAL -> "Every receiver heard about its usual amount."
         }
         when (kind) {

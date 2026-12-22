@@ -18,7 +18,7 @@ import meshsurvey.ui.UiModel
  * is never saved; it exists so the screens can be tried (and rendered) before any real project.
  */
 class ProjectsState(private val model: UiModel) {
-    private val store = ProjectStore({ model.station.store.getMeta(it) }, { k, v -> model.station.store.setMeta(k, v) }, { model.station.clock.wallMs() })
+    private val store = ProjectStore({ model.station.store.getMeta(it) }, { k, v -> model.station.store.setMeta(k, v) })
     var list by mutableStateOf(store.load())
         private set
     /** True when the last save could not be read back and the copy before it was used. */

@@ -84,7 +84,8 @@ object CoverageReplay {
         val dates = rows.map { it.date }.toSet().size
         if (dates < 2) return "needs at least 2 dates"
         if (dates > MAX_DATES) return "more than $MAX_DATES dates"
-        if (rows.maxOf { it.x } - rows.minOf { it.x } >= MAX_EAST || rows.maxOf { it.y } - rows.minOf { it.y } >= MAX_NORTH)
+        // as Long: cells at opposite ends of the Int range would wrap round to a small span
+        if (rows.maxOf { it.x.toLong() } - rows.minOf { it.x } >= MAX_EAST || rows.maxOf { it.y.toLong() } - rows.minOf { it.y } >= MAX_NORTH)
             return "the cells span more than $MAX_EAST × $MAX_NORTH"
         return null
     }

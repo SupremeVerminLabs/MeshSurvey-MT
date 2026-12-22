@@ -13,3 +13,9 @@ actual fun encodePng(img: ImageBitmap): ByteArray? = try {
         img.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
     }.toByteArray()
 } catch (_: Exception) { null }
+
+actual fun encodeJpeg(img: ImageBitmap): ByteArray? = try {
+    java.io.ByteArrayOutputStream().also { out ->
+        img.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+    }.toByteArray()
+} catch (_: Exception) { null }

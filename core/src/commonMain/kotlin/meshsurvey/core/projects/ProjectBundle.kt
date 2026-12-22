@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import meshsurvey.core.fleet.Deployment
 import meshsurvey.core.fleet.Deployments
+import meshsurvey.core.fleet.SiteTask
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -17,7 +18,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * and version. Survey logs are not inside: the project lists their ids, and the logs move with the full log export.
  *
  * Import never changes anything by itself: [read] checks the whole file and returns a [Preview] (or the reason it was
- * refused); only [apply] replaces data, and the screen asks first. A refused file leaves everything as it was.
+ * refused); only [apply] changes data, and the screen asks first. A refused file leaves everything as it was. Opening a file
+ * over a project that is already here never removes an install, visit, photo, link run or survey recorded since.
  */
 object ProjectBundle {
     const val MAX_PHOTO_CHARS = 3_000_000
@@ -38,12 +40,25 @@ object ProjectBundle {
         val replaces: String?,
         val sessionsHere: Int,
         val sessionsMissing: Int,
+        /** Photos the records list that aren't in the file (they were already missing when it was saved). */
+        val photosMissing: Int = 0,
     ) {
-        fun lines(): List<String> = buildList {
+        /** What opening the file does, given the projects and install records on this device. */
+        fun lines(projects: List<Project> = emptyList(), sitesHere: List<Deployment> = emptyList()): List<String> = buildList {
             add("Project: ${project.title}" + if (replaces != null) " (replaces \"$replaces\" on this device)" else " (new on this device)")
             add("${sites.size} install record(s), ${photos.size} photo(s), ${project.runs.size} link run(s), ${project.grid.size} coverage row(s)")
             add("${project.sessionIds.size} survey session(s) listed: $sessionsHere on this device" +
                 if (sessionsMissing > 0) ", $sessionsMissing not here (import their logs to see them)" else "")
+            if (photosMissing > 0) add("$photosMissing photo(s) listed in the records aren't in the file")
+            val here = projects.firstOrNull { it.id == project.id } ?: return@buildList
+            val local = sitesHere.filter { it.projectId == project.id }
+            val matched = sites.mapNotNull { match(it, local) }.toSet()
+            local.filter { it !in matched }.takeIf { it.isNotEmpty() }?.let { only ->
+                add("${only.size} install(s) here aren't in the file and stay: " + only.joinToString(", ") { it.name })
+            }
+            if (matched.isNotEmpty()) add("Matching installs take the file's plan. Visits, photos and confirmed installs from both are kept")
+            if (here.grid.isNotEmpty() && project.grid.isNotEmpty() && here.grid != project.grid)
+                add("The ${here.grid.size} coverage row(s) here are replaced by the file's ${project.grid.size}")
         }
     }
 
@@ -84,22 +99,54 @@ object ProjectBundle {
             photos[k] = b
         }
         val referenced = sites.flatMap { d -> d.photos.map { it.id } }.toSet()
-        if (!photos.keys.containsAll(referenced)) return Result.Refused("a record points at a photo that isn't in the file")
         val stamped = sites.map { it.copy(projectId = project.id) }
         val here = project.sessionIds.count { it in knownSessions }
         return Result.Ok(Preview(project, stamped, photos.filterKeys { it in referenced }, existing.firstOrNull { it.id == project.id }?.title,
-            here, project.sessionIds.size - here))
+            here, project.sessionIds.size - here, (referenced - photos.keys).size))
     }
 
     /**
-     * New lists after importing [p]: the project replaces one with the same id; its install records replace that project's
-     * records (other records are untouched) and get fresh local ids. Returns the projects, the records and the photos to store.
+     * New lists after importing [p]. The project's details come from the file; link runs and surveys from both are kept. An
+     * install that is in both is merged ([merge]) and keeps its local id; an install only here stays; one only in the file is
+     * added with a fresh local id. Returns the projects, the records and the photos to store.
      */
     fun apply(p: Preview, projects: List<Project>, sites: List<Deployment>): Triple<List<Project>, List<Deployment>, Map<String, String>> {
-        val keep = sites.filter { it.projectId != p.project.id }
-        var next = Deployments.nextId(keep)
-        val added = p.sites.map { it.copy(id = next++) }
-        return Triple(Projects.upsert(projects, p.project), keep + added, p.photos)
+        val local = sites.filter { it.projectId == p.project.id }.toMutableList()
+        val out = sites.toMutableList()
+        var next = Deployments.nextId(sites)
+        for (f in p.sites) {
+            val l = match(f, local)
+            val merged = l?.let { merge(it, f) }
+            when {
+                l == null -> out += f.copy(id = next++)
+                // two different install histories can't both be R2: keep this device's record and add the file's beside it
+                merged == null -> out += f.copy(id = next++, name = "${f.name} (from the file)", tag = null)
+                else -> out[out.indexOfFirst { it.id == l.id }] = merged
+            }
+            if (l != null) local.remove(l)
+        }
+        val old = projects.firstOrNull { it.id == p.project.id }
+        val project = if (old == null) p.project else p.project.copy(
+            sessionIds = (p.project.sessionIds + old.sessionIds).distinct(),
+            runs = (p.project.runs + old.runs).distinctBy { it.id }.sortedBy { it.ms },
+            grid = p.project.grid.ifEmpty { old.grid }, route = p.project.route ?: old.route)
+        return Triple(Projects.upsert(projects, project), out, p.photos)
+    }
+
+    /** The record on this device that [f] from a file is a copy of: the same tag, or the same name with the same id or install date. */
+    private fun match(f: Deployment, here: List<Deployment>): Deployment? =
+        here.firstOrNull { f.tag != null && it.tag == f.tag }
+            ?: here.firstOrNull { (f.tag == null || it.tag == null) && it.name == f.name && (it.id == f.id || it.installedMs == f.installedMs) }
+
+    /** The file's plan with the visits, photos, tasks and installs of both; null when the two install histories disagree. */
+    private fun merge(here: Deployment, f: Deployment): Deployment? {
+        val (short, long) = listOf(here.installed, f.installed).sortedBy { it.size }
+        if (long.take(short.size) != short) return null
+        return f.copy(id = here.id, tag = f.tag ?: here.tag, installed = long,
+            visits = (f.visits + here.visits).distinct().sortedBy { it.ms },
+            photos = (f.photos + here.photos).distinctBy { it.id },
+            // a task ticked off on either side stays ticked off
+            tasks = (f.tasks + here.tasks).groupBy { it.text }.map { (t, both) -> SiteTask(t, both.any { it.done }) })
     }
 
     private fun isImage(b: ByteArray): Boolean =

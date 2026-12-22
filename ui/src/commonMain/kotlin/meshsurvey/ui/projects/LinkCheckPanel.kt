@@ -218,9 +218,12 @@ private fun AddRun(model: UiModel, p: Project, group: LinkCheck.Group?, next: Di
             val tests = remember(model.dataTick) { store.testSessions().filter { it.endedMs != null }.sortedByDescending { it.startedMs }.take(10) }
             if (tests.isEmpty()) Text("No finished link tests on this device yet. Run one on Link test, then come back.", fontSize = 13.sp, color = Pal.muted)
             tests.forEach { t ->
-                val run = remember(t.id, dir, g) { LinkCheck.fromTest(t, store.testTx(t.id), dir, g) }
+                val run = remember(t.id, dir, g) { store.testTx(t.id).let { txs -> LinkCheck.fromTest(t, txs, dir, g, cmp =
+                    if (t.deliveryMode == meshsurvey.core.model.DeliveryMode.DIRECT_ONLY) meshsurvey.core.abtest.SessionCompare.forTests(store, txs) else null) } }
+                val direct = t.deliveryMode == meshsurvey.core.model.DeliveryMode.DIRECT_ONLY
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(model.platform.formatDateTime(t.startedMs) + (run?.let { " · ${it.received}/${it.knownSends} confirmed" } ?: " · this app only received: send count unknown"),
+                    Text(model.platform.formatDateTime(t.startedMs) + (run?.let { " · ${it.received}/${it.knownSends} " + (if (direct) "in the other end's log" else "confirmed") }
+                        ?: if (direct) " · direct only: nothing confirms these sends. Import the other end's log to count them" else " · this app only received: send count unknown"),
                         fontSize = 13.sp, modifier = Modifier.weight(1f))
                     if (run != null) TextButton(onClick = { add(run) }) { Text("Use") }
                 }

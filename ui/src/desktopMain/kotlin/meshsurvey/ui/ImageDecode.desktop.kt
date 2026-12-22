@@ -11,3 +11,8 @@ actual fun encodePng(img: ImageBitmap): ByteArray? = try {
     org.jetbrains.skia.Image.makeFromBitmap(img.asSkiaBitmap())
         .encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
 } catch (_: Exception) { null }
+
+actual fun encodeJpeg(img: ImageBitmap): ByteArray? = try {
+    org.jetbrains.skia.Image.makeFromBitmap(img.asSkiaBitmap())
+        .encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 85)?.bytes
+} catch (_: Exception) { null }

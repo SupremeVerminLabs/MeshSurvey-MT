@@ -153,4 +153,11 @@ class ReviewTimelineTest {
         assertEquals(ReviewTimeline.MAX_MINUTES, ms.size)
         assertEquals(t0 + (3 * 24 * 60 - 1) * min, ms.last().startMs)
     }
+
+    @Test fun oneReceiverIsNeverComparedWithOthers() {
+        val o = ReviewTimeline.Observer("k", "Radio A", 1, null, "meshtastic")
+        val ms = (0..9).map { i -> ReviewTimeline.Minute(i * 60_000L, listOf(ReviewTimeline.ObserverMinute(o, if (i == 9) 1 else 10, 1, 0, 60_000,
+            ReviewTimeline.Coverage.FULL, null, null)), 1, 0, null, emptyList(), emptyList()) }
+        assertEquals("Radio A heard less than usual in this minute.", ReviewTimeline.advise(ms[9], ms).headline)
+    }
 }

@@ -44,7 +44,7 @@ class ProjectDeskTest {
         val withBad = good.replace("\"items\":[", "\"items\":[{\"title\":\"no id\"},")
         assertEquals(listOf("p1"), Projects.decodeList(withBad, now)!!.map { it.id })
         val kv = mutableMapOf<String, String>()
-        val store = ProjectStore({ kv[it] }, { k, v -> kv[k] = v }, { now })
+        val store = ProjectStore({ kv[it] }, { k, v -> kv[k] = v })
         store.save(listOf(Projects.newProject("p1", "One", now)))
         store.save(listOf(Projects.newProject("p1", "One", now), Projects.newProject("p2", "Two", now)))
         kv[Projects.META_KEY] = "{\"items\": [ broken"      // an interrupted or damaged write
@@ -96,10 +96,74 @@ class ProjectDeskTest {
         val badPhoto = ProjectBundle.write(p, listOf(Deployment(1, "A", installedMs = now, photos = listOf(SitePhoto("x", now)))), mapOf("x" to "bm90IGEgcGljdHVyZQ=="), now)
         refused(badPhoto)
         val missingPhoto = ProjectBundle.write(p, listOf(Deployment(1, "A", installedMs = now, photos = listOf(SitePhoto("x", now)))), emptyMap(), now)
-        refused(missingPhoto)
+        val r = assertIs<ProjectBundle.Result.Ok>(ProjectBundle.read(missingPhoto, now, emptyList(), emptySet()))
+        assertEquals(1, r.preview.photosMissing, "one lost photo never blocks the rest of a file")
+        assertTrue(r.preview.lines().any { "1 photo(s)" in it && "aren't in the file" in it })
+    }
+
+    /** Audit 2026-12-21: a clock set back hid every project, and two saves later they were gone. */
+    @Test fun aWrongClockOrADamagedEntryNeverLosesAProject() {
+        val kv = mutableMapOf<String, String>()
+        val store = ProjectStore({ kv[it] }, { k, v -> kv[k] = v })
+        val ahead = Projects.newProject("p1", "Made with the clock years ahead", now + 900 * day)
+        store.save(listOf(ahead))
+        assertEquals(listOf(ahead), store.load())
+        kv[Projects.META_KEY] = kv.getValue(Projects.META_KEY).replace("\"items\":[", "\"items\":[{\"title\":\"no id\"},")
+        repeat(3) { store.save(store.load()) }
+        assertEquals(listOf("p1"), store.load().map { it.id })
+        assertTrue("no id" in kv.getValue(Projects.META_KEY), "an entry this app can't read is written back, not dropped")
+    }
+
+    /** Audit 2026-12-21: opening an older file deleted the installs, visits and runs recorded since. */
+    @Test fun openingAnOlderFileKeepsWhatWasRecordedSince() {
+        fun run(id: String, ms: Long) = LinkRun(id, ms, DirectionReview.Direction.HOME_DESTINATION, "m", "s", "p", 20, 18)
+        val p = Projects.newProject("p1", "Hill", now - 9 * day).copy(runs = listOf(run("r1", now - 8 * day)), sessionIds = listOf("s1"))
+        val a = Passport.create(Deployment(3, "Hilltop", installedMs = now - 8 * day, antenna = "whip", projectId = "p1", tasks = listOf(SiteTask("seal box"))), now - 8 * day)
+        val file = ProjectBundle.write(p, listOf(a), emptyMap(), now - 7 * day)
+        val a2 = Passport.confirmInstall(a.copy(antenna = "omni", tag = "MS-AAAA-BBBB", visits = listOf(Visit(now - day, "swapped")),
+            photos = listOf(SitePhoto("ph", now - day)), tasks = listOf(SiteTask("seal box", done = true))), now - day, "")
+        val b = Deployment(4, "Quarry", installedMs = now - 2 * day, projectId = "p1")
+        val p2 = p.copy(runs = p.runs + run("r2", now - day), sessionIds = listOf("s1", "s2"))
+        val pv = assertIs<ProjectBundle.Result.Ok>(ProjectBundle.read(file, now, listOf(p2), emptySet())).preview
+        assertTrue(pv.lines(listOf(p2), listOf(a2, b)).any { "Quarry" in it && "stay" in it })
+        val (projects, sites, _) = ProjectBundle.apply(pv, listOf(p2), listOf(a2, b))
+        assertEquals(listOf("r1", "r2"), projects.single().runs.map { it.id }); assertEquals(listOf("s1", "s2"), projects.single().sessionIds)
+        assertEquals(listOf(3L, 4L), sites.map { it.id })
+        val m = sites[0]
+        assertEquals("whip", m.antenna, "the plan comes from the file")
+        assertEquals(2, m.installed.size); assertEquals("MS-AAAA-BBBB", m.tag); assertEquals(1, m.visits.size); assertEquals(1, m.photos.size)
+        assertEquals(listOf(SiteTask("seal box", true)), m.tasks)
+        // two different R2s: both records are kept
+        val other = Passport.confirmInstall(a.copy(antenna = "yagi"), now - 3 * day, "")
+        val pv2 = assertIs<ProjectBundle.Result.Ok>(ProjectBundle.read(ProjectBundle.write(p, listOf(other), emptyMap(), now), now, listOf(p2), emptySet())).preview
+        val both = ProjectBundle.apply(pv2, listOf(p2), listOf(a2, b)).second
+        assertEquals(listOf(a2, b), both.take(2)); assertEquals("Hilltop (from the file)", both[2].name)
+    }
+
+    @Test fun cellsAtOppositeEndsOfTheRangeAreRefused() {
+        val rows = listOf(GridRow("2026-06-01", "s", Int.MIN_VALUE, 0, 10, 5), GridRow("2026-06-02", "s", Int.MAX_VALUE, 0, 10, 5))
+        assertTrue("span" in CoverageReplay.validate(rows).orEmpty())
     }
 
     // ---- passport ----
+
+    @Test fun savingTheEditFormKeepsWhatWasRecordedWhileItWasOpen() {
+        val opened = Passport.create(Deployment(1, "Hill", installedMs = now - day, antenna = "whip"), now - day)
+        val since = opened.copy(visits = listOf(Visit(now, "looked")), photos = listOf(SitePhoto("p", now)), tag = "MS-AAAA-BBBB", maintenance = true)
+        val saved = Deployments.withPlan(since, opened.copy(name = "Hilltop", antenna = "omni", heightM = 6.0, projectId = "p1"))
+        assertEquals(since.copy(name = "Hilltop", antenna = "omni", heightM = 6.0, projectId = "p1"), saved)
+    }
+
+    @Test fun anUnpluggedReceiverIsNotAVisitDue() {
+        val n = NodeRecord(5L, null, "Hill", null, null, null, null, null, now / 1000 - 8 * 3600, null, null, false)
+        val d = Deployment(1, "Hill", nodeNum = 5L, installedMs = now - day)
+        val off = Deployments.Receiver(false, null)
+        assertEquals("CAN'T TELL", Deployments.status(Deployments.reminders(d, n, now, receiver = off)))
+        assertEquals("VISIT DUE", Deployments.status(Deployments.reminders(d.copy(installedMs = now - 400 * day), n, now, receiver = off)))
+        assertEquals("MAINTENANCE", Deployments.status(Deployments.reminders(d.copy(maintenance = true), n, now, receiver = off)))
+        val text = Deployments.report(listOf(d), mapOf(5L to n), now, off) { "" }
+        assertTrue("can't tell" in text && "not heard for" !in text, text)
+    }
 
     @Test fun plannedVersusInstalledIsAppendOnly() {
         val created = Passport.create(Deployment(1, "Hilltop", installedMs = now - 30 * day, heightM = 6.0, antenna = "Stock whip"), now)
@@ -181,8 +245,7 @@ class ProjectDeskTest {
         fun tx(seq: Int, st: TxStatus) = TestTx(testSessionId = "t1", seq = seq, sentMs = now, packetId = seq.toLong(), toNode = 5L, fromNode = 1L,
             lat = null, lon = null, accuracyM = null, fixAgeMs = null, wantAck = true, status = st, statusMs = null, routingError = null, source = Source.entries.first())
         val txs = listOf(tx(1, TxStatus.DELIVERED), tx(2, TxStatus.DELIVERED), tx(3, TxStatus.NO_ACK), tx(4, TxStatus.NOT_TRANSMITTED))
-        val run = LinkCheck.fromTest(t, txs, DirectionReview.Direction.HOME_DESTINATION, LinkCheck.Group("Meshtastic", "LongFast", "window"))
-        assertNotNull(run)
+        val run = LinkCheck.fromTest(t, txs, DirectionReview.Direction.HOME_DESTINATION, LinkCheck.Group("Meshtastic", "LongFast", "window"))!!
         assertEquals(3, run.knownSends); assertEquals(2, run.received); assertEquals("test:t1", run.id)
         assertNull(LinkCheck.fromTest(t, listOf(tx(1, TxStatus.NOT_TRANSMITTED)), DirectionReview.Direction.HOME_DESTINATION, LinkCheck.Group("", "", "")))
     }

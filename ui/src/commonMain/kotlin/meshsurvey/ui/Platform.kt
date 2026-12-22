@@ -195,6 +195,9 @@ expect fun bundledBytes(path: String): ByteArray?
 /** PNG bytes of [img], or null if encoding failed. */
 expect fun encodePng(img: ImageBitmap): ByteArray?
 
+/** For photographs: much smaller than PNG. No transparency. */
+expect fun encodeJpeg(img: ImageBitmap): ByteArray?
+
 /** One simulated world shared by the simulated radio and the simulated GPS. */
 object SimSupport {
     val world by lazy { SimWorld(seed = 7) }

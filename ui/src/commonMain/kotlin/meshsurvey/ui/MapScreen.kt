@@ -1890,7 +1890,8 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
     fun ready(): String? = when {
         rxOnly -> "RX-only is on: tap the RX-only chip to allow sending"
         !expTx -> { model.tabRequest = Tab.LAB; "Pings are experimental: turn on experimental transmit features (Lab tab)" }
-        st.channelSlot == null -> if (mc) "Setting up ${meshsurvey.core.radio.MeshCoreTx.WARDRIVING_NAME}… (Tools → Pings shows why if it does not appear)"
+        st.channelSlot == null -> if (mc && st.freeSlot != null) { model.tabRequest = Tab.PINGS; "Add the public ${meshsurvey.core.radio.MeshCoreTx.WARDRIVING_NAME} channel first (Pings)" }
+            else if (mc) "Checking for ${meshsurvey.core.radio.MeshCoreTx.WARDRIVING_NAME}… (Tools → Pings shows why if it does not appear)"
             else { model.tabRequest = Tab.PINGS; "Add the private \"meshsurvey\" channel first (Pings)" }
         else -> null
     }

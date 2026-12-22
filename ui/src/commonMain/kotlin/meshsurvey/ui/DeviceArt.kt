@@ -66,7 +66,7 @@ fun rememberPhoto(stored: String?): ImageBitmap? = remember(stored) {
 
 /** A picked photo made ready to keep: shrunk to at most [max] pixels on its long side, as a PNG in base64. Null if it can't be read. */
 @OptIn(ExperimentalEncodingApi::class)
-fun photoToStored(bytes: ByteArray, max: Int = 420): String? {
+fun photoToStored(bytes: ByteArray, max: Int = 420, jpeg: Boolean = false): String? {
     val img = decodeImage(bytes) ?: return null
     val s = minOf(1f, max.toFloat() / maxOf(img.width, img.height))
     val small = if (s >= 1f) img else {
@@ -76,5 +76,11 @@ fun photoToStored(bytes: ByteArray, max: Int = 420): String? {
                 Paint().apply { filterQuality = FilterQuality.High })
         }
     }
-    return encodePng(small)?.let { Base64.encode(it) }
+    return (if (jpeg) encodeJpeg(small) else encodePng(small))?.let { Base64.encode(it) }
 }
+
+/** A stored site photo as JPEG. Photos kept as PNG by earlier builds are several times bigger; one that can't be read stays as it is. */
+@OptIn(ExperimentalEncodingApi::class)
+fun photoToJpeg(stored: String): String =
+    if (!stored.startsWith("iVBOR")) stored
+    else runCatching { decodeImage(Base64.decode(stored))?.let(::encodeJpeg)?.let { Base64.encode(it) } }.getOrNull() ?: stored

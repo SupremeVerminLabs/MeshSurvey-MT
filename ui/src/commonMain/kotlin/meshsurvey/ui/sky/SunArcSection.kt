@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -178,6 +179,7 @@ private fun SunChart(samples: List<SunArc.Sample>, trace: Skyline?, sel: SunArc.
     val tm = rememberTextMeasurer()
     val clear = StageInk.rx; val blocked = Pal.bad; val unknown = Pal.muted; val grid = Pal.divider; val ink = MaterialTheme.colorScheme.onSurface
     val sky = Pal.muted.copy(alpha = 0.35f)
+    val mark by rememberUpdatedState(onMark)   // the gesture code outlives a save, so it must always reach the current trace
     val centre = if (northern) 180.0 else 0.0
     fun xOf(az: Double, w: Float) = (((az - centre + 540.0) % 360.0) / 360.0 * w).toFloat()
     fun yOf(el: Double, h: Float) = (h * (1 - (el + 10.0) / 100.0)).toFloat()
@@ -185,8 +187,8 @@ private fun SunChart(samples: List<SunArc.Sample>, trace: Skyline?, sel: SunArc.
     fun elOf(y: Float, h: Float) = (1 - y / h) * 100.0 - 10.0
     Canvas(Modifier.fillMaxWidth().height(220.dp).clipToBounds().background(Pal.overlay.copy(alpha = 0.3f))
         .semantics { contentDescription = "Sun path chart: direction across, height up" }
-        .pointerInput(editing, northern) { if (editing) detectTapGestures { o -> onMark(azOf(o.x, size.width.toFloat()), elOf(o.y, size.height.toFloat()).coerceIn(0.0, 89.0)) } }
-        .pointerInput(editing, northern) { if (editing) detectDragGestures { c, _ -> onMark(azOf(c.position.x, size.width.toFloat()), elOf(c.position.y, size.height.toFloat()).coerceIn(0.0, 89.0)) } }) {
+        .pointerInput(editing, northern) { if (editing) detectTapGestures { o -> mark(azOf(o.x, size.width.toFloat()), elOf(o.y, size.height.toFloat()).coerceIn(0.0, 89.0)) } }
+        .pointerInput(editing, northern) { if (editing) detectDragGestures { c, _ -> mark(azOf(c.position.x, size.width.toFloat()), elOf(c.position.y, size.height.toFloat()).coerceIn(0.0, 89.0)) } }) {
         val w = size.width; val h = size.height
         for (el in listOf(0, 30, 60)) drawLine(if (el == 0) ink else grid, Offset(0f, yOf(el.toDouble(), h)), Offset(w, yOf(el.toDouble(), h)), if (el == 0) 2f else 1f)
         listOf(0.0 to "N", 90.0 to "E", 180.0 to "S", 270.0 to "W").forEach { (az, l) ->
@@ -235,11 +237,15 @@ private fun SunCamera(model: UiModel, samples: List<SunArc.Sample>, trace: Skyli
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ArCameraView(fix, Modifier.fillMaxWidth()) { f ->
             lastFrame = f
-            Canvas(Modifier.fillMaxSize().pointerInput(tracing, f) {
-                if (tracing && f != null && f.usable) detectTapGestures { o ->
+            // not a pointerInput key: the frame changes with every small hand movement, and a new key cancels a tap in progress
+            val now by rememberUpdatedState(f)
+            val mark by rememberUpdatedState(onMark)
+            Canvas(Modifier.fillMaxSize().pointerInput(tracing) {
+                if (tracing) detectTapGestures { o ->
+                    val f = now?.takeIf { it.usable } ?: return@detectTapGestures
                     val u = o.x / size.width * 2.0 - 1.0; val v = 1.0 - o.y / size.height * 2.0
                     val (b, e) = ViewGeometry.direction(f.trueBearingDeg!!, f.elevationDeg!!, f.rollDeg!!, f.hFovDeg, f.vFovDeg, u, v)
-                    onMark(b, e)
+                    mark(b, e)
                 }
             }) { if (f != null && f.usable) drawSky(f, samples, trace, sel, tm) }
         }

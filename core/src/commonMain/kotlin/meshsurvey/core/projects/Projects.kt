@@ -125,8 +125,11 @@ object Projects {
         })
     }
 
-    /** Throws [IllegalArgumentException] with a plain reason when a field is missing or impossible. */
-    fun decodeProject(o: JsonObject, nowMs: Long): Project {
+    /**
+     * Throws [IllegalArgumentException] with a plain reason when a field is missing or impossible. [nowMs] null skips the check
+     * of times against the clock: right for this device's own list, where a wrong clock must never hide a project.
+     */
+    fun decodeProject(o: JsonObject, nowMs: Long?): Project {
         fun s(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it !is JsonNull && it.isString }?.content
         fun l(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.toLongOrNull()
         val id = s("id")?.takeIf { it.isNotBlank() && it.length <= 64 } ?: throw IllegalArgumentException("a project has no id")
@@ -153,7 +156,7 @@ object Projects {
             s("experience")?.let { e -> Experience.entries.firstOrNull { it.name == e } }, route, runs, grid, s("notes")?.take(2000).orEmpty())
     }
 
-    private fun decodeRun(r: JsonObject, nowMs: Long): LinkRun {
+    private fun decodeRun(r: JsonObject, nowMs: Long?): LinkRun {
         fun s(k: String) = (r[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
         val id = s("id")?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("a link run has no id")
         val ms = s("ms")?.toLongOrNull() ?: throw IllegalArgumentException("link run $id has no time")
@@ -172,15 +175,21 @@ object Projects {
         (e as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList()
 
     /** Times before 2000 or more than a day ahead are refused: they come from a broken clock or a damaged file. */
-    fun checkTime(ms: Long, nowMs: Long, what: String) =
-        require(ms in 946_684_800_000L..nowMs + 86_400_000L) { "impossible $what" }
+    fun checkTime(ms: Long, nowMs: Long?, what: String) =
+        require(nowMs == null || ms in 946_684_800_000L..nowMs + 86_400_000L) { "impossible $what" }
 
-    fun encodeList(list: List<Project>): String = buildJsonObject {
-        put("v", VERSION); put("items", buildJsonArray { list.forEach { add(encodeProject(it)) } })
+    /** [unread]: entries that could not be read, written back as they were so a save never throws them away. */
+    fun encodeList(list: List<Project>, unread: List<JsonElement> = emptyList()): String = buildJsonObject {
+        put("v", VERSION); put("items", buildJsonArray { list.forEach { add(encodeProject(it)) }; unread.forEach { add(it) } })
     }.toString()
 
+    /** The entries of a saved list that [decodeList] skips. */
+    fun unreadable(text: String?): List<JsonElement> =
+        (runCatching { Json.parseToJsonElement(text.orEmpty()).jsonObject }.getOrNull()?.get("items") as? JsonArray)
+            ?.filter { el -> runCatching { decodeProject(el.jsonObject, null) }.isFailure } ?: emptyList()
+
     /** Damaged entries are skipped one by one, so one bad record never loses the rest; null when the text is not a list at all. */
-    fun decodeList(text: String?, nowMs: Long): List<Project>? {
+    fun decodeList(text: String?, nowMs: Long? = null): List<Project>? {
         if (text.isNullOrBlank()) return emptyList()
         val root = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         val items = root["items"] as? JsonArray ?: return null
@@ -194,21 +203,21 @@ object Projects {
  * under [Projects.PREV_KEY]. If the saved list can't be read (a damaged write, a bad import), the last good copy is used and
  * [recovered] says so.
  */
-class ProjectStore(private val get: (String) -> String?, private val set: (String, String) -> Unit, private val now: () -> Long) {
+class ProjectStore(private val get: (String) -> String?, private val set: (String, String) -> Unit) {
     var recovered = false
         private set
 
     fun load(): List<Project> {
         val main = get(Projects.META_KEY)
-        Projects.decodeList(main, now())?.let { recovered = false; return it }
+        Projects.decodeList(main)?.let { recovered = false; return it }
         recovered = true
-        return Projects.decodeList(get(Projects.PREV_KEY), now()) ?: emptyList()
+        return Projects.decodeList(get(Projects.PREV_KEY)) ?: emptyList()
     }
 
     fun save(list: List<Project>) {
         val old = get(Projects.META_KEY)
-        if (old != null && Projects.decodeList(old, now()) != null) set(Projects.PREV_KEY, old)
-        set(Projects.META_KEY, Projects.encodeList(list))
+        if (old != null && Projects.decodeList(old) != null) set(Projects.PREV_KEY, old)
+        set(Projects.META_KEY, Projects.encodeList(list, Projects.unreadable(old)))
         recovered = false
     }
 

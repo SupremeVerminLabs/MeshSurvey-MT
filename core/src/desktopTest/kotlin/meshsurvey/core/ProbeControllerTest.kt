@@ -438,6 +438,7 @@ class ProbeControllerTest {
     @Test fun wardrivingChannelIsAddedOnConnectIntoTheFirstEmptySlot() {
         val m = Mc()
         m.eng.shared.setExperimentalTx(true)
+        m.eng.probes.setAutoChannel(true)                                    // the user turned it on
         m.eng.tick()                                                         // ready + allowed: reads the channel list
         assertEquals(8, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_GET_CHANNEL })
         answerChannels(m)
@@ -460,14 +461,46 @@ class ProbeControllerTest {
         r.eng.tick()
         assertTrue(r.link.mc.none { frameCode(it) == MeshCoreTx.CMD_GET_CHANNEL })
 
-        val o = Mc()                                                         // setting off: read but not added
+        val o = Mc()                                                         // off unless asked for: read but not added
         o.eng.shared.setExperimentalTx(true)
-        o.eng.probes.setAutoChannel(false)
         o.eng.tick()
         answerChannels(o)
         assertTrue(o.link.mc.none { frameCode(it) == MeshCoreTx.CMD_SET_CHANNEL })
         assertEquals(1, o.eng.probes.state.value.freeSlot)
     }
+    /** Audit 2026-12-21: after a swap, chat and pings went to the old radio's slot numbers on the new radio. */
+    @Test fun channelsOfTheLastRadioAreForgottenOnConnect() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.eng.chat.opened(1)
+        m.eng.tick()
+        answerChannels(m, mapOf(0 to "Public", 1 to "Family", 2 to MeshCoreTx.WARDRIVING_NAME))
+        assertEquals(2, m.eng.probes.state.value.channelSlot)
+        assertNull(m.eng.chat.send(1, "hi"))
+        val b = MeshCoreTest.ProbeLink()
+        m.eng.connect(b)
+        b.l!!.onMeshCoreFrame(deviceInfo()); b.l!!.onMeshCoreFrame(selfInfo(key(0xb2)))
+        b.l!!.onMeshCoreFrame(byteArrayOf(2, 0, 0, 0, 0)); b.l!!.onMeshCoreFrame(byteArrayOf(4, 0, 0, 0, 0))
+        assertEquals(RadioState.READY, m.eng.radio.state)
+        assertTrue(m.eng.chat.channels().isEmpty()); assertNull(m.eng.probes.state.value.channelSlot)
+        assertTrue(m.eng.chat.state.value.messages.isEmpty(), "the old radio's messages don't sit under the new one's channels")
+        assertTrue(m.eng.chat.send(1, "dinner at 6")!!.contains("not set up"))
+        m.eng.probes.ping()
+        assertTrue(b.mc.none { frameCode(it) == 3 }, "nothing was sent on a guessed slot")
+        m.eng.tick()
+        for (i in 0 until 8) b.l!!.onMeshCoreFrame(byteArrayOf(MeshCoreTx.RESP_CHANNEL_INFO.toByte(), i.toByte()) + (if (i == 0) "Public" else "").encodeToByteArray().copyOf(32) + ByteArray(16) { (if (i == 0) 5 else 0).toByte() })
+        assertEquals(listOf("Public"), m.eng.chat.channels().map { it.name })
+    }
+
+    @Test fun textBiggerThanAnAndroidRowWindowIsReadWhole() {
+        val st = SqlStore(testDriver())
+        val big = "aé\uD83D\uDE00".repeat(300_000)
+        st.setMeta("big", big); st.setMeta("small", "x"); st.setMeta("empty", "")
+        assertEquals(big, st.getMeta("big")); assertEquals("x", st.getMeta("small")); assertEquals("", st.getMeta("empty")); assertNull(st.getMeta("none"))
+        st.saveCommunityCache("a", big, null, 5L)
+        assertEquals(Triple(big, null as String?, 5L), st.communityCache("a"))
+    }
+
     // ---- Field Edition: Active decisions log, recency window, and the preview matching the live rule
 
     /** Drives Active once a second: [secondsStill] in place, then east at about 15 m/s. Returns (lat, lon, ms) per tick. */

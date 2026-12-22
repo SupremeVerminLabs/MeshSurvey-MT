@@ -18,6 +18,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -65,10 +66,14 @@ fun SitesCamera(model: UiModel, r: SiteFinder.Result, selected: Int, onSelect: (
     Column(Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ArCameraView(fix, Modifier.fillMaxWidth()) { f ->
             lastFrame = f
-            Canvas(Modifier.fillMaxSize().pointerInput(f, pins) {
-                if (f != null && f.usable) detectTapGestures { o ->
+            // not pointerInput keys: they change with every small hand movement, and a new key cancels a tap in progress
+            val now by rememberUpdatedState(f)
+            val pinsNow by rememberUpdatedState(pins)
+            Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures { o ->
+                    val f = now?.takeIf { it.usable } ?: return@detectTapGestures
                     // the nearest pin within a finger's width
-                    val hit = pins.mapNotNull { p ->
+                    val hit = pinsNow.mapNotNull { p ->
                         ViewGeometry.project(f.trueBearingDeg!!, f.elevationDeg!!, f.rollDeg!!, f.hFovDeg, f.vFovDeg, p.bearing, p.elevation ?: 0.0)?.let { (u, v) ->
                             p.i to hypot((u + 1) / 2 * size.width - o.x, (1 - v) / 2 * size.height - o.y)
                         }
