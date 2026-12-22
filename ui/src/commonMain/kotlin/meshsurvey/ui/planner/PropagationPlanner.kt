@@ -182,14 +182,16 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
             val inArea = st.nodes.filter { g.inside(g.frame.x(it.target.lon), g.frame.y(it.target.lat)) || st.locked.any { l -> l.id == it.target.id } }.take(80)
             val quick = withContext(Dispatchers.Default) {
                 val fp = Propagation.fast(g, x, y, radio, st.stride)
-                val hh = if (radio.antennaM != Mount.HANDHELD.metres) Propagation.fast(g, x, y, radio.copy(antennaM = Mount.HANDHELD.metres), 2).areaKm2(g) else null
+                // Same quick calculation on both sides, so the comparison never mixes the quick and detailed models.
+                val hh = if (radio.antennaM != Mount.HANDHELD.metres)
+                    Propagation.fast(g, x, y, radio, 2).areaKm2(g) - Propagation.fast(g, x, y, radio.copy(antennaM = Mount.HANDHELD.metres), 2).areaKm2(g) else null
                 val vol = if (st.view == meshsurvey.ui.planner.PlannerView.VOLUME)
                     Propagation.VOLUME_HEIGHTS.drop(1).map { h -> Propagation.fast(g, x, y, radio, 2, h) } else emptyList()
                 val links = st.locked.map { RepeaterLinks.evaluate(pos.lat, pos.lon, radio, it, elev, detailed = false) }
                 val reach = inArea.associate { it.target.id to RepeaterLinks.evaluate(pos.lat, pos.lon, radio, it.target, elev, false, 150.0, 120).reachable }
                 Calc(fp, hh, vol, links, reach)
             }
-            st.footprint = quick.fp; st.handheldKm2 = quick.handheldKm2; st.volume = quick.volume; st.links = quick.links; st.reach = quick.reach
+            st.footprint = quick.fp; st.handheldGainKm2 = quick.handheldKm2; st.volume = quick.volume; st.links = quick.links; st.reach = quick.reach
             if (st.trailsOn) {
                 val lastAt = st.trails.lastOrNull()?.second
                 if (lastAt == null || kotlin.math.hypot(lastAt.first - x, lastAt.second - y) > g.step * 3)
@@ -344,7 +346,7 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
             if (fp != null) {
                 val km2 = fp.areaKm2(g)
                 Readout("Predicted reach", "${fmt1(km2)} km² at 0 dB margin or better", "planner.area")
-                st.handheldKm2?.let { hh -> val d = km2 - hh; Readout("vs handheld", "${if (d >= 0) "+" else "−"}${fmt1(kotlin.math.abs(d))} km²", "planner.gain") }
+                st.handheldGainKm2?.let { d -> Readout("vs handheld", "${if (d >= 0) "+" else "−"}${fmt1(kotlin.math.abs(d))} km² (quick estimate)", "planner.gain") }
                 Readout("Calculation", (if (fp.detailed) "Terrain model (Longley-Rice)" else "Quick preview (knife edge)") +
                     (if (st.radio.calibrationDb != 0.0) ", calibrated ${fmtSigned(st.radio.calibrationDb)} dB" else ""), "planner.quality")
             }

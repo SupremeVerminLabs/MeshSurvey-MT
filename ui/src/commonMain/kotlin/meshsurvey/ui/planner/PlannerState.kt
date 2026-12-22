@@ -71,7 +71,8 @@ class PlannerState(val model: UiModel?) {
 
     var footprint by mutableStateOf<Footprint?>(null)
     /** Area a handheld would cover from the same spot, for the antenna slider's gain or loss. */
-    var handheldKm2 by mutableStateOf<Double?>(null)
+    /** Quick-model area gained over a handheld at the same spot (km²). */
+    var handheldGainKm2 by mutableStateOf<Double?>(null)
     var volume by mutableStateOf<List<Footprint>>(emptyList())
 
     var nodes by mutableStateOf<List<PlannerNode>>(emptyList())
