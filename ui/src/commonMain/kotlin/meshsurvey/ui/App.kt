@@ -317,6 +317,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Visual detail (Settings > Appearance) and the Show more GUI layers on Compare and Link test. Presentation only. */
     var visual by mutableStateOf(meshsurvey.ui.instruments.VisualSettings.load(station.store.getMeta("visual.settings")))
     fun saveVisual(v: meshsurvey.ui.instruments.VisualSettings) { visual = v; station.store.setMeta("visual.settings", v.text()) }
+    /** Field instrument views (radio rack, waterfall, arena, polar study, HUD): which show, and the drawing quality. Presentation only. */
+    var instruments by mutableStateOf(meshsurvey.ui.instruments.InstrumentPrefs.load(station.store.getMeta("instruments.settings")))
+    fun saveInstruments(p: meshsurvey.ui.instruments.InstrumentPrefs) { instruments = p; station.store.setMeta("instruments.settings", p.text()) }
     /** The device's reduced-motion setting, or Motion off / Minimal in Visual detail. */
     val reducedMotion: Boolean get() = platform.reducedMotion || !visual.animate(reducedMotion = false, foreground = true)
     var showOrbitIntro by mutableStateOf(!meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("intro.orbit") != "seen" && visual.intro)
