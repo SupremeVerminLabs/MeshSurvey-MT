@@ -27,7 +27,7 @@ class ToolCatalogTest {
     }
 
     @Test fun searchFindsByNameKeywordAndGroup() {
-        assertEquals(listOf("compare", "before-after", "antenna-aim", "link-plan", "deployments"), ToolCatalog.search("antenna").map { it.id })
+        assertEquals(listOf("compare", "before-after", "antenna-aim", "link-plan", "ridge-finder", "deployments"), ToolCatalog.search("antenna").map { it.id })   // Ridge Finder has an antenna alignment layer
         assertEquals(listOf("pings"), ToolCatalog.search("TRACE route").map { it.id }.filter { it == "pings" })
         assertTrue(ToolCatalog.search("plan").map { it.id }.containsAll(listOf("prediction", "link-plan")))
         assertEquals(ToolCatalog.tools, ToolCatalog.search("  "))
