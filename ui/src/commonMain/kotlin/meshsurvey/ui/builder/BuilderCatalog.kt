@@ -165,7 +165,8 @@ fun facts(i: HwItem): List<Pair<String, String?>> = buildList {
         r.bandsMhz.takeIf { it.isNotEmpty() }?.joinToString("/", postfix = " MHz")).joinToString(", ") })
     if (board || i.power != null) add("Power" to i.power?.let { p -> listOfNotNull(p.listenMa?.let { "listening ${n(it)} mA" }, p.txExtraMa?.let { "+${n(it)} mA sending" },
         p.sleepMa?.let { "sleep ${n(it)} mA" }, p.gpsMa?.let { "GPS ${n(it)} mA" }, p.screenMa?.let { "screen ${n(it)} mA" }, p.inputVolts).joinToString(", ").ifBlank { null } })
-    if (i.category == HwCategory.ANTENNA || i.antenna != null) add("Antenna" to i.antenna?.let { a -> listOfNotNull(a.gainDbi?.let { "${n(it)} dBi" }, a.kind, a.bandMhz?.let { "$it MHz" }, a.connector).joinToString(", ") })
+    if (i.category == HwCategory.ANTENNA || i.antenna != null) add("Antenna" to i.antenna?.let { a -> listOfNotNull(a.gainDbi?.let { "${n(it)} dBi" }, a.kind, a.bandMhz?.let { "$it MHz" }, a.connector,
+        a.beamV?.let { "beam ${a.beamH?.let { h -> n(h) } ?: "360"}° across, ${n(it)}° up and down" }, a.downtiltDeg?.let { "tilted ${n(it)}° down" }).joinToString(", ") })
     i.feedline?.let { add("Cable" to it.coax) }
     if (i.category == HwCategory.BATTERY || i.battery != null) add("Battery" to i.battery?.let { "${n(it.mah)} mAh at ${n(it.volts)} V, ${it.chemistry}" })
     if (i.category == HwCategory.SOLAR_PANEL || i.solar != null) add("Panel" to i.solar?.let { s -> "${n(s.watts)} W" + (s.volts?.let { " at ${n(it)} V" } ?: "") })
