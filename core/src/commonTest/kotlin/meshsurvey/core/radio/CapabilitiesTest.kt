@@ -25,8 +25,10 @@ class CapabilitiesTest {
             assertTrue(r.transport in Capabilities.PASSIVE_LIVE.getValue(r.platform), "$r")
             assertTrue(meshsurvey.core.sources.SourceRegistry.ADAPTERS.any { a -> a.technology == r.technology && a.transports.any { it.capability == r.transport } }, "$r")
         }
-        // no passive source has a Bluetooth LE row until that transport is built
-        assertTrue(Capabilities.ALL.none { it.technology !in setOf(Technology.MESHTASTIC, Technology.MESHCORE) && it.transport == Transport.BLE && it.state != State.UNAVAILABLE })
+        // passive Bluetooth LE is built on Android only (Windows uses Bluetooth COM ports for these)
+        assertTrue(Capabilities.ALL.none { it.technology !in setOf(Technology.MESHTASTIC, Technology.MESHCORE) && it.transport == Transport.BLE &&
+            it.platform == Platform.WINDOWS && it.state != State.UNAVAILABLE })
+        assertEquals(State.LIVE_RECEIVE, Capabilities.state(Technology.APRS, Platform.ANDROID, Transport.BLE))
         // Meshtastic and MeshCore never get a UDP row
         assertEquals(State.UNAVAILABLE, Capabilities.state(Technology.MESHTASTIC, Platform.WINDOWS, Transport.UDP))
         assertEquals(State.LIVE_RECEIVE, Capabilities.state(Technology.APRS, Platform.ANDROID, Transport.TCP))

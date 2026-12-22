@@ -26,18 +26,18 @@ Legend: ✅ done and unit-tested · 🟡 built, needs real hardware · ⏳ next 
 | Source | Decoder | Live transport | Notes |
 |---|---|---|---|
 | Meshtastic, MeshCore | existing engine | existing (USB, BLE, TCP) | Listed in the registry; unchanged. |
-| APRS from a KISS TNC (Dire Wolf, hardware TNC, KISS handheld) | ✅ AX.25 + APRS positions (uncompressed, compressed, objects, items, Mic-E) | 🟡 TCP, serial · ⏳ BLE | Sends no KISS commands. |
-| BLE / serial HT radios with a KISS TNC (Mobilinkd, Kenwood TH-D74/D75 over BT serial, Benshi-family BLE HTs) | ✅ same APRS decoder | 🟡 serial (Windows: Bluetooth COM ports too) · ⏳ BLE | Classic Bluetooth serial appears as a COM port on Windows. |
+| APRS from a KISS TNC (Dire Wolf, hardware TNC, KISS handheld) | ✅ AX.25 + APRS positions (uncompressed, compressed, objects, items, Mic-E) | 🟡 TCP, serial, BLE (Android) | Sends no KISS commands. |
+| BLE / serial HT radios with a KISS TNC (Mobilinkd, Kenwood TH-D74/D75 over BT serial, Benshi-family BLE HTs) | ✅ same APRS decoder | 🟡 serial (Windows: Bluetooth COM ports too), BLE KISS (Android) | Classic Bluetooth serial appears as a COM port on Windows. |
 | LoRaWAN from your own gateway (Semtech UDP forwarder) | ✅ rxpk + MAC header (DevAddr, DevEUI, frame count) | 🟡 UDP 1700 | Never acknowledges, never sends downlinks; payloads are not decrypted. |
 | LoRaWAN from ChirpStack | file import (existing) | ✖ live | No MQTT in core. |
 | ATAK / TAK | ✅ CoT XML and TAK protocol v1 mesh protobuf | 🟡 UDP multicast 239.2.3.1:6969, plain TCP | Network positions, never RF. TLS TAK servers need certificates: not supported. |
-| Reticulum / RNode | ✅ RNode KISS (RSSI, SNR reports) + Reticulum header | 🟡 serial · ⏳ BLE | Only RNodes in **TNC mode** (`rnodeconf --tnc`): host mode needs radio commands, which MeshSurvey never sends. Announces' app data and LXMF are not read. |
+| Reticulum / RNode | ✅ RNode KISS (RSSI, SNR reports) + Reticulum header | 🟡 serial, BLE (Android, Nordic UART) | Only RNodes in **TNC mode** (`rnodeconf --tnc`): host mode needs radio commands, which MeshSurvey never sends. Announces' app data and LXMF are not read. |
 | Reticulum file | file import (existing) | | |
 | SDR sensors (rtl_433) | ✅ JSON lines, syslog wrapper, environment values | 🟡 TCP, UDP | RSSI/SNR are relative dB. |
 | SDR spectrum (rtl_power, hackrf_sweep) | ✅ CSV bins | 🟡 TCP | Relative dB, in memory only. |
 | External GPS (NMEA) | ✅ GGA + GST, measured fixes only | 🟡 serial, TCP, UDP | Fixes show in the source's status; using them as the station position is ⏳ (Windows serial NMEA already is a position source). |
 | Environmental sensors | ✅ via rtl_433 and custom boards | | Meshtastic telemetry stays in the radio engine. |
-| Custom LoRa boards | ✅ "msl" v1 JSON lines (below), Meshtastic header decode | 🟡 serial, TCP, UDP | |
+| Custom LoRa boards | ✅ "msl" v1 JSON lines (below), Meshtastic header decode | 🟡 serial, TCP, UDP, BLE (Android, Nordic UART) | |
 | Third-party logs | ✅ rtl_433, rtl_power, CoT, forwarder JSON through the same decoders | file replay | Plus the existing Dire Wolf, ChirpStack and Reticulum importers. |
 | DMR | ✖ | | No documented open receive interface on common radios; programming cables write to the radio. Revisit for an SDR decoder (dsd-fme) output format if asked. |
 | APRS-IS | ✖ | | Internet, not radio; live internet feeds stay out of core. |
@@ -73,7 +73,7 @@ The sketch must only listen. MeshSurvey never writes to the board.
 
 ## Needs real hardware
 
-- APRS: Dire Wolf KISS TCP; a USB TNC; a KISS handheld over Bluetooth serial; a BLE KISS TNC on Android.
+- APRS: Dire Wolf KISS TCP; a USB TNC; a KISS handheld over Bluetooth serial (Windows COM port); a BLE KISS TNC or handheld on Android (pairing dialog, notifications).
 - LoRaWAN: a RAK (or other) gateway with a second server address pointed at MeshSurvey; check the forwarder keeps running without acknowledgements.
 - TAK: ATAK on the same Wi-Fi as the phone or PC (multicast must reach it; Android needs a multicast lock).
 - RNode in TNC mode on USB and BLE.
