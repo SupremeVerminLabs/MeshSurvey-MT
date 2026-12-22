@@ -57,17 +57,28 @@ class HeightGrid(val frame: LocalFrame, val n: Int, val halfM: Double, val h: Do
 data class P2(val x: Float, val y: Float, val depth: Float)
 
 /**
- * The orbit camera: it looks at the centre from [yawDeg] (0 = from the south, looking north), [pitchDeg] above the horizon, at
- * [distance] grid half-widths away. Heights are drawn [exaggeration] times their true size.
+ * The orbit camera: it looks at ([lookX], [lookY]) metres from the centre (the centre itself unless a flythrough moves it) from
+ * [yawDeg] (0 = from the south, looking north), [pitchDeg] above the horizon, at [distance] grid half-widths away. Heights are
+ * drawn [exaggeration] times their true size.
  */
-data class Orbit(val yawDeg: Double = 20.0, val pitchDeg: Double = 38.0, val distance: Double = 2.6, val exaggeration: Double = 2.0) {
+data class Orbit(val yawDeg: Double = 20.0, val pitchDeg: Double = 38.0, val distance: Double = 2.6, val exaggeration: Double = 2.0,
+                 val lookX: Double = 0.0, val lookY: Double = 0.0) {
     fun turned(dx: Float, dy: Float) = copy(yawDeg = (yawDeg - dx * 0.35) % 360.0, pitchDeg = (pitchDeg + dy * 0.25).coerceIn(8.0, 85.0))
-    fun zoomed(f: Float) = copy(distance = (distance / f).coerceIn(1.2, 6.0))
+    fun zoomed(f: Float) = copy(distance = (distance / f).coerceIn(0.6, 6.0))
+
+    companion object {
+        /** Straight down, north up. */
+        val TOP = Orbit(yawDeg = 0.0, pitchDeg = 85.0, distance = 2.6)
+        /** The opening view. */
+        val OBLIQUE = Orbit()
+        /** Low over the ground, for ridgelines. */
+        val LOW = Orbit(yawDeg = 20.0, pitchDeg = 12.0, distance = 2.2)
+    }
 
     /** Projects local metres ([x] east, [y] north, [z] up) for a grid of half-width [halfM] onto a [w] × [h] view; null if behind. */
     fun project(x: Double, y: Double, z: Double, halfM: Double, zMid: Double, w: Float, h: Float): P2? {
         val s = 1.0 / halfM
-        val px = x * s; val py = y * s; val pz = (z - zMid) * s * exaggeration
+        val px = (x - lookX) * s; val py = (y - lookY) * s; val pz = (z - zMid) * s * exaggeration
         val yaw = yawDeg * PI / 180; val p = pitchDeg * PI / 180
         val xr = px * cos(yaw) - py * sin(yaw)
         val yr = px * sin(yaw) + py * cos(yaw)

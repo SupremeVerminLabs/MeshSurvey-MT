@@ -102,6 +102,7 @@ fun SunArcSection(model: UiModel) {
     var editing by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
+    var window by remember { mutableStateOf(false) }
     fun change(t: Skyline?) { undo.add(trace); if (undo.size > 50) undo.removeAt(0); trace = t }
     fun mark(az: Double, el: Double) {
         if (lat == null || lon == null) return
@@ -165,8 +166,11 @@ fun SunArcSection(model: UiModel) {
             }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Save for this spot") }
         }
         if (editing) Text("Tap or drag on the chart to set the top of the trees or ridge at each direction. Blank directions stay \"not traced\".", fontSize = 12.sp, color = Pal.muted)
+        OutlinedButton(onClick = { window = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Open Solar Window: winter, summer and the year") }
         msg?.let { Text(it, fontSize = 12.sp, color = Pal.muted) }
     }
+    if (window && lat != null && lon != null) meshsurvey.ui.fieldviews.SolarWindowDialog(model, meshsurvey.ui.fieldviews.SolarPlace(
+        if (fix != null) "Your position" else "Typed spot", lat, lon)) { window = false; saved = Skyline.decode(store.getMeta(Skyline.META_KEY)) }
     if (camera) Dialog(onDismissRequest = { camera = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         SunCamera(model, samples, trace, sel = samples.minByOrNull { abs(it.ms - (dayStart + minute * 60_000L)) }, onMark = ::mark,
             onUndo = { if (undo.isNotEmpty()) trace = undo.removeAt(undo.size - 1) }, onClose = { camera = false })
