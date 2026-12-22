@@ -27,6 +27,7 @@ object NmeaGpsAdapter : SourceAdapter {
     override val setupNote = "A GPS receiver that sends NMEA sentences on a serial port, or a GPS shared over the network to a TCP or UDP port. " +
         "MeshSurvey sends it nothing (no configuration, no u-blox commands)."
     override val defaultPort = 10110
+    override val defaultBaud = 9600
 
     override fun decoder(ctx: DecoderContext, sink: SourceSink): SourceDecoder = object : SourceDecoder {
         private val seen = LinkedHashSet<SourceCapability>()

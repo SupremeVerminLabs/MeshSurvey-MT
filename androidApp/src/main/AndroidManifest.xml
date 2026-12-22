@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- TCP radios and map tiles -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- receive-only TAK SA multicast (docs/SOURCES.md): Wi-Fi drops multicast without a lock -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- In-app updates: installs a downloaded, checksum-verified APK through a PackageInstaller session (Android may ask the user to confirm).
          The user also has to allow "Install unknown apps" for MeshSurvey once. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
