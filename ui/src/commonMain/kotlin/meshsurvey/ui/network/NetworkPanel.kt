@@ -129,6 +129,8 @@ data class NetData(
     val note: String? = null,
     /** Live Meshtastic data: Galaxy fills from hop counts and offers Show only observed paths. */
     val canFill: Boolean = false,
+    /** Packet replay: traceroutes in the window that came back, newest first. */
+    val replays: List<meshsurvey.core.topology.TraceReplay.Replay> = emptyList(),
 ) {
     companion object {
         fun demo() = NetworkDemo.network.let { net ->
@@ -621,6 +623,7 @@ private fun Details(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, 
     Section(pad) { Metrics(data, ui, set, phone) }
     Box(Modifier.onGloballyPositioned { onInspectAt(it.positionInParent().y) }) { Section(pad) { Inspect(data, ui, set, v, phone) } }
     if (ui.settings.picked == null) Section(pad) { RecentLinks(data, ui, set, v) }
+    if (data.replays.isNotEmpty()) Section(pad) { PacketReplay(data, ui, set) }
     if (ui.settings.view == View.TERRAIN && v.missingFixes > 0) Section(pad) { Unplaced(data, ui) }
     val notes = listOfNotNull(data.note, if (data.omitted > 0) "${data.omitted} quieter radios are left off the picture to keep it readable. Search still finds them." else null)
     if (notes.isNotEmpty()) Section(pad) { H3("Left out"); notes.forEach { Desc("$it.") } }
@@ -901,6 +904,47 @@ private fun Sheet(data: NetData, ui: NetUi, set: (NetUi) -> Unit, v: Visible, mo
             }
             Column(Modifier.verticalScroll(scroll)) {
                 Details(data, ui, set, v, phone = true, compact = false) { y -> inspectAt = y }
+            }
+        }
+    }
+}
+
+/**
+ * Packet replay (Astra 08, concept 06): step through a traceroute's reported route in the graph. Only the reply's arrival time is
+ * known, so each leg gets the same time; an unnamed relay is a gap the pulse doesn't cross. Reduced motion steps through rows.
+ */
+@Composable
+private fun PacketReplay(data: NetData, ui: NetUi, set: (NetUi) -> Unit) {
+    val s = ui.settings
+    val name = { id: String? -> if (id == null) "unknown relay" else if (id == data.anchor) "Your radio" else data.network.byId[id]?.name ?: data.displayId(id) }
+    H3("Packet replay")
+    Desc("Traceroutes that came back in this window. Pick one to step through its reported route. Each leg gets equal time because only the reply's arrival is known.")
+    data.replays.forEach { r ->
+        val legs = r.legs.map { it.from to it.to }
+        val on = s.replay == legs
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(NetCut).background(if (on) NetPal.hi.copy(alpha = .14f) else Color.Transparent)
+            .clickable { set(ui.copy(settings = s.copy(replay = if (on) emptyList() else legs, replayStep = 0, route = emptyList(), picked = null))) }
+            .testTag("net.replay.${r.probeId}").padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("→ ${name(r.target)} · ${r.legs.size} leg${if (r.legs.size == 1) "" else "s"}" + (if (r.unknownLegs > 0) " · ${r.unknownLegs} unknown" else ""),
+                color = NetPal.fg, fontFamily = NetMono, fontSize = 12.sp)
+        }
+    }
+    if (s.replay.isNotEmpty()) {
+        val step = s.replayStep.coerceIn(0, s.replay.size - 1)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("◀ Step" to -1, "Step ▶" to 1).forEach { (label, d) ->
+                Box(Modifier.heightIn(min = 44.dp).clip(NetCut).border(1.dp, NetPal.hi, NetCut).clickable {
+                    set(ui.copy(settings = s.copy(replayStep = (step + d).coerceIn(0, s.replay.size - 1))))
+                }.testTag(if (d < 0) "net.replay.prev" else "net.replay.next").padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text(label.uppercase(), color = NetPal.hi, fontFamily = NetHeading, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
+        Column(Modifier.padding(top = 8.dp).testTag("net.replay.legs"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            s.replay.forEachIndexed { i, (a, b) ->
+                Text("${i + 1}. ${name(a)} → ${name(b)}" + if (a == null || b == null) "  (not in the record)" else "",
+                    color = if (i == step) NetPal.hi else NetPal.desc, fontFamily = NetMono, fontSize = 12.sp,
+                    fontWeight = if (i == step) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }
