@@ -1,6 +1,12 @@
 package meshsurvey.ui.sky
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -50,5 +56,39 @@ class RidgeFinderRenderTest {
         setContent { RidgeFinderContent(emptyList(), fromMapCentre = false, onClose = {}, modifier = Modifier.fillMaxSize()) }
         waitForIdle()
         assertTrue("No saved sites" in text("rf.empty"))
+    }
+
+    private val signals = mapOf("b" to meshsurvey.core.sky.NodeSignal.Summary(37, now - 360_000, 4.5, 9.0, -96.0, true))
+    private val marks = meshsurvey.core.sky.NetworkHorizon.marks(38.9, -120.8, 700.0, listOf(
+        RidgeFinder.Target("a", "Heron Heights", 38.92, -120.715, 1100.0, now - 360_000, kind = "saved site"),
+        RidgeFinder.Target("b", "Pine Ridge", 38.96, -120.83, null, now - 3_600_000, kind = "REPEATER"),
+        RidgeFinder.Target("c", "Valley Base", 38.86, -120.86, null, now - 259_200_000, kind = "CLIENT"),
+    ), { _, _ -> 900.0 }, signals, null, now) { t -> if (t.kind == "saved site") meshsurvey.core.sky.Basis.PREDICTED else meshsurvey.core.sky.Basis.REPORTED }
+    private val ar = ArData(marks.associateBy { it.placed.target.id }, null, meshsurvey.core.sky.Basis.MEASURED, null, now)
+
+    /** The AR network horizon over a stand-in camera frame (heading 340°, level): heights, signal history and the layer switches. */
+    @Test fun horizonLayerAddsHeightsAndSignal() = runDesktopComposeUiTest(width = 520, height = 1500) {
+        var settings by androidx.compose.runtime.mutableStateOf(meshsurvey.core.sky.ArSettings())
+        val frame = ArFrame(340.0, 327.0, 0.0, 0.0, 62.0, 48.0, null)
+        setContent {
+            RidgeFinderContent(marks.map { it.placed }, fromMapCentre = false, onClose = {}, modifier = Modifier.fillMaxSize(), ar = ar, settings = settings,
+                onSettings = { settings = it }) { overlay ->
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(380.dp).background(androidx.compose.ui.graphics.Color(0xFF3A4A3F))) { overlay(frame) }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("rf.row.1").performClick(); waitForIdle()             // Pine Ridge (second nearest)
+        val readout = text("rf.readout")
+        println("AR HORIZON: readout=$readout legend=${text("ar.legend")}")
+        assertTrue("Pine Ridge" in readout, readout)
+        assertTrue("median SNR 4.5 dB over 37 packets" in readout, readout)
+        assertTrue("terrain tiles (predicted)" in readout, readout)
+        assertTrue("heard 6 min" in text("rf.row.1"), text("rf.row.1"))
+        assertTrue("measured" in text("ar.legend"))
+        ImageIO.write(onNodeWithTag("rf").captureToImage().toAwtImage(), "png", File(out, "ar-horizon.png"))
+        onNodeWithTag("ar.layer.horizon").performClick(); waitForIdle()
+        assertTrue(!settings.has(meshsurvey.core.sky.ArLayer.HORIZON))
+        onNodeWithTag("ar.quality").performClick(); waitForIdle()
+        assertTrue(settings.quality == meshsurvey.core.sky.ArQuality.HIGH)
     }
 }
