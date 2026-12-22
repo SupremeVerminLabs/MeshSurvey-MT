@@ -86,6 +86,8 @@ fun LinkPlanDialog(model: UiModel, onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
+    var lab by remember { mutableStateOf(false) }
+    var skyline by remember { mutableStateOf(false) }
 
     val nums = listOf(hA, hB, freq).map { parseNumber(it) }
     val req = if (endA != null && endB != null && nums.all { it != null })
@@ -152,11 +154,13 @@ fun LinkPlanDialog(model: UiModel, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text(if (result == null) "Check this link" else "Check the new ends") }
                     msg?.let { Text(it, fontSize = 13.sp, color = Pal.warn) }
 
-                    result?.takeIf { !stale }?.let { r -> LinkPlanResult(r, cross, model.reducedMotion) { cross = it } }
+                    result?.takeIf { !stale }?.let { r -> LinkPlanResult(r, cross, model.reducedMotion, onLab = { lab = true }, onSkyline = { skyline = true }) { cross = it } }
                 }
             }
         }
     }
+    result?.takeIf { lab && !stale }?.let { r -> meshsurvey.ui.fieldviews.ClearanceLabDialog(r, onClose = { lab = false }, onSkyline = { skyline = true }) }
+    result?.takeIf { skyline && !stale }?.let { r -> meshsurvey.ui.fieldviews.SkylineCheckDialog(model, r) { skyline = false } }
 }
 
 @Composable
@@ -192,9 +196,11 @@ private fun EndPicker(title: String, current: LinkPlan.End?, choices: List<LinkP
 }
 
 @Composable
-private fun LinkPlanResult(r: LinkPlan.Result, cross: Double, still: Boolean, onCross: (Double) -> Unit) {
+private fun LinkPlanResult(r: LinkPlan.Result, cross: Double, still: Boolean, onLab: () -> Unit, onSkyline: () -> Unit, onCross: (Double) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider()
+        Button(onClick = onLab, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text("Open Clearance Lab: masts, trees and the Fresnel zone") }
+        OutlinedButton(onClick = onSkyline, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) { Text("Skyline Check: trees the terrain misses, seen from ${r.request.a.label}") }
         Text("${fmt(r.distanceM / 1000, 2)} km, heading ${fmt(r.bearingDeg, 0)}° true (${compass(r.bearingDeg)}) from ${r.request.a.label} " +
             "to ${r.request.b.label}", fontWeight = FontWeight.Bold)
         val v = LinkPlan.verdict(r)

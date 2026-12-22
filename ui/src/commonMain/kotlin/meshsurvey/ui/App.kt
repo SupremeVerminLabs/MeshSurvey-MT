@@ -198,12 +198,15 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openRevisit by mutableStateOf(false)
     var openRidgeFinder by mutableStateOf(false)
     var openReturnPass by mutableStateOf(false)
+    var openTimeMachine by mutableStateOf(false)
     /** Open the go-back list already set to "Along a trip" (screenshots). */
     var revisitAlongTrip = false
     var openLinkPlan by mutableStateOf(false)
     var openReadiness by mutableStateOf(false)
     /** "Want AI to look it over?" is open (with the diagnostics report when opened from Diagnostics). */
     var aiLookOver by mutableStateOf<AiAsk?>(null)
+    /** The survey heads-up display is open (full screen, from the Live tab). */
+    var hudOpen by mutableStateOf(false)
     /** Screenshots only: open "How far off is it?" as soon as the prediction legend appears. */
     var openPredCheck by mutableStateOf(false)
     /** Toolkit: the map's loaded prediction comparison (square size in metres, square key to class), for "Where should I go back?". */
@@ -311,6 +314,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Visual detail (Settings > Appearance) and the Show more GUI layers on Compare and Link test. Presentation only. */
     var visual by mutableStateOf(meshsurvey.ui.instruments.VisualSettings.load(station.store.getMeta("visual.settings")))
     fun saveVisual(v: meshsurvey.ui.instruments.VisualSettings) { visual = v; station.store.setMeta("visual.settings", v.text()) }
+    /** Field instrument views (radio rack, waterfall, arena, polar study, HUD): which show, and the drawing quality. Presentation only. */
+    var instruments by mutableStateOf(meshsurvey.ui.instruments.InstrumentPrefs.load(station.store.getMeta("instruments.settings")))
+    fun saveInstruments(p: meshsurvey.ui.instruments.InstrumentPrefs) { instruments = p; station.store.setMeta("instruments.settings", p.text()) }
     /** The device's reduced-motion setting, or Motion off / Minimal in Visual detail. */
     val reducedMotion: Boolean get() = platform.reducedMotion || !visual.animate(reducedMotion = false, foreground = true)
     var showOrbitIntro by mutableStateOf(!meshsurvey.core.toolkit.BuildVariant.fieldEdition && station.store.getMeta("intro.orbit") != "seen" && visual.intro)
@@ -624,6 +630,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             }
             if (model.settingsOpen) SettingsDialog(model) { model.settingsOpen = false }
             model.aiLookOver?.let { ask -> AiLookOverDialog(model, ask) { model.aiLookOver = null } }
+            if (model.hudOpen) HudScreen(model) { model.hudOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequests.removeAll { it === req } } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
             // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)
