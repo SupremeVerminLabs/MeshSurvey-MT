@@ -108,7 +108,9 @@ object MeshCore {
     /** Node types used in adverts and contacts. */
     fun nodeType(t: Int) = when (t) { 1 -> "companion"; 2 -> "repeater"; 3 -> "room server"; 4 -> "sensor"; else -> "node type $t" }
 
-    data class Contact(val publicKey: ByteArray, val type: Int, val name: String, val lastAdvertS: Long, val lat: Double?, val lon: Double?) {
+    data class Contact(val publicKey: ByteArray, val type: Int, val name: String, val lastAdvertS: Long, val lat: Double?, val lon: Double?,
+                       /** The learned route: out_path_len as sent (0xFF = none yet) and its bytes (repeater hash prefixes, nearest first). */
+                       val outPathLen: Int = 0xff, val outPath: ByteArray = ByteArray(0)) {
         val keyHex get() = publicKey.toHex()
     }
 
@@ -119,7 +121,7 @@ object MeshCore {
         val name = cstr(f, 100, 32)
         val last = u32(f, 132)
         val pos = if (f.size >= 144) latLon(i32(f, 136), i32(f, 140)) else null
-        return Contact(key, u8(f, 33), name, last, pos?.first, pos?.second)
+        return Contact(key, u8(f, 33), name, last, pos?.first, pos?.second, u8(f, 35), f.copyOfRange(36, 100))
     }
 
     /** RESP_BATT_AND_STORAGE: millivolts (u16), then storage figures. */

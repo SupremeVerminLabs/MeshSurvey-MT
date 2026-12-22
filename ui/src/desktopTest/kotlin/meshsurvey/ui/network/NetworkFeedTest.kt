@@ -45,6 +45,20 @@ class NetworkFeedTest {
     private fun load(s: SqlStore, r: Receiver, cache: LayoutCache, at: Long = now, window: Long = 86400, filter: Evidence = Evidence.ALL) =
         NetworkFeed.load(s, r, at, window, filter, cache, null, null)
 
+    @Test fun neighbourReportsShowWhatARepeaterHearsWithoutAnythingSent() {
+        val s = store()
+        val r = Receiver("meshtastic", r1, "My radio", 0)
+        // The Water Tower says it hears the Ridge directly; nothing of ours heard either of them.
+        meshsurvey.core.topology.NeighbourReports.record(s::getMeta, s::setMeta,
+            meshsurvey.core.topology.NeighbourReports.Report(0x0d000003, now - 60_000, listOf(meshsurvey.core.topology.NeighbourReports.Neighbour(0x0d000004, 7.5))), now)
+        val g = assertIs<LiveGraph.Ready>(NetworkFeed.load(s, r, now, 3600, Evidence.ALL, LayoutCache(), null, null))
+        val l = g.network.links.single()
+        assertEquals(PairId("mt:!0d000004", "mt:!0d000003"), l.id)
+        assertTrue("neighbour report" in l.source); assertFalse(l.neighbor); assertFalse(l.trace); assertFalse(l.guessed)
+        // Outside the window it is not drawn.
+        assertIs<LiveGraph.Empty>(NetworkFeed.load(s, r, now + 2 * hour, 3600, Evidence.ALL, LayoutCache(), null, null))
+    }
+
     @Test fun emptyStoreGivesARealReasonNotTheDemo() {
         val s = store()
         assertTrue(NetworkFeed.receivers(s, now - 24 * hour, now).isEmpty())

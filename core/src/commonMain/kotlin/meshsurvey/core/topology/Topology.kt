@@ -30,7 +30,7 @@ object Topology {
         val count: Int, val firstMs: Long, val lastMs: Long,
         /** Best SNR measured at [to] for this direction, when known. */
         val bestSnr: Double?,
-        /** Where it came from, in words: "receptions", "traceroute", "discovery", "trace", "ping echo", "relay byte", "node list", "hop count" (Fill the map guesses). */
+        /** Where it came from, in words: "receptions", "traceroute", "discovery", "trace", "ping echo", "relay byte", "node list", "hop count" (Fill the map guesses), "neighbour report", "contact path". */
         val sources: Set<String>,
         /** Strongest RSSI your radio measured on a direct reception for this direction (dBm), when known. */
         val bestRssi: Int? = null,
@@ -152,7 +152,8 @@ object Topology {
      * further out only name and place nodes, unless [fill] is on, when [hopGuesses] adds them as INFERRED "hop count" links.
      */
     fun build(obs: List<Observation>, probes: List<ProbeResult>, known: List<KnownNode>, sinceMs: Long = 0, direct: List<Direct> = emptyList(),
-              fill: Boolean = false, maxGuessHops: Int = 7, rule: GuessRule = GuessRule.BEST, seed: Int = 0): Graph {
+              fill: Boolean = false, maxGuessHops: Int = 7, rule: GuessRule = GuessRule.BEST, seed: Int = 0,
+              neighbourReports: List<NeighbourReports.Report> = emptyList(), contactPaths: List<ContactPaths.Path> = emptyList()): Graph {
         val acc = LinkedHashMap<Triple<String, String, Kind>, Acc>()
         val yours = HashSet<String>()
         val mentioned = HashSet<String>()
@@ -199,6 +200,16 @@ object Topology {
         }
         if (fill) for (g in hopGuesses(direct, maxGuessHops, rule, seed)) add(g.from, g.to, Kind.INFERRED, g.lastMs, null, "hop count")
         val listed = direct.associateBy { it.heardId.lowercase() }
+
+        // What other radios say they hear. Reported, not measured by you: each is drawn as the reporting node's claim.
+        for (r in neighbourReports) for (n in r.neighbours) add(mt(n.node), mt(r.reporter), Kind.REPORTED, r.ms, n.snr, "neighbour report")
+        // Routes your MeshCore radio learned, nearest repeater first. A hop that can't be named for certain gets an id that is never
+        // drawn, so the chain breaks there instead of joining two radios across the gap.
+        for (p in contactPaths) {
+            val me = yourRadio("meshcore", null).also { yours += it }
+            val chain = listOf(me) + p.hops.map { mcId(it) } + mcId(p.contact.take(12))
+            chain.zipWithNext().forEach { (a, b) -> add(a, b, Kind.REPORTED, p.ms, null, "contact path") }
+        }
 
         for (p in probes) {
             if (p.outcome != ProbeOutcome.HEARD || p.sentMs < sinceMs) continue
