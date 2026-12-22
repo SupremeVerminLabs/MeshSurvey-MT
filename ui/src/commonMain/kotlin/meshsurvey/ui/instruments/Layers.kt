@@ -93,6 +93,18 @@ fun VisualDetail(settings: VisualSettings, save: (VisualSettings) -> Unit) {
         }, fontSize = 12.sp, color = Ink.muted)
         Toggle("Motion", settings.motion, "visual.motion") { save(settings.copy(motion = it)) }
         Toggle("First-launch galaxy", settings.intro, "visual.intro") { save(settings.copy(intro = it)) }
+        Text("Rendering quality", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Quality.entries.forEach { q ->
+                FilterChip(settings.quality == q, { save(settings.copy(quality = q)) }, { Text(q.label) },
+                    Modifier.heightIn(min = Dimens.touch).testTag("quality.${q.name.lowercase()}"))
+            }
+        }
+        Text(when (settings.quality) {
+            Quality.FULL -> "The 3D view and the network graph draw at full detail, with glows and moving packets."
+            Quality.BALANCED -> "A coarser 3D ground for smoother turning; the network graph is unchanged."
+            Quality.SAVER -> "The coarsest 3D ground, and the network graph drops its glows and moving packets. Easier on older phones and the battery."
+        }, fontSize = 12.sp, color = Ink.muted)
     }
 }
 
