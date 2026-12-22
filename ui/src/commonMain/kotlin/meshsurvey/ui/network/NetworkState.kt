@@ -172,13 +172,16 @@ object NetText {
         GuessBy.ROLE -> "by repeater role"; GuessBy.RANDOM -> "at random"
     }
 
-    fun evidence(e: Link) = when { e.guessed -> "Guessed"; e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; else -> "Observed" }
+    fun evidence(e: Link) = when { e.guessed -> "Guessed"; e.both -> "Both"; e.trace -> "Traceroute"; e.neighbor -> "Neighbor"; e.reported -> "Reported"; else -> "Observed" }
 
     /** The paragraph under a link's numbers. */
     fun linkDesc(e: Link, receiver: String, rule: GuessBy = GuessBy.BEST) = if (e.guessed) "A guess from hop counts: $receiver's node list gives the hop count, " +
             "and this node one hop closer was picked" + (if (rule == GuessBy.BEST) "" else " " + ruleHow(rule)) +
             " to draw it through. Not measured, and the real route may differ."
         else if (e.trace && !e.neighbor) "Reported route segment. No signal measurement for this hop."
+        else if (e.reported && e.source.contains("neighbour report")) "$receiver says it hears this node directly (its neighbour report)" +
+            (if (e.snr != null) ", with the SNR it measured" else "") + ". Not measured by your radio."
+        else if (e.reported) "Part of the route your MeshCore radio learned to one of its contacts. Not measured by your radio."
         else if (e.source == "node list") "From your radio's node list: last heard directly, signal measured at $receiver. Not a packet count."
         else "Signal measured at $receiver. " + if (e.both) "Also reported in a traceroute." else ""
 

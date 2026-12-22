@@ -56,11 +56,13 @@ data class Settings(
     /** How a guess picks the node one hop closer, and the seed for the random pick. */
     val connect: GuessBy = GuessBy.BEST,
     val seed: Int = 0,
+    /** "How does it reach me?": the links of the route from your radio to the selected node, drawn bright; empty = off. */
+    val route: List<PairId> = emptyList(),
 ) {
     /** How many hops out the guesses reach: everything when filled, one with single hops, none for observed paths only. */
     val guessHops get() = if (fill) 7 else if (singles) 1 else 0
     val hue get() = color ?: if (view == View.GALAXY) Hue.COMMUNITY else Hue.ROLE
-    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false,
+    fun choose(r: Radio) = copy(selected = r.id, picked = null, focus = false, route = emptyList(),
         view = if (view == View.TERRAIN && r.map == null) View.WEB else view)
 }
 data class Stats(val peers: Int, val incoming: Int, val outgoing: Int, val packets: Long, val age: Long?)
@@ -207,7 +209,46 @@ fun Visible.project(s: Settings, c: Camera, width: Float, height: Float, phone: 
         // Terrain arcs all bow straight up, so A->B and B->A would coincide: give a reciprocal pair a small sideways offset.
         val side=if(s.view==View.TERRAIN && PairId(e.id.to,e.id.from) in pairs) 3.5f/hypot(u,v).coerceAtLeast(1f) else 0f
         val bow=if(s.view==View.TERRAIN) XY(-v*side,-min(hypot(u,v)*.2f,height*.14f)+u*side) else XY(-v*k,u*k)
-        Arc(e,XY(a.x,a.y),XY(u,v),bow,Swatches.edge(e,s.ink),s.picked?.let { it==e.id } ?: e.touches(s.selected))
+        Arc(e,XY(a.x,a.y),XY(u,v),bow,Swatches.edge(e,s.ink),
+            if (s.route.isNotEmpty() && s.picked==null) e.id in s.route else s.picked?.let { it==e.id } ?: e.touches(s.selected))
     }.sortedBy { it.hot }
     return Frame(points,arcs)
+}
+
+/** A link of another radio's report (a neighbour report or a MeshCore contact path), not measured by your radio. */
+val Link.reported get() = !neighbor && !trace && !guessed && (source.contains("neighbour report") || source.contains("contact path"))
+
+/** What one hop costs when choosing the likeliest route: heard or traced 1, another radio's report 1.6, a guess 4, +0.1 an hour old. */
+fun Link.routeCost(): Double = (if (guessed) 4.0 else if (neighbor || trace) 1.0 else 1.6) + seconds / 36_000.0
+
+/**
+ * The likeliest route between [home] (your radio) and [target] over [links], taking each link in either direction: the one with
+ * the lowest total [routeCost]. Ordered from [home] outward; empty when the two aren't joined or are the same node.
+ */
+fun routeBetween(home: String, target: String, links: List<Link>): List<Link> {
+    if (home == target) return emptyList()
+    val adj = HashMap<String, MutableList<Pair<String, Link>>>()
+    for (l in links) {
+        adj.getOrPut(l.id.from) { mutableListOf() } += l.id.to to l
+        adj.getOrPut(l.id.to) { mutableListOf() } += l.id.from to l
+    }
+    if (home !in adj || target !in adj) return emptyList()
+    val dist = HashMap<String, Double>().apply { put(home, 0.0) }
+    val via = HashMap<String, Pair<String, Link>>()
+    val done = HashSet<String>()
+    while (true) {
+        val cur = dist.filterKeys { it !in done }.minByOrNull { it.value }?.key ?: break
+        if (cur == target) break
+        done += cur
+        for ((next, l) in adj[cur].orEmpty()) {
+            if (next in done) continue
+            val d = dist.getValue(cur) + l.routeCost()
+            if (d < (dist[next] ?: Double.MAX_VALUE)) { dist[next] = d; via[next] = cur to l }
+        }
+    }
+    if (target !in via) return emptyList()
+    val out = ArrayList<Link>()
+    var at = target
+    while (at != home) { val (prev, l) = via.getValue(at); out += l; at = prev }
+    return out.reversed()
 }
