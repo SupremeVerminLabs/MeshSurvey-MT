@@ -229,6 +229,7 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         done(d.files.orEmpty().map { f -> meshsurvey.ui.PickedFile(f.name) { f.readBytes() } })
     }
 
+    override val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore = meshsurvey.ui.builder.FilePackStore(File(home, "hardware-packs"))
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(home, "terrain"),
         "MeshSurvey/$APP_VERSION (terrain for coverage prediction)"))
     /** Always-on observer (toolkit build only): tray setting and the Windows sign-in start. */
@@ -242,6 +243,17 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
     }
 
     override val predictionWorkers: Int get() = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 8)
+
+    override fun openSourceTransport(transport: meshsurvey.core.sources.SourceTransport, address: String, baud: Int, defaultPort: Int?):
+        meshsurvey.core.sources.ReceiveTransport = when (transport) {
+        meshsurvey.core.sources.SourceTransport.TCP -> meshsurvey.core.sources.TcpReceive.parse(address, defaultPort).let { (h, p) -> meshsurvey.core.sources.TcpReceive(h, p, post) }
+        meshsurvey.core.sources.SourceTransport.UDP -> meshsurvey.core.sources.UdpReceive.parse(address, defaultPort).let { (g, p) -> meshsurvey.core.sources.UdpReceive(p, g, post) }
+        meshsurvey.core.sources.SourceTransport.SERIAL -> SerialReceive(address.trim().ifEmpty { throw IllegalStateException("Pick a serial port") }, baud)
+        else -> throw IllegalStateException("${transport.label} sources are not available on Windows yet")
+    }
+
+    override fun sourceSerialPorts(): List<Pair<String, String>> =
+        SerialPort.getCommPorts().map { it.systemPortName to "${it.systemPortName} · ${it.descriptivePortName}" }
 
     override fun pickMbtiles(done: (String?) -> Unit) {
         val d = FileDialog(null as Frame?, "Open MBTiles map", FileDialog.LOAD).apply { file = "*.mbtiles"; isVisible = true }
@@ -322,6 +334,29 @@ class SerialLink(private val portName: String) : StreamLinkBase(post) {
 
     /** Same as the official clients: a burst of START2 bytes wakes a sleeping device's UART. */
     override fun afterOpen(out: OutputStream) { out.write(ByteArray(32) { 0xC3.toByte() }); out.flush(); Thread.sleep(100) }
+
+    override fun closeTransport() { port?.closePort() }
+}
+
+/**
+ * A serial port read by a passive source (KISS TNC, RNode in TNC mode, GPS, custom LoRa board). Opens the port and reads;
+ * nothing is ever written, not even the wake-up burst the radio link sends. DTR is raised because nRF52 native USB sends
+ * nothing until it is; that is a control line, not data.
+ */
+class SerialReceive(private val portName: String, private val baud: Int) : meshsurvey.core.sources.StreamReceiveBase(post) {
+    override val transport = meshsurvey.core.sources.SourceTransport.SERIAL
+    override val description = "serial $portName at $baud"
+    private var port: SerialPort? = null
+
+    override fun openInput(): InputStream {
+        val p = SerialPort.getCommPort(portName)
+        p.setComPortParameters(baud, 8, SerialPort.ONE_STOP_BIT, SerialPort.NO_PARITY)
+        p.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 0, 0)
+        if (!p.openPort()) throw IllegalStateException("Could not open $portName (in use by another app, or no permission)")
+        runCatching { p.setDTR() }
+        port = p
+        return p.inputStream
+    }
 
     override fun closeTransport() { port?.closePort() }
 }

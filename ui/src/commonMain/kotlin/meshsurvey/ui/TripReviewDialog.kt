@@ -51,6 +51,8 @@ fun TripReviewDialog(model: UiModel, onClose: () -> Unit) {
     var pick by remember { mutableStateOf<SurveySession?>(null) }
     var review by remember { mutableStateOf<TripReview.Review?>(null) }
     val now = remember { model.engine.clock.wallMs() }
+    var debriefFor by remember { mutableStateOf<String?>(null) }
+    debriefFor?.let { id -> meshsurvey.ui.fieldviews.SurveyDebriefDialog(model, id) { debriefFor = null } }
     LaunchedEffect(Unit) {
         sessions = withContext(Dispatchers.Default) { store.sessions().take(20) }
         if (model.tripReviewFirst) { pick = sessions?.firstOrNull(); model.tripReviewFirst = false }
@@ -107,6 +109,9 @@ fun TripReviewDialog(model: UiModel, onClose: () -> Unit) {
                         Row(Modifier.fillMaxWidth()) { Text(k, Modifier.weight(0.35f), color = Pal.muted); Text(v, Modifier.weight(0.65f)) }
                     }
                     if (r.lines.isNotEmpty()) { HorizontalDivider(); r.lines.forEach { Text(it, fontSize = 13.sp) } }
+                    Button(onClick = { debriefFor = p.id }, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+                        Text("Open the debrief: strongest areas, gaps and what to measure next")
+                    }
                     OutlinedButton(onClick = { model.tabRequest = Tab.HISTORY; onClose() }, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
                         Text("Export or back up in Past surveys")
                     }

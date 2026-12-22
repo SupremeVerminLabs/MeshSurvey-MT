@@ -3,6 +3,20 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: other radios and receivers, listen only, 2026-12-22
+
+Implemented and unit tested on the core (offline run: 952 tests); the UI and both apps are compiled by CI. **Unverified on hardware.**
+* **One adapter layer for every source** (docs/SOURCES.md): Meshtastic and MeshCore keep their engine; APRS, LoRaWAN, TAK,
+  Reticulum, SDRs, external GPS and custom LoRa boards plug in as receive-only adapters. A source's transport has no way to
+  send, so none of them can transmit, command a TNC or RNode, or change a device.
+* **Settings > Radios and sources > Other sources:** start and stop any number of sources at once over TCP, UDP or serial
+  (Windows: USB and Bluetooth COM ports; Android: USB OTG), see what each one actually delivers, and read their saved files.
+* **New live sources:** APRS from a KISS TNC (Dire Wolf, hardware TNCs, KISS handhelds; Mic-E included), LoRaWAN from your own
+  gateway's packet forwarder (UDP 1700, no acknowledgements or downlinks), ATAK/TAK positions (SA multicast, kept as network
+  reports), RNodes in TNC mode, rtl_433 sensors, rtl_power sweeps, NMEA GPS and boards printing MeshSurvey's "msl" JSON lines.
+* Map > Imported from other networks also shows TAK positions (hollow blue circles) and positions sent by SDR-decoded devices
+  or custom boards (green). Rows heard by a receiver with you carry where you were; a fixed gateway carries its own position.
+
 ## Unreleased: audit fixes, 2026-12-21 (branch audit-fixes-2)
 
 Each was reproduced or traced in the code first; regression tests cover the ones in the core.

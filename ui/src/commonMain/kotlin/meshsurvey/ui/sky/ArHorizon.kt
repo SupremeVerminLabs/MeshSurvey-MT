@@ -24,12 +24,16 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import meshsurvey.core.model.KnownNode
+import meshsurvey.core.model.Observation
 import meshsurvey.core.predict.Terrain
 import meshsurvey.core.predict.TerrainSet
 import meshsurvey.core.sky.ArLayer
 import meshsurvey.core.sky.ArQuality
 import meshsurvey.core.sky.ArSettings
 import meshsurvey.core.sky.Basis
+import meshsurvey.core.sky.Breadcrumbs
+import meshsurvey.core.sky.LookAngle
+import meshsurvey.core.sky.RidgeLines
 import meshsurvey.core.sky.HorizonMark
 import meshsurvey.core.sky.NetworkHorizon
 import meshsurvey.core.sky.NodeSignal
@@ -56,7 +60,30 @@ class ArData(
     val eyeAltM: Double? = null,
     val fromLat: Double = 0.0,
     val fromLon: Double = 0.0,
+    /** Terrain see-through: ridgelines from the scan (empty without terrain). PREDICTED. */
+    val ridges: List<RidgeLines.Line> = emptyList(),
+    /** Survey breadcrumbs placed from here, nearest first. Signal MEASURED; height basis per crumb. */
+    val crumbs: List<PlacedCrumb> = emptyList(),
+    val crumbRadiusM: Double = 0.0,
 )
+
+/** A breadcrumb as seen from where you stand. [heightBasis] PREDICTED when terrain gave its ground height, UNKNOWN when flat ground was assumed. */
+class PlacedCrumb(val crumb: Breadcrumbs.Crumb, val bearingDeg: Double, val elevationDeg: Double, val heightBasis: Basis)
+
+/** Receptions with a position round a spot, newest first, for the breadcrumbs. Read-only. */
+fun loadCrumbObs(model: UiModel, lat: Double, lon: Double, radiusM: Double): List<Observation> = runCatching {
+    val dLat = radiusM / 111_320.0; val dLon = radiusM / (111_320.0 * kotlin.math.cos(lat * kotlin.math.PI / 180).coerceAtLeast(0.05))
+    model.station.store.observations(ObsFilter(withPositionOnly = true, bbox = doubleArrayOf(lat - dLat, lat + dLat, lon - dLon, lon + dLon), limit = 20_000, newestFirst = true))
+}.getOrDefault(emptyList())
+
+/** Places breadcrumbs: on the terrain where tiles cover them, else on flat ground [NetworkHorizon.EYE_ABOVE_GROUND_M] below the eye. */
+fun placeCrumbs(crumbs: List<Breadcrumbs.Crumb>, lat: Double, lon: Double, eyeAltM: Double?, ground: ((Double, Double) -> Double?)?): List<PlacedCrumb> =
+    crumbs.map { c ->
+        val g = if (eyeAltM != null) ground?.invoke(c.lat, c.lon) else null
+        val la = LookAngle.of(lat, lon, eyeAltM, c.lat, c.lon, g?.plus(1.0))
+        val el = if (g != null && la.elevationDeg != null) la.elevationDeg!! else kotlin.math.atan2(-NetworkHorizon.EYE_ABOVE_GROUND_M, c.distanceM.coerceAtLeast(1.0)) * 180 / kotlin.math.PI
+        PlacedCrumb(c, la.bearingDeg, el, if (g != null) Basis.PREDICTED else Basis.UNKNOWN)
+    }
 
 /** Height lookup over cached tiles: bilinear, null on a void or where no tile is cached. */
 fun groundOf(set: TerrainSet): (Double, Double) -> Double? = { la, lo ->
@@ -81,7 +108,8 @@ fun loadSignals(model: UiModel, known: List<KnownNode>, nowMs: Long): Map<String
 
 /** Builds [ArData] off the main thread: terrain scan (when the terrain layer or the horizon needs it) and the placed marks. */
 suspend fun buildArData(settings: ArSettings, lat: Double, lon: Double, gpsAltM: Double?, targets: List<RidgeFinder.Target>,
-                        terrain: TerrainSet?, signals: Map<String, NodeSignal.Summary>, nowMs: Long): ArData = withContext(Dispatchers.Default) {
+                        terrain: TerrainSet?, signals: Map<String, NodeSignal.Summary>, nowMs: Long,
+                        crumbObs: List<Observation> = emptyList()): ArData = withContext(Dispatchers.Default) {
     val ground = terrain?.let { groundOf(it) }
     val (eye, eyeBasis) = NetworkHorizon.eye(gpsAltM, ground?.invoke(lat, lon))
     val q = settings.quality
@@ -93,7 +121,9 @@ suspend fun buildArData(settings: ArSettings, lat: Double, lon: Double, gpsAltM:
         scan != null && scan.skyline(0.0) == null && scan.skyline(180.0) == null -> "The cached terrain doesn't cover where you stand."
         else -> null
     }
-    ArData(marks.associateBy { it.placed.target.id }, scan, eyeBasis, note, nowMs, ground, eye, lat, lon)
+    val ridges = if (settings.has(ArLayer.TERRAIN) && scan != null) RidgeLines.of(scan) else emptyList()
+    val crumbs = if (settings.has(ArLayer.CRUMBS)) placeCrumbs(Breadcrumbs.cells(crumbObs, lat, lon, q.crumbRadiusM, q.maxCrumbs), lat, lon, eye, ground) else emptyList()
+    ArData(marks.associateBy { it.placed.target.id }, scan, eyeBasis, note, nowMs, ground, eye, lat, lon, ridges, crumbs, q.crumbRadiusM)
 }
 
 /** The layer switches and the quality setting. Only the layers this build draws are listed. */

@@ -154,6 +154,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Repeater web: Network scope (the whole web one receiver heard) instead of My radio, and which receiver it shows. */
     var networkScope by mutableStateOf(false)
     var networkReceiver by mutableStateOf<String?>(null)
+    /** Network: show the Meshtastic and MeshCore webs side by side on one map area (dual-protocol universe). */
+    var networkDual by mutableStateOf(false)
     var activePreviewDemo by mutableStateOf(false)
     var deploymentsDemo by mutableStateOf(false)
     /** Projects on this device and the open one (Project Desk). */
@@ -198,6 +200,7 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openRevisit by mutableStateOf(false)
     var openRidgeFinder by mutableStateOf(false)
     var openReturnPass by mutableStateOf(false)
+    var openTimeMachine by mutableStateOf(false)
     /** Open the go-back list already set to "Along a trip" (screenshots). */
     var revisitAlongTrip = false
     var openLinkPlan by mutableStateOf(false)
@@ -408,6 +411,8 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     }
     /** Session waiting for the end-of-session "contribute?" prompt. */
     var promptSession by mutableStateOf<String?>(null)
+    /** Session whose debrief opens by itself after the recording ended (spec item 25; off with the debrief's own tickbox). */
+    var debriefSession by mutableStateOf<String?>(null)
     fun localDay(ms: Long) = platform.formatDateTime(ms).take(10)
     fun ownNodes(): Set<Long> = station.receivers.value.mapNotNull { it.radio.info.myNodeNum }.toSet()
     /** Uploads or resumes one session; blocking network, so call from a background coroutine. */
@@ -531,6 +536,10 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (c.settings.destination != meshsurvey.core.community.Destination.OFF && c.settings.promptAfterSession && !c.settings.autoUploadActive &&
                 c.status(id) == null && model.promptSession == null) model.promptSession = id
         }
+        LaunchedEffect(ended) {
+            val id = ended ?: return@LaunchedEffect
+            if (meshsurvey.ui.fieldviews.debriefAuto(model)) model.debriefSession = id
+        }
     }
     // Auto-upload (only when the user gave the standing permission in Settings), off the UI thread. Independent of who
     // ticks the engine: on Android a service ticks it, and this loop used to never start there (audit GUI-04).
@@ -632,6 +641,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.hudOpen) HudScreen(model) { model.hudOpen = false }
             model.pinRequest?.let { req -> PinDialog(req) { model.pinRequests.removeAll { it === req } } }
             model.promptSession?.let { id -> ContributionDialog(model, id, afterSession = true) { model.promptSession = null } }
+            if (model.promptSession == null) model.debriefSession?.let { id -> meshsurvey.ui.fieldviews.SurveyDebriefDialog(model, id) { model.debriefSession = null } }
             // Field Edition start-up sequence, once per launch (screen renders skip it unless asked for a still frame)
             // (process-wide flag: turning an Android phone rebuilds the screen and must not replay it)
             var introOn by remember { mutableStateOf(introAt != null || (allowAutoUpload && !IntroOnce.shown)) }
@@ -645,8 +655,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.quickChecksOpen) QuickChecksOverlay(model) { model.quickChecksOpen = false }
             if (model.nodeBuilderOpen) {
                 PlatformBackHandler(true) { model.nodeBuilderOpen = false }
-                meshsurvey.ui.builder.NodeBuilderPreviewPage({ done -> model.platform.openFiles(done) },
-                    LocalUiVariant.current == UiVariant.ANDROID) { model.nodeBuilderOpen = false }
+                meshsurvey.ui.builder.NodeBuilderPreviewPage(model.platform, model.station.store,
+                    LocalUiVariant.current == UiVariant.ANDROID, { model.station.clock.wallMs() }, { p -> model.engine.saveProfile(p) },
+                    { model.engine.nodes.value }, { model.engine.radio.info.myNodeNum }) { model.nodeBuilderOpen = false }
             }
            }
           }

@@ -102,6 +102,48 @@ class PartPreviewRenderTest {
         assertTrue(report.isNotEmpty())
     }
 
+    /** Plain shapes for built-in catalog entries at every visual level (no vendor files involved), for CI pictures. */
+    @Test
+    fun catalogPlaceholders() {
+        val cat = HardwareCatalog(listOf(BuiltInHardware.items))
+        val picks = listOf("rak19007", "heltec-v3", "wismesh-repeater-mini", "ant-omni-5", "solar-5w", "batt-18650-3000")
+        val notes = mutableListOf<String>()
+        for (id in picks) {
+            val item = cat[id]!!
+            for (level in listOf(VisualLevel.BARE, VisualLevel.POPULATED, VisualLevel.EXPLODED, VisualLevel.TRANSPARENT, VisualLevel.DEPLOYED)) {
+                val scene = HwVisuals.placeholder(item, level)
+                assertTrue(scene.n > 0, "$id $level draws something")
+                if (id in setOf("rak19007", "heltec-v3", "wismesh-repeater-mini") || level == VisualLevel.POPULATED) {
+                    val (centre, ppmm) = SoftRender.fit(scene, 35.0, 30.0, 480, 360, 0.1)
+                    val img = SoftRender.render(scene, PartCamera(centre, 35.0, 30.0, ppmm), 480, 360, 2, gizmoMm = 10.0)
+                    save(img, "catalog-$id-${level.name.lowercase()}", listOf("${item.name} · ${level.label}") + listOfNotNull(HwVisuals.placeholderNote(item)), ppmm)
+                }
+            }
+            notes += "${item.id}: ${HwVisuals.drawSizeMm(item).joinToString(" x ")} mm" + (HwVisuals.placeholderNote(item)?.let { " ($it)" } ?: "")
+        }
+        File(out, "catalog-report.txt").writeText(notes.joinToString("\n") + "\n")
+    }
+
+    /** A catalog build (no vendor files) side by side and put together, for CI pictures. */
+    @Test
+    fun buildPictures() {
+        val cat = HardwareCatalog(listOf(BuiltInHardware.items))
+        val build = NodeBuild("ci", "Ridge repeater", listOf(BuildLine("rak19007"), BuildLine("rak4631"), BuildLine("rak1906"),
+            BuildLine("ant-omni-5"), BuildLine("coax-lmr240", metres = 0.5), BuildLine("batt-18650-3000", qty = 2), BuildLine("solar-5w"),
+            BuildLine("chg-mppt"), BuildLine("box-ip65-small"), BuildLine("mount-pole-clamp")), antennaHeightM = 6.0)
+        val perf = BuildPerformance.run(build, cat)
+        val lines = perf.figures.map { f -> "${f.label}: " + (f.value?.let { v -> "%.2f %s".format(v, f.unit) } ?: "not known" + f.missing.firstOrNull()?.let { " (needs $it)" }.orEmpty()) }
+        for ((name, layout, level) in listOf(Triple("bench", BuildScene.Layout.BENCH, VisualLevel.POPULATED),
+            Triple("together", BuildScene.Layout.ASSEMBLED, VisualLevel.TRANSPARENT), Triple("installed", BuildScene.Layout.ASSEMBLED, VisualLevel.DEPLOYED))) {
+            val scene = BuildScene.scene(build, cat, level, layout)
+            val (az, el) = if (layout == BuildScene.Layout.BENCH) 20.0 to 55.0 else 35.0 to 20.0
+            val (centre, ppmm) = SoftRender.fit(scene, az, el, 900, 700, 0.12)
+            val img = SoftRender.render(scene, PartCamera(centre, az, el, ppmm), 900, 700, 2, gizmoMm = 20.0)
+            save(img, "build-$name", listOf("${build.name} · ${layout.label} · ${level.label}"), ppmm)
+        }
+        File(out, "build-report.txt").writeText((lines + perf.notes).joinToString("\n") + "\n")
+    }
+
     private data class Quad(val name: String, val az: Double, val el: Double, val zoom: Boolean)
 
     private fun save(img: PartImage, name: String, caption: List<String>, ppmm: Double) {
