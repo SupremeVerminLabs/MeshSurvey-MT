@@ -115,7 +115,7 @@ private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: F
 
 private enum class View { ALONE, SLOT_A, ASSEMBLY }
 
-private enum class BuilderTab(val label: String) { CATALOG("Catalog"), ASSEMBLE("WisBlock assembly"), PACKS("Packs") }
+private enum class BuilderTab(val label: String) { CATALOG("Catalog"), BUILDS("My builds"), RADIOS("My radios"), ASSEMBLE("WisBlock assembly"), PACKS("Packs") }
 
 /**
  * Settings > Node builder preview (pre-alpha). Loads part .glb and .json files from this device. With a base sidecar
@@ -124,13 +124,19 @@ private enum class BuilderTab(val label: String) { CATALOG("Catalog"), ASSEMBLE(
  * Reads files only: nothing here talks to a radio, and no part files ship with the app.
  */
 @Composable
-fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: Boolean, onClose: () -> Unit) {
+fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: Boolean, nowMs: () -> Long,
+                           saveProfile: (meshsurvey.core.model.EquipmentProfile) -> Unit,
+                           nodes: () -> Map<Long, meshsurvey.core.proto.NodeRecord> = { emptyMap() }, myNodeNum: () -> Long? = { null },
+                           onClose: () -> Unit) {
     val pickFiles: ((List<PickedFile>) -> Unit) -> Unit = { done -> platform.openFiles(done) }
     val scope = rememberCoroutineScope()
     val lib = remember { BuilderLibrary(store, platform.hardwarePacks) }
     var libVersion by remember { mutableStateOf(0) }
     LaunchedEffect(libVersion) { runCatching { lib.reload() }; if (libVersion == 0) libVersion = 1 }
     var tab by remember { mutableStateOf(BuilderTab.CATALOG) }
+    val builds = remember { BuildsState(store) }
+    var addNote by remember { mutableStateOf<String?>(null) }
+    val ar: ((String, ByteArray) -> String?)? = if (platform.canViewInAr) { name, bytes -> platform.viewModelInAr(name, bytes) } else null
     var parts by remember { mutableStateOf<List<LoadedPart>>(emptyList()) }
     var shown by remember { mutableStateOf(0) }
     var placed by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // slot -> module sku
@@ -178,7 +184,29 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                 BuilderTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, { Text(t.label) }) }
             }
             when (tab) {
-                BuilderTab.CATALOG -> { CatalogTab(lib, libVersion, phone, null, Modifier.fillMaxWidth().weight(1f)); return@Column }
+                BuilderTab.CATALOG -> {
+                    val open = builds.open
+                    if (open != null) Text(addNote ?: "Adding to ${open.name}: open a part and use Add to build.", fontSize = 12.sp, color = Pal.muted)
+                    val add: ((meshsurvey.core.hardware.HwItem) -> Unit)? = if (open == null) null else { item ->
+                        builds.open?.let { cur ->
+                            builds.save(cur.withLine(meshsurvey.core.hardware.BuildLine(item.id)), nowMs())
+                            addNote = "Added ${item.name} to ${cur.name}."
+                        }
+                    }
+                    CatalogTab(lib, libVersion, phone, add, Modifier.fillMaxWidth().weight(1f), ar)
+                    return@Column
+                }
+                BuilderTab.RADIOS -> {
+                    TwinsTab(lib, builds, store, libVersion, phone, nowMs, nodes, myNodeNum,
+                        onOpenBuild = { id -> builds.openId = id; tab = BuilderTab.BUILDS }, modifier = Modifier.fillMaxWidth().weight(1f))
+                    return@Column
+                }
+                BuilderTab.BUILDS -> {
+                    BuildsTab(lib, builds, libVersion, phone, nowMs, onAddParts = { addNote = null; tab = BuilderTab.CATALOG }, saveProfile = saveProfile,
+                        saveBytes = { name, bytes -> platform.saveBytes(name, "model/gltf-binary", bytes) {} }, viewInAr = ar,
+                        modifier = Modifier.fillMaxWidth().weight(1f))
+                    return@Column
+                }
                 BuilderTab.PACKS -> {
                     PacksTab(lib, pickFiles, { name, text -> platform.saveText(name, "application/json", text) {} }, { libVersion++ },
                         Modifier.fillMaxWidth().weight(1f))
@@ -258,6 +286,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(Triple("Angle", 35.0, 30.0), Triple("Top", 0.0, 89.0), Triple("Front", 0.0, 0.0), Triple("Under", 35.0, -35.0))
                     .forEach { (label, a, e) -> TextButton(onClick = { az = a; el = e }) { Text(label) } }
+                if (ar != null) TextButton(onClick = { message = ar("WisBlock build", meshsurvey.core.hardware.GlbWriter.write(scene, "WisBlock build")) }) { Text("View in AR") }
             }
             Column(Modifier.fillMaxWidth().heightIn(max = if (phone) 170.dp else 220.dp).verticalScroll(rememberScrollState())) {
                 message?.let { Text(it, color = Pal.bad, fontSize = 12.sp) }

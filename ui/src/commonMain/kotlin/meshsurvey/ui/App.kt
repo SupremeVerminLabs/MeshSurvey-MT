@@ -640,7 +640,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (model.nodeBuilderOpen) {
                 PlatformBackHandler(true) { model.nodeBuilderOpen = false }
                 meshsurvey.ui.builder.NodeBuilderPreviewPage(model.platform, model.station.store,
-                    LocalUiVariant.current == UiVariant.ANDROID) { model.nodeBuilderOpen = false }
+                    LocalUiVariant.current == UiVariant.ANDROID, { model.station.clock.wallMs() }, { p -> model.engine.saveProfile(p) },
+                    { model.engine.nodes.value }, { model.engine.radio.info.myNodeNum }) { model.nodeBuilderOpen = false }
             }
            }
           }

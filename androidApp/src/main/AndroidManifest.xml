@@ -25,6 +25,13 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <!-- Node builder "View in AR": lets the app see whether any installed app opens a 3D model (.glb). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="model/gltf-binary" />
+        </intent>
+    </queries>
 
     <application
         android:name=".MeshSurveyApplication"
@@ -46,5 +53,10 @@
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/usb_device_filter" />
         </activity>
         <service android:name=".SurveyService" android:exported="false" android:foregroundServiceType="connectedDevice|location" />
+        <!-- Node builder "View in AR": shares one temporary .glb from the app's cache with the AR or 3D viewer the user picks. -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.arfiles"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ar_files" />
+        </provider>
     </application>
 </manifest>

@@ -35,9 +35,32 @@ before any catalogue or AR work is built on them.
 - CI draws a built-in test box and a test base in the `core-tests` job (`part-preview-captures`). Real parts can be drawn locally with
   `-Dpart.dir=<folder with SKU.glb and SKU.json>` on `PartPreviewRenderTest`.
 
-## Not built yet
+- **My builds**: a build is a list of catalog parts plus a few settings (antenna height, set output, frequency, how busy
+  the node is, sun hours, measured currents, your prices). It estimates average draw, energy a day, days on a full battery,
+  the darkest month's panel balance, the panel that would cover it, cable and connector loss, EIRP and parts cost, each with
+  what it was worked out from and what's missing (`BuildPerformance`, reusing the solar planner and RF calculator). "Try
+  another" shows which estimates change when one part is swapped. Two builds can be compared. A build can be saved as an
+  equipment profile (radio, antenna, height, cable, case) for link checks and plans, or as a real-size .glb.
+- **Real-size pictures**: side by side (for comparing sizes) or put together (a rough picture, not a fit check), at each
+  visual level (`BuildScene`). `GlbWriter` writes any of these as glTF binary at 1 unit = 1 metre.
+- **AR**: on Android, "View in AR" hands the real-size .glb to an AR or 3D viewer the user picks (shared from the app's cache
+  through a FileProvider; nothing is uploaded). Where no viewer is installed, or on Windows, the built-in 3D view and
+  "Save as 3D model" are the fallback.
+- **My radios (digital twins)**: every install record from Deployments, plus any node the user links, shown with its linked
+  build in 3D and what's recorded: parts and firmware from the latest install, place, antenna and feed line, installs,
+  photos and visits, battery, channel use and signal as last heard, and settings backups (`Twins`). Links are kept on the
+  device under their own key; nothing is sent to a radio and install history isn't changed.
 
-- Saved builds (lists of catalog parts) with power, solar, antenna and cost estimates.
+## Needs physical testing
+
+- AR: that an AR viewer on a real phone opens the .glb and shows a 60 mm RAK19007 as 60 mm (check against a ruler).
+- Pack import on a real Android phone and Windows PC: a .zip from Astra, importing twice, a damaged pack, restart offline.
+- Power estimates against a measured node: listening and sending currents for each board differ by firmware and settings.
+- Solar estimates against a real panel and battery over a few weeks, including a cloudy spell.
+- Digital twins: link the connected radio and an install record, and check the last-heard battery and signal match the
+  radio's own screen.
+
+## Not built yet
 - AR and the realistic lit view.
 
 ## Placeholders

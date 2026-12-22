@@ -52,13 +52,14 @@ const val AFFILIATE_DISCLOSURE = "Affiliate link: the app's maker may earn a com
 
 /** The catalog: search and filter every part on this device, then open one to see its figures and its shape at each level. */
 @Composable
-fun CatalogTab(lib: BuilderLibrary, version: Int, phone: Boolean, onAddToBuild: ((HwItem) -> Unit)?, modifier: Modifier) {
+fun CatalogTab(lib: BuilderLibrary, version: Int, phone: Boolean, onAddToBuild: ((HwItem) -> Unit)?, modifier: Modifier,
+               viewInAr: ((String, ByteArray) -> String?)? = null) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<HwCategory?>(null) }
     var open by remember { mutableStateOf<HwItem?>(null) }
     val shown = remember(version, query, category) { lib.catalog.search(query, category) }
     val o = open
-    if (o != null) { CatalogDetail(lib, o, phone, onAddToBuild, { open = null }, modifier); return }
+    if (o != null) { CatalogDetail(lib, o, phone, onAddToBuild, viewInAr, { open = null }, modifier); return }
     Column(modifier) {
         OutlinedTextField(query, { query = it }, label = { Text("Search parts") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,7 +94,9 @@ private fun ItemIcon(lib: BuilderLibrary, item: HwItem) {
 }
 
 @Composable
-private fun CatalogDetail(lib: BuilderLibrary, item: HwItem, phone: Boolean, onAddToBuild: ((HwItem) -> Unit)?, onBack: () -> Unit, modifier: Modifier) {
+private fun CatalogDetail(lib: BuilderLibrary, item: HwItem, phone: Boolean, onAddToBuild: ((HwItem) -> Unit)?,
+                          viewInAr: ((String, ByteArray) -> String?)?, onBack: () -> Unit, modifier: Modifier) {
+    var arNote by remember(item.id) { mutableStateOf<String?>(null) }
     var level by remember(item.id) { mutableStateOf(VisualLevel.POPULATED) }
     var scene by remember(item.id) { mutableStateOf<PartScene?>(null) }
     var fromModel by remember(item.id) { mutableStateOf(false) }
@@ -116,7 +119,12 @@ private fun CatalogDetail(lib: BuilderLibrary, item: HwItem, phone: Boolean, onA
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back to catalog") }
             if (onAddToBuild != null) OutlinedButton(onClick = { onAddToBuild(item) }) { Text("Add to build") }
+            if (viewInAr != null) TextButton(onClick = {
+                val s = scene ?: return@TextButton
+                arNote = viewInAr(item.name, meshsurvey.core.hardware.GlbWriter.write(s, item.name)) ?: "Pick an AR viewer to place it at real size."
+            }) { Text("View in AR") }
         }
+        arNote?.let { Text(it, fontSize = 12.sp) }
         Text(item.name, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text(listOf(item.category.label, lib.sourceLabel(item.source)).joinToString(" · "), fontSize = 12.sp, color = Pal.muted)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -158,7 +166,7 @@ fun facts(i: HwItem): List<Pair<String, String?>> = buildList {
     if (board || i.power != null) add("Power" to i.power?.let { p -> listOfNotNull(p.listenMa?.let { "listening ${n(it)} mA" }, p.txExtraMa?.let { "+${n(it)} mA sending" },
         p.sleepMa?.let { "sleep ${n(it)} mA" }, p.gpsMa?.let { "GPS ${n(it)} mA" }, p.screenMa?.let { "screen ${n(it)} mA" }, p.inputVolts).joinToString(", ").ifBlank { null } })
     if (i.category == HwCategory.ANTENNA || i.antenna != null) add("Antenna" to i.antenna?.let { a -> listOfNotNull(a.gainDbi?.let { "${n(it)} dBi" }, a.kind, a.bandMhz?.let { "$it MHz" }, a.connector).joinToString(", ") })
-    if (i.feedline != null) add("Cable" to i.feedline.coax)
+    i.feedline?.let { add("Cable" to it.coax) }
     if (i.category == HwCategory.BATTERY || i.battery != null) add("Battery" to i.battery?.let { "${n(it.mah)} mAh at ${n(it.volts)} V, ${it.chemistry}" })
     if (i.category == HwCategory.SOLAR_PANEL || i.solar != null) add("Panel" to i.solar?.let { s -> "${n(s.watts)} W" + (s.volts?.let { " at ${n(it)} V" } ?: "") })
     if (i.category == HwCategory.CHARGER || i.charger != null) add("Charger" to i.charger?.let { "${it.kind}, about ${(it.efficiency * 100).toInt()} % reaches the battery" })
