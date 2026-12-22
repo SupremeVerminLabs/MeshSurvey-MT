@@ -247,6 +247,11 @@ private fun SavedSitesList(model: UiModel, busy: Boolean, onShow: (SavedSite) ->
             }
         }
     }
+    var comparing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (comparing) meshsurvey.ui.fieldviews.SiteCompareDialog(model) { comparing = false }
+    OutlinedButton(onClick = { comparing = true }, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+        Text("Compare these sites: repeaters in view, winter sun, access, evidence")
+    }
     Text("Saved on this device only. \"Checked\" is your own note after visiting; it does not change any figure.", fontSize = 12.sp, color = Pal.muted)
     // Skyline: which way each saved site lies from where you are now (true bearings), turning with the phone's compass
     var pointing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
