@@ -45,5 +45,6 @@ class ReturnPassRenderTest {
         val r = ReturnPass.Result(listOf(ReturnPass.Cell(1, 2.0, -4.0, 8, 9)), emptyList(), emptyList())
         val shots = renderInThemes("return-pass", "rp") { Surface { ReturnPassBody(runs, "a", "b", {}, {}, r, 250, Modifier.fillMaxSize()) } }
         kotlin.test.assertEquals(ThemeCheck.themes.size, shots.size)
+        ThemeCheck.report("Return pass", shots)
     }
 }

@@ -66,6 +66,7 @@ class TimeMachineRenderTest {
     @Test fun drawsInEveryTheme() = runDesktopComposeUiTest(width = 900, height = 760) {
         val shots = renderInThemes("time-machine", "tm") { androidx.compose.material3.Surface { TimeMachineBody(history, { "day ${it / day}" }, Modifier.fillMaxSize()) } }
         kotlin.test.assertEquals(ThemeCheck.themes.size, shots.size)
+        ThemeCheck.report("Time machine", shots)
         assertTrue("Day 4 of 4" in text("tm.day"))
     }
 }
