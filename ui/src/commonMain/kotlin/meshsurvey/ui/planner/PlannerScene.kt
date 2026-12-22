@@ -28,7 +28,7 @@ import meshsurvey.core.plan.RoutePoint
 import meshsurvey.core.planner.AreaGrid
 import meshsurvey.core.planner.Contours
 import meshsurvey.core.planner.Footprint
-import meshsurvey.core.view3d.Ground
+import meshsurvey.core.planner.PlannerMesh
 import meshsurvey.core.view3d.Orbit
 import meshsurvey.core.view3d.P2
 import kotlin.math.abs
@@ -64,12 +64,15 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
         val g = st.grid ?: return@Canvas
         val o = st.orbit
         val w = size.width; val h = size.height
-        val hg = g.heightGrid()
         val zMid = (g.min + g.max) / 2
+        val here = st.position()
+        // The camera aims at the radio when following it, otherwise at the middle of the square.
+        val cx = if (st.follow && here != null) g.frame.x(here.lon) else 0.0
+        val cy = if (st.follow && here != null) g.frame.y(here.lat) else 0.0
         val span = (g.max - g.min).coerceAtLeast(30.0)
         val fp = st.footprint
         val scale = st.scale
-        fun proj(x: Double, y: Double, z: Double): P2? = o.project(x, y, z, g.halfM, zMid, w, h)
+        fun proj(x: Double, y: Double, z: Double): P2? = PlannerMesh.project(o, g, cx, cy, w, h, x, y, z)
         fun projLL(lat: Double, lon: Double, lift: Double = 0.0): P2? {
             val x = g.frame.x(lon); val y = g.frame.y(lat)
             if (abs(x) > g.halfM || abs(y) > g.halfM) return null
@@ -77,7 +80,9 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
         }
         // Ground, tinted by the prediction in surface and volume views.
         val tinted = st.view != PlannerView.WIREFRAME && fp != null
-        val mesh = Ground.mesh(hg, o, w, h, tint = { i, j -> if (tinted) cellColour(fp!!, scale, i, j) else if (st.view == PlannerView.WIREFRAME) 0x0B1620 else null })
+        val mesh = PlannerMesh.build(g, o, w, h, cx, cy, if (tinted) 0.6 else 0.75) { i, j ->
+            if (tinted) cellColour(fp!!, scale, i, j) else if (st.view == PlannerView.WIREFRAME) 0x0B1620 else null
+        }
         val path = Path()
         for (q in 0 until mesh.size) {
             val p = mesh.positions; val k = q * 8
@@ -116,8 +121,19 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
             if (locked) label(tm, n.target.name.uppercase().take(18), op + Offset(0f, -14.dp.toPx()), PInk.sel)
         }
         hits.value = nodeHits
+        // Fresnel ellipsoid of the selected link and the terrain that intrudes into it (spec 3).
+        val sel = st.selected()
+        if (st.fresnel && sel != null && here != null) drawFresnel(g, sel, here.lat, here.lon, ::proj)
+        sel?.obstruction?.let { ob ->
+            if (sel.state != meshsurvey.core.planner.LinkState.FAVOURABLE) projLL(ob.lat, ob.lon, 0.0)?.let { p ->
+                val c = Offset(p.x, p.y)
+                drawCircle(Color(0xFFF0453A).copy(alpha = .3f), 16.dp.toPx(), c)
+                drawCircle(Color(0xFFF0453A), 6.dp.toPx(), c)
+                if (ob.deficitM > 0) label(tm, "${ob.deficitM.toInt()} M SHORT", c + Offset(0f, -12.dp.toPx()), Color(0xFFF0453A))
+            }
+        }
         // The virtual radio and its links.
-        val pos = st.position()
+        val pos = here
         if (pos != null) {
             val ground = projLL(pos.lat, pos.lon, 0.0)
             val top = projLL(pos.lat, pos.lon, max(st.radio.antennaM * exag, span * 0.05))
@@ -142,6 +158,53 @@ internal fun PlannerScene(st: PlannerState, modifier: Modifier = Modifier) {
             drawLine(PInk.text, a, tip, 2.5f); drawCircle(PInk.text, 3f, tip)
             drawText(tm, "N", a + Offset(-20.dp.toPx(), -8.dp.toPx()), TextStyle(color = PInk.text, fontSize = 14.sp))
         }
+    }
+}
+
+/**
+ * The first Fresnel zone of a link as rings around the direct path, from the radio to the target, with the earth's curvature taken
+ * off the path (the scene's ground is flat), and red marks on the ground where terrain or clutter comes within 60 % of the zone.
+ */
+private fun DrawScope.drawFresnel(g: AreaGrid, l: meshsurvey.core.planner.PlannerLink, lat: Double, lon: Double, proj: (Double, Double, Double) -> P2?) {
+    val e = l.envelope ?: return
+    val x0 = g.frame.x(lon); val y0 = g.frame.y(lat)
+    val x1 = g.frame.x(l.target.lon); val y1 = g.frame.y(l.target.lat)
+    val dx = x1 - x0; val dy = y1 - y0
+    val len = kotlin.math.hypot(dx, dy).coerceAtLeast(1.0)
+    val ux = -dy / len; val uy = dx / len          // horizontal, across the path
+    val m = e.distM.size
+    if (m < 3) return
+    val col = Color(0xFF72BDFF)
+    val upper = ArrayList<Offset>(); val lower = ArrayList<Offset>()
+    for (k in 0 until m) {
+        val f = e.distM[k] / e.totalM
+        val bulge = meshsurvey.core.plan.Clearance.earthBulge(e.distM[k], e.totalM - e.distM[k])
+        val zc = e.rayM[k] - bulge
+        val x = x0 + dx * f; val y = y0 + dy * f
+        proj(x, y, zc + e.radiusM[k])?.let { upper += Offset(it.x, it.y) }
+        proj(x, y, zc - e.radiusM[k])?.let { lower += Offset(it.x, it.y) }
+        val intrudes = k in 1 until m - 1 && e.clutterM[k] > e.targetLowM[k]
+        if (intrudes) proj(x, y, g.at(x, y))?.let { drawCircle(Color(0xFFF0453A), 3f, Offset(it.x, it.y)) }
+    }
+    fun line(pts: List<Offset>) { for (k in 1 until pts.size) drawLine(col.copy(alpha = .75f), pts[k - 1], pts[k], 1.6f) }
+    line(upper); line(lower)
+    // rings at a few places along the path
+    val rings = 9
+    for (r in 1 until rings) {
+        val k = (m - 1) * r / rings
+        val f = e.distM[k] / e.totalM
+        val bulge = meshsurvey.core.plan.Clearance.earthBulge(e.distM[k], e.totalM - e.distM[k])
+        val zc = e.rayM[k] - bulge
+        val x = x0 + dx * f; val y = y0 + dy * f
+        val rad = e.radiusM[k]
+        val path = Path(); var first = true
+        for (s in 0..16) {
+            val a = 2 * kotlin.math.PI * s / 16
+            val p = proj(x + ux * rad * kotlin.math.cos(a), y + uy * rad * kotlin.math.cos(a), zc + rad * kotlin.math.sin(a)) ?: continue
+            if (first) { path.moveTo(p.x, p.y); first = false } else path.lineTo(p.x, p.y)
+        }
+        path.close()
+        drawPath(path, col.copy(alpha = .10f)); drawPath(path, col.copy(alpha = .45f), style = Stroke(1.2f))
     }
 }
 

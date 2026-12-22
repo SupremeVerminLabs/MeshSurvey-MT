@@ -111,6 +111,18 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
             if (st.f >= 1f) st.playing = false
         }
     }
+    // Follow camera: turn smoothly to look along the direction of travel.
+    LaunchedEffect(st.follow) {
+        if (!st.follow) return@LaunchedEffect
+        st.orbit = st.orbit.copy(distance = minOf(st.orbit.distance, 1.4), pitchDeg = minOf(st.orbit.pitchDeg, 30.0))
+        while (st.follow && isActive) {
+            withFrameMillis { }
+            val want = st.position()?.headingDeg ?: continue
+            val cur = st.orbit.yawDeg
+            val diff = ((want - cur + 540) % 360) - 180
+            if (kotlin.math.abs(diff) > 0.3) st.orbit = st.orbit.copy(yawDeg = (cur + diff * 0.08 + 360) % 360)
+        }
+    }
     // Calculation: quick on every move, detailed once still. collectLatest drops a detailed run as soon as the radio moves again.
     LaunchedEffect(Unit) {
         snapshotFlow { listOf(st.grid, st.route, st.f, st.radio, st.view, st.locked, st.dragging || st.playing, st.nodes) }.collectLatest { k ->
@@ -172,6 +184,11 @@ private fun BoxScope.Stage(st: PlannerState, onClose: () -> Unit) {
         Chip("PREDICTED", false, "planner.predicted", PInk.predicted) {}
         PlannerView.entries.forEach { v -> Chip(v.label, st.view == v, "planner.view.${v.name.lowercase()}") { st.view = v } }
     }
+    Row(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 54.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chip("FOLLOW", st.follow, "planner.follow") { st.follow = !st.follow }
+        Chip("FRESNEL", st.fresnel, "planner.fresnel") { st.fresnel = !st.fresnel }
+        Chip("CUTAWAY", st.cutaway, "planner.cutawayToggle") { st.cutaway = !st.cutaway }
+    }
     Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Chip("−", false, "planner.out") { st.orbit = st.orbit.zoomed(1 / 1.25f) }
         Chip("+", false, "planner.in") { st.orbit = st.orbit.zoomed(1.25f) }
@@ -186,6 +203,9 @@ private fun BoxScope.Stage(st: PlannerState, onClose: () -> Unit) {
             colors = SliderDefaults.colors(thumbColor = PInk.sel, activeTrackColor = PInk.sel, inactiveTrackColor = PInk.line))
         Text("ANT", color = PInk.dim, fontSize = 11.sp)
     }
+    // Cutaway between the radio and the selected node, above the slider (spec 5).
+    val sel = st.selected()
+    if (st.cutaway && sel != null) Cutaway(sel, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 56.dp, bottom = 58.dp).widthIn(max = 560.dp))
     // Route slider and playback along the bottom (spec 1).
     val r = st.route
     if (r != null) Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(PInk.bg.copy(alpha = .82f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -253,7 +273,12 @@ private fun Inspector(st: PlannerState, model: UiModel?, scope: kotlinx.coroutin
         Text("REPEATER LOCK", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
         if (st.links.isEmpty()) Text(if (st.nodes.isEmpty()) "No saved nodes with a position yet." else "Tap a node on the terrain, or one below, to lock it as a destination.",
             color = PInk.dim, fontSize = 12.sp)
-        st.links.forEach { l -> LinkRow(l) { st.toggleLock(l.target) } }
+        st.links.forEach { l -> LinkRow(l, st.selected()?.target?.id == l.target.id, { st.selectedLink = l.target.id }) { st.toggleLock(l.target) } }
+        // Vegetation assumption for profiles (spec 5).
+        Text("TREES OR BUILDINGS", color = PInk.dim, fontSize = 11.sp, letterSpacing = 1.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0.0, 5.0, 10.0, 20.0).forEach { c -> Chip(if (c == 0.0) "Bare earth" else fmtM(c), st.radio.clutterM == c, "planner.clutter.${c.toInt()}") { st.radio = st.radio.copy(clutterM = c) } }
+        }
         val g2 = st.grid
         val unlocked = st.nodes.filter { n -> st.locked.none { it.id == n.target.id } && g2 != null && g2.inside(g2.frame.x(n.target.lon), g2.frame.y(n.target.lat)) }.take(8)
         if (unlocked.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -309,8 +334,9 @@ private fun Readout(label: String, value: String, tag: String = "") {
 }
 
 @Composable
-private fun LinkRow(l: PlannerLink, unlock: () -> Unit) {
-    Column(Modifier.fillMaxWidth().border(1.dp, linkColour(l.state).copy(alpha = .7f), RoundedCornerShape(8.dp)).padding(10.dp).testTag("planner.link")) {
+private fun LinkRow(l: PlannerLink, selected: Boolean, select: () -> Unit, unlock: () -> Unit) {
+    Column(Modifier.fillMaxWidth().border(if (selected) 2.dp else 1.dp, linkColour(l.state).copy(alpha = if (selected) 1f else .6f), RoundedCornerShape(8.dp))
+        .clickable(onClick = select).padding(10.dp).testTag("planner.link")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).background(linkColour(l.state), RoundedCornerShape(5.dp)))
             Text("  ${l.target.name}", color = PInk.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -323,6 +349,12 @@ private fun LinkRow(l: PlannerLink, unlock: () -> Unit) {
             if (c.minClearanceM <= 0) "Line of sight blocked by ${kotlin.math.abs(c.minClearanceM).roundToInt()} m"
             else if (c.minFresnelMarginM < 0) "Line of sight, but 60 % Fresnel zone short by ${(-c.minFresnelMarginM).roundToInt()} m"
             else "Line of sight and 60 % Fresnel zone clear by ${c.minFresnelMarginM.roundToInt()} m", color = PInk.dim, fontSize = 12.sp)
+        l.obstruction?.takeIf { it.deficitM > 0 }?.let { ob ->
+            Text("Controlling point ${fmtKm(ob.fromRadioM)} from the radio (${fmt5(ob.lat)}, ${fmt5(ob.lon)}), ground ${ob.groundM.roundToInt()} m, ${ob.deficitM.roundToInt()} m short",
+                color = PInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("planner.obstruction"))
+        }
+        if (l.detailed) Text(l.minAntennaM?.let { "Your antenna needs ${fmtM((it * 2).roundToInt() / 2.0)} or more for 60 % clearance" }
+            ?: "No antenna height up to 300 m clears 60 % of the zone here", color = PInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("planner.minHeight"))
     }
 }
 
