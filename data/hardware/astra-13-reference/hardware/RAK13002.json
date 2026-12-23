@@ -1,0 +1,166 @@
+{
+  "id": "RAK13002",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      -0.02585400009155
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    11.54,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009"
+    ],
+    "Substrate": [
+      "Substrate_005"
+    ],
+    "Connectors": [
+      "Connectors_006"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13002-lite.glb",
+      "triangles": 8517,
+      "bytes": 161124,
+      "maxBoundsDeltaMm": 2e-06,
+      "boundsMm": [
+        [
+          -17.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          11.54,
+          12.500002
+        ]
+      ],
+      "sha256": "cabe326f6c660edcdde3b0e66dff4b6261ece9ed9f04eeb816c100aa6a6a0ba8"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.00254154
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 3.1.1",
+      [
+        [
+          0.0,
+          -38.354,
+          -1.0058
+        ],
+        [
+          35.0,
+          -13.354,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      -38.354,
+      -3.0
+    ],
+    [
+      35.0,
+      -13.354,
+      8.54
+    ]
+  ],
+  "stepSha256": "6da5d7e152b0b563d2ea8344cc6abd004557eaadf53b06b9e759f31db2bb2bc2",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      -15.553995038267317,
+      -1.6558395238948715
+    ],
+    [
+      -11.999985769390806,
+      -1.1529195349533212,
+      -10.300005783442316
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13002 · I/O breakout",
+  "productTitle": "IO Module | RAK13002",
+  "productUrl": "https://store.rakwireless.com/products/adapter-module-rak13002",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13002.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13002-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

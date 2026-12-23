@@ -1,0 +1,169 @@
+{
+  "id": "RAK13011",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.03499993
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.011500002400000023
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    4.3,
+    23.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13011-lite.glb",
+      "triangles": 3180,
+      "bytes": 70244,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -4.99999,
+          0.0,
+          -11.500003
+        ],
+        [
+          4.999991,
+          4.299998,
+          11.500002
+        ]
+      ],
+      "sha256": "5d8390e380ee3b80a1590e28b96e5425c7864cb7836c0925399aba2dda295cac"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004139393
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          29.9999,
+          0.0,
+          -1.0
+        ],
+        [
+          39.9999,
+          23.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      29.99994,
+      0.0,
+      -1.65
+    ],
+    [
+      39.99992,
+      23.0,
+      2.65
+    ]
+  ],
+  "stepSha256": "ed0d2317cea0424c6fc231f58fdc834d04d75901dcf44c11ded3dd91792e622c",
+  "plug": [
+    "axe624124",
+    [
+      34.99993,
+      21.19950040010769,
+      -1.6499980040310829
+    ],
+    [
+      -2.998185166802614e-07,
+      -1.1499990280202537,
+      -9.699497583788226
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13011 · Magnetic switch",
+  "productTitle": "Wisblock Magnetic Switch | RAK13011",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-magnetic-switch-rak13011",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13011.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13011-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

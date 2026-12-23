@@ -1,0 +1,242 @@
+{
+  "id": "RAK15006",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00499999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0050000027
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    3.38,
+    10.00001
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ],
+    "Connectors": [
+      "Connectors_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK15006-lite.glb",
+      "triangles": 1858,
+      "bytes": 42956,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -4.99999,
+          0.0,
+          -5.000003
+        ],
+        [
+          4.99999,
+          3.379998,
+          5.000003
+        ]
+      ],
+      "sha256": "9a6cf1ae47d05e28665c29d5eda71d1ae309aa7c1e42333f73edc5aa80410271"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999979
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360226
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          10.0,
+          10.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      9.99998,
+      10.00001,
+      1.73
+    ]
+  ],
+  "stepSha256": "fe65551a5770595d016cebbc8e63a27433d05b164857f5289dd93d58a4ae208e",
+  "plug": [
+    "axe624124",
+    [
+      4.9999899999999995,
+      8.199882000107694,
+      -1.6499980040310829
+    ],
+    [
+      -1.0935425809321941e-07,
+      -1.1499990280202537,
+      -3.199879317898679
+    ]
+  ],
+  "category": "Storage",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK15006 · 512 KB FRAM",
+  "productTitle": "512kByte FRAM NVRAM Module Fujitsu MB85RS4MT | RAK15006",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-512kbyte-fram-nvram-module-rak15006",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK15006.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK15006-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

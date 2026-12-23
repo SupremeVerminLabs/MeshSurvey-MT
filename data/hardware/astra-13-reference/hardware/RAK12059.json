@@ -1,0 +1,170 @@
+{
+  "id": "RAK12059",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00500000000000035
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00164999765168132
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.011500000000000335
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.0,
+    4.0938,
+    23.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ],
+    "Connectors": [
+      "Connectors_007"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12059-lite.glb",
+      "triangles": 4964,
+      "bytes": 108044,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.0,
+          0.0,
+          -11.5
+        ],
+        [
+          5.0,
+          4.093797,
+          11.5
+        ]
+      ],
+      "sha256": "19d7331e6d056271caa428c0fced7e7a950f624a1997d675380bf3efdb5c7bfa"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004139986
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001550001
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          0.0,
+          -0.0,
+          -1.0
+        ],
+        [
+          10.0,
+          23.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      -0.0,
+      -1.65
+    ],
+    [
+      10.0,
+      23.0,
+      2.4438
+    ]
+  ],
+  "stepSha256": "5083e8b5ded6474bf83f78683824ce8da76912f5cb12e32075aefaa236177782",
+  "plug": [
+    "axe624124",
+    [
+      5.000001330859001,
+      21.20009122763268,
+      -1.6499975534508347
+    ],
+    [
+      1.4426177097348614e-06,
+      -1.149998529461664,
+      -9.700091205280955
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12059 · Water level interface",
+  "productTitle": "Water Level Sensor Milonetech eTape | RAK12059",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-water-level-sensor-rak12059",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12059.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12059-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,175 @@
+{
+  "id": "RAK12500",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362111
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00165528088818532
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.01149999983236215
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    2.90528,
+    23.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018"
+    ],
+    "Connectors": [
+      "Connectors_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12500-lite.glb",
+      "triangles": 11383,
+      "bytes": 252472,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -11.577
+        ],
+        [
+          5.077,
+          2.905281,
+          11.577
+        ]
+      ],
+      "sha256": "50b31b586bd6450f466b5fc875acb51e631f77420e428bcf77bd7852a25584da"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004139995
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549992
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.0053
+        ],
+        [
+          10.077,
+          23.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.65528
+    ],
+    [
+      10.077,
+      23.077,
+      1.25
+    ]
+  ],
+  "stepSha256": "5e2959443a62d9bd1b9c74ba17f50903c7fc33fa7645fe92781ec2b40fc59c76",
+  "plug": [
+    "axe624124",
+    [
+      4.999991335449001,
+      21.20009994769068,
+      -1.6552807899548345
+    ],
+    [
+      -8.498222608288586e-06,
+      -1.1526402042408996,
+      -9.700099979908622
+    ]
+  ],
+  "category": "GNSS",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12500 · ZOE-M8Q GNSS",
+  "productTitle": "GNSS GPS Location Module u-blox ZOE-M8Q | RAK12500",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-gnss-location-module-rak12500",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12500.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12500-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

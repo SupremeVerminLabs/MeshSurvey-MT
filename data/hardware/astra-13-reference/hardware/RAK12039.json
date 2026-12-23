@@ -1,0 +1,171 @@
+{
+  "id": "RAK12039",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075000104
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981021154272
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.00002,
+    7.85,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12039-lite.glb",
+      "triangles": 9767,
+      "bytes": 227440,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.50001,
+          0.0,
+          -12.5
+        ],
+        [
+          7.500011,
+          7.849998,
+          12.5
+        ]
+      ],
+      "sha256": "62be1e6e40d131f1645512cf2cf4596c8bf69a589c350139b47ab415c759741d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889891
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      15.00002,
+      25.0,
+      6.2
+    ]
+  ],
+  "stepSha256": "deca76f0dc6199b3914f83f6a23be159c93f59a29a97fb64fc1d61d4b8042b38",
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12039 · Particulate matter",
+  "productTitle": "Particle Matter Sensor Plantower PMSA003I | RAK12039",
+  "productUrl": "https://store.rakwireless.com/products/particle-matter-sensor-plantower-pmsa003i-rak12039",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12039.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12039-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.500014400000001,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -1.9999855999999987,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

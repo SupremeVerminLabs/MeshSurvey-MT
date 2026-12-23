@@ -1,0 +1,252 @@
+{
+  "id": "RAK12014",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362113
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016964796186533203
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004999999832362112
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    2.72758,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Connectors": [
+      "Connectors_004"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12014-lite.glb",
+      "triangles": 18342,
+      "bytes": 445620,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          2.72758,
+          5.077
+        ]
+      ],
+      "sha256": "e28f692fb6274082b6abdeef2a09650070b855485bdecc6ad99f9b01462a6b9b"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999566
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640012
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360639
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549983
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.0465
+        ],
+        [
+          10.077,
+          10.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.69648
+    ],
+    [
+      10.077,
+      10.077,
+      1.0311
+    ]
+  ],
+  "stepSha256": "7fd835ed57ed156e9168290c0b99843c9e5c6c0cffc56b63786c33992ac766f6",
+  "plug": [
+    "axe624124",
+    [
+      4.999982463086,
+      8.199466277036683,
+      -1.6964795204228347
+    ],
+    [
+      -1.737058560902227e-05,
+      -1.1732395348678712,
+      -3.1994664433650737
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12014 · Time of flight",
+  "productTitle": "Time of Flight (ToF) Sensor STMicroelectronics VL53L0X | RAK12014",
+  "productUrl": "https://store.rakwireless.com/products/rak12014-wisblock-tof-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12014.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12014-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

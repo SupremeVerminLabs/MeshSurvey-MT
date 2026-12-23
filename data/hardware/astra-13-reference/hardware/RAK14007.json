@@ -1,0 +1,159 @@
+{
+  "id": "RAK14007",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0010614799858183564
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    3.88148,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14007-lite.glb",
+      "triangles": 4438,
+      "bytes": 82252,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.5,
+          0.0,
+          -12.5
+        ],
+        [
+          7.5,
+          3.88148,
+          12.5
+        ]
+      ],
+      "sha256": "e1ba8910a37c8967c54d8d4d6be690187e99d4b916c95d785c33d05b428b068b"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889902
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          15.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.06148
+    ],
+    [
+      15.0,
+      25.0,
+      2.82
+    ]
+  ],
+  "stepSha256": "104f0556d731f5cd42f16c9b211f8a034bb5187e897868bf6cd267c2338688d1",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.0614798875878715
+    ],
+    [
+      -2.0000071540029367,
+      -0.8557398854972758,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14007 · Joystick interface",
+  "productTitle": "Joystick Module Atmel ATTINY441-SSU | RAK14007 + RAK14013",
+  "productUrl": "https://store.rakwireless.com/products/rak14007-rak14013-wisblock-joystick-interface",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14007.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14007-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

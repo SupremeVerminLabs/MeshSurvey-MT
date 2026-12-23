@@ -1,0 +1,124 @@
+{
+  "id": "beam",
+  "sourceToCatalogMeters": [
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.005524999950001497
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.01
+    ],
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00018880036999999877
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    112.95,
+    20.811013,
+    33.267601
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_032",
+      "Main_033",
+      "Main_034",
+      "Main_035",
+      "Main_036"
+    ],
+    "Cover": [
+      "Cover_001"
+    ],
+    "Display": [
+      "Display_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "beam-lite.glb",
+      "triangles": 14561,
+      "bytes": 287512,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -56.474999,
+          0.0,
+          -16.633799
+        ],
+        [
+          56.474999,
+          20.811001,
+          16.633801
+        ]
+      ],
+      "sha256": "d835e6a1a597aaee69079307991a9a9d997df65c5c2c6a164d13ad4cffc2bfa3"
+    }
+  },
+  "vendor": "LILYGO",
+  "name": "T-Beam Supreme",
+  "notes": "Mechanical reference. The source simplifies individual components, surface printing and cover detail.",
+  "productUrl": "https://lilygo.cc/products/t-beam-supreme",
+  "cadUrl": "https://raw.githubusercontent.com/Xinyuan-LilyGO/LilyGo-LoRa-Series/master/dimensions/T-Beam-Supreme.zip",
+  "stepSha256": "b561743a380ac2918ab0d8c5a0b2577055808da1d0383fcf1b0a4411cbd1ec08",
+  "modelBasis": "Vendor mechanical envelope",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "beam-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Cover": 13,
+    "Display": 16
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "LILYGO"
+}

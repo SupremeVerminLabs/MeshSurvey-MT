@@ -1,0 +1,245 @@
+{
+  "id": "RAK12019",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.005
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0010614799858183201
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.005
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.0,
+    1.56546,
+    10.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12019-lite.glb",
+      "triangles": 4259,
+      "bytes": 93924,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.0,
+          0.0,
+          -5.0
+        ],
+        [
+          5.0,
+          1.565457,
+          5.0
+        ]
+      ],
+      "sha256": "c337914fbfb9e359c7da44c6966d615d74dbcc434452cc7e1c203f73c735f94d"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639975
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999804
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639975
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000196
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640015
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999804
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360009
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00154998
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          10.0,
+          10.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.06148
+    ],
+    [
+      10.0,
+      10.0,
+      0.50398
+    ]
+  ],
+  "stepSha256": "31cd3a4299304dc2d519908459f044ae203a952f52c6e8a9b9da8b30a1bd0222",
+  "plug": [
+    "axe624124",
+    [
+      4.999979929731,
+      8.200096076020683,
+      -1.0614798875878346
+    ],
+    [
+      -1.9958510290685183e-05,
+      -0.8557398854972389,
+      -3.2000961877793923
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12019 · UV light",
+  "productTitle": "UV Light Sensor Lite-On LTR-390UV-01 | RAK12019",
+  "productUrl": "https://store.rakwireless.com/products/rak12019-wisblock-uv-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12019.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12019-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

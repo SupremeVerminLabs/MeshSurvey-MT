@@ -1,0 +1,169 @@
+{
+  "id": "RAK15002",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016659997106643562
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    3.166,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012"
+    ],
+    "Connectors": [
+      "Connectors_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK15002-lite.glb",
+      "triangles": 18282,
+      "bytes": 359008,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          3.166,
+          12.5
+        ]
+      ],
+      "sha256": "8824e23fd378bc451929462ff6c6fada8f40acd5d176cf076d20e6e758cb3e3b"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.016
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.666
+    ],
+    [
+      35.0,
+      25.0,
+      1.5
+    ]
+  ],
+  "stepSha256": "ad72e9b249c6df7c834b701a7e924d8200689a86b9b8b6de93e43e11c82073f4",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.800004961728682,
+      -1.6659996124338714
+    ],
+    [
+      -11.999985769390806,
+      -1.157999638890883,
+      -10.300004775464167
+    ]
+  ],
+  "category": "Storage",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK15002 · SD card",
+  "productTitle": "SD Card module | RAK15002",
+  "productUrl": "https://store.rakwireless.com/products/sd-card-module-rak15002",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK15002.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK15002-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

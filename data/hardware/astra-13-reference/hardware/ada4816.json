@@ -1,0 +1,156 @@
+{
+  "id": "ada4816",
+  "vendor": "Adafruit",
+  "name": "BMP390 · #4816",
+  "productTitle": "Pressure · temperature",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/4816",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-BMP3xx-PCB/master/Adafruit%20BMP390.brd",
+  "boardSha256": "651c66ce7083f6c4aa6d04698f00e2795a9f414cd89e77779be4727de467cb8b",
+  "thumbnail": "ada4816-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_4"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_3",
+      "Components_5",
+      "Components_6",
+      "Components_7",
+      "Components_8"
+    ],
+    "Substrate": [
+      "Substrate_9"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada4816.glb",
+      "sha256": "8d15a2c13889ed7443528ebfe732c6e28aebf269e6287930b3d2b60529a761a8",
+      "triangles": 7628,
+      "bytes": 146280,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "BMP390",
+    "diagram": "ada4816.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP1",
+        "x": 3.81,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP1",
+        "x": 6.35,
+        "y": 15.24,
+        "net": "3.3V",
+        "label": "3Vo",
+        "role": null
+      },
+      {
+        "pin": 3,
+        "header": "JP1",
+        "x": 8.89,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 4,
+        "header": "JP1",
+        "x": 11.43,
+        "y": 15.24,
+        "net": "SCK/SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 5,
+        "header": "JP1",
+        "x": 13.97,
+        "y": 15.24,
+        "net": "SDO/ADR",
+        "label": "SDO",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP1",
+        "x": 16.51,
+        "y": 15.24,
+        "net": "SDI/SDA",
+        "label": "SDA",
+        "role": "D"
+      },
+      {
+        "pin": 7,
+        "header": "JP1",
+        "x": 19.05,
+        "y": 15.24,
+        "net": "CS",
+        "label": "CS",
+        "role": null
+      },
+      {
+        "pin": 8,
+        "header": "JP1",
+        "x": 21.59,
+        "y": 15.24,
+        "net": "INT",
+        "label": "INT",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x77",
+    "metrics": "Pressure · temperature",
+    "relatedRAK": "RAK1902",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-BMP3xx-PCB.md",
+    "loadPathIncluded": false
+  }
+}

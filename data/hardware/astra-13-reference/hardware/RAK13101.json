@@ -1,0 +1,187 @@
+{
+  "id": "RAK13101",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.022890000383044624
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0024217622629279815
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.014226061965947091
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    45.78,
+    5.03976,
+    28.45212
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_023",
+      "Electronics_024",
+      "Electronics_025",
+      "Electronics_026",
+      "Electronics_027",
+      "Electronics_028",
+      "Electronics_029",
+      "Electronics_030"
+    ],
+    "Connectors": [
+      "Connectors_022"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13101-lite.glb",
+      "triangles": 89820,
+      "bytes": 1981616,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -22.89,
+          0.0,
+          -14.226062
+        ],
+        [
+          22.89,
+          5.039762,
+          14.226062
+        ]
+      ],
+      "sha256": "f4297ba064ef839f6e4072830408f31309f07f19c1ff482e0108b381ec8ba66a"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.038279895
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.003128261
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.000373838
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0143
+        ],
+        [
+          45.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.42176
+    ],
+    [
+      45.78,
+      28.45212,
+      2.618
+    ]
+  ],
+  "stepSha256": "01839a356fd194d4df334d4aae6f6c6bee1f414fe736119d46b6f86a086c6c6f",
+  "plug": [
+    "axe640124",
+    [
+      5.500000573633,
+      22.79999980777868,
+      -1.6643231721948712
+    ],
+    [
+      -17.000000320436673,
+      -1.1571613501270681,
+      -10.299999621514164
+    ]
+  ],
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13101 · MC20 GSM",
+  "productTitle": "GSM Quectel MC20CE | RAK13101",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-gsm-module-rak13101",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13101.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13101-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

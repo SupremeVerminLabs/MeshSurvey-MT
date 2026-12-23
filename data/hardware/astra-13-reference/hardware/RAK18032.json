@@ -1,0 +1,165 @@
+{
+  "id": "RAK18032",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.007499997699999999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.001979998103467742
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125000004
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    1.98,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18032-lite.glb",
+      "triangles": 8120,
+      "bytes": 171916,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.499998,
+          0.0,
+          -12.5
+        ],
+        [
+          7.499997,
+          1.979998,
+          12.5
+        ]
+      ],
+      "sha256": "a6f667749e0ea994d4222910800f1d5d63f1f06a68c308f3aa23d154a02008e3"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889904
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0035557
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.98
+    ],
+    [
+      15.0,
+      25.0,
+      0.0
+    ]
+  ],
+  "stepSha256": "31739b5d7b24bf0a94346d5eac99e90c009fa1f569f567d23f913e50d8a465ff",
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18032 · Ultrasonic mic",
+  "productTitle": "PDM Ultrasonic Microphone Sensor Knowles SPH0655LM4H-1 | RAK18032",
+  "productUrl": "https://store.rakwireless.com/products/pdm-ultrasonic-microphone-sensor-knowles-sph0641lu4h-1-rak18032",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18032.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18032-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -2.0000109999999998,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

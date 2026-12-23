@@ -1,0 +1,161 @@
+{
+  "id": "RAK12052",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075000104
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.005974578931937098
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125000004
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.00002,
+    17.25,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006"
+    ],
+    "Substrate": [
+      "Substrate_001"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12052-lite.glb",
+      "triangles": 16418,
+      "bytes": 305952,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.50001,
+          0.0,
+          -12.5
+        ],
+        [
+          7.500011,
+          17.25,
+          12.5
+        ]
+      ],
+      "sha256": "906cff5231c60ec70bd3eaa5a85d4d6a77cbb277823b5478674fcc073063600a"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889789
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        -0.000438881
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099956
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -5.97458
+    ],
+    [
+      15.00002,
+      25.0,
+      11.27542
+    ]
+  ],
+  "stepSha256": "5968f9236cafb3d87ca53d0ea6f868869a86e76034b476009800733ac66a1af6",
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12052 · 32 × 24 thermal array",
+  "productTitle": "32x24 pixel MLX90640 IR array module | RAK12052",
+  "productUrl": "https://store.rakwireless.com/products/32x24-pixel-mlx90640-ir-array-module-rak12052",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12052.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12052-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.500116000000001,
+      22.800056001651306,
+      -1.6499980038849398
+    ],
+    [
+      -1.9998839999999989,
+      -1.1499980038849398,
+      -10.300056001651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -8,3 +8,6 @@ gradlew text eol=lf
 *.keystore binary
 *.png binary
 *.mbtiles binary
+# Hardware pack data is checked against its listed SHA-256 sums, so keep every byte as shipped.
+ui/src/jvmShared/resources/hardware-packs/** -text
+data/hardware/astra-13-reference/** -text

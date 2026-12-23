@@ -1,0 +1,249 @@
+{
+  "id": "RAK12011",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362113
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016964796186533203
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004999999832362112
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    4.59448,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014"
+    ],
+    "Connectors": [
+      "Connectors_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12011-lite.glb",
+      "triangles": 5221,
+      "bytes": 116564,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          4.59448,
+          5.077
+        ]
+      ],
+      "sha256": "562a568e1fc6eeb460e758b0f09844a28f6fb213b353e7e049d613640d7b2219"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999566
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640012
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360639
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549983
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.0465
+        ],
+        [
+          10.077,
+          10.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.69648
+    ],
+    [
+      10.077,
+      10.077,
+      2.898
+    ]
+  ],
+  "stepSha256": "b343aa01e6ff7afb63b8f1c6b09098dc7aa86269893a5c8c2eeab9f7b602388a",
+  "plug": [
+    "axe624124",
+    [
+      4.999982463086,
+      8.199466277036683,
+      -1.6964795204228347
+    ],
+    [
+      -1.737058560902227e-05,
+      -1.1732395348678712,
+      -3.1994664433650737
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12011 · Sealed pressure",
+  "productTitle": "Water Proof Barometric Pressure Sensor STMicroelectronics LPS33HW | RAK12011",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-barometer-wt-sensor-rak12011",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12011.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12011-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

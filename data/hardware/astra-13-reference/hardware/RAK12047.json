@@ -1,0 +1,128 @@
+{
+  "id": "RAK12047",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00499999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00166963280677131
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004925002699999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    2.52063,
+    9.95001
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010"
+    ],
+    "Substrate": [
+      "Substrate_005"
+    ],
+    "Connectors": [
+      "Connectors_011"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12047-lite.glb",
+      "triangles": 11059,
+      "bytes": 230560,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -4.99999,
+          -0.0,
+          -4.975003
+        ],
+        [
+          4.99999,
+          2.520633,
+          4.975003
+        ]
+      ],
+      "sha256": "815a23b1a149206e6b749824d893911745c183451f4acdb7757d501141406502"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          10.0,
+          9.9,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      -0.05,
+      -1.66963
+    ],
+    [
+      9.99998,
+      9.90001,
+      0.851
+    ]
+  ],
+  "stepSha256": "f72a8e154c86ad7400cdc2ff5c9eb3fdcd7753c11c002c2742d6cd39edb74deb",
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12047 · VOC sensor",
+  "productTitle": "VOC Sensor Sensirion SGP40 | RAK12047",
+  "productUrl": "https://store.rakwireless.com/products/rak12047-voc-sensor-sensirion-sgp40",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12047.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12047-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

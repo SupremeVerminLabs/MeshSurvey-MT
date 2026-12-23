@@ -1,0 +1,170 @@
+{
+  "id": "RAK12006",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002070316447864933
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    6.77032,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ],
+    "Connectors": [
+      "Connectors_009"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12006-lite.glb",
+      "triangles": 15001,
+      "bytes": 320784,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.5,
+          0.0,
+          -12.5
+        ],
+        [
+          7.5,
+          6.770316,
+          12.5
+        ]
+      ],
+      "sha256": "a4d48f3a4e80fd3d64045b67753f73812d6cfda528e820fc816db54a58dd7db5"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889893
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.003485701
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099904
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0203
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.07032
+    ],
+    [
+      15.0,
+      25.0,
+      4.7
+    ]
+  ],
+  "stepSha256": "20f5bc81694e66897fdac904c281e68c64d7ada4756dff0a4f9d4a22c8770f0a",
+  "plug": [
+    "axe640124",
+    [
+      5.500001833633,
+      22.800004058169684,
+      -1.6703176113198712
+    ],
+    [
+      -1.9999979987289365,
+      -1.1601586181278243,
+      -10.300003871905169
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12006 · PIR motion",
+  "productTitle": "PIR Motion Sensor Senba Sensing AM312 | RAK12006",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-pir-module-rak12006",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12006.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12006-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

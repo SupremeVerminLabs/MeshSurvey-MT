@@ -1,0 +1,171 @@
+{
+  "id": "RAK16000",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003600000119535258
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    12.15,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014"
+    ],
+    "Connectors": [
+      "Connectors_006"
+    ],
+    "Substrate": [
+      "Substrate_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK16000-lite.glb",
+      "triangles": 10377,
+      "bytes": 210020,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.5,
+          0.0,
+          -12.5
+        ],
+        [
+          7.5,
+          12.150001,
+          12.5
+        ]
+      ],
+      "sha256": "677ac140ffc54300289e978ea4954ac63c9e49f2c6607522d32e0030e7ced570"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889902
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.00134718
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          15.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.6
+    ],
+    [
+      15.0,
+      25.0,
+      8.55
+    ]
+  ],
+  "stepSha256": "3b48c8c2924ab69af2bd9395e223b41c5a2ca7272e5354f2117a16843528ce01",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.0614798875878715
+    ],
+    [
+      -2.0000071540029367,
+      -0.8557398854972758,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK16000 · DC current",
+  "productTitle": "DC Current Sensor 3A Texas Instruments INA219BID | RAK16000",
+  "productUrl": "https://store.rakwireless.com/products/rak16000",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK16000.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK16000-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

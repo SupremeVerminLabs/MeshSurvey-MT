@@ -1,0 +1,173 @@
+{
+  "id": "RAK1910",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004986626086217775
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0014018397928323204
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.01149999983236215
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.18075,
+    3.90184,
+    23.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Connectors": [
+      "Connectors_016"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK1910-lite.glb",
+      "triangles": 7891,
+      "bytes": 167004,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.090373,
+          0.0,
+          -11.577
+        ],
+        [
+          5.090374,
+          3.90184,
+          11.577
+        ]
+      ],
+      "sha256": "7be078506ab7b74765f57fd58301da02805995c7055b51421220dc1b0c549354"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004140502
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001563365
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 6.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -0.7518
+        ],
+        [
+          10.077,
+          23.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.10375,
+      -0.077,
+      -1.40184
+    ],
+    [
+      10.077,
+      23.077,
+      2.5
+    ]
+  ],
+  "stepSha256": "b3e2f7b2c812ebe7ae7df2303ab836f9ee2e4aa9c415916415508c6c9f944abe",
+  "plug": [
+    "axe624124",
+    [
+      4.999991335449001,
+      21.200607302427684,
+      -1.4018396946018346
+    ],
+    [
+      -8.498222608288586e-06,
+      -1.0259196990460313,
+      -9.700607334645625
+    ]
+  ],
+  "category": "GNSS",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK1910 · MAX-7Q GNSS",
+  "productTitle": "GNSS GPS Location Module u-Blox MAX-7Q | RAK1910",
+  "productUrl": "https://store.rakwireless.com/products/rak1910-max-7q-gnss-location-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK1910.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK1910-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

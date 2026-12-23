@@ -1,0 +1,243 @@
+{
+  "id": "RAK12008",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.19743801
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      -0.17495899730000003
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    2.75,
+    10.00001
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ],
+    "Connectors": [
+      "Connectors_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12008-lite.glb",
+      "triangles": 2162,
+      "bytes": 49296,
+      "maxBoundsDeltaMm": 3e-06,
+      "boundsMm": [
+        [
+          -4.999987,
+          0.0,
+          -5.000004
+        ],
+        [
+          4.999989,
+          2.749998,
+          5.000002
+        ]
+      ],
+      "sha256": "76a8ad80743a4d96b14e4394b7ff41c82791b3a3069aaa2e16767c12ee5f5c9b"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999979
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360226
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          -202.438,
+          -179.959,
+          -1.0
+        ],
+        [
+          -192.438,
+          -169.959,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -202.438,
+      -179.959,
+      -1.65
+    ],
+    [
+      -192.43802,
+      -169.95899,
+      1.1
+    ]
+  ],
+  "stepSha256": "cda496df9a5cb551383cc88d819c40fa290394efe275072ce2041fbbd1ac9cf2",
+  "plug": [
+    "axe624124",
+    [
+      -197.43801,
+      -171.7591179998923,
+      -1.6499980040310829
+    ],
+    [
+      -9.167289647393773e-07,
+      -1.1499990280202537,
+      -3.1998784748505784
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12008 · STC31 CO₂",
+  "productTitle": "CO2 Sensor Sensirion STC31  | RAK12008",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-co2-sensor-rak12008",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12008.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12008-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

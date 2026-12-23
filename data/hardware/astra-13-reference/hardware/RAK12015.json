@@ -1,0 +1,174 @@
+{
+  "id": "RAK12015",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.007784308927040633
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0031683959737421772
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.56862,
+    10.1934,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Connectors": [
+      "Connectors_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12015-lite.glb",
+      "triangles": 22337,
+      "bytes": 466156,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.784309,
+          -0.0,
+          -12.5
+        ],
+        [
+          7.784309,
+          10.193396,
+          12.5
+        ]
+      ],
+      "sha256": "f13c0204dc3875f6a1d145b861938b774f421f14390436cf7f9d664263977cbc"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.023174211
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001778784
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          15.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.1684
+    ],
+    [
+      15.56862,
+      25.0,
+      7.025
+    ]
+  ],
+  "stepSha256": "9f006ffdbd8b0e16f8c96ca31c6e42f48fa040f59380b2660baeb720f53b47ec",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.0614798875878715
+    ],
+    [
+      -2.0000071540029367,
+      -0.8557398854972758,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12015 · Vibration",
+  "productTitle": "Vibration Sensor ANT 801S | RAK12015",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-vibration-sensor-rak12015",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12015.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12015-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -21,8 +21,8 @@ import meshsurvey.core.util.Sha256
  * layouts) and `field/` (Mini V2 enclosure layouts).
  *
  * Only the files those screens use are kept; scripts, web pages and drawings are left out and nothing is run. Files are
- * checked against `SHA256SUMS.txt` and each model against its record's checksum. The pack is always device-only: most of
- * its models come from makers' CAD files whose redistribution isn't confirmed.
+ * checked against `SHA256SUMS.txt` and each model against its record's checksum. An imported pack is always device-only:
+ * most of its models come from makers' CAD files. The copy of pack 13 that ships with the app is read by [stageBuiltIn].
  */
 internal object CatalogPack {
     private val json = Json { ignoreUnknownKeys = true }
@@ -39,10 +39,44 @@ internal object CatalogPack {
     /** Which kept files a screen reads, besides the models and pictures the records name. */
     private val DATA_FILES = setOf("telemetry/profiles.json", "telemetry/builds.json", "field/variants.json")
 
-    fun stage(manifestPath: String, files: Map<String, ByteArray>, text: (String) -> String): HardwarePacks.Staged {
-        val manifest = runCatching { json.parseToJsonElement(text(manifestPath)) as JsonObject }.getOrElse { throw HardwarePacks.Rejected("manifest.json isn't valid JSON") }
+    fun stage(manifestPath: String, files: Map<String, ByteArray>, text: (String) -> String): HardwarePacks.Staged =
+        assemble(manifestPath, text(manifestPath), files.keys, { p -> text(p) }, builtIn = false) { keep, wantSha, notes ->
+            // Checksums: the pack's list, then each model's own.
+            val sumsPath = files.keys.firstOrNull { it.equals("SHA256SUMS.txt", true) || it.equals("SHA256SUMS", true) }
+            val listed = sumsPath?.let { parseSums(text(it)) } ?: emptyMap()
+            val checked = LinkedHashMap<String, String>()
+            for (p in keep) {
+                val got = Sha256.hex(files.getValue(p))
+                listed[p]?.let { want -> if (!want.equals(got, true)) throw HardwarePacks.Rejected("$p doesn't match its checksum in ${sumsPath?.substringAfterLast('/')}, so it may be damaged or a different version") }
+                wantSha[p]?.let { want -> if (!want.equals(got, true)) throw HardwarePacks.Rejected("$p doesn't match the checksum in its catalog record") }
+                checked[p] = got
+            }
+            if (sumsPath == null) notes += "No SHA256SUMS list, so only the models' own checksums were checked"
+            else (keep - listed.keys).takeIf { it.isNotEmpty() }?.let { notes += "${it.size} kept file(s) aren't in the checksum list: ${it.take(3).joinToString()}" }
+            checked to (sumsPath != null)
+        }
+
+    /**
+     * The copy that comes with the app: its files were checked when the app was built, so [listing] ("sha256  path" lines for
+     * every bundled file) stands in for reading them all at start-up. Only the manifest and catalog are read here.
+     */
+    fun stageBuiltIn(listing: String, text: (String) -> String?): HardwarePacks.Staged? {
+        val shas = parseSums(listing)
+        val manifestText = text("manifest.json") ?: return null
+        return runCatching {
+            assemble("manifest.json", manifestText, shas.keys, { p -> text(p) ?: throw HardwarePacks.Rejected("$p is missing from the app") }, builtIn = true) { keep, _, _ ->
+                LinkedHashMap<String, String>().also { m -> keep.forEach { k -> shas[k]?.let { m[k] = it } } } to true
+            }
+        }.getOrNull()
+    }
+
+    private fun assemble(
+        manifestPath: String, manifestText: String, present: Set<String>, text: (String) -> String, builtIn: Boolean,
+        verify: (keep: Set<String>, wantSha: Map<String, String>, notes: MutableList<String>) -> Pair<Map<String, String>, Boolean>,
+    ): HardwarePacks.Staged {
+        val manifest = runCatching { json.parseToJsonElement(manifestText) as JsonObject }.getOrElse { throw HardwarePacks.Rejected("manifest.json isn't valid JSON") }
         val catalogPath = manifest.s("catalog")?.takeIf { HwJson.safePath(it) } ?: throw HardwarePacks.Rejected("manifest.json doesn't name its catalog file")
-        if (catalogPath !in files) throw HardwarePacks.Rejected("$catalogPath is named in manifest.json but wasn't picked")
+        if (catalogPath !in present) throw HardwarePacks.Rejected("$catalogPath is named in manifest.json but wasn't picked")
         val folder = catalogPath.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
         val records = runCatching { json.parseToJsonElement(text(catalogPath)) as JsonArray }.getOrElse { throw HardwarePacks.Rejected("$catalogPath isn't a list of parts") }
             .mapNotNull { it as? JsonObject }
@@ -52,8 +86,8 @@ internal object CatalogPack {
         val id = "catalog-$version"
         val baseSku = manifest.s("base")
 
-        // Files to keep: the manifest, the catalog, each record's lite model and picture, the data files, field and assembly
-        // models, and the credits text.
+        // Files to keep: the manifest, the catalog, each record's lite model and picture, the data files and drawings, field
+        // and assembly models, and the credits text.
         val keep = LinkedHashSet<String>(listOf(manifestPath, catalogPath))
         val modelOf = HashMap<String, String>(); val pictureOf = HashMap<String, String>(); val wantSha = HashMap<String, String>()
         val seen = HashSet<String>()
@@ -62,31 +96,20 @@ internal object CatalogPack {
             if (!seen.add(sku.lowercase())) { notes += "$sku appears twice in the catalog; the first record is used"; continue }
             val lite = r.obj("lods")?.obj("lite")
             lite?.s("file")?.let { folder + it }?.takeIf { HwJson.safePath(it) }?.let { p ->
-                if (p in files) { keep += p; modelOf[sku] = p; lite.s("sha256")?.let { wantSha[p] = it } } else notes += "$sku: its model ${p.substringAfterLast('/')} wasn't picked"
+                if (p in present) { keep += p; modelOf[sku] = p; lite.s("sha256")?.let { wantSha[p] = it } } else notes += "$sku: its model ${p.substringAfterLast('/')} wasn't picked"
             }
-            r.s("thumbnail")?.let { folder + it }?.takeIf { HwJson.safePath(it) && it in files }?.let { keep += it; pictureOf[sku] = it }
+            r.s("thumbnail")?.let { folder + it }?.takeIf { HwJson.safePath(it) && it in present }?.let { keep += it; pictureOf[sku] = it }
         }
-        for (p in files.keys) {
+        for (p in present) {
             val ext = p.substringAfterLast('.', "").lowercase()
-            if (p in DATA_FILES || (ext == "glb" && (p.startsWith("field/") || p.startsWith("assemblies/"))) ||
-                (p.startsWith("credits/") && ext in setOf("md", "txt"))) keep += p
+            if (p in DATA_FILES || p.startsWith("telemetry/") || (ext == "svg" && p.startsWith(folder)) ||
+                (ext == "glb" && (p.startsWith("field/") || p.startsWith("assemblies/"))) ||
+                (p.startsWith("credits/") && ext in setOf("md", "txt", "license"))) keep += p
         }
-        val sumsName = files.keys.firstOrNull { it.equals("SHA256SUMS.txt", true) || it.equals("SHA256SUMS", true) }
-        val left = files.keys - keep - setOfNotNull(sumsName)
-        if (left.isNotEmpty()) notes += "Left out ${left.size} file(s) this app doesn't use (higher-detail models, drawings, notes, scripts): ${left.take(3).joinToString()}"
-
-        // Checksums: the pack's list, then each model's own.
-        val sumsPath = sumsName
-        val listed = sumsPath?.let { parseSums(text(it)) } ?: emptyMap()
-        val checked = LinkedHashMap<String, String>()
-        for (p in keep) {
-            val got = Sha256.hex(files.getValue(p))
-            listed[p]?.let { want -> if (!want.equals(got, true)) throw HardwarePacks.Rejected("$p doesn't match its checksum in ${sumsPath?.substringAfterLast('/')}, so it may be damaged or a different version") }
-            wantSha[p]?.let { want -> if (!want.equals(got, true)) throw HardwarePacks.Rejected("$p doesn't match the checksum in its catalog record") }
-            checked[p] = got
-        }
-        if (sumsPath == null) notes += "No SHA256SUMS list, so only the models' own checksums were checked"
-        else (keep - listed.keys).takeIf { it.isNotEmpty() }?.let { notes += "${it.size} kept file(s) aren't in the checksum list: ${it.take(3).joinToString()}" }
+        val sumsName = present.firstOrNull { it.equals("SHA256SUMS.txt", true) || it.equals("SHA256SUMS", true) }
+        val left = present - keep - setOfNotNull(sumsName)
+        if (left.isNotEmpty() && !builtIn) notes += "Left out ${left.size} file(s) this app doesn't use (higher-detail models, notes, scripts): ${left.take(3).joinToString()}"
+        val (checked, hadList) = verify(keep, wantSha, notes)
 
         val slotsByManifest = manifest.obj("slots")?.mapValues { (_, v) -> (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: emptySet() } ?: emptyMap()
         val items = mutableListOf<HwItem>(); val sidecars = LinkedHashMap<String, String>()
@@ -124,8 +147,9 @@ internal object CatalogPack {
             if (sku == baseSku || mounts.isNotEmpty() || isBase) sidecars[sku] = sidecar(r, sku, baseSku, mounts, slotsByManifest, isBase, modelOf[sku])
         }
         if (items.isEmpty()) throw HardwarePacks.Rejected("$catalogPath has no usable parts")
-        notes += "Every model in this pack is a visual estimate kept on this device only; placements aren't a fit, wiring or firmware check."
-        return HardwarePacks.Staged(id, "MeshSurvey $version hardware", version, items, sidecars, checked, true, sumsPath != null, notes)
+        notes += if (builtIn) "Comes with the app. Every model is a visual estimate; placements aren't a fit, wiring or firmware check."
+            else "Every model in this pack is a visual estimate kept on this device only; placements aren't a fit, wiring or firmware check."
+        return HardwarePacks.Staged(id, "MeshSurvey $version hardware", version, items, sidecars, checked, !builtIn, hadList, notes)
     }
 
     /** "hash  path" or "hash *path" lines. */

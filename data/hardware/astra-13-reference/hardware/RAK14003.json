@@ -1,0 +1,151 @@
+{
+  "id": "RAK14003",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017488000869751
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0019999999558514754
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012573012030923645
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    34.976,
+    9.92,
+    25.4
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021"
+    ],
+    "Connectors": [
+      "Connectors_013"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14003-lite.glb",
+      "triangles": 17789,
+      "bytes": 383704,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.488001,
+          -0.0,
+          -12.7
+        ],
+        [
+          17.488001,
+          9.92,
+          12.7
+        ]
+      ],
+      "sha256": "51f1ec7239981a17928bf0425b3c7be9964a9d82008baa36c50b88c4be1b0aea"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          34.976,
+          24.994,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      -0.12699,
+      -2.0
+    ],
+    [
+      34.976,
+      25.27301,
+      7.92
+    ]
+  ],
+  "stepSha256": "0d5c3254f02376433762e945b935af07d3c2073b5e912beceb76aaccfb0f3ae4",
+  "plug": [
+    "axe640124",
+    [
+      5.520989264375,
+      22.84649835145068,
+      -1.0614798875878715
+    ],
+    [
+      -11.96701165007946,
+      -0.8557398854972758,
+      -10.349498886521577
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14003 · LED bar",
+  "productTitle": "LED Bar Module Microchip, Hongke Lighting MCP23017 KEM-102510A-RYG | RAK14003",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-led-bar-module-rak14003",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14003.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14003-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

@@ -1,0 +1,1445 @@
+{
+  "hosts": {
+    "v3": {
+      "name": "Heltec WiFi LoRa 32 V3.2",
+      "orientation": "Display facing you · USB at bottom",
+      "left": [
+        "7",
+        "6",
+        "5",
+        "4",
+        "3",
+        "2",
+        "1",
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "45",
+        "46",
+        "37",
+        "3V3",
+        "3V3",
+        "GND"
+      ],
+      "right": [
+        "19",
+        "20",
+        "21",
+        "26",
+        "48",
+        "47",
+        "33",
+        "34",
+        "35",
+        "36",
+        "0",
+        "RST",
+        "TX",
+        "RX",
+        "Ve",
+        "Ve",
+        "5V",
+        "GND"
+      ],
+      "ports": {
+        "V": [
+          "J3.2",
+          "3V3",
+          "left",
+          16
+        ],
+        "G": [
+          "J3.1",
+          "GND",
+          "left",
+          17
+        ],
+        "D": [
+          "J3.8",
+          "GPIO41",
+          "left",
+          10
+        ],
+        "C": [
+          "J3.7",
+          "GPIO42",
+          "left",
+          11
+        ]
+      },
+      "sources": [
+        "https://resource.heltec.cn/download/WiFi_LoRa_32_V3/datasheet/HTIT-WB32LA_V3.2.pdf#page=6",
+        "https://github.com/meshtastic/firmware/blob/develop/variants/esp32s3/heltec_v3/variant.h",
+        "https://github.com/espressif/arduino-esp32/blob/master/variants/heltec_wifi_lora_32_V3/pins_arduino.h"
+      ],
+      "note": "Use J3, the left row. External I²C uses GPIO41/42. The OLED uses 17/18. Check the V3.2 physical labels. The V3.7 CAD is a separate reference."
+    },
+    "x0": {
+      "name": "Seeed XIAO nRF52840 Sense",
+      "orientation": "Component side up · USB at top",
+      "left": [
+        "D0",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6"
+      ],
+      "right": [
+        "5V",
+        "GND",
+        "3V3",
+        "D10",
+        "D9",
+        "D8",
+        "D7"
+      ],
+      "ports": {
+        "V": [
+          "R3",
+          "3V3",
+          "right",
+          2
+        ],
+        "G": [
+          "R2",
+          "GND",
+          "right",
+          1
+        ],
+        "D": [
+          "L5",
+          "D4",
+          "left",
+          4
+        ],
+        "C": [
+          "L6",
+          "D5",
+          "left",
+          5
+        ]
+      },
+      "sources": [
+        "https://wiki.seeedstudio.com/XIAO-BLE-Sense-Pin-Multiplexing/",
+        "https://wiki.seeedstudio.com/XIAO_BLE/"
+      ],
+      "note": "L and R count pads down from USB in this drawing. D4 is P0.04 and D5 is P0.05. The bare XIAO needs separate radio hardware for mesh use."
+    }
+  },
+  "connections": [
+    {
+      "host": "v3",
+      "module": "ada3660",
+      "diagram": "v3-ada3660.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCK",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDI",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada2652",
+      "diagram": "v3-ada2652.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "5.0V"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCK",
+          "sourceNet": "SCK/SCL_5V"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 6,
+          "sensorLabel": "SDI",
+          "sourceNet": "SDI/SDA_5V"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada2651",
+      "diagram": "v3-ada2651.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCK",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDI",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada3966",
+      "diagram": "v3-ada3966.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4816",
+      "diagram": "v3-ada4816.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada2857",
+      "diagram": "v3-ada2857.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4885",
+      "diagram": "v3-ada4885.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada5776",
+      "diagram": "v3-ada5776.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada5665",
+      "diagram": "v3-ada5665.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4566",
+      "diagram": "v3-ada4566.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada904",
+      "diagram": "v3-ada904.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4226",
+      "diagram": "v3-ada4226.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VCC",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4162",
+      "diagram": "v3-ada4162.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4681",
+      "diagram": "v3-ada4681.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "v3",
+      "module": "ada4831",
+      "diagram": "v3-ada4831.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "J3.2",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "J3.1",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "J3.7",
+          "hostLabel": "GPIO42",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "J3.8",
+          "hostLabel": "GPIO41",
+          "sensorHeader": "JP1",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada3660",
+      "diagram": "x0-ada3660.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCK",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDI",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada2652",
+      "diagram": "x0-ada2652.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "5.0V"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCK",
+          "sourceNet": "SCK/SCL_5V"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 6,
+          "sensorLabel": "SDI",
+          "sourceNet": "SDI/SDA_5V"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada2651",
+      "diagram": "x0-ada2651.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCK",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDI",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada3966",
+      "diagram": "x0-ada3966.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4816",
+      "diagram": "x0-ada4816.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCK/SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 6,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDI/SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada2857",
+      "diagram": "x0-ada2857.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4885",
+      "diagram": "x0-ada4885.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada5776",
+      "diagram": "x0-ada5776.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada5665",
+      "diagram": "x0-ada5665.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4566",
+      "diagram": "x0-ada4566.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada904",
+      "diagram": "x0-ada904.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4226",
+      "diagram": "x0-ada4226.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VCC",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 2,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4162",
+      "diagram": "x0-ada4162.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP2",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP2",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP2",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP2",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4681",
+      "diagram": "x0-ada4681.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    },
+    {
+      "host": "x0",
+      "module": "ada4831",
+      "diagram": "x0-ada4831.svg",
+      "wires": [
+        {
+          "signal": "3V3",
+          "hostPad": "R3",
+          "hostLabel": "3V3",
+          "sensorHeader": "JP1",
+          "sensorPin": 1,
+          "sensorLabel": "VIN",
+          "sourceNet": "VCC"
+        },
+        {
+          "signal": "GND",
+          "hostPad": "R2",
+          "hostLabel": "GND",
+          "sensorHeader": "JP1",
+          "sensorPin": 3,
+          "sensorLabel": "GND",
+          "sourceNet": "GND"
+        },
+        {
+          "signal": "SCL",
+          "hostPad": "L6",
+          "hostLabel": "D5",
+          "sensorHeader": "JP1",
+          "sensorPin": 4,
+          "sensorLabel": "SCL",
+          "sourceNet": "SCL"
+        },
+        {
+          "signal": "SDA",
+          "hostPad": "L5",
+          "hostLabel": "D4",
+          "sensorHeader": "JP1",
+          "sensorPin": 5,
+          "sensorLabel": "SDA",
+          "sourceNet": "SDA"
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "V": [
+      "3V3",
+      "#ff8275"
+    ],
+    "G": [
+      "GND",
+      "#cedbeb"
+    ],
+    "D": [
+      "SDA",
+      "#37e6cd"
+    ],
+    "C": [
+      "SCL",
+      "#ffd565"
+    ]
+  },
+  "reference": "https://meshtastic.org/docs/configuration/module/telemetry/",
+  "scope": "Single breakout, I2C logic and power only. Verify board labels, 3.3 V rail headroom, pull-ups, addresses and firmware. No current measurement path or live telemetry."
+}

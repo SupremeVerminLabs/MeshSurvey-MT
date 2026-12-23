@@ -1,0 +1,160 @@
+{
+  "id": "RAK18033",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.007499997699999999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0019499980109488702
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125000004
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    2.9,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18033-lite.glb",
+      "triangles": 18089,
+      "bytes": 357148,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.499998,
+          -0.0,
+          -12.5
+        ],
+        [
+          7.499997,
+          2.899998,
+          12.5
+        ]
+      ],
+      "sha256": "789d153fdd18df055670801c5a900fa6b610aacab2f7eeef6ac2913faa87a65c"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889904
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0035857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.95
+    ],
+    [
+      15.0,
+      25.0,
+      0.95
+    ]
+  ],
+  "stepSha256": "35ce366c2a0c42941c1d4f40a7f12cdfb5d01c115094e77294fb635b847ff633",
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18033 · Stereo PDM header",
+  "productTitle": "Stereo PDM Microphone Header | RAK18033",
+  "productUrl": "https://store.rakwireless.com/products/stereo-pdm-microphone-header-rak18033",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18033.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18033-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -2.0000109999999998,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

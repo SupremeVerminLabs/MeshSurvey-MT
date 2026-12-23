@@ -3,9 +3,9 @@ package meshsurvey.ui.builder
 import meshsurvey.ui.PickedFile
 
 /**
- * Where the wiring and solar field screens read Astra's pack files from: an installed hardware pack that holds [marker]
- * (found by path ending, so a pack kept with or without its top folder both work), or files picked on this device. Nothing
- * is bundled with the app; reading is all that happens here.
+ * Where the wiring and solar field screens read Astra's pack files from: the pack that comes with the app or an installed
+ * hardware pack that holds [marker] (found by path ending, so a pack kept with or without its top folder both work), or
+ * files picked on this device. Reading is all that happens here.
  */
 class PackFiles(val label: String, private val reader: suspend (String) -> ByteArray?) {
     suspend fun read(path: String): ByteArray? = runCatching { reader(path) }.getOrNull()
@@ -14,11 +14,10 @@ class PackFiles(val label: String, private val reader: suspend (String) -> ByteA
     companion object {
         /** The first installed pack with [marker] among its files, reading paths relative to the folder that holds it. */
         fun installed(lib: BuilderLibrary, marker: String): PackFiles? {
-            val store = lib.packStore ?: return null
             for (pack in lib.packs) {
                 val hit = pack.files.keys.firstOrNull { it == marker || it.endsWith("/$marker") } ?: continue
                 val prefix = hit.removeSuffix(marker)
-                return PackFiles("Pack: ${pack.name}") { path -> store.read(pack.id, prefix + path) }
+                return PackFiles(if (lib.isBuiltIn(pack)) "Comes with the app (${pack.name})" else "Pack: ${pack.name}") { path -> lib.readFile(pack.id, prefix + path) }
             }
             return null
         }

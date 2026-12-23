@@ -1,0 +1,139 @@
+{
+  "id": "t096",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.9940515934598593
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      -0.9923990918337126
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      1.0094522091458478
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    55.023694,
+    9.551518,
+    25.4
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_032",
+      "Main_033",
+      "Main_034",
+      "Main_035",
+      "Main_036",
+      "Main_037",
+      "Main_038",
+      "Main_039",
+      "Main_040",
+      "Main_041",
+      "Main_042",
+      "Main_043",
+      "Main_044"
+    ],
+    "Carrier": [
+      "Carrier_045"
+    ],
+    "Cover": [
+      "Cover_046"
+    ],
+    "Shields": [
+      "Shields_047",
+      "Shields_048"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "t096-lite.glb",
+      "triangles": 29374,
+      "bytes": 634532,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -27.511846,
+          -0.0,
+          -12.7
+        ],
+        [
+          27.511846,
+          9.551518,
+          12.7
+        ]
+      ],
+      "sha256": "09d8c93d76f744f5e73aa229e26c02213f760bc74e3b0a34b6d86c986840cd34"
+    }
+  },
+  "vendor": "Heltec",
+  "name": "Mesh Node T096",
+  "notes": "Tracker FEM V0.2 in CAD. Front cover and sticker are opaque. Flip to inspect the shields.",
+  "productUrl": "https://heltec.org/project/t096",
+  "cadUrl": "https://resource.heltec.cn/download/3D/Mesh%20Node%20T096(1).STEP",
+  "stepSha256": "faeaf5b74698b337e36bc1e6d07cf78d0d3211fcf4583b50895329df141b4e07",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "t096-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Carrier": 8,
+    "Cover": 13,
+    "Shields": -8
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "Heltec"
+}

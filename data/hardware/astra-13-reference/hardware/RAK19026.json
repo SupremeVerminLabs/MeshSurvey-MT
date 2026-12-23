@@ -1,0 +1,177 @@
+{
+  "id": "RAK19026",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.029623882976180238
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0071399978489186
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.022225002265625102
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    60.75223,
+    13.74,
+    44.45
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024",
+      "Electronics_025",
+      "Electronics_026",
+      "Electronics_027",
+      "Electronics_028",
+      "Electronics_029",
+      "Electronics_030",
+      "Electronics_031",
+      "Electronics_032"
+    ],
+    "Substrate": [
+      "Substrate_020"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19026-lite.glb",
+      "triangles": 75749,
+      "bytes": 1517060,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -30.376117,
+          -0.0,
+          -22.225001
+        ],
+        [
+          30.376116,
+          13.739998,
+          22.225002
+        ]
+      ],
+      "sha256": "55e43640f5a3c37ad614e2768d8c8cd5d9103750aaab01da35a78fa807e7a63f"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Component1",
+      [
+        [
+          0.97,
+          3.485,
+          -1.0
+        ],
+        [
+          59.346,
+          41.025,
+          0.0
+        ]
+      ]
+    ],
+    [
+      "Component1_1",
+      [
+        [
+          -0.0,
+          -0.0,
+          -1.0
+        ],
+        [
+          60.0,
+          41.6,
+          0.0
+        ]
+      ]
+    ],
+    [
+      "Component1_2",
+      [
+        [
+          -0.0,
+          -0.0,
+          -1.0
+        ],
+        [
+          60.0,
+          41.6,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.75223,
+      -0.0,
+      -7.14
+    ],
+    [
+      60.0,
+      44.45,
+      6.6
+    ]
+  ],
+  "stepSha256": "482c61b37e5d0a4386dca2c6d75b171722c57294dd2149788dd4f112586894e4",
+  "category": "Baseboards",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19026 · WisMesh base",
+  "productTitle": "WisMesh Base Board | RAK19026",
+  "productUrl": "https://store.rakwireless.com/products/wismesh-baseboard-rak19026",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19026_VB.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19026-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

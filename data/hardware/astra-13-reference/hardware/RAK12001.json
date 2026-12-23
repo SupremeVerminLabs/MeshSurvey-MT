@@ -1,0 +1,174 @@
+{
+  "id": "RAK12001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832365355
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0013205597997753202
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.011499000381678401
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    5.222,
+    23.152
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Connectors": [
+      "Connectors_014"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12001-lite.glb",
+      "triangles": 29116,
+      "bytes": 659752,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -11.576001
+        ],
+        [
+          5.077,
+          5.221998,
+          11.576
+        ]
+      ],
+      "sha256": "895ed95358c1a908bedbbaac83b8c1b5fd5023b1b96ff55545bddf890e2c0802"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004140987
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549998
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -0.6706
+        ],
+        [
+          10.077,
+          23.075,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.32056
+    ],
+    [
+      10.077,
+      23.075,
+      3.90144
+    ]
+  ],
+  "stepSha256": "052435e404ebefeb8e80523683132f3bba142ca7d1d0aa6c21eb2ebb2bb968b5",
+  "plug": [
+    "axe624124",
+    [
+      4.999997721875,
+      21.20009188738868,
+      -1.3205597015448347
+    ],
+    [
+      -2.1117966086947604e-06,
+      -0.9852796992158577,
+      -9.701091228729183
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12001 · Fingerprint interface",
+  "productTitle": "Fingerprint Sensor GROW R307 | RAK12001",
+  "productUrl": "https://store.rakwireless.com/products/rak12001-fingerprint-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12001.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

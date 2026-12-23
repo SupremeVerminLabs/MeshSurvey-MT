@@ -1,0 +1,153 @@
+{
+  "id": "RAK19001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0622330155822477
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.006899999999999995
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      -0.04921099948882499
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    60.77997,
+    18.3,
+    67.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024",
+      "Electronics_025",
+      "Electronics_026",
+      "Electronics_027",
+      "Electronics_028",
+      "Electronics_029",
+      "Electronics_030",
+      "Electronics_031",
+      "Electronics_032",
+      "Electronics_033",
+      "Electronics_034",
+      "Electronics_035",
+      "Electronics_036"
+    ],
+    "Connectors": [
+      "Connectors_017"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19001-lite.glb",
+      "triangles": 99807,
+      "bytes": 1866860,
+      "maxBoundsDeltaMm": 2e-06,
+      "boundsMm": [
+        [
+          -30.389985,
+          0.0,
+          -33.499999
+        ],
+        [
+          30.389987,
+          18.3,
+          33.499997
+        ]
+      ],
+      "sha256": "afb4861192f6e8fafe16095d082946f3fa16596462a670ca4c5b898a74d8ae3c"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          32.623,
+          -82.711,
+          -0.6237
+        ],
+        [
+          92.623,
+          -15.711,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      31.84303,
+      -82.711,
+      -6.9
+    ],
+    [
+      92.623,
+      -15.711,
+      11.4
+    ]
+  ],
+  "stepSha256": "be8dba65eebde28400baca5dba28b894ab2f803c0f344891c7e692e40f59ad4b",
+  "category": "Baseboards",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19001 · Dual I/O base",
+  "productTitle": "WisBlock Dual IO Base Board | RAK19001",
+  "productUrl": "https://store.rakwireless.com/products/rak19001-wisblock-dual-io-base-board",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19001.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

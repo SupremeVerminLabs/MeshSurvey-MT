@@ -1,0 +1,170 @@
+{
+  "id": "RAK12033",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00499999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.011500002399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    2.56,
+    23.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12033-lite.glb",
+      "triangles": 2264,
+      "bytes": 57352,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -4.99999,
+          0.0,
+          -11.500003
+        ],
+        [
+          4.99999,
+          2.559998,
+          11.500002
+        ]
+      ],
+      "sha256": "ed199b47ecae03347b4a1715bef46e1d520ec1da5c33e0237506edfc00f01c93"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004139368
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          10.0,
+          23.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      9.99998,
+      23.0,
+      0.91
+    ]
+  ],
+  "stepSha256": "7a1cd46d4bb4256b7b31dcdb1ddb2ff6d1fba648f657d0b6310a658cf6f81025",
+  "plug": [
+    "axe624124",
+    [
+      4.9999899999999995,
+      21.199475000107693,
+      -1.6499980040310829
+    ],
+    [
+      -1.0935425809321941e-07,
+      -1.1499990280202537,
+      -9.699472183788227
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12033 · 6-axis motion",
+  "productTitle": "6-axis Accelerometer Sensor TDK InvenSense IIM-42652 | RAK12033",
+  "productUrl": "https://store.rakwireless.com/products/rak12033-6-axis-accelerometer",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12033.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12033-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

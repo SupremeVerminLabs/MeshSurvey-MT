@@ -1,0 +1,132 @@
+{
+  "id": "one",
+  "sourceToCatalogMeters": [
+    [
+      0.0,
+      1.0,
+      0.0,
+      -0.05691341323777792
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0073000001000000005
+    ],
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017451411008920004
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    148.669884,
+    18.5,
+    45.39718
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_032",
+      "Main_033",
+      "Main_034",
+      "Main_035",
+      "Main_036",
+      "Main_037",
+      "Main_038"
+    ],
+    "Holder": [
+      "Holder_022"
+    ],
+    "USB": [
+      "USB_039"
+    ],
+    "RF": [
+      "RF_040",
+      "RF_041"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "one-lite.glb",
+      "triangles": 29010,
+      "bytes": 596992,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -74.334942,
+          -0.0,
+          -22.698591
+        ],
+        [
+          74.334942,
+          18.5,
+          22.698591
+        ]
+      ],
+      "sha256": "5a29ce7aa73653d7e8ce25e67760d3fbf3923db810ff9f957b8eb086fb49bacd"
+    }
+  },
+  "vendor": "LILYGO",
+  "name": "T-Beam 1W",
+  "notes": "H768-01-PCB assembly. Excludes the separate fan and display shell files.",
+  "productUrl": "https://lilygo.cc/products/t-beam-1w",
+  "cadUrl": "https://raw.githubusercontent.com/Xinyuan-LilyGO/LilyGo-LoRa-Series/master/dimensions/T-Beam-1W.7z",
+  "stepSha256": "c364fd38f72d608ed012a224519f1d32ae1c2a3554bed6c541d9af3484a80a93",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "one-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Holder": -15,
+    "USB": 7,
+    "RF": 7
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "LILYGO"
+}

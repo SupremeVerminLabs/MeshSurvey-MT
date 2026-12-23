@@ -1,0 +1,96 @@
+{
+  "id": "RAK1921",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.008
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.013900000000000001
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    28.6,
+    11.0,
+    27.8
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK1921-lite.glb",
+      "triangles": 1135,
+      "bytes": 24828,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -14.3,
+          -0.0,
+          -13.899999
+        ],
+        [
+          14.3,
+          11.0,
+          13.9
+        ]
+      ],
+      "sha256": "42e9839b04ccd29b636a450e178ba5dd6510f4d4dfdc3ae646f5abf2aa28245a"
+    }
+  },
+  "mounts": {},
+  "boardData": [],
+  "sourceBoxMm": [
+    [
+      -14.3,
+      -8.0,
+      -27.8
+    ],
+    [
+      14.3,
+      3.0,
+      0.0
+    ]
+  ],
+  "stepSha256": "d3976d57e435be75c852c3e424376fb1098f06dc78fcc6fb1edef81b036fd274",
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK1921 · OLED",
+  "productTitle": "OLED Display Solomon SSD1306 | RAK1921",
+  "productUrl": "https://store.rakwireless.com/products/rak1921-oled-display-panel",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK1921.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK1921-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {},
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

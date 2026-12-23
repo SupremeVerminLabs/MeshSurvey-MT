@@ -1,0 +1,169 @@
+{
+  "id": "RAK11310",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0017004421354383564
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.015
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    20.0,
+    4.70044,
+    30.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012"
+    ],
+    "Connectors": [
+      "Connectors_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK11310-lite.glb",
+      "triangles": 16541,
+      "bytes": 347164,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -10.0,
+          0.0,
+          -14.999999
+        ],
+        [
+          10.0,
+          4.700443,
+          15.0
+        ]
+      ],
+      "sha256": "13dbe0c8d77b4a354f1a4e9e611b19130e6e80b8bdfebbfff18b0c3366d0462e"
+    }
+  },
+  "mounts": {
+    "CORE": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.007610104
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -1.02e-07
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0504
+        ],
+        [
+          20.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.70044
+    ],
+    [
+      20.0,
+      30.0,
+      3.0
+    ]
+  ],
+  "stepSha256": "708626e0b70fbc451cae9f57f88f8609b8c008e0a5259396dafbf9628380cb14",
+  "plug": [
+    "axe640124",
+    [
+      9.999999280508,
+      28.199998034653678,
+      -1.7004420372078712
+    ],
+    [
+      -4.959745822930017e-07,
+      -1.1752208658074195,
+      -13.199998369929805
+    ]
+  ],
+  "category": "Cores",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK11310 · RP2040 + LoRa",
+  "productTitle": "Raspberry Pi RP2040 Core Module for LoRaWAN with LoRa SX1262 | RAK11310",
+  "productUrl": "https://store.rakwireless.com/products/rak11310-wisblock-lpwan-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK11310.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK11310-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · CORE. Check electrical and firmware support. The store page may include accessories outside this model."
+}

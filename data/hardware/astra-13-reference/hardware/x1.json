@@ -1,0 +1,120 @@
+{
+  "id": "x1",
+  "sourceToCatalogMeters": [
+    [
+      -1.0,
+      0.0,
+      0.0,
+      0.002567649260663383
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.000249999985098839
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0,
+      -0.006111399955412509
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    22.481981,
+    4.46,
+    17.78
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_033",
+      "Main_034",
+      "Main_035"
+    ],
+    "Shield": [
+      "Shield_032"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "x1-lite.glb",
+      "triangles": 12519,
+      "bytes": 278584,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -11.240991,
+          0.0,
+          -8.89
+        ],
+        [
+          11.24099,
+          4.46,
+          8.89
+        ]
+      ],
+      "sha256": "8a7c54538aff58d18765a79d6f925e8ebeaab20f488f6f50440782caa14b0f72"
+    }
+  },
+  "vendor": "Seeed Studio",
+  "name": "XIAO ESP32S3",
+  "notes": "XIAO-ESP32S3 v2 STEP. Shield, USB-C and antenna socket included. No external antenna.",
+  "productUrl": "https://www.seeedstudio.com/XIAO-ESP32S3-p-5627.html",
+  "cadUrl": "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/seeed-studio-xiao-esp32s3-3d_model.zip",
+  "stepSha256": "870ad45c7af5d92324cec4c6ae65fbf86e3b049d5a97ab9ffd9039ebd73455dd",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "x1-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Shield": 9
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "Seeed Studio"
+}

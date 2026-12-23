@@ -1,0 +1,180 @@
+{
+  "id": "RAK13300",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016964796186533565
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    2.94648,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_022",
+      "Electronics_023"
+    ],
+    "Substrate": [
+      "Substrate_020"
+    ],
+    "Connectors": [
+      "Connectors_021"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13300-lite.glb",
+      "triangles": 5170,
+      "bytes": 123808,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          2.94648,
+          12.5
+        ]
+      ],
+      "sha256": "885cbe9de8aa9febdb863e7e60f3f6ffc6f2d0385102f7064a76b78e9dbe0915"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889898
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099908
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0465
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.69648
+    ],
+    [
+      35.0,
+      25.0,
+      1.25
+    ]
+  ],
+  "stepSha256": "93523144a24374be7393fb87dadc1a9a113d4d2a964aa55e627fb10c542bdaf0",
+  "plug": [
+    "axe640124",
+    [
+      5.499996940625,
+      22.80000758563068,
+      -1.6964795204228713
+    ],
+    [
+      -12.000003133880806,
+      -1.1732395348679079,
+      -10.300007399366166
+    ]
+  ],
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13300 · SX1262 LoRa",
+  "productTitle": "Module for LoRaWAN with Semtech LoRa Chip SX1262 | RAK13300",
+  "productUrl": "https://store.rakwireless.com/products/rak13300-wisblock-lpwan",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13300.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13300-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

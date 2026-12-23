@@ -1,0 +1,133 @@
+{
+  "id": "RAK19004",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.007499999999999999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0034000000240412723
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    9.4,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19004-lite.glb",
+      "triangles": 10521,
+      "bytes": 220624,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          7.5,
+          9.4,
+          12.5
+        ]
+      ],
+      "sha256": "48bca40e4563ed0d3415696f02078c464643a0d3aa8d051a977c47db9d8e8fc6"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          -0.0,
+          0.0,
+          -1.0109
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      0.0,
+      -3.4
+    ],
+    [
+      15.0,
+      25.0,
+      6.0
+    ]
+  ],
+  "stepSha256": "db6677b87ad47ee76ee0362b94085980cfe48d0b58f4b63a89cd080aff54ae57",
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19004 · Green power",
+  "productTitle": "Green Power Module Texas Instruments TPS55165-Q1 | RAK19004",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-green-power-module-rak19004",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19004.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19004-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}
