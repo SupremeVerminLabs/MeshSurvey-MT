@@ -36,7 +36,8 @@ object LicenseCredits {
         "Node builder parts (MeshSurvey 13 hardware pack): RAKwireless part models and pictures made from RAKwireless's published STEP " +
             "files, not reviewed or approved by RAKwireless; product names belong to their makers.",
         "Sensor breakout drawings and models adapted from Adafruit Industries' EAGLE designs and the designers named in the pack's " +
-            "credits, Creative Commons Attribution-ShareAlike 3.0; the adapted files are shared under the same licence (not the one above).",
+            "credits, Creative Commons Attribution-ShareAlike 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); the adapted files are " +
+            "shared under the same licence (not the one above).",
         "Three.js, MIT License: used by the hardware pack's reference web pages in the repository, not by the app.",
         "\"Meshtastic\" is a trademark of Meshtastic LLC; this app is not affiliated with it. Radio maker names and logos " +
             "belong to their makers.",
