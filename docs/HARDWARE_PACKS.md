@@ -114,7 +114,7 @@ Only what the app uses is kept: the manifest and catalog, each record's lite mod
 `telemetry/builds.json`, `field/variants.json`, `field/*.glb`, `assemblies/*.glb` and the credits text. Higher-detail
 models, per-part copies of the records, drawings, web pages and scripts are left out, and nothing is run. Files are checked
 against `SHA256SUMS.txt` when it's there and each model against its record's `sha256`. An imported catalog pack is always
-device only. The copy of pack 13 that ships with the app (`hardware-packs/catalog-13/` in the app's resources, with a
+device only. The copy of pack 13 that ships with the app (`hardware-packs/catalog-14/` in the app's resources, with a
 `files.txt` of every file's SHA-256) is read the same way without re-reading every file at start-up.
 
 Slot placement: the base named in the manifest (`"base": "RAK19007"`) gets slots CORE, A, B and IO on top and C and D

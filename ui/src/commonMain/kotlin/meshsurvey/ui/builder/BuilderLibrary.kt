@@ -96,7 +96,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     }
 
     /** A module's own child-to-base transform per slot, from a catalog pack; empty when it has none. */
-    fun mounts(itemId: String): Map<String, DoubleArray> = sidecar(itemId)?.mounts ?: emptyMap()
+    fun mounts(itemId: String): Map<String, DoubleArray> = mounts(itemId, null)
 
     /** A data file from the first installed pack that has it, with the pack's id; null when none does. */
     suspend fun packText(path: String): Pair<String, String>? {
@@ -104,23 +104,34 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         return readFile(p.id, path)?.decodeToString()?.let { p.id to it }
     }
 
-    /** The base board with slot positions (RAK19007 when a pack has it), for the slot picker; null when no pack has one. */
-    fun slotBase(): meshsurvey.core.hardware.PartSidecar? {
-        sidecar("rak19007")?.takeIf { it.slots.isNotEmpty() }?.let { return it }
-        return packs.asSequence().flatMap { it.sidecars.keys }.mapNotNull { sidecar(it) }.firstOrNull { it.slots.isNotEmpty() }
+    /** Base boards with slot positions, RAK19007 first, for the slot picker; empty when no pack has one. */
+    fun slotBases(): List<meshsurvey.core.hardware.PartSidecar> {
+        sidecar("") // fills the map
+        return sidecarsById.orEmpty().values.filter { it.slots.isNotEmpty() }.distinctBy { it.sku.lowercase() }
+            .sortedWith(compareBy({ !it.sku.equals("RAK19007", true) }, { it.previewOnly }, { it.sku }))
     }
 
-    /** Every module in installed packs that has a slot placement (its sidecar), by SKU; bases left out. */
+    /** The base the slot picker opens on: RAK19007 when a pack has it; null when no pack has a base with slots. */
+    fun slotBase(): meshsurvey.core.hardware.PartSidecar? = slotBases().firstOrNull()
+
+    /** Every module in installed packs that some base can place (its sidecar), by SKU; bases left out. */
     fun slotModules(): List<meshsurvey.core.hardware.PartSidecar> {
-        sidecar("") // fills the map
-        return sidecarsById.orEmpty().values.filter { !it.isBase && it.mounts.isNotEmpty() }.distinctBy { it.sku.lowercase() }
+        val onBases = slotBases().flatMap { it.childMounts.keys }.map { it.lowercase() }.toSet()
+        return sidecarsById.orEmpty().values.filter { !it.isBase && (it.mounts.isNotEmpty() || it.sku.lowercase() in onBases) }.distinctBy { it.sku.lowercase() }
+    }
+
+    /** A module's transform per slot on [baseId] (or on the pack's own base when null or that base has none of its own). */
+    fun mounts(itemId: String, baseId: String?): Map<String, DoubleArray> {
+        val base = baseId?.let { sidecar(it) }?.takeIf { it.childMounts.isNotEmpty() }
+        val sc = sidecar(itemId) ?: return emptyMap()
+        return base?.childMounts?.get(sc.sku) ?: if (baseId == null || baseId.equals("rak19007", true) || base == null) sc.mounts else emptyMap()
     }
 
     /** WisBlock cores and modules in installed packs that have no slot placement yet, so the picker can name them. */
     fun unplacedModules(): List<HwItem> {
         val ids = packs.map { it.id }.toSet()
         return catalog.items.filter { it.source in ids && (it.category == meshsurvey.core.hardware.HwCategory.CORE || it.category == meshsurvey.core.hardware.HwCategory.MODULE) &&
-            "wired-telemetry" !in it.tags && sidecar(it.id)?.mounts.isNullOrEmpty() }.distinctBy { it.id }
+            "wired-telemetry" !in it.tags && slotModules().none { m -> m.sku.equals(it.id, true) } }.distinctBy { it.id }
     }
 
     /** The model for a part by SKU (the catalog entry's own model); null when it has none or it can't be read. */

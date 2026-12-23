@@ -11,8 +11,8 @@ import meshsurvey.ui.bundledBytes
  * needs them.
  */
 object BundledHardware {
-    const val PACK_ID = "catalog-13"
-    private const val ROOT = "hardware-packs/catalog-13/"
+    const val PACK_ID = "catalog-14"
+    private const val ROOT = "hardware-packs/catalog-14/"
 
     fun read(path: String): ByteArray? = if (HwJson.safePath(path)) bundledBytes(ROOT + path) else null
 

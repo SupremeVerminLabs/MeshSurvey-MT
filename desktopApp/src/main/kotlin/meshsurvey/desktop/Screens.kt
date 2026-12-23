@@ -2,6 +2,11 @@ package meshsurvey.desktop
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import meshsurvey.core.engine.Edition
 import meshsurvey.core.engine.LinkHealth
 import meshsurvey.core.proto.BROADCAST
@@ -397,6 +402,38 @@ object Screens {
             } catch (e: Throwable) {
                 failures++
                 System.err.println("FAILED ${s.name}: ${e.stackTraceToString()}")
+            }
+        }
+        // WisBlock slot picker beside Astra's pack 14 frames: board, picker, a two-slot board and the Windows side panel.
+        val builderShots = listOf(
+            Triple("builder-phone-board-light", true, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631"))),
+            Triple("builder-phone-picker-light", true, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631", "A" to "RAK1906"), pick = "A")),
+            Triple("builder-phone-span-light", true, meshsurvey.ui.builder.SlotDemo("RAK19010", mapOf("CORE" to "RAK4631", "A" to "RAK12500"), pick = "B")),
+            Triple("builder-desktop-picker-light", false, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631", "A" to "RAK1906"), pick = "A")),
+        )
+        for ((name, phone, demo) in builderShots.filter { sh -> only == null || only.any { it in sh.first } }) {
+            try {
+                val (w, h, d) = if (phone) Triple(412, 892, 2f) else Triple(1280, 800, 1f)
+                val scene = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d)) {
+                    meshsurvey.ui.MeshSurveyTheme(ThemeMode.LIGHT, systemDark = false) {
+                        androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            val lib = androidx.compose.runtime.remember { meshsurvey.ui.builder.BuilderLibrary(station.store, null) }
+                            val builds = androidx.compose.runtime.remember { meshsurvey.ui.builder.BuildsState(station.store) }
+                            var v by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+                            androidx.compose.runtime.LaunchedEffect(Unit) { lib.reload(); v = 1 }
+                            if (v > 0) meshsurvey.ui.builder.SlotAssembly(lib, v, phone, builds, { 0L }, null, {}, {},
+                                androidx.compose.ui.Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), demo)
+                        }
+                    }
+                }
+                repeat(16) { scene.render(System.nanoTime()); Thread.sleep(500) }   // models load and the 3D view renders in the background
+                val img = scene.render(System.nanoTime())
+                File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                scene.close()
+                println("rendered $name")
+            } catch (e: Throwable) {
+                failures++
+                System.err.println("FAILED $name: ${e.stackTraceToString()}")
             }
         }
         return if (failures == 0) 0 else 1

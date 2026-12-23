@@ -12,33 +12,50 @@ class BuilderPart(val model: GlbModel, val sidecar: PartSidecar) {
  * transform as unverified), never a collision or fit check.
  */
 object Assembly {
+    /** Whether [base] carries its own per-module transforms (catalog packs from 14 on); then those alone decide fit. */
+    private fun perBase(base: PartSidecar) = base.childMounts.isNotEmpty()
+
+    /** [module]'s transform into [slot] of [base]: the base's own entry, else the module's (one-base packs), else the slot's. */
+    fun mountOf(base: PartSidecar, module: PartSidecar, slot: String): DoubleArray? =
+        if (perBase(base)) base.childMounts[module.sku]?.get(slot) else module.mounts[slot] ?: base.slots[slot]?.moduleToBase
+
+    /** Slots [module] covers in [slot] on [base], always including [slot]: the base's own cover list, else the module's. */
+    fun reserves(base: PartSidecar, module: PartSidecar, slot: String): List<String> =
+        base.covers["$slot|${module.sku}"]?.let { listOf(slot) + (it - slot) } ?: module.reserves(slot)
+
     /** Who covers each slot: slot -> sku, from [placed] (anchor slot -> module), counting every slot a module reserves. */
-    fun occupancy(placed: Map<String, PartSidecar>): Map<String, String> = buildMap {
-        for ((slot, m) in placed) for (r in m.reserves(slot)) put(r, m.sku)
+    fun occupancy(base: PartSidecar, placed: Map<String, PartSidecar>): Map<String, String> = buildMap {
+        for ((slot, m) in placed) for (r in reserves(base, m, slot)) put(r, m.sku)
     }
 
-    /** Slots [module] may go in on [base]: allowed by the module, present on the base with a transform, and the right kind. */
+    /** Slots [module] may go in on [base] now and then (locked ones left out). */
     fun usableSlots(base: PartSidecar, module: PartSidecar): List<String> =
-        (module.allowedSlots ?: emptyList()).filter { fitReason(base, module, it) == null }
+        (if (perBase(base)) base.childMounts[module.sku]?.keys?.toList() ?: emptyList() else module.allowedSlots ?: emptyList())
+            .filter { fitReason(base, module, it) == null && base.locked["$it|${module.sku}"] == null }
 
-    /** Why [module] can never go in [slot] on [base], whatever else is on the board; null when it can. */
+    /** Why [module] can never go in [slot] on [base], whatever else is on the board; null when it can (or is only locked). */
     fun fitReason(base: PartSidecar, module: PartSidecar, slot: String): String? {
         val s = base.slots[slot] ?: return "${base.sku} has no slot $slot"
-        if (module.baseSku != null && module.baseSku != base.sku) return "${module.sku} is described for ${module.baseSku}, not ${base.sku}"
-        val allowed = module.allowedSlots ?: return "${module.sku}'s allowed slots haven't been reviewed yet"
-        if (slot !in allowed) return "${module.sku} isn't allowed in slot $slot"
-        if (s.moduleToBase == null && slot !in module.mounts) return "Slot $slot has no supported mate in this pack yet"
-        if (s.slotType != null && module.slotType != null && s.slotType != module.slotType)
-            return "Slot $slot takes a ${s.slotType} and ${module.sku} is a ${module.slotType}"
-        module.reserves(slot).firstOrNull { it !in base.slots }?.let { return "${module.sku} in $slot would also need slot $it, which ${base.sku} doesn't have" }
+        if (perBase(base)) {
+            if (base.childMounts[module.sku]?.containsKey(slot) != true) return "${module.sku} has no position in slot $slot on ${base.sku}"
+        } else {
+            if (module.baseSku != null && module.baseSku != base.sku) return "${module.sku} is described for ${module.baseSku}, not ${base.sku}"
+            val allowed = module.allowedSlots ?: return "${module.sku}'s allowed slots haven't been reviewed yet"
+            if (slot !in allowed) return "${module.sku} isn't allowed in slot $slot"
+            if (s.moduleToBase == null && slot !in module.mounts) return "Slot $slot has no supported mate in this pack yet"
+            if (s.slotType != null && module.slotType != null && s.slotType != module.slotType)
+                return "Slot $slot takes a ${s.slotType} and ${module.sku} is a ${module.slotType}"
+        }
+        reserves(base, module, slot).firstOrNull { it !in base.slots }?.let { return "${module.sku} in $slot would also need slot $it, which ${base.sku} doesn't have" }
         return null
     }
 
     /** Why [module] can't go in [slot] now, given what is already [placed] (anchor slot -> module); null when it can. */
     fun refuse(base: PartSidecar, module: PartSidecar, slot: String, placed: Map<String, PartSidecar>): String? {
         fitReason(base, module, slot)?.let { return it }
-        val others = occupancy(placed.filterValues { it.sku != module.sku })
-        for (r in module.reserves(slot)) others[r]?.let { owner ->
+        base.locked["$slot|${module.sku}"]?.let { return it }
+        val others = occupancy(base, placed.filterValues { it.sku != module.sku })
+        for (r in reserves(base, module, slot)) others[r]?.let { owner ->
             return if (r == slot) "Slot $slot is already taken by $owner" else "${module.sku} in $slot also covers $r, which $owner is using"
         }
         return null
@@ -50,9 +67,9 @@ object Assembly {
      */
     fun place(base: PartSidecar, module: PartSidecar, slot: String, placed: Map<String, PartSidecar>): Pair<Map<String, PartSidecar>, List<String>> {
         fitReason(base, module, slot)?.let { throw IllegalArgumentException(it) }
-        val mine = module.reserves(slot).toSet()
+        val mine = reserves(base, module, slot).toSet()
         val rest = placed.filterValues { it.sku != module.sku }
-        val bumped = rest.filter { (s, m) -> m.reserves(s).any { it in mine } }
+        val bumped = rest.filter { (s, m) -> reserves(base, m, s).any { it in mine } }
         return (rest - bumped.keys + (slot to module)) to bumped.values.map { it.sku }
     }
 
@@ -84,8 +101,10 @@ object Assembly {
      */
     fun slotAnchors(base: PartSidecar, modules: Collection<PartSidecar>): Map<String, DoubleArray> = buildMap {
         for ((name, s) in base.slots) {
+            val mm = base.markersMm[name]
+            if (mm != null) { put(name, DoubleArray(3) { mm[it] / 1000.0 }); continue }
             val pts = modules.mapNotNull { m ->
-                val tm = m.mounts[name] ?: return@mapNotNull null
+                val tm = (if (perBase(base)) base.childMounts[m.sku]?.get(name) else m.mounts[name]) ?: return@mapNotNull null
                 val c = m.boundsMm?.let { (lo, hi) -> DoubleArray(3) { (lo[it] + hi[it]) / 2000.0 } } ?: doubleArrayOf(0.0, 0.0, 0.0)
                 DoubleArray(3) { r -> tm[r * 4] * c[0] + tm[r * 4 + 1] * c[1] + tm[r * 4 + 2] * c[2] + tm[r * 4 + 3] }
             }
@@ -102,7 +121,7 @@ object Assembly {
         add(base.model, base.sidecar.metersPerUnit)
         for ((slot, part) in placed) {
             if (slot !in base.sidecar.slots) continue
-            val m = part.sidecar.mounts[slot] ?: base.sidecar.slots[slot]?.moduleToBase ?: continue
+            val m = mountOf(base.sidecar, part.sidecar, slot) ?: continue
             addTransformed(part.model, part.sidecar.metersPerUnit, m)
         }
     }
@@ -114,7 +133,7 @@ object Assembly {
     fun notes(base: PartSidecar, placed: Map<String, PartSidecar>): List<String> = buildList {
         for ((slot, m) in placed) {
             val s = base.slots[slot] ?: continue
-            val extra = m.reserves(slot).filter { it != slot }
+            val extra = reserves(base, m, slot).filter { it != slot }
             val bus = m.placementBySlot[slot]?.interfaces?.takeIf { it.isNotEmpty() }
             add(buildString {
                 append("${m.sku} in slot $slot (${s.side ?: "?"} side)")
@@ -123,7 +142,9 @@ object Assembly {
                 s.status?.let { append(": $it") }
             })
         }
-        add(if (placed.values.any { it.mounts.isNotEmpty() }) "Mount transforms come from the pack and are estimates, not a mated drawing"
+        if (base.previewOnly) add("${base.sku} is for looking at only in this pack: every slot is locked until the board revision is checked")
+        base.notes?.let { add("${base.sku}: $it") }
+        add(if (perBase(base) || placed.values.any { it.mounts.isNotEmpty() }) "Mount transforms come from the pack and are estimates, not a mated drawing"
             else "Mount transforms come from the base sidecar and are estimates, not a mated drawing")
         val unchecked = placed.values.filter { it.validation["electrical"] != null || it.validation["firmware"] != null }
         if (unchecked.isNotEmpty()) add("Fit only: wiring, power and firmware support for these modules aren't checked by this preview")

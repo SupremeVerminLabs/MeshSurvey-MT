@@ -76,15 +76,20 @@ object Glb {
     private class Reader(val root: JsonObject, val bin: ByteArray, val warnings: MutableList<String>) {
         val accessors = root.arr("accessors"); val views = root.arr("bufferViews"); val meshes = root.arr("meshes")
         val nodes = root.arr("nodes")
+        /** Whole-number positions are expected (and scaled by their nodes) when the file says it is quantized. */
+        val quantized = root.arr("extensionsUsed").any { it.jsonPrimitive.content == QUANTIZATION }
 
         fun model(): GlbModel {
-            root.arr("extensionsRequired").takeIf { it.isNotEmpty() }?.let {
-                throw GlbException("The model needs extensions this reader does not have: ${it.joinToString { e -> e.jsonPrimitive.content }}.")
+            root.arr("extensionsRequired").map { it.jsonPrimitive.content }.filter { it !in READ_EXTENSIONS }.takeIf { it.isNotEmpty() }?.let {
+                throw GlbException("The model needs extensions this reader does not have: ${it.joinToString()}.")
             }
-            root.arr("extensionsUsed").takeIf { it.isNotEmpty() }?.let {
-                warnings += "Extensions ignored: ${it.joinToString { e -> e.jsonPrimitive.content }}."
+            root.arr("extensionsUsed").map { it.jsonPrimitive.content }.filter { it !in READ_EXTENSIONS }.takeIf { it.isNotEmpty() }?.let {
+                warnings += "Extensions ignored: ${it.joinToString()}."
             }
-            root.arr("buffers").forEachIndexed { i, b -> if (b.jsonObject["uri"] != null) warnings += "Buffer $i points to an outside file; only data inside the .glb is read." }
+            root.arr("buffers").forEachIndexed { i, b ->
+                val fallback = (b.jsonObject["extensions"] as? JsonObject)?.get(MESHOPT) != null
+                if (b.jsonObject["uri"] != null && !fallback) warnings += "Buffer $i points to an outside file; only data inside the .glb is read."
+            }
             if (root.arr("textures").isNotEmpty() || root.arr("images").isNotEmpty()) warnings += "Textures and images are not drawn yet; only material colours are used."
             if (root.arr("animations").isNotEmpty()) warnings += "Animations are ignored."
             if (root.arr("skins").isNotEmpty()) warnings += "Skins are ignored."
@@ -121,7 +126,7 @@ object Glb {
             val p = el.jsonObject
             val mode = p["mode"]?.jsonPrimitive?.int ?: 4
             if (mode != 4) { warnings += "A piece drawn as ${MODES[mode] ?: "mode $mode"} was skipped; only triangles are drawn."; return@mapNotNull null }
-            if (p["extensions"] != null) warnings += "A piece uses extensions (for example compression) that are not read."
+            if (p["extensions"] != null) warnings += "A piece uses extensions (for example Draco compression) that are not read."
             val posIndex = p["attributes"]?.jsonObject?.get("POSITION")?.jsonPrimitive?.int
                 ?: run { warnings += "A piece without positions was skipped."; return@mapNotNull null }
             val raw = floats(posIndex, "VEC3")
@@ -144,31 +149,51 @@ object Glb {
 
         private fun accessor(i: Int): JsonObject = accessors.getOrNull(i)?.jsonObject ?: throw GlbException("Accessor $i is missing.")
 
-        /** Start offset in [bin], element count, components per element, component type and stride for accessor [i]. */
-        private fun layout(i: Int, a: JsonObject): IntArray {
+        /** Decoded EXT_meshopt_compression buffer views, by view index, decoded once each. */
+        private val unpacked = HashMap<Int, ByteArray>()
+
+        /** The bytes behind buffer view [viewIndex] and where the view starts in them, and its stride (0 when packed). */
+        private fun view(viewIndex: Int): Triple<ByteArray, Int, Int> {
+            val v = views.getOrNull(viewIndex)?.jsonObject ?: throw GlbException("Buffer view $viewIndex is missing.")
+            val mo = (v["extensions"] as? JsonObject)?.get(MESHOPT) as? JsonObject
+            if (mo != null) {
+                if ((mo["buffer"]?.jsonPrimitive?.int ?: 0) != 0) throw GlbException("Only the .glb's own buffer is read.")
+                val stride = mo["byteStride"]!!.jsonPrimitive.int
+                val data = unpacked.getOrPut(viewIndex) {
+                    Meshopt.decode(bin, mo["byteOffset"]?.jsonPrimitive?.int ?: 0, mo["byteLength"]!!.jsonPrimitive.int, mo["count"]!!.jsonPrimitive.int,
+                        stride, mo.str("mode") ?: "", mo.str("filter"))
+                }
+                return Triple(data, 0, stride)
+            }
+            if ((v["buffer"]?.jsonPrimitive?.int ?: 0) != 0) throw GlbException("Only the .glb's own buffer is read.")
+            return Triple(bin, v["byteOffset"]?.jsonPrimitive?.int ?: 0, v["byteStride"]?.jsonPrimitive?.int ?: 0)
+        }
+
+        /** The data for accessor [i] and, in it, the start offset, element count, components per element, component type and stride. */
+        private fun layout(i: Int, a: JsonObject): Pair<ByteArray, IntArray> {
             if (a["sparse"] != null) warnings += "Sparse accessor $i: its replacement values are not applied."
             val viewIndex = a["bufferView"]?.jsonPrimitive?.int ?: throw GlbException("Accessor $i has no data (no buffer view).")
-            val v = views.getOrNull(viewIndex)?.jsonObject ?: throw GlbException("Buffer view $viewIndex is missing.")
-            if ((v["buffer"]?.jsonPrimitive?.int ?: 0) != 0) throw GlbException("Only the .glb's own buffer is read.")
+            val (data, viewStart, viewStride) = view(viewIndex)
             val comps = COMPONENTS[a.str("type")] ?: throw GlbException("Accessor $i has an unknown type.")
             val type = a["componentType"]!!.jsonPrimitive.int
             val size = SIZES[type] ?: throw GlbException("Accessor $i has an unknown component type $type.")
-            val start = (v["byteOffset"]?.jsonPrimitive?.int ?: 0) + (a["byteOffset"]?.jsonPrimitive?.int ?: 0)
+            val start = viewStart + (a["byteOffset"]?.jsonPrimitive?.int ?: 0)
             // A missing or zero stride means tightly packed; any other stride must at least hold one element.
-            val stride = (v["byteStride"]?.jsonPrimitive?.int ?: 0).let { if (it == 0) comps * size else it }
+            val stride = viewStride.let { if (it == 0) comps * size else it }
             val count = a["count"]!!.jsonPrimitive.int
             if (start < 0 || count < 0 || stride < comps * size) throw GlbException("Accessor $i has a bad offset, count or stride.")
             // In Long, so a huge count or stride can't wrap around and pass.
-            if (count > 0 && start.toLong() + (count - 1).toLong() * stride + comps * size > bin.size) throw GlbException("Accessor $i runs past the end of the data.")
-            return intArrayOf(start, count, comps, type, stride)
+            if (count > 0 && start.toLong() + (count - 1).toLong() * stride + comps * size > data.size) throw GlbException("Accessor $i runs past the end of the data.")
+            return data to intArrayOf(start, count, comps, type, stride)
         }
 
         fun floats(i: Int, expectType: String): FloatArray {
             val a = accessor(i)
             if (a.str("type") != expectType) throw GlbException("Accessor $i is ${a.str("type")}, expected $expectType.")
-            val (start, count, comps, type, stride) = layout(i, a)
+            val (bin, l) = layout(i, a)
+            val (start, count, comps, type, stride) = l
             val norm = a["normalized"]?.jsonPrimitive?.contentOrNull == "true"
-            if (type != FLOAT) warnings += "Positions are stored as whole numbers${if (norm) " (normalized)" else ""}; check the scale."
+            if (type != FLOAT && !quantized) warnings += "Positions are stored as whole numbers${if (norm) " (normalized)" else ""}; check the scale."
             val out = FloatArray(count * comps)
             for (e in 0 until count) for (c in 0 until comps) {
                 val o = start + e * stride + c * SIZES[type]!!
@@ -186,7 +211,8 @@ object Glb {
 
         fun ints(i: Int): IntArray {
             val a = accessor(i)
-            val (start, count, _, type, stride) = layout(i, a)
+            val (bin, l) = layout(i, a)
+            val (start, count, _, type, stride) = l
             return IntArray(count) { e ->
                 val o = start + e * stride
                 when (type) { 5121 -> bin[o].toInt() and 0xFF; 5123 -> u16(bin, o); 5125 -> u32(bin, o); else -> throw GlbException("Indices of type $type are not allowed.") }
@@ -196,6 +222,10 @@ object Glb {
 
     // ---- small helpers ----
     private const val FLOAT = 5126
+    private const val MESHOPT = "EXT_meshopt_compression"
+    private const val QUANTIZATION = "KHR_mesh_quantization"
+    /** Extensions this reader handles: compressed buffer views and whole-number positions. */
+    private val READ_EXTENSIONS = setOf(MESHOPT, QUANTIZATION)
     private val SIZES = mapOf(5120 to 1, 5121 to 1, 5122 to 2, 5123 to 2, 5125 to 4, FLOAT to 4)
     private val COMPONENTS = mapOf("SCALAR" to 1, "VEC2" to 2, "VEC3" to 3, "VEC4" to 4, "MAT2" to 4, "MAT3" to 9, "MAT4" to 16)
     private val MODES = mapOf(0 to "points", 1 to "lines", 2 to "a line loop", 3 to "a line strip", 5 to "a triangle strip", 6 to "a triangle fan")

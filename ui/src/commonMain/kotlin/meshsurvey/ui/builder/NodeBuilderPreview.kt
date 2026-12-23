@@ -265,7 +265,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
             }
             if (view == View.ASSEMBLY && base != null) {
                 val bs = base.sidecar!!
-                val covers = Assembly.occupancy(placedSides)
+                val covers = Assembly.occupancy(bs, placedSides)
                 modules.forEach { m ->
                     val ms = m.sidecar!!
                     val mine = placed.entries.firstOrNull { it.value == m.sku }?.key
@@ -343,7 +343,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
 }
 
 /** A tappable spot drawn over the 3D view: a slot circle with its label, at a point in the scene (metres). */
-internal class ViewMarker(val key: String, val label: String, val caption: String?, val at: DoubleArray, val filled: Boolean)
+internal class ViewMarker(val key: String, val label: String, val caption: String?, val at: DoubleArray, val filled: Boolean, val selected: Boolean = false)
 
 /**
  * The software-rendered picture, redrawn off the main thread at the latest angle. It is drawn at the screen's own resolution
@@ -384,9 +384,12 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
             }
         }
         val circle = with(density) { 20.dp.toPx() }
+        // Markers off the picture (an IO marker past the board's edge, say) are pulled back inside it, so they stay tappable.
+        val inset = with(density) { 24.dp.toPx() }
         fun spots(f: Frame): List<Pair<ViewMarker, Offset>> = markersNow.map { m ->
             val p = SoftRender.toScreen(f.cam, f.image.width, f.image.height, m.at)
-            m to Offset((p[0] * f.scale).toFloat(), (p[1] * f.scale).toFloat())
+            val x = (p[0] * f.scale).toFloat().coerceIn(inset, max(inset, wPx - inset)); val y = (p[1] * f.scale).toFloat().coerceIn(inset, max(inset, hPx - inset))
+            m to Offset(x, y)
         }
         Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
             detectDragGestures(onDragStart = { draggingNow(true) }, onDragEnd = { draggingNow(false) }, onDragCancel = { draggingNow(false) }) { ch, d ->
@@ -415,6 +418,7 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
             }
             val accent = Color(0xFF1F6FEB)
             for ((m, o) in spots(f)) {
+                if (m.selected) drawCircle(Color(0xFFFFB000), circle + 9f, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f))
                 drawCircle(Color.White.copy(alpha = 0.92f), circle + 3f, o)
                 drawCircle(if (m.filled) accent else Color.White, circle, o)
                 drawCircle(accent, circle, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))

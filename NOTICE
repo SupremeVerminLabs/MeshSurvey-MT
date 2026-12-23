@@ -43,7 +43,7 @@ Files in this repository under other licenses
       to make and share derivative works. The translation's changes are noted in
       the file. NTIA makes no warranty for the model or its results.
 
-  ui/src/jvmShared/resources/hardware-packs/catalog-13/  and  data/hardware/astra-13-reference/
+  ui/src/jvmShared/resources/hardware-packs/catalog-14/  and  data/hardware/astra-13-reference/
       Astra's MeshSurvey 13 hardware pack, shipped with the app at the owner's
       request (Dec 23, 2026). It keeps its own terms, set out in
       credits/SOURCES.md inside it:
@@ -108,3 +108,13 @@ Protocols and trademarks
   "Meshtastic" is a trademark of Meshtastic LLC. This project is not affiliated
   with Meshtastic LLC. Radio maker names and logos (RAK Wireless, Heltec,
   LILYGO, B&Q Consulting, Seeed Studio and others) belong to their makers.
+
+Astra's MeshSurvey 14 WisBlock overlay (Dec 23, 2026) is merged into ui/src/jvmShared/resources/hardware-packs/catalog-14/:
+slot data for seven RAK base boards (bases/), placement review notes, and a sharper "standard" model tier
+(hardware/*-standard.glb). The standard models were re-packed for the app (positions only, 14-bit quantized, meshopt
+compressed; triangles and poses unchanged) with tools/hardware/standard-tier.mjs; the original checksums are kept as
+sourceSha256 in hardware/index.json. They are derived from the same sources as pack 13's models and carry the same
+terms: RAK's models are not approved by RAK and RAK has not confirmed redistribution in writing; the Adafruit layouts
+stay under CC BY-SA 3.0 with the notices in credits/. Every slot position is an estimate, not checked on real boards.
+data/hardware/astra-14-reference/ holds Astra's concept frames and notes; the frames' fonts and icons are credited in
+its credits/ folder (Lucide, Barlow Condensed, IBM Plex Sans).

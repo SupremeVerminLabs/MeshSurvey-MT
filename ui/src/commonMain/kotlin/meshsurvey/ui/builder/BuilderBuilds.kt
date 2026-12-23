@@ -194,7 +194,8 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
     LaunchedEffect(b, layout, level, version) {
         val ids = b.lines.map { it.itemId }.distinct()
         val models = ids.mapNotNull { id -> lib.catalog[id]?.let { item -> lib.model(item, level)?.let { id to it } } }.toMap()
-        val mounts = ids.associateWith { lib.mounts(it) }.filterValues { it.isNotEmpty() }
+        val baseId = ids.firstOrNull { lib.catalog[it]?.category == meshsurvey.core.hardware.HwCategory.BASEBOARD }
+        val mounts = ids.associateWith { lib.mounts(it, baseId) }.filterValues { it.isNotEmpty() }
         scene = withContext(Dispatchers.Default) { BuildScene.scene(b, lib.catalog, level, layout, BuildScene.Models(models, mounts)) }
     }
     Column(modifier) {
@@ -378,7 +379,8 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                 }) { Text("Save report") }
                 OutlinedButton(onClick = {
                     saveText(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + " parts.json",
-                        meshsurvey.core.hardware.BuildExport.json(b, lib.catalog) { lib.mounts(it) })
+                        meshsurvey.core.hardware.BuildExport.json(b, lib.catalog) { id ->
+                            lib.mounts(id, b.lines.firstOrNull { lib.catalog[it.itemId]?.category == meshsurvey.core.hardware.HwCategory.BASEBOARD }?.itemId) })
                 }) { Text("Save parts list (JSON)") }
                 if (viewInAr != null) OutlinedButton(onClick = {
                     val s = scene ?: return@OutlinedButton
