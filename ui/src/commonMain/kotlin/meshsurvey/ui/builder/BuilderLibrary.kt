@@ -21,7 +21,10 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     var problems: List<String> = emptyList(); private set
     var userItems: List<HwItem> = emptyList(); private set
     var catalog: HardwareCatalog = HardwareCatalog(listOf(BuiltInHardware.items)); private set
+    /** Models by file checksum (or pack/path), newest last; a few dozen at most, since packs can hold hundreds of parts. */
     private val models = HashMap<String, GlbModel?>()
+    private val modelOrder = ArrayDeque<String>()
+    private var sidecarsById: Map<String, meshsurvey.core.hardware.PartSidecar>? = null
 
     suspend fun reload() {
         val listing = packStore?.list()
@@ -29,7 +32,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         problems = listing?.problems ?: emptyList()
         userItems = HwJson.parse(store.getMeta(USER_KEY) ?: "[]", USER_SOURCE).items
         catalog = HardwareCatalog(listOf(BuiltInHardware.items) + packs.map { it.items } + listOf(userItems))
-        models.clear()
+        models.clear(); modelOrder.clear(); sidecarsById = null
     }
 
     fun sourceLabel(source: String): String = when (source) {
@@ -41,8 +44,13 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     /** The model for [level] (or the nearest level the entry has a model for); null when it has none or it can't be read. */
     suspend fun model(item: HwItem, level: VisualLevel): Pair<GlbModel, HwAsset>? {
         val asset = item.assets[level] ?: item.assets[VisualLevel.POPULATED]?.takeIf { level == VisualLevel.LOW } ?: return null
-        val key = asset.pack + "/" + asset.path
-        val m = if (key in models) models[key] else runCatching { packStore?.read(asset.pack, asset.path)?.let { Glb.read(it) } }.getOrNull().also { models[key] = it }
+        // Parts that share a model file share one loaded copy; each keeps its own catalog entry.
+        val key = packs.firstOrNull { it.id == asset.pack }?.files?.get(asset.path) ?: (asset.pack + "/" + asset.path)
+        val m = if (key in models) { modelOrder.remove(key); modelOrder.addLast(key); models[key] }
+        else runCatching { packStore?.read(asset.pack, asset.path)?.let { Glb.read(it) } }.getOrNull().also {
+            models[key] = it; modelOrder.addLast(key)
+            while (modelOrder.size > MAX_MODELS) models.remove(modelOrder.removeFirst())
+        }
         return m?.let { it to asset }
     }
 
@@ -62,11 +70,29 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     fun exportUserFile(): String = HwJson.write(userItems)
     fun clearUserFile() = store.setMeta(USER_KEY, HwJson.write(emptyList()))
 
+    /** A part's sidecar from an installed pack, by catalog id (later packs win); null when no pack has one. */
+    fun sidecar(itemId: String): meshsurvey.core.hardware.PartSidecar? {
+        val map = sidecarsById ?: buildMap {
+            for (p in packs) for ((sku, text) in p.sidecars) runCatching { meshsurvey.core.hardware.PartSidecar.parse(text) }.getOrNull()?.let { put(sku.lowercase(), it) }
+        }.also { sidecarsById = it }
+        return map[itemId.lowercase()]
+    }
+
+    /** A module's own child-to-base transform per slot, from a catalog pack; empty when it has none. */
+    fun mounts(itemId: String): Map<String, DoubleArray> = sidecar(itemId)?.mounts ?: emptyMap()
+
+    /** A data file from the first installed pack that has it, with the pack's id; null when none does. */
+    suspend fun packText(path: String): Pair<String, String>? {
+        val p = packs.firstOrNull { path in it.files } ?: return null
+        return packStore?.read(p.id, path)?.decodeToString()?.let { p.id to it }
+    }
+
     /** Every builder part (sidecar plus model) in installed packs, as files the assembly view can read. */
     suspend fun packParts(): List<PickedFile> {
         val out = mutableListOf<PickedFile>()
         for (p in packs) for ((sku, text) in p.sidecars) {
-            val glbPath = p.files.keys.firstOrNull { it.substringAfterLast('/') == "$sku.glb" } ?: continue
+            val named = runCatching { meshsurvey.core.hardware.PartSidecar.parse(text).modelFile }.getOrNull()?.takeIf { it in p.files }
+            val glbPath = named ?: p.files.keys.firstOrNull { it.substringAfterLast('/') == "$sku.glb" } ?: continue
             val bytes = packStore?.read(p.id, glbPath) ?: continue
             out += PickedFile("$sku.glb") { bytes }
             out += PickedFile("$sku.json") { text.encodeToByteArray() }
@@ -77,6 +103,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     companion object {
         const val USER_KEY = "builder_user_hardware"
         const val USER_SOURCE = "user"
+        const val MAX_MODELS = 48
         /** A starting point for someone writing their own entry. */
         val TEMPLATE: String = HwJson.write(listOfNotNull(BuiltInHardware.items.firstOrNull { it.id == "custom-pcb" }?.copy(id = "my-board", model = "My board")))
     }

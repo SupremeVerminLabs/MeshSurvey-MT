@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import meshsurvey.core.hardware.BuildExtras
 import meshsurvey.core.hardware.BuildPerformance
 import meshsurvey.core.hardware.Inventory
@@ -135,6 +137,18 @@ private fun BuildList(lib: BuilderLibrary, state: BuildsState, version: Int, now
                 }
             }) { Text("Add builds from a file") }
         }
+        val scope = rememberCoroutineScope()
+        val examples = remember(version) { lib.packs.firstOrNull { "telemetry/builds.json" in it.files } }
+        if (examples != null) OutlinedButton(onClick = {
+            scope.launch {
+                val text = lib.packText("telemetry/builds.json")?.second ?: return@launch
+                val base = lib.catalog["rak19007"]?.id ?: "rak19007"
+                val list = meshsurvey.core.hardware.CatalogRecipes.builds(text, base, nowMs())
+                list.forEach { state.save(it, nowMs()) }
+                note = if (list.isEmpty()) "${examples.name} has no example builds." else
+                    "Added ${list.size} example builds from ${examples.name}. Adding them again replaces them; they're placement examples, not checked combinations."
+            }
+        }) { Text("Add the pack's example builds") }
         note?.let { Text(it, fontSize = 12.sp) }
         Text("Moving builds between a computer and a phone: save them to a file on one and add them on the other.", fontSize = 11.sp, color = Pal.muted)
         state.builds.forEach { b ->
@@ -180,7 +194,8 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
     LaunchedEffect(b, layout, level, version) {
         val ids = b.lines.map { it.itemId }.distinct()
         val models = ids.mapNotNull { id -> lib.catalog[id]?.let { item -> lib.model(item, level)?.let { id to it } } }.toMap()
-        scene = withContext(Dispatchers.Default) { BuildScene.scene(b, lib.catalog, level, layout, BuildScene.Models(models)) }
+        val mounts = ids.associateWith { lib.mounts(it) }.filterValues { it.isNotEmpty() }
+        scene = withContext(Dispatchers.Default) { BuildScene.scene(b, lib.catalog, level, layout, BuildScene.Models(models, mounts)) }
     }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -358,12 +373,17 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                 OutlinedButton(onClick = {
                     saveText(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + " report.md", BuildExtras.report(b, lib.catalog, state.owned))
                 }) { Text("Save report") }
+                OutlinedButton(onClick = {
+                    saveText(b.name.replace(Regex("[^A-Za-z0-9 _-]"), "").ifBlank { "build" } + " parts.json",
+                        meshsurvey.core.hardware.BuildExport.json(b, lib.catalog) { lib.mounts(it) })
+                }) { Text("Save parts list (JSON)") }
                 if (viewInAr != null) OutlinedButton(onClick = {
                     val s = scene ?: return@OutlinedButton
                     message = viewInAr(b.name, GlbWriter.write(s, b.name)) ?: "Pick an AR viewer to place it at real size; the 3D model is 1 unit to 1 metre."
                 }) { Text("View in AR") }
             }
             message?.let { Text(it, fontSize = 12.sp) }
+            meshsurvey.core.hardware.BuildExport.warnings(b).forEach { Text(it, fontSize = 12.sp, color = Pal.bad) }
             OutlinedTextField(b.notes, { update(b.copy(notes = it.take(2000))) }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
         }
     }

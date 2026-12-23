@@ -19,6 +19,7 @@ import meshsurvey.core.util.Sha256
  *   (same fields as [HwJson]) and `files`, a map of every other file to its SHA-256.
  * - **Sidecar pack** (the WisBlock hand-off): a `Batch*.json` manifest with `parts` and `sha256`, beside schema 2 sidecars
  *   (`SKU.json`), models (`SKU.glb`) and pictures (`SKU.png`). Catalog entries are made from the sidecars.
+ * - **Catalog pack** (packs 12 and 13): `manifest.json` naming `hardware/index.json`, read by [CatalogPack].
  * - **Loose sidecars** with no manifest: read the same way, without checksums, and the screen says so.
  *
  * Checksums catch damaged or mixed-up files; they don't prove who made a pack. Nothing in a pack is ever run.
@@ -27,7 +28,7 @@ object HardwarePacks {
     const val FORMAT = "meshsurvey-hardware-pack"
     const val MAX_FILE_BYTES = 12L * 1024 * 1024
     const val MAX_PACK_BYTES = 96L * 1024 * 1024
-    const val MAX_FILES = 400
+    const val MAX_FILES = 800
     private val ALLOWED = setOf("glb", "gltf", "bin", "png", "jpg", "jpeg", "webp", "json", "txt", "md")
 
     /** A pack that passed its checks: what goes in the catalog, which files it keeps, and plain notes for the screen. */
@@ -76,7 +77,8 @@ object HardwarePacks {
         if (lower.isNotEmpty()) throw Rejected("Two files differ only by capital letters: ${lower.values.first().joinToString()}")
 
         val text = { p: String -> files.getValue(p).decodeToString() }
-        val staged = if ("pack.json" in files) ownPack("pack.json", files, text) else {
+        val catalogManifest = files.keys.firstOrNull { it == "manifest.json" && CatalogPack.isCatalogManifest(text(it)) }
+        val staged = if ("pack.json" in files) ownPack("pack.json", files, text) else if (catalogManifest != null) CatalogPack.stage(catalogManifest, files, text) else {
             val manifests = files.keys.filter { p ->
                 p.endsWith(".json", true) && runCatching { (json.parseToJsonElement(text(p)) as? JsonObject)?.let { it["sha256"] is JsonObject && it["parts"] is JsonArray } }.getOrNull() == true
             }
