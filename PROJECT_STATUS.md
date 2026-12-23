@@ -121,3 +121,7 @@ See docs/HANDOFF.md for what was done, what is next and which model to use for e
   GitHub credits to an unrelated account. Change it to the project's own author. This rewrites every commit since then and
   needs a force push of `main`, so: finish or merge open branches first, save a backup branch, check tags and releases
   afterwards, and get the owner's OK just before pushing. A `.mailmap` file does not change GitHub's contributor list.
+* **Commit identity, every session and tool:** `git config user.name Claude` and `git config user.email noreply@anthropic.com`
+  (or the owner's own GitHub no-reply address). Never a guessed `name@users.noreply.github.com`: GitHub credits it to
+  whoever owns that name. CI's core-tests job now fails a push or PR that adds a commit under any other identity
+  (`tools/ci/check-authors.sh`), and `.mailmap` maps the old commit to the owner in `git log`.
