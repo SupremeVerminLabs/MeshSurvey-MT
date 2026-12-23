@@ -152,7 +152,7 @@ object ToolCatalog {
             Target.LINK_CHECK_TWO_WAY, keywords = listOf("two way", "both directions", "relay", "reach", "repeat", "link", "return")),
         Tool("coverage-replay", "Coverage replay (before and after)", Group.COMPARE, Air.OFFLINE,
             "Compare a controlled coverage test on two dates, square by square, only where both dates were tested.",
-            Target.COVERAGE_REPLAY, keywords = listOf("replay", "time machine", "before", "after", "change", "grid", "csv")),
+            Target.COVERAGE_REPLAY, keywords = listOf("replay", "before", "after", "change", "grid", "csv")),
         Tool("deployments", "Deployment records", Group.DIAGNOSE, Air.OFFLINE,
             "Where each node went up, on what mast, antenna and power, and every visit since; which installs are silent or due a visit.",
             Target.DEPLOYMENTS, keywords = listOf("deployment", "install", "site log", "maintenance", "visit", "records", "inventory",
