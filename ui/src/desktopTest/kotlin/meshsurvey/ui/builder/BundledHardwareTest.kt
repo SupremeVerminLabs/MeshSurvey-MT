@@ -85,17 +85,15 @@ class BundledHardwareTest {
     }
 
     @Test fun everySharperModelDecodesWithAllItsTriangles() {
-        val index = kotlinx.serialization.json.Json.parseToJsonElement(assertNotNull(BundledHardware.read("hardware/index.json")).decodeToString())
-        var n = 0
-        for (r in (index as kotlinx.serialization.json.JsonArray)) {
-            val std = ((r as kotlinx.serialization.json.JsonObject)["lods"] as? kotlinx.serialization.json.JsonObject)?.get("standard") as? kotlinx.serialization.json.JsonObject ?: continue
-            val file = (std["file"] as kotlinx.serialization.json.JsonPrimitive).content
-            val want = (std["triangles"] as kotlinx.serialization.json.JsonPrimitive).content.toDouble().toInt()
-            val m = Glb.read(assertNotNull(BundledHardware.read("hardware/$file"), file))
-            assertEquals(want, m.triangles, file)
+        // tier.csv: id, lite triangles, standard triangles, ...
+        val want = assertNotNull(BundledHardware.read("tier.csv")).decodeToString().lineSequence().drop(1).filter { it.isNotBlank() }
+            .associate { l -> l.split(',').let { it[0] to it[2].toInt() } }
+        assertEquals(150, want.size)
+        for ((id, tris) in want) {
+            val file = "hardware/$id-standard.glb"
+            val m = Glb.read(assertNotNull(BundledHardware.read(file), file))
+            assertEquals(tris, m.triangles, file)
             assertTrue(m.warnings.none { it.contains("whole numbers") || it.contains("not read") }, "$file: ${m.warnings}")
-            n++
         }
-        assertEquals(150, n)
     }
 }
