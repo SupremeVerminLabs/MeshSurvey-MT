@@ -3,6 +3,15 @@
 Verification status keys: **Implemented** · **Compiled** (by a real compiler; says where) · **Simulator tested** ·
 **Integration tested** · **Hardware tested** (physical radio; says which) · **Unverified**.
 
+## Unreleased: telemetry wiring and solar field kit, 2026-12-23 (branch field-wiring-pack13)
+
+Core implemented and unit tested (offline compiler, WiringFieldTest 10 tests; tried on Astra's real pack 13 on a computer:
+all 30 wiring drawings, three variants' fit checks). The UI is compiled by CI. **Unverified on a phone, a PC screen and hardware.**
+* **Node builder > Telemetry wiring:** Heltec V3.2 or XIAO nRF52840 Sense to 15 sensor breakouts; tap a wire to follow it,
+  Show all, cautions, assumed-address comparison with a second sensor (not saved), Save drawing (SVG).
+* **Node builder > Solar field kit:** estimated Mini V2 layouts with lid, separation, cell position, brackets, fit check,
+  energy estimate, model export, AR and a deployment record. Plain blocks when the pack isn't on the device.
+
 ## Unreleased: other radios and receivers, listen only, 2026-12-22
 
 Implemented and unit tested on the core (offline run: 952 tests); the UI and both apps are compiled by CI. **Unverified on hardware.**
