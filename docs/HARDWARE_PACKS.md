@@ -120,3 +120,10 @@ underneath; each module brings its own `mounts` matrix per slot (row-major 4 × 
 which the WisBlock assembly and builds use to put it on the base. Missing slots mean unknown: nothing is inferred about
 electrical fit, pins, clearance or firmware. Other bases are inspectable only. `telemetry/builds.json` layouts can be added
 as example builds (My builds > Add the pack's example builds). Models that share one file share one loaded copy.
+## Packs made from STEP files
+
+On a computer, Packs > Make a pack from STEP files writes a pack in this format: one `<file name>.glb` per STEP file (metres,
++Y up) and a `pack.json` with `"distribution": "device-only"`, an entry per part (`category` and maker as picked, `sizeMm`
+measured from the model, the model as its `populated` asset, tag `from-step`) and every file's SHA-256. The id is
+`step-<pack name>`, so making the same pack again replaces it. Makers' CAD files usually come with terms about sharing; the
+pack stays on the computer that made it.

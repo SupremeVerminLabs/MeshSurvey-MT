@@ -181,7 +181,7 @@ fun facts(i: HwItem): List<Pair<String, String?>> = buildList {
 /** Hardware packs and the user's own hardware file: import, remove, export, and what went wrong with any pack. */
 @Composable
 fun PacksTab(lib: BuilderLibrary, pickFiles: ((List<PickedFile>) -> Unit) -> Unit, saveText: (String, String) -> Unit,
-             onChanged: () -> Unit, modifier: Modifier) {
+             onChanged: () -> Unit, modifier: Modifier, stepImport: StepImportSupport? = null, todayText: () -> String = { "" }) {
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<List<String>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -222,6 +222,10 @@ fun PacksTab(lib: BuilderLibrary, pickFiles: ((List<PickedFile>) -> Unit) -> Uni
                 }
             }
             lib.problems.forEach { Text(it, fontSize = 12.sp, color = Pal.bad) }
+            if (stepImport != null) {
+                HorizontalDivider()
+                StepImportSection(stepImport, store, pickFiles, todayText, onChanged)
+            }
         }
         HorizontalDivider()
         Text("Your hardware file", fontSize = 15.sp, fontWeight = FontWeight.Bold)

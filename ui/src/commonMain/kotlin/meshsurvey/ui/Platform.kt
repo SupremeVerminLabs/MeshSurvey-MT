@@ -93,6 +93,8 @@ interface PlatformServices {
      * uploaded: the file stays in the app's cache.
      */
     fun viewModelInAr(name: String, glb: ByteArray): String? = "AR isn't available on this device; use the 3D view or save the model."
+    /** Turning makers' STEP files into hardware packs with an outside converter (computers only); null where not offered. */
+    val stepImport: meshsurvey.ui.builder.StepImportSupport? get() = null
     /** Hardware packs (models and catalog entries for the node builder) kept on this device; null where not supported. */
     val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore? get() = null
     /** Terrain tiles on this device for on-device predictions; null where not supported. */
