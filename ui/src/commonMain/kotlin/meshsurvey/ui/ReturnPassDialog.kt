@@ -95,8 +95,12 @@ fun ReturnPassBody(runs: List<RunChoice>?, base: String?, back: String?, onBase:
         val r = result ?: return@Column
         r.warnings.forEach { Text(it, color = Pal.warn, fontSize = 13.sp) }
         val worst = r.worst
-        Text(if (r.cells.isEmpty()) "No square has enough from both runs to compare." else
-            "${r.cells.size} squares compared. Biggest drop ${fmtDb(worst!!.change)}, biggest gain ${fmtDb(r.best!!.change)} (return minus baseline, median SNR).",
+        val n = r.cells.size
+        // Only a real drop counts as a drop and only a real gain as a gain: one square that got worse has no "biggest gain".
+        val moves = if (n == 0) emptyList() else listOfNotNull(worst!!.change.takeIf { it < 0 }?.let { "biggest drop ${fmtDb(it)}" },
+            r.best!!.change.takeIf { it > 0 }?.let { "biggest gain ${fmtDb(it)}" })
+        Text(if (n == 0) "No square has enough from both runs to compare." else
+            "$n square${if (n == 1) "" else "s"} compared. ${moves.joinToString(", ").replaceFirstChar { it.uppercase() }.ifEmpty { "No change" }} (return minus baseline, median SNR).",
             fontWeight = FontWeight.Bold, modifier = Modifier.testTag("rp.summary"))
         r.cells.sortedBy { it.change }.take(30).forEach { c ->
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f)).padding(8.dp)) {

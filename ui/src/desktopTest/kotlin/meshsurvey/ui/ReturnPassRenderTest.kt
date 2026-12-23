@@ -46,5 +46,7 @@ class ReturnPassRenderTest {
         val shots = renderInThemes("return-pass", "rp") { Surface { ReturnPassBody(runs, "a", "b", {}, {}, r, 250, Modifier.fillMaxSize()) } }
         kotlin.test.assertEquals(ThemeCheck.themes.size, shots.size)
         ThemeCheck.report("Return pass", shots)
+        val one = text("rp.summary")                                  // one square that got worse: no plural, no "gain"
+        assertTrue("1 square compared. Biggest drop −6.0 dB (" in one && "gain" !in one, one)
     }
 }
