@@ -8,6 +8,8 @@
     <!-- Only for the live Sun arc and site camera views; asked for when one opens. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- Node builder AR placement: optional, so phones without Google's AR still install the app and get the 3D view. -->
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
@@ -54,8 +56,15 @@
             </intent-filter>
             <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/usb_device_filter" />
         </activity>
+        <!-- Node builder: the build placed at real size through the camera (ARCore), or a plain 3D view where AR can't run. -->
+        <activity android:name=".ArPlacementActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
+        <!-- AR is optional: Google Play Services for AR is only asked for when AR placement is opened. -->
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
         <service android:name=".SurveyService" android:exported="false" android:foregroundServiceType="connectedDevice|location" />
-        <!-- Node builder "View in AR": shares one temporary .glb from the app's cache with the AR or 3D viewer the user picks. -->
+        <!-- Node builder AR: shares the temporary .glb with another AR or 3D viewer the user picks, and saved AR preview pictures
+             with the app the user shares them to. -->
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.arfiles"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/ar_files" />
