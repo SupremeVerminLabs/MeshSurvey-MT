@@ -84,8 +84,8 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
                             InfoMark(Pal.muted); Text("for details", fontSize = 12.sp, color = Pal.muted)
                         }
                     }
-                    val found = ToolCatalog.search(query)
-                    val quick = if (query.isBlank()) ToolCatalog.quick(pinned, recent) else emptyList()
+                    val found = ToolCatalog.search(query).filter { model.plannerEnabled || it.target != ToolCatalog.Target.PROPAGATION_PLANNER }
+                    val quick = (if (query.isBlank()) ToolCatalog.quick(pinned, recent) else emptyList()).filter { model.plannerEnabled || it.target != ToolCatalog.Target.PROPAGATION_PLANNER }
                     if (quick.isNotEmpty()) {
                         ToolHeader("Favourites and recent")
                         ToolList(quick, ctx, pinned, info, { info = it }, { open(it) }, { togglePin(it) })
@@ -240,6 +240,7 @@ internal fun openTool(model: UiModel, t: ToolCatalog.Tool) {
         ToolCatalog.Target.RIDGE_FINDER -> { model.tabRequest = Tab.MAP; model.openRidgeFinder = true }
         ToolCatalog.Target.RETURN_PASS -> { model.tabRequest = Tab.MAP; model.openReturnPass = true }
         ToolCatalog.Target.TIME_MACHINE -> { model.tabRequest = Tab.MAP; model.openTimeMachine = true }
+        ToolCatalog.Target.PROPAGATION_PLANNER -> { model.tabRequest = Tab.MAP; model.openPlanner = true }
         ToolCatalog.Target.LINK_PLAN -> { model.tabRequest = Tab.MAP; model.openLinkPlan = true }
         ToolCatalog.Target.READINESS -> { model.tabRequest = Tab.MAP; model.openReadiness = true }
         ToolCatalog.Target.TRIP_REVIEW -> { model.tabRequest = Tab.MAP; model.openTripReview = true }

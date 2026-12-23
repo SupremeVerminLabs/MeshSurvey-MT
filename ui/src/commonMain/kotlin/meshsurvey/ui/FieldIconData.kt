@@ -33,6 +33,8 @@ internal object FieldIconData {
         "offline-maps" to ("M 2 6 l 6 -3 l 6 3 M 2 6 v 15 l 6 -3 l 7 3 l 7 -3 v -4 M 8 3 v 15 M 15 15 v 6 M 18 3 v 9 m -4 -4 l 4 4 l 4 -4" to ""),
         "overlap" to ("M 2 12 a 6.5 6.5 0 1 0 13 0 a 6.5 6.5 0 1 0 -13 0 Z M 9 12 a 6.5 6.5 0 1 0 13 0 a 6.5 6.5 0 1 0 -13 0 Z" to ""),
         "pings" to ("M 8.6 8.4 a 5 5 0 0 0 0 7.2 M 15.4 8.4 a 5 5 0 0 1 0 7.2 M 5.6 5 a 9.5 9.5 0 0 0 0 14 M 18.4 5 a 9.5 9.5 0 0 1 0 14" to "M 10.35 12 a 1.65 1.65 0 1 0 3.3 0 a 1.65 1.65 0 1 0 -3.3 0 Z"),
+        // Stand-in drawn by Claude for the propagation planner until Astra draws one: a hill, a radio on a path and a coverage arc.
+        "propagation-planner" to ("M 2 20 L 9 9 L 13 14 L 16 11 L 22 20 Z M 6 6 a 7 7 0 0 1 12 0 M 9 8 a 4 4 0 0 1 6 0" to "M 11 5 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z"),
         "prediction" to ("M 12 4 a 8 8 0 0 0 -7.6 10.5 M 12 4 a 8 8 0 0 1 7.6 10.5 M 8 12 a 4 4 0 0 1 8 0 M 8 21 l 4 -9 l 4 9 M 10 18 h 4" to ""),
         "readiness" to ("M 9 2 h 6 q 1 0 1 1 v 2 q 0 1 -1 1 h -6 q -1 0 -1 -1 v -2 q 0 -1 1 -1 Z M 8 4 H 6 q -2 0 -2 2 v 14 q 0 2 2 2 h 12 q 2 0 2 -2 V 6 q 0 -2 -2 -2 h -2 M 8 13 l 3 3 l 5 -6" to ""),
         "remote-admin" to ("M 2 6 h 3 M 11 6 h 11 M 2 17 h 11 M 19 17 h 3 M 5 6 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z M 13 17 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 Z" to ""),
