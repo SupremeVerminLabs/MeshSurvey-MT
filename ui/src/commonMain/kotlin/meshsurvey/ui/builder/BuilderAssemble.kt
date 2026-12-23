@@ -71,6 +71,18 @@ import meshsurvey.ui.decodeImage
  * circle lists the modules that can go in that slot; ones that would clash with what is already placed are grayed out with
  * the reason. Models load only when a module is placed. Fit only: nothing here checks wiring, power or firmware.
  */
+/** The slot assembly alone, from the packs that come with the app, for the rendered review screens. */
+@Composable
+fun SlotAssemblyReview(store: meshsurvey.core.store.SqlStore, phone: Boolean, demo: SlotDemo) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        val lib = remember { BuilderLibrary(store, null) }
+        val builds = remember { BuildsState(store) }
+        var v by remember { mutableStateOf(0) }
+        LaunchedEffect(Unit) { lib.reload(); v = 1 }
+        if (v > 0) SlotAssembly(lib, v, phone, builds, { 0L }, null, {}, {}, Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), demo)
+    }
+}
+
 /** A starting layout for the rendered review screens: the base, what is placed where, the slot picked and the side shown. */
 class SlotDemo(val base: String, val placed: Map<String, String>, val pick: String? = null, val top: Boolean = true)
 
