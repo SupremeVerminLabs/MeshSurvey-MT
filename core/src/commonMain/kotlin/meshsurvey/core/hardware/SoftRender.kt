@@ -203,6 +203,15 @@ object SoftRender {
         return PartImage(width, height, out, giz)
     }
 
+    /** Where world point [p] (metres) lands in a [width] × [height] picture drawn with [cam]: x, y in pixels, then depth. */
+    fun toScreen(cam: PartCamera, width: Int, height: Int, p: DoubleArray): DoubleArray {
+        val (f, rt, up) = basis(cam.azimuthDeg, cam.elevationDeg)
+        val k = cam.pixelsPerMm * 1000.0; val t = cam.target
+        val dx = p[0] - t[0]; val dy = p[1] - t[1]; val dz = p[2] - t[2]
+        return doubleArrayOf(width / 2.0 + (dx * rt[0] + dy * rt[1] + dz * rt[2]) * k, height / 2.0 - (dx * up[0] + dy * up[1] + dz * up[2]) * k,
+            dx * f[0] + dy * f[1] + dz * f[2])
+    }
+
     /** Pixels per mm that fit [scene] into [width] × [height] with [margin] (0.1 = 10 % each side) from this camera angle. */
     fun fit(scene: PartScene, azimuthDeg: Double, elevationDeg: Double, width: Int, height: Int, margin: Double = 0.12): Pair<DoubleArray, Double> {
         if (scene.n == 0) return doubleArrayOf(0.0, 0.0, 0.0) to 10.0

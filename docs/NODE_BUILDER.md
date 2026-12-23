@@ -121,6 +121,22 @@ With a schema 1 sidecar and no base files, the RAK19007 board in the slot view i
 and the socket block are guesses until a real base model arrives. Slot positions come from the part's sidecar and are
 marked unverified there.
 
+## Slot picker (Dec 23)
+
+WisBlock assembly opens on the pack's RAK19007 with a circle on each slot (core, A, B and IO on the top side; C and D on
+the underside, with a Top side / Underside switch). Tapping a circle opens a list of every module the pack places in that
+slot, grouped as the pack groups them, with a search box for long lists. A module that would clash with what is already on
+the board (a slot it would also cover is in use, or another module already covers this slot) is grayed out with the
+reason; the module already in the slot never blocks its replacement (`Assembly.choices`). Circles sit where the pack's
+modules sit in each slot (`Assembly.slotAnchors`). Models load only when a module is placed. The 3D view is drawn at the
+screen's own resolution (up to 1600 px on the long side), smoothed when still. "Open part files" keeps the older view for
+loose .glb/.json files.
+
+Pack 13 has 100 modules with slot positions. Nineteen RAK parts (RAK11200, RAK12022, RAK12029, RAK12047, RAK13102,
+RAK13600, RAK14003, RAK1921, RAK5801, RAK5802, RAK5804, and the power boards RAK19004 and RAK19012 to RAK19018) and the
+base boards other than RAK19007 have no slot data yet, so the picker names them as not placeable. Its models are the lite
+tier only; sharper models need a new tier from Astra.
+
 ## Part files and permission
 
 On Dec 23, 2026 Vermin asked for all of Astra's MeshSurvey 13 pack to ship ("Dont exclude anything"). Its catalog, lite

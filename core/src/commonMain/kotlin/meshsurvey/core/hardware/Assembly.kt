@@ -63,6 +63,40 @@ object Assembly {
         return placed
     }
 
+    /** What a slot picker shows for one module: whether it can go in the slot now and, if not, why. */
+    class Choice(val module: PartSidecar, val reason: String?) { val fits: Boolean get() = reason == null }
+
+    /**
+     * Every module in [modules] that may ever go in [slot] on [base], each with why it can't go there now. The module already
+     * in [slot] doesn't count against the others (picking one replaces it); a module that would cover a slot another placed
+     * module is using, or a slot that another module already covers, is refused with the reason. Fitting ones come first.
+     */
+    fun choices(base: PartSidecar, modules: Collection<PartSidecar>, slot: String, placed: Map<String, PartSidecar>): List<Choice> {
+        val others = placed - slot
+        return modules.filter { !it.isBase && fitReason(base, it, slot) == null }
+            .map { Choice(it, refuse(base, it, slot, others)) }
+            .sortedWith(compareBy({ !it.fits }, { it.module.sku }))
+    }
+
+    /**
+     * Where each slot of [base] is, in the base's metres: the middle of where [modules] sit in it (each module's box centre
+     * moved by its own transform for the slot), else the base's own transform for the slot. Slots with neither are left out.
+     */
+    fun slotAnchors(base: PartSidecar, modules: Collection<PartSidecar>): Map<String, DoubleArray> = buildMap {
+        for ((name, s) in base.slots) {
+            val pts = modules.mapNotNull { m ->
+                val tm = m.mounts[name] ?: return@mapNotNull null
+                val c = m.boundsMm?.let { (lo, hi) -> DoubleArray(3) { (lo[it] + hi[it]) / 2000.0 } } ?: doubleArrayOf(0.0, 0.0, 0.0)
+                DoubleArray(3) { r -> tm[r * 4] * c[0] + tm[r * 4 + 1] * c[1] + tm[r * 4 + 2] * c[2] + tm[r * 4 + 3] }
+            }
+            val at = if (pts.isNotEmpty()) DoubleArray(3) { i -> median(pts.map { it[i] }) }
+                else s.moduleToBase?.let { m -> doubleArrayOf(m[3], m[7], m[11]) } ?: continue
+            put(name, at)
+        }
+    }
+
+    private fun median(v: List<Double>): Double = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
+
     /** The base at its own origin with each placed module moved by its slot's transform. [placed] maps slot -> module. */
     fun scene(base: BuilderPart, placed: Map<String, BuilderPart>): PartScene = PartScene().apply {
         add(base.model, base.sidecar.metersPerUnit)

@@ -1,5 +1,6 @@
 package meshsurvey.ui.builder
 
+import meshsurvey.core.hardware.Assembly
 import meshsurvey.core.hardware.Glb
 import meshsurvey.core.hardware.HardwarePacks
 import meshsurvey.core.hardware.PartSidecar
@@ -44,5 +45,25 @@ class BundledHardwareTest {
         assertTrue(m.triangles > 100)
         assertNotNull(BundledHardware.read("telemetry/profiles.json")); assertNotNull(BundledHardware.read("field/variants.json"))
         assertTrue(HardwarePacks.FORMAT.isNotEmpty())
+    }
+
+    @Test fun everySlotOfTheBaseListsItsModulesAndIsMarked() {
+        val p = assertNotNull(BundledHardware.pack)
+        val sc = p.sidecars.values.map { PartSidecar.parse(it) }
+        val base = sc.first { it.sku == "RAK19007" }
+        val mods = sc.filter { !it.isBase && it.mounts.isNotEmpty() }
+        assertEquals(100, mods.size)
+        val at = Assembly.slotAnchors(base, mods)
+        assertEquals(base.slots.keys, at.keys)
+        assertTrue(at.getValue("A")[1] > at.getValue("C")[1], "slot A (top) sits above slot C (underside)")
+        for (slot in base.slots.keys) assertTrue(Assembly.choices(base, mods, slot, emptyMap()).all { it.fits }, slot)
+        assertEquals(31, Assembly.choices(base, mods, "A", emptyMap()).size)
+        // With a sensor in A, nothing that covers A can go in B, and the sensor can't be listed as fitting B twice over.
+        val bme = mods.first { it.sku == "RAK1906" }
+        val b = Assembly.choices(base, mods, "B", mapOf("A" to bme))
+        assertTrue(b.any { it.fits })
+        assertTrue(b.filter { !it.fits }.all { it.reason!!.contains("RAK1906") })
+        // Every module still has a model to load when it's picked.
+        for (m in mods) assertNotNull(BundledHardware.read(assertNotNull(m.modelFile, m.sku)), m.sku)
     }
 }

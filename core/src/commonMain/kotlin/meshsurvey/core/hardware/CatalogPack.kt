@@ -199,7 +199,11 @@ internal object CatalogPack {
                 for ((slot, m) in mounts) put(slot, buildJsonArray { m.forEach { row -> add(buildJsonArray { row.forEach { add(JsonPrimitive(it)) } }) } })
             })
         }
-        put("glb", buildJsonObject { put("metersPerUnit", 1.0); model?.let { put("file", it) } })
+        put("glb", buildJsonObject {
+            put("metersPerUnit", 1.0); model?.let { put("file", it) }
+            // The model's own box, so the assembly view can mark each slot where its modules sit without loading them.
+            r.obj("lods")?.obj("lite")?.arr("boundsMm")?.takeIf { it.size == 2 && it.all { c -> (c as? JsonArray)?.size == 3 } }?.let { put("boundsMm", it) }
+        })
         put("validation", buildJsonObject { put("mechanical", "visual-estimate"); put("electrical", "not-verified"); put("firmware", "not-verified") })
     }.toString()
 
