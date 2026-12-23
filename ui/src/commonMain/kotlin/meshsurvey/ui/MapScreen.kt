@@ -1430,11 +1430,15 @@ private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data:
     // A side panel (landscape) has no levels: Back closes it.
     PlatformBackHandler(enabled = true) { if (level > 0 && !side) setLevel(level - 1) else onClose() }
     val cell = data?.cells?.get(key)
-    val maxH = when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
+    // the phone's square summary (Astra pack 14) needs a little over half the map; the map stays visible above it
+    val phoneSummary = !side && level < 2 && LocalUiVariant.current == UiVariant.ANDROID
+    val maxH = if (phoneSummary) mapHeight * 0.62f else when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
     androidx.compose.material3.Surface(if (side) modifier else modifier.fillMaxWidth().heightIn(max = maxH),
         shape = if (side) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         tonalElevation = 3.dp, shadowElevation = 8.dp) {
-        Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
+        if (phoneSummary) {
+            PhoneSquareSummary(model, grid, key, f, data, cell, onPackets = { setLevel(2) }, onClose = onClose)
+        } else Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
             // handle: tap to step up a level (wraps back to the summary)
             if (!side) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clickable { setLevel((level + 1) % 3) }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
@@ -2106,3 +2110,77 @@ private fun reliefScene(model: UiModel, d: MapData): meshsurvey.ui.terrain3d.Rel
 }
 
 private object Math2 { fun pow2(z: Double) = kotlin.math.exp(z * kotlin.math.ln(2.0)) }
+
+/**
+ * Phone redesign (Astra pack 14, frame 3): the tapped square as one calm sheet. Its size and what is shown, three figures
+ * (packets, median RSSI in dBm, median SNR in dB, from the same cell the map coloured), a bar per recent packet, the
+ * receiver and when it last heard something here, then Packets (the full receptions list) and Timeline (follow those minutes).
+ */
+@Composable
+private fun PhoneSquareSummary(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cell: meshsurvey.core.map.CellStats?,
+                               onPackets: () -> Unit, onClose: () -> Unit) {
+    val obs = remember(key, data) { data?.let { Coverage.cellObservations(it.obs, grid, key) } ?: emptyList() }
+    val b = grid.bounds(key)
+    Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("SQUARE", style = Condensed, fontSize = 24.sp, letterSpacing = 1.sp)
+                Text(listOf("${f.cellM} × ${f.cellM} m", when (f.protocol) { "meshcore" -> "MeshCore"; "meshtastic" -> "Meshtastic"; else -> "MeshCore + Meshtastic" },
+                    "${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}").joinToString(" · "), fontSize = 14.sp, color = Pal.muted, maxLines = 2)
+            }
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch).semantics { contentDescription = "Close the square" }) { Text("✕", fontSize = 22.sp) }
+        }
+        if (cell == null) { Text("Nothing heard here in this view.", fontSize = 14.sp, color = Pal.muted); return@Column }
+        Row(Modifier.fillMaxWidth().border(1.dp, Pal.divider, RoundedCornerShape(6.dp)).padding(vertical = 10.dp)) {
+            SquareFigure("${cell.observations}", "PACKETS", Modifier.weight(1f))
+            SquareFigure(cell.medianRssi?.let { fmt(it, 0).replace('-', '−') } ?: "–", "RSSI · DBM", Modifier.weight(1f))
+            SquareFigure(cell.medianSnr?.let { (if (it > 0) "+" else "") + fmt(it, 1).replace('-', '−') } ?: "–", "SNR · DB", Modifier.weight(1f))
+        }
+        Text("Medians of what this square heard · ${cell.direct} straight from the sender", fontSize = 12.sp, color = Pal.muted)
+        val bars = obs.take(18).reversed()
+        if (bars.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SIGNAL STRENGTH", style = Condensed, fontSize = 14.sp, letterSpacing = 1.sp, color = Pal.muted, modifier = Modifier.weight(1f))
+                Text("Latest ${bars.size} packets", fontSize = 13.sp, color = Pal.muted)
+            }
+            Row(Modifier.fillMaxWidth().height(52.dp).semantics { contentDescription = "RSSI of the latest ${bars.size} packets here, oldest first" },
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                bars.forEach { o ->
+                    val r = o.rssi
+                    val frac = r?.let { ((it + 130f) / 70f).coerceIn(0.12f, 1f) } ?: 0.12f
+                    Box(Modifier.weight(1f).fillMaxHeight(frac).background(if (r == null) Pal.muted else if (r >= -110) Pal.ok else Pal.warn))
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(model.engine.radioLabel(), fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1)
+            cell.newestMs?.let { t ->
+                val ago = ((model.engine.clock.wallMs() - t) / 1000).coerceAtLeast(0)
+                Text("Last heard " + when { ago < 60 -> "$ago s"; ago < 3600 -> "${ago / 60} min"; ago < 86_400 -> "${ago / 3600} h"; else -> "${ago / 86_400} d" } + " ago",
+                    fontSize = 14.sp, color = Pal.muted)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onPackets, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text("☰  PACKETS", style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp)
+            }
+            OutlinedButton(onClick = {
+                if (obs.isNotEmpty()) { val first = obs.minOf { it.rxMs }; val last = obs.maxOf { it.rxMs }; model.review.enter(first - 15 * 60_000L, last + 15 * 60_000L, first) }
+                model.review.expanded = true
+            }, enabled = obs.isNotEmpty(), modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text("◷  TIMELINE", style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquareFigure(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = Condensed, fontSize = 28.sp, color = StageInk.rx, maxLines = 1)
+        Text(label, style = Condensed, fontSize = 13.sp, letterSpacing = 1.sp, color = Pal.muted, maxLines = 1)
+    }
+}

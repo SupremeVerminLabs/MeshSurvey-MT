@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,4 +83,24 @@ internal fun PhoneRow(title: String, sub: String? = null, onClick: (() -> Unit)?
 @Composable
 internal fun PhoneGlyph(glyph: String) {
     Text(glyph, fontSize = 20.sp, color = StageInk.rx)
+}
+
+/**
+ * Phone, Field Edition: Comms holds Messages and Live packets (Astra pack 14, frame 6). Two halves, the current one lit;
+ * a tap on the other opens it. Live packets is still in Tools and the Home favourites too.
+ */
+@Composable
+internal fun CommsSwitch(model: UiModel, current: Tab) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).border(1.dp, Pal.divider, RoundedCornerShape(6.dp)).padding(3.dp)) {
+        listOf(Tab.CHAT to "Messages", Tab.MONITOR to "Live packets").forEach { (t, label) ->
+            val on = t == current
+            Box(Modifier.weight(1f).heightIn(min = Dimens.touch).clip(RoundedCornerShape(4.dp))
+                .background(if (on) StageInk.rx.copy(alpha = 0.22f) else Color.Transparent)
+                .clickable(onClickLabel = "Open $label") { if (!on) model.tabRequest = t }
+                .semantics { selected = on }, contentAlignment = Alignment.Center) {
+                Text(label.uppercase(), style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp,
+                    color = if (on) StageInk.rx else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
 }

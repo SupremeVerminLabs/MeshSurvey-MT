@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +67,9 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     } else recent.map { engine to it }
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     var opened by remember { mutableStateOf<Pair<meshsurvey.core.engine.SurveyEngine, meshsurvey.core.model.Observation>?>(null) }
+    // Freeze list (phone): the rows as they were when frozen; arrivals newer than the newest frozen row are counted
+    var frozen by remember { mutableStateOf<List<Pair<meshsurvey.core.engine.SurveyEngine, meshsurvey.core.model.Observation>>?>(null) }
+    val waiting = frozen?.let { f -> val top = f.maxOfOrNull { it.second.rxMs } ?: Long.MIN_VALUE; merged.count { it.second.rxMs > top } } ?: 0
     val info = radio.info
 
     val tight = LocalCompact.current
@@ -72,6 +77,9 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     // Short phone screens (landscape): the status card folds away behind a Status chip so packet rows keep the space.
     // (the Windows split view folds it away too: the receptions pane beside the map is narrow)
     val short = (phone && maxHeight < 420.dp) || embedded
+    // Phone redesign (Astra pack 14): the status card folds away on a phone too (the status bar shows logging and GPS);
+    // More views → Status opens it
+    val folded = short || phone
     var statusOpen by remember { mutableStateOf(false) }
     // the live signal chart: on unless switched off (remembered), and folded away in the narrow split view and short screens
     var chart by remember { mutableStateOf(model.station.store.getMeta("live.chart") != "0") }
@@ -83,7 +91,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     val waterfallShown = waterfall && !short
     Column(Modifier.fillMaxSize().padding(if (phone) 12.dp else if (tight) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else if (tight) 2.dp else 6.dp)) {
         val compactCard = LocalCompact.current
-        if (!short || statusOpen) Card(Modifier.fillMaxWidth()) {
+        if (!folded || statusOpen) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = if (compactCard) 4.dp else 10.dp)) {
                 // Always shown: one status line and one summary line. Everything else behind "Details".
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -125,29 +133,40 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
                 }
             }
         }
-        // Phone: Packets / Events and the receiving-radio choice as chips, always on screen.
+        // Phone: Packets / Events / Chart and the receiving-radio choice as chips, always on screen; then Freeze list and More views.
         if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") })
-            androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") })
-            if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Chart") })
-            // Phone redesign: the rarer views (Waterfall, HUD, the status panel on a short screen) sit behind one chip
+            androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") }, Modifier.heightIn(min = Dimens.touch))
+            androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") }, Modifier.heightIn(min = Dimens.touch))
+            if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Chart") }, Modifier.heightIn(min = Dimens.touch))
+            if (activeReceivers(model).size > 1) {
+                androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
+                androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
+            }
+        }
+        if (phone) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Freeze list stops the list moving so a row can be read or tapped; recording goes on and new packets wait
+            // above (counted on the key); Resume jumps back to the newest. It never stops a survey (that is Stop).
+            if (!showEvents) TextButton(onClick = { frozen = if (frozen == null) merged else null },
+                modifier = Modifier.heightIn(min = Dimens.touch).testTag("live.freeze").semantics {
+                    contentDescription = if (frozen == null) "Freeze list. Recording continues." else "Resume the live list, $waiting new packets" }) {
+                Text(if (frozen == null) "❚❚  FREEZE LIST" else "▶  RESUME · $waiting NEW", style = Condensed, fontSize = 15.sp, letterSpacing = 1.sp)
+            }
+            Box(Modifier.weight(1f))
+            // Phone redesign: the rarer views (Waterfall, HUD, the status panel) sit behind one key
             var moreViews by remember { mutableStateOf(false) }
             val hud = hudOffered(model)
             Box {
-                androidx.compose.material3.FilterChip(waterfall || (short && statusOpen), { moreViews = true },
-                    { Text(if (waterfall) "Waterfall ▾" else if (short && statusOpen) "Status ▾" else "More views ▾") }, Modifier.testTag("live.more"))
+                OutlinedButton(onClick = { moreViews = true }, modifier = Modifier.heightIn(min = Dimens.touch).testTag("live.more")) {
+                    Text((if (waterfall) "WATERFALL" else if (statusOpen) "STATUS" else "MORE VIEWS") + "  ▾", style = Condensed, fontSize = 15.sp, letterSpacing = 1.sp)
+                }
                 androidx.compose.material3.DropdownMenu(moreViews, onDismissRequest = { moreViews = false }) {
                     if (!short) androidx.compose.material3.DropdownMenuItem(text = { Text(if (waterfall) "Hide waterfall" else "Waterfall") },
                         onClick = { moreViews = false; setWaterfall(!waterfall) }, modifier = Modifier.heightIn(min = Dimens.touch))
-                    if (short) androidx.compose.material3.DropdownMenuItem(text = { Text(if (statusOpen) "Hide status" else "Status") },
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(if (statusOpen) "Hide status" else "Status (radio, logged, details)") },
                         onClick = { moreViews = false; statusOpen = !statusOpen }, modifier = Modifier.heightIn(min = Dimens.touch))
                     if (hud) androidx.compose.material3.DropdownMenuItem(text = { Text("HUD (heads-up display)") },
                         onClick = { moreViews = false; model.hudOpen = true }, modifier = Modifier.heightIn(min = Dimens.touch).testTag("live.hud"))
                 }
-            }
-            if (activeReceivers(model).size > 1) {
-                androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
-                androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
             }
         }
         else FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -171,9 +190,10 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
         } else if (phone) {
             // Phone: one packet per row, scrolling vertically; tap for every field.
             val multi = activeReceivers(model).size > 1
-            if (merged.isEmpty()) Text("Nothing received yet. Receptions appear here as your radio hears them.", color = Pal.muted)
+            val shown = frozen ?: merged
+            if (shown.isEmpty()) Text("Nothing received yet. Receptions appear here as your radio hears them.", color = Pal.muted)
             LazyColumn(Modifier.weight(1f)) {
-                items(merged) { (rxEngine, o) ->
+                items(shown) { (rxEngine, o) ->
                     PacketRow(model, rxEngine, o, nodes[o.fromNode] ?: rxEngine.nodes.value[o.fromNode], multi) { opened = rxEngine to o }
                     HorizontalDivider(color = Pal.divider)
                 }

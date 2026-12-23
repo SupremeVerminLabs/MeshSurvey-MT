@@ -47,6 +47,18 @@ from Astra (prompt in the project files, `meshsurvey-phone-redesign/astra-prompt
   What to do is a list: Open live map, Compare radios, Send tests (A), Receive tests (B).
 - **Tools:** each row has the name, one badge and the star; a long press opens the info.
 
+## Pack 14 leftovers (phone only)
+
+- **Square sheet (frame 3):** the tapped square opens one sheet: size, protocol and place, three figures (packets, median
+  RSSI in dBm, median SNR in dB, from the same cell the map coloured), a bar per recent packet, the receiver and when it
+  last heard something there, then Packets (the full receptions list, as before) and Timeline (follows those minutes).
+- **Live packets under Comms (frame 6):** Comms has a Messages / Live packets switch; Live packets is also still in Tools
+  and the Home favourites. Back from Live packets returns to where it was opened from.
+- **Freeze list:** stops the packet list moving so a row can be read or tapped. Recording goes on; the key counts the
+  packets that arrived meanwhile and Resume jumps back to the newest. It never stops a survey.
+- **Live packets status:** the status card folds away on a phone (the status bar shows logging and GPS); More views →
+  Status opens it with Details.
+
 ## Next, after Vermin's look
 
 - Pings: the explanation folded under "How pings work".
