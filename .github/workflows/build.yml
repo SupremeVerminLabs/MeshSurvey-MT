@@ -21,6 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Commit authors (a guessed email can list a stranger's GitHub account as a contributor)
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]]; then r="$BEFORE..HEAD"; else r="origin/main..HEAD"; fi
+          bash tools/ci/check-authors.sh "$r"
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
