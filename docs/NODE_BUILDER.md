@@ -74,6 +74,27 @@ before any catalogue or AR work is built on them.
   big for a pack file is meshed again more coarsely. The pack is marked device only and is never bundled or uploaded.
   No maker's STEP file or model made from one is in this repository; the tests use a made-up STEP file.
 
+## Telemetry wiring and Solar field kit (Astra pack 13)
+
+Two more builder tabs read pack 13's data from an installed pack (any pack holding `telemetry/profiles.json` or
+`field/variants.json`) or from files picked on the device. Nothing from the pack is in this repository.
+
+- **Telemetry wiring:** Heltec WiFi LoRa 32 V3.2 or Seeed XIAO nRF52840 Sense to one of 15 Adafruit breakouts, four wires
+  (3V3, GND, SDA, SCL), drawn from the pack's pad data (core `WiringGuide`). The host's revision and orientation are in every
+  view and in the saved SVG. Wired host pads show the physical pad id beside the pinout label (`41 · J3.8`, `D4 · L5`); the
+  wire list keeps pad, printed label, GPIO and the board file's net name apart. Tap a pad or a wire to follow it, Show all for
+  every wire. Cautions cover V3.2 vs V3.7, 3Vo never to VIN, INA219 VIN vs VIN+/VIN−, and internal "5V" net names. A second
+  sensor can be picked only to compare assumed I²C addresses; it isn't drawn or saved. No live readings, bus scan or driver
+  table. Default chosen: the drawing is made by MeshSurvey from pad positions, so the pack's Adafruit SVG files are not used;
+  the saved SVG credits Adafruit (CC BY-SA) for the pad positions.
+- **Solar field kit:** the three estimated WisMesh Repeater Mini V2 layouts (22 dBm standard, 22 dBm GNSS, 30 dBm with a plain
+  RAK3401 stand-in) in the published 150 × 100 × 50 mm case (core `FieldBuilds`, positions as the pack's designer placed them).
+  Lid off, separation, cell position (−42 to +42 mm), wall or pole bracket, a box-overlap check on assembled positions, the
+  pack's own exported model per variant, energy with and without sun (the pack's formulas), Save model (.glb), View in AR, and
+  a deployment record (JSON) with the assumptions and, when a connected radio has reported device metrics, that reading with
+  its node id and time. Without the pack every piece is a plain block at published sizes; RAK board models stay device-only.
+  Nothing here is approved by RAK, and the check can't show fit or weather sealing.
+
 ## Needs physical testing
 
 - AR placement on a real phone with Google Play Services for AR: a 60 mm RAK19007 measures 60 mm against a ruler; placing on
