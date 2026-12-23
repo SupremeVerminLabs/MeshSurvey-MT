@@ -115,3 +115,9 @@ See docs/HANDOFF.md for what was done, what is next and which model to use for e
 * **Next (Astra 07 pack):** follow one bad minute across map, receivers and topology (one shared playhead, evidence, incident
   bookmarks); then connected tools; then read-only protocol imports one adapter at a time (Reticulum/RNode, APRS, ChirpStack),
   no new sending path.
+
+## To do at the next major push
+* **Fix the author on commit `277a5ce` (2026-11-29).** It was recorded as `Vermin <vermin@users.noreply.github.com>`, which
+  GitHub credits to an unrelated account. Change it to the project's own author. This rewrites every commit since then and
+  needs a force push of `main`, so: finish or merge open branches first, save a backup branch, check tags and releases
+  afterwards, and get the owner's OK just before pushing. A `.mailmap` file does not change GitHub's contributor list.
