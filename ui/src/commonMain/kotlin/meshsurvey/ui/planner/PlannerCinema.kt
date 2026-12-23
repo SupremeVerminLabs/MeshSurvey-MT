@@ -53,7 +53,7 @@ object PlannerCinema {
                 val x = g.frame.x(pos.lon); val y = g.frame.y(pos.lat)
                 val radio = st.radio; val elev = st.elevation()
                 val (fp, links) = withContext(Dispatchers.Default) {
-                    Propagation.fast(g, x, y, radio, 2) to st.locked.map { RepeaterLinks.evaluate(pos.lat, pos.lon, radio, it, elev, false) }
+                    Propagation.fast(g, x, y, radio, 2, txGroundM = elev.at(pos.lat, pos.lon)) to st.locked.map { RepeaterLinks.evaluate(pos.lat, pos.lon, radio, it, elev, false) }
                 }
                 st.f = f; st.footprint = fp; st.links = links
                 // turn smoothly toward the direction of travel

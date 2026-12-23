@@ -63,4 +63,20 @@ class ClearanceLabTest {
         assertEquals(24.0, r1(h))   // 2 m short at halfway, so 4 m more at the near end
         assertNull(ClearanceLab.neededNear(listOf(100.0, 2000.0, 100.0), 8000.0, 915.0, ClearanceLab.Setup(20.0, 20.0), k = k))
     }
+
+    @Test fun treesStandOnLandOnlyNotOverWater() {
+        // Review case: 6 km across open water (0 m), shore at 5 m, radio 2 m, repeater 6 m, 915 MHz, 10 m clutter.
+        val water = listOf(5.0) + List(199) { 0.0 } + listOf(5.0)
+        val setup = ClearanceLab.Setup(2.0, 6.0, vegetationM = 10.0)
+        val e = assertNotNull(ClearanceLab.envelope(water, 6000.0, 915.0, setup, Clearance.STANDARD_K))
+        val bare = Clearance.analyze(water, 6000.0, 915.0, 2.0, 6.0)
+        assertEquals(7.0, r1(e.minClearM))                                  // not blocked (−3 m) by trees on the water
+        assertEquals(r1(bare.minClearanceM), r1(e.minClearM))               // the envelope agrees with the clearance verdict
+        assertEquals(-5.0, r1(e.minMarginM))
+        assertEquals(ClearanceLab.Verdict.ZONE_ENTERED, ClearanceLab.verdict(e))
+        assertEquals(12.4, r1(ClearanceLab.neededNear(water, 6000.0, 915.0, setup)!!))   // was 183 m with trees over the water
+        // On land the trees still count.
+        val land = listOf(5.0) + List(199) { 1.0 } + listOf(5.0)
+        assertTrue(ClearanceLab.envelope(land, 6000.0, 915.0, setup)!!.minClearM < 0)
+    }
 }

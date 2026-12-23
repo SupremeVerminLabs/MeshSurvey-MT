@@ -21,6 +21,13 @@ import kotlin.math.sin
 object SkylineCheck {
     private const val R = Clearance.EARTH_RADIUS_M
 
+    /**
+     * Height of the phone camera above the ground when someone traces the skyline, metres. A traced canopy is an angle seen
+     * from here, so the target it is compared with must be seen from here too, not from the mast top: near trees shift by
+     * many degrees between the two (parallax).
+     */
+    const val PHONE_EYE_M = 1.5
+
     /** Elevation angle from an eye at [eyeM] (above sea level) to a point [distM] away at [heightM] (above sea level). */
     fun angleDeg(eyeM: Double, distM: Double, heightM: Double, k: Double = Clearance.STANDARD_K): Double =
         atan2(heightM - eyeM - distM * distM / (2 * k * R), distM) * 180 / PI

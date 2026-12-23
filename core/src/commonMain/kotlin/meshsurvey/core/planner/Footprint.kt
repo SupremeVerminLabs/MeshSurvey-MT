@@ -31,13 +31,16 @@ class Footprint(val n: Int, val margin: FloatArray, val detailed: Boolean, val l
 object Propagation {
     /**
      * [txX], [txY]: the radio in local metres. [stride] 2 computes every other cell and fills the rest from their neighbours, for
-     * slow phones. [listenerM] overrides the radio's listener height (the volume view's layers).
+     * slow phones. [listenerM] overrides the radio's listener height (the volume view's layers). [txGroundM] is the real ground under
+     * the radio (from the terrain tiles) when known: the grid is coarse, and a summit between its samples would otherwise put the
+     * antenna tens of metres low.
      */
-    fun fast(g: AreaGrid, txX: Double, txY: Double, radio: PlannerRadio, stride: Int = 1, listenerM: Double = radio.listenerM): Footprint {
+    fun fast(g: AreaGrid, txX: Double, txY: Double, radio: PlannerRadio, stride: Int = 1, listenerM: Double = radio.listenerM,
+             txGroundM: Double? = null): Footprint {
         val n = g.n
         val out = FloatArray(n * n) { Float.NaN }
         if (!g.knownAt(txX, txY)) return Footprint(n, out, false, listenerM)
-        val zt = g.at(txX, txY) + radio.antennaM
+        val zt = (txGroundM ?: g.at(txX, txY)) + radio.antennaM
         val lambda = radio.wavelengthM
         val sampleStep = g.step * 0.75
         val s = stride.coerceIn(1, 4)
@@ -61,8 +64,9 @@ object Propagation {
             val px = x0 + (x - x0) * f; val py = y0 + (y - y0) * f
             if (!g.knownAt(px, py)) return Float.NaN
             val dk = d * f
-            var zk = g.at(px, py) - PlannerMath.drop(dk)
-            if (radio.clutterM > 0) zk += radio.clutterM
+            val gk = g.at(px, py)
+            var zk = gk - PlannerMath.drop(dk)
+            if (radio.clutterM > 0 && gk > 0) zk += radio.clutterM     // trees on land only, as in the detailed run
             val line = zt + (zr - zt) * f
             val v = PlannerMath.v(zk - line, dk, d - dk, lambda)
             if (v > vMax) vMax = v
@@ -96,13 +100,14 @@ object Propagation {
      */
     fun detailed(g: AreaGrid, txX: Double, txY: Double, radio: PlannerRadio, elev: Elevation?, stepM: Double = 30.0, maxPoints: Int = 160,
                  listenerM: Double = radio.listenerM, isCancelled: () -> Boolean = { false }): Footprint? {
-        val quick = fast(g, txX, txY, radio, 1, listenerM)
+        val txLat = g.frame.lat(txY); val txLon = g.frame.lon(txX)
+        val txGround = elev?.at(txLat, txLon)
+        val quick = fast(g, txX, txY, radio, 1, listenerM, txGround)
         val n = g.n
         val out = quick.margin.copyOf()
         if (!g.knownAt(txX, txY)) return quick
         val p = PlannerMath.ITM
-        val txLat = g.frame.lat(txY); val txLon = g.frame.lon(txX)
-        val tx0 = elev?.at(txLat, txLon) ?: g.at(txX, txY)
+        val tx0 = txGround ?: g.at(txX, txY)
         for (j in 0 until n) {
             if (isCancelled()) return null
             for (i in 0 until n) {
