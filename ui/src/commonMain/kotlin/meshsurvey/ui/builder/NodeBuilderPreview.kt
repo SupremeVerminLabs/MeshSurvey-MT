@@ -211,7 +211,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                 }
                 BuilderTab.PACKS -> {
                     PacksTab(lib, pickFiles, { name, text -> platform.saveText(name, "application/json", text) {} }, { libVersion++ },
-                        Modifier.fillMaxWidth().weight(1f))
+                        Modifier.fillMaxWidth().weight(1f), stepImport = platform.stepImport, todayText = { platform.formatDateTime(nowMs()) })
                     return@Column
                 }
                 BuilderTab.ASSEMBLE -> {}
