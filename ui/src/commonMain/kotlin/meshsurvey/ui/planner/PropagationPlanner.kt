@@ -88,18 +88,8 @@ fun PropagationPlanner(model: UiModel, onClose: () -> Unit, modifier: Modifier =
         st.scale = if (model.signalPalette == meshsurvey.core.map.SignalPalette.COLOUR_SAFE) BandScale.COLOUR_SAFE else BandScale.CLASSIC
         st.loadNodes()
         st.loadSaved()
-        val req = model.plannerRequest
         val shown = model.shownRoute
-        if (req != null) {
-            // A virtual node from Node Builder (or another tool): use its radio, stand it where it was placed, start a plan with it.
-            model.plannerRequest = null
-            st.profiles = st.profiles.filterNot { it.id == req.profile.id } + req.profile
-            st.useProfile(req.profile)
-            val la = req.lat ?: Mercator.lat(model.map.cy); val lo = req.lon ?: Mercator.lon(model.map.cx)
-            st.setRoute(listOf(RoutePoint(la, lo)), req.name)
-            st.scenario = meshsurvey.core.planner.NetworkPlan.Scenario("nb-${req.profile.id}", req.name,
-                listOf(meshsurvey.core.planner.NetworkPlan.Node(req.profile.id, req.name, la, lo, req.profile, proposed = true)))
-        } else if (shown != null && shown.points.size >= 2) st.setRoute(shown.points, shown.name) else exampleRoute(model, st)
+        if (shown != null && shown.points.size >= 2) st.setRoute(shown.points, shown.name) else exampleRoute(model, st)
     }
     PlannerBody(st, onClose, modifier)
 }

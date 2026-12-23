@@ -1,12 +1,8 @@
 package meshsurvey.core.planner
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import meshsurvey.core.plan.LinkCheck
 
@@ -15,8 +11,8 @@ import meshsurvey.core.plan.LinkCheck
  * (given directly, or from bandwidth and spreading factor). [protocol] is information only: the propagation maths is the same for
  * every radio, and no profile implies that two protocols can talk to each other.
  *
- * This is the interface for Node Builder: a virtual build hands the planner a profile (and optionally a place) as a
- * [PlannerRequest]; the planner models it like any other radio. [costUsd] is the build's estimated cost, for network totals.
+ * Node Builder builds reach the planner as equipment profiles, which the planner lists as radios. [costUsd] is a build's
+ * estimated cost, for network totals.
  */
 data class RadioProfile(
     val id: String,
@@ -70,13 +66,8 @@ data class RadioProfile(
     }
 }
 
-/** A virtual node handed to the planner, by Node Builder or another tool: its radio and, if known, where it stands. */
-data class PlannerRequest(val profile: RadioProfile, val lat: Double? = null, val lon: Double? = null, val name: String = profile.name)
-
-/** Built-in generic profiles and the user's own, saved as JSON. Generic on purpose: real builds come from Node Builder. */
+/** Built-in generic profiles, and the JSON form scenarios save them in. Generic on purpose: real builds come from Node Builder. */
 object RadioProfiles {
-    const val META_KEY = "planner.profiles"
-
     val builtIn: List<RadioProfile> = listOf(
         RadioProfile.HANDHELD,
         RadioProfile("vehicle", "Vehicle node, roof antenna (22 dBm, 5 dBi, 1 dB cable)", null, antennaGainDbi = 5.0, cableLossDb = 1.0, antennaM = 2.0),
@@ -86,11 +77,6 @@ object RadioProfiles {
         RadioProfile("mt-short-fast", "Meshtastic Short Fast (250 kHz, SF7)", "meshtastic", spreadingFactor = 7),
         RadioProfile("mt-long-moderate", "Meshtastic Long Moderate (125 kHz, SF11)", "meshtastic", bandwidthKHz = 125.0),
     )
-
-    fun encode(list: List<RadioProfile>): String = buildJsonObject {
-        put("v", 1)
-        put("items", buildJsonArray { list.forEach { add(toJson(it)) } })
-    }.toString()
 
     fun toJson(p: RadioProfile): JsonObject = buildJsonObject {
         put("id", p.id); put("name", p.name); p.protocol?.let { put("protocol", it) }
@@ -105,11 +91,4 @@ object RadioProfiles {
         RadioProfile(s("id")!!, s("name") ?: s("id")!!, s("protocol"), d("tx") ?: 22.0, d("gain") ?: 2.15, d("cable") ?: 0.0, d("freq") ?: 915.0,
             d("bw"), s("sf")?.toIntOrNull(), d("sens"), d("nf") ?: 6.0, d("height") ?: 1.5, d("cost"), s("source") ?: "user")
     }.getOrNull()?.takeIf { it.problems().isEmpty() }
-
-    /** Profiles from JSON (ours, or a file a user imports); anything malformed or out of range is skipped. */
-    fun decode(text: String?): List<RadioProfile> {
-        if (text.isNullOrBlank()) return emptyList()
-        val items = runCatching { Json.parseToJsonElement(text).jsonObject["items"] as? JsonArray }.getOrNull() ?: return emptyList()
-        return items.mapNotNull { runCatching { fromJson(it.jsonObject) }.getOrNull() }
-    }
 }

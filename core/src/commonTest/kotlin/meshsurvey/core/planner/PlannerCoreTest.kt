@@ -251,9 +251,8 @@ class PlannerCoreTest {
         // two-way: the weaker direction decides (the handheld's 22 dBm back to the 30 dBm node)
         assertTrue(hp.twoWayMarginDb(RadioProfile.HANDHELD, 120.0) < hp.toward().marginDb(120.0))
         val mine = RadioProfile("nb-1", "My solar build", "meshcore", 22.0, 6.0, 1.2, 915.0, 62.5, 8, null, 6.0, 5.0, 189.0, "node-builder")
-        val back = RadioProfiles.decode(RadioProfiles.encode(listOf(mine, hp)))
-        assertEquals(listOf(mine, hp), back)
-        assertEquals(0, RadioProfiles.decode("{\"items\":[{\"id\":\"x\",\"tx\":99}]}").size)   // out of range: skipped
+        assertEquals(listOf(mine, hp), listOf(mine, hp).map { RadioProfiles.fromJson(RadioProfiles.toJson(it)) })
+        assertEquals(null, RadioProfiles.fromJson(kotlinx.serialization.json.buildJsonObject { put("id", kotlinx.serialization.json.JsonPrimitive("x")); put("tx", kotlinx.serialization.json.JsonPrimitive(99)) }))   // out of range: skipped
     }
 
     @Test fun networkPlanOverlapCostAndProtocolSeparation() {
