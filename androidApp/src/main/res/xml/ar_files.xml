@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the node builder's temporary AR model is shared. -->
+<!-- Only the node builder's temporary AR model and its saved AR preview pictures are shared. -->
 <paths>
     <cache-path name="ar" path="ar/" />
+    <files-path name="ar-previews" path="ar-previews/" />
 </paths>

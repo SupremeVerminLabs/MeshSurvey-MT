@@ -43,9 +43,17 @@ before any catalogue or AR work is built on them.
   equipment profile (radio, antenna, height, cable, case) for link checks and plans, or as a real-size .glb.
 - **Real-size pictures**: side by side (for comparing sizes) or put together (a rough picture, not a fit check), at each
   visual level (`BuildScene`). `GlbWriter` writes any of these as glTF binary at 1 unit = 1 metre.
-- **AR**: on Android, "View in AR" hands the real-size .glb to an AR or 3D viewer the user picks (shared from the app's cache
-  through a FileProvider; nothing is uploaded). Where no viewer is installed, or on Windows, the built-in 3D view and
-  "Save as 3D model" are the fallback.
+- **AR placement** (Android, `ArPlacementActivity` with ARCore; maths in `core/.../hardware/ArPlacement.kt`): "View in AR"
+  opens the build through the camera at real size (1:1, said on screen; turning "Real size" off allows pinch resizing and
+  the screen then says it isn't real size). Tap a floor, table or wall to place it, drag to move it, twist two fingers or
+  use Turn left/right to turn it, "Pick up" to clear it. The surface found so far is shown as tinted dots (blue for floors,
+  orange for walls). Light follows ARCore's light estimate; a soft shadow sits under the build. "Save preview" saves the
+  picture with how it was placed (surface, turn, size, distance) under the app's own files; Saved previews can share a
+  picture, put it in Photos (Android 10+) or delete it, and keeps the newest 60.
+  Where AR can't run (Google Play Services for AR declined or missing, camera not allowed, phone not supported) the same
+  screen shows a plain 3D view (drag to look around, pinch to zoom) and says why, with Try AR to ask again. "Other AR app"
+  still hands the .glb to another AR or 3D viewer. AR is optional in the manifest, so phones without it install as before.
+  Windows has the built-in 3D view and "Save as 3D model".
 - **My radios (digital twins)**: every install record from Deployments, plus any node the user links, shown with its linked
   build in 3D and what's recorded: parts and firmware from the latest install, place, antenna and feed line, installs,
   photos and visits, battery, channel use and signal as last heard, and settings backups (`Twins`). Links are kept on the
@@ -53,7 +61,10 @@ before any catalogue or AR work is built on them.
 
 ## Needs physical testing
 
-- AR: that an AR viewer on a real phone opens the .glb and shows a 60 mm RAK19007 as 60 mm (check against a ruler).
+- AR placement on a real phone with Google Play Services for AR: a 60 mm RAK19007 measures 60 mm against a ruler; placing on
+  a table, a floor and a wall; drag, twist and Turn buttons; Save preview, Share and To Photos; turning the phone sideways.
+- AR fallback: a phone without Google's AR, saying no to the AR install, and saying no to the camera each show the 3D view
+  with the reason.
 - Pack import on a real Android phone and Windows PC: a .zip from Astra, importing twice, a damaged pack, restart offline.
 - Power estimates against a measured node: listening and sending currents for each board differ by firmware and settings.
 - Solar estimates against a real panel and battery over a few weeks, including a cloudy spell.
@@ -61,7 +72,7 @@ before any catalogue or AR work is built on them.
   radio's own screen.
 
 ## Not built yet
-- AR and the realistic lit view.
+- Textured, photo-lit rendering (the AR view uses flat colours with simple lighting).
 
 ## Placeholders
 

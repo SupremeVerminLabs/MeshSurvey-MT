@@ -242,18 +242,12 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
     override fun openFiles(done: (List<meshsurvey.ui.PickedFile>) -> Unit) = fileUi?.openMany(done) ?: done(emptyList())
     override val canViewInAr: Boolean get() = true
     override fun viewModelInAr(name: String, glb: ByteArray): String? = try {
+        // The AR screen opens only this cache file, so nothing else on the phone can be handed to it.
         val dir = File(app.cacheDir, "ar").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val f = File(dir, "build.glb").apply { writeBytes(glb) }
-        val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".arfiles", f)
-        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "model/gltf-binary")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (view.resolveActivity(app.packageManager) == null) {
-            "No app on this phone opens 3D models yet. An AR viewer that opens .glb files (for example a 3D or AR model viewer " +
-                "from the Play Store) shows the build at real size; until then use the 3D view, or save the model."
-        } else {
-            app.startActivity(Intent.createChooser(view, "Open $name in").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); null
-        }
+        File(app.cacheDir, ArPlacementActivity.MODEL_FILE).writeBytes(glb)
+        app.startActivity(Intent(app, ArPlacementActivity::class.java).putExtra(ArPlacementActivity.EXTRA_NAME, name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); null
     } catch (e: Exception) { "Couldn't open the model: ${e.message ?: e}" }
     override val hardwarePacks: meshsurvey.ui.builder.HardwarePackStore = meshsurvey.ui.builder.FilePackStore(File(app.filesDir, "hardware-packs"))
     override val terrain: meshsurvey.ui.TerrainStore = meshsurvey.ui.autoFetching(meshsurvey.ui.FileTerrainStore(File(app.filesDir, "terrain"),
