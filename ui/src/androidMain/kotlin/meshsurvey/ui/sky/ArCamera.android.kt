@@ -104,12 +104,14 @@ actual fun ArCameraView(fix: Fix?, modifier: Modifier, content: @Composable BoxS
     val sensor = remember { sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
     val latest = remember { AtomicReference<FloatArray?>(null) }
     val accuracy = remember { AtomicReference(SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
-    DisposableEffect(sensor) {
+    // only while the app is started: Home or screen off unregisters it, so the fused sensors don't run all night
+    val started by meshsurvey.ui.rememberAppStarted()
+    DisposableEffect(sensor, started) {
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) { latest.set(e.values.clone()); accuracy.set(e.accuracy) }
             override fun onAccuracyChanged(s: Sensor?, a: Int) { accuracy.set(a) }
         }
-        if (sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
+        if (sensor != null && started) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
         onDispose { sm.unregisterListener(l) }
     }
     val view = LocalView.current

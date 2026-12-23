@@ -66,10 +66,15 @@ object Arena {
         val comparable get() = lanes.size >= 2
     }
 
-    /** Groups by protocol, each over its own matched window inside the last [windowMs]. Lanes keep their order. */
-    fun build(lanes: List<Lane>, nowMs: Long, windowMs: Long = WINDOW_MS): List<Group> =
+    /**
+     * Groups by protocol, each over its own matched window inside the last [windowMs]. Lanes keep their order. A lane fed from a
+     * buffer that holds only the newest [cap] observations has lost its older ones once full, so the window never starts before
+     * the oldest packet such a lane still holds: a packet that only scrolled out of one buffer is never counted as missed.
+     */
+    fun build(lanes: List<Lane>, nowMs: Long, windowMs: Long = WINDOW_MS, cap: Int = meshsurvey.core.engine.RECENT_OBS_MAX): List<Group> =
         lanes.groupBy { it.protocol }.map { (protocol, ls) ->
-            val start = max(nowMs - windowMs, ls.maxOf { it.readySinceMs })
+            val full = ls.filter { it.obs.size >= cap }.maxOfOrNull { l -> l.obs.minOf { it.rxMs } }
+            val start = maxOf(nowMs - windowMs, ls.maxOf { it.readySinceMs }, full ?: Long.MIN_VALUE)
             val firsts = HashMap<Pair<Long, Long>, Long>()
             val heard = ls.map { l ->
                 val m = HashMap<Pair<Long, Long>, Double?>()

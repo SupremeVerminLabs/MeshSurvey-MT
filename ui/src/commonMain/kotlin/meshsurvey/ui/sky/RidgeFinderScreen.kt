@@ -67,7 +67,12 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
     val now = model.engine.clock.wallMs()
     val fromLat = fix?.lat ?: Mercator.lat(model.map.cy)
     val fromLon = fix?.lon ?: Mercator.lon(model.map.cx)
-    var settings by remember { mutableStateOf(ArSettings.load(runCatching { store.getMeta(ArSettings.META_KEY) }.getOrNull())) }
+    // nothing stored yet: start from the app's Drawing quality (Settings), High mapped to Medium so the default doesn't get heavier
+    val appQuality = meshsurvey.ui.LocalQuality.current
+    var settings by remember {
+        val start = when (appQuality) { meshsurvey.ui.instruments.Quality.LOW -> ArQuality.LOW; else -> ArQuality.MEDIUM }
+        mutableStateOf(ArSettings.load(runCatching { store.getMeta(ArSettings.META_KEY) }.getOrNull(), start))
+    }
     val known = remember(store) { runCatching { store.knownNodes() }.getOrDefault(emptyList()) }
     val targets = remember(known) {
         val nodes = known.mapNotNull { n ->
@@ -82,9 +87,12 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
     val placed = remember(targets, fromLat, fromLon, fix?.altitudeM) {
         RidgeFinder.place(fromLat, fromLon, fix?.altitudeM, targets, null, now).filter { it.distanceM in 20.0..150_000.0 }.take(40)
     }
-    // ~50 m steps for the marks, ~1 km steps for the terrain tiles, so walking about doesn't redo everything every second
+    // ~50 m steps for the marks, so walking about doesn't redo everything every second
     val spotLat = (fromLat * 2000).roundToInt(); val spotLon = (fromLon * 2000).roundToInt()
-    val terrain by produceState<TerrainSet?>(null, spotLat / 20, spotLon / 20, settings.quality) {
+    // terrain reloads only when the set of tiles in range changes; the old set is let go first, so two sets are never held at once
+    val tileSet = remember(spotLat, spotLon, settings.quality) { arTilesFor(fromLat, fromLon, settings.quality.rangeM) }
+    val terrain by produceState<TerrainSet?>(null, tileSet, settings.quality) {
+        value = null
         value = loadArTerrain(model, fromLat, fromLon, settings.quality.rangeM, if (settings.quality == ArQuality.HIGH) 6 else 4)
     }
     val signals by produceState(emptyMap<String, NodeSignal.Summary>(), known) { value = loadSignals(model, known, now) }
@@ -92,7 +100,10 @@ fun RidgeFinderDialog(model: UiModel, onClose: () -> Unit) {
     val crumbObs by produceState(emptyList<meshsurvey.core.model.Observation>(), crumbsOn, spotLat / 4, spotLon / 4, settings.quality) {
         value = if (crumbsOn) loadCrumbObs(model, fromLat, fromLon, settings.quality.crumbRadiusM * 1.3) else emptyList()
     }
-    val ar by produceState<ArData?>(null, terrain, signals, spotLat, spotLon, fix?.altitudeM?.roundToInt(), settings.quality, targets, crumbObs, terrainOn, crumbsOn) {
+    // GPS height only matters where no tile covers you (terrain gives the eye height otherwise), and it wanders a few metres on
+    // every fix: a 10 m step keeps that jitter from re-running the whole terrain scan about once a second
+    val altStep = fix?.altitudeM?.let { (it / 10).roundToInt() }
+    val ar by produceState<ArData?>(null, terrain, signals, spotLat, spotLon, altStep, settings.quality, targets, crumbObs, terrainOn, crumbsOn) {
         value = buildArData(settings, fromLat, fromLon, fix?.altitudeM, targets, terrain, signals, now, crumbObs)
     }
     val shown = ar?.marks?.values?.map { it.placed }?.sortedBy { it.distanceM } ?: placed
@@ -127,7 +138,12 @@ fun RidgeFinderContent(
 ) {
     var selectedId by remember { mutableStateOf(placed.firstOrNull()?.target?.id) }
     var frozen by remember { mutableStateOf<ArFrame?>(null) }
+    // The camera sends a frame on nearly every display frame. Only the canvas follows each one; the panels below read [live],
+    // which changes only when what they show changes (warning, settled, usable, or the bearing by a whole degree), so the rest
+    // of the screen isn't rebuilt 60 times a second. [latest] keeps the newest frame for FREEZE.
     var live by remember { mutableStateOf<ArFrame?>(null) }
+    val latest = remember { arrayOfNulls<ArFrame>(1) }
+    val liveKey = remember { arrayOfNulls<List<Any?>>(1) }
     val tm = rememberTextMeasurer()
     Column(modifier.background(RfInk.bg).verticalScroll(rememberScrollState()).padding(12.dp).testTag("rf"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -135,13 +151,18 @@ fun RidgeFinderContent(
                 Text("CAMERA  ·  AR NETWORK VIEWS", color = RfInk.sel, fontSize = 12.sp, letterSpacing = 1.sp)
                 Text("Ridge Finder", color = RfInk.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
-            Pill(if (frozen != null) "UNFREEZE" else "FREEZE", frozen != null, "rf.freeze") { frozen = if (frozen != null) null else live }
+            Pill(if (frozen != null) "UNFREEZE" else "FREEZE", frozen != null, "rf.freeze") { frozen = if (frozen != null) null else latest[0] }
             Spacer(Modifier.width(8.dp))
             Pill("DONE", false, "rf.done") { onClose() }
         }
         if (settings != null) ArLayerChips(settings, AR_LAYERS, onSettings)
         val shown = camera { f ->
-            SideEffect { live = f; if (f != null && f.usable) onFrame(f) }
+            SideEffect {
+                latest[0] = f
+                val k = listOf(f?.problem, f?.headingSettled, f?.usable, f?.trueBearingDeg?.roundToInt())
+                if (k != liveKey[0]) { liveKey[0] = k; live = f }
+                if (f != null && f.usable) onFrame(f)
+            }
             val frame = frozen ?: f
             val now by rememberUpdatedState(frame)
             val pins by rememberUpdatedState(placed)

@@ -53,7 +53,9 @@ internal fun HudScreen(model: UiModel, onClose: () -> Unit) {
     val engine = model.engine
     val fix by engine.fix.collectAsState()
     val receivers by model.station.receivers.collectAsState()
-    val compass by produceState<Float?>(null, model.platform) { model.platform.compassHeadings()?.collect { value = it } }
+    // the compass runs only while the app is started (Home or screen off stops it)
+    val started by rememberAppStarted()
+    val compass by produceState<Float?>(null, model.platform, started) { if (started) model.platform.compassHeadings()?.collect { value = it } }
     var now by remember { mutableStateOf(engine.clock.wallMs()) }
     LaunchedEffect(engine) { while (true) { delay(1_000); now = engine.clock.wallMs() } }
 
@@ -84,7 +86,8 @@ internal fun HudScreen(model: UiModel, onClose: () -> Unit) {
     } }
     val prefs = model.instruments
     val input = HudInput(
-        compassDeg = compass?.toDouble(), courseDeg = motion.second, speedMps = motion.first,
+        // the compass turns magnetic into true north only once it has a position for the declination
+        compassDeg = compass?.toDouble(), compassMagnetic = fix == null, courseDeg = motion.second, speedMps = motion.first,
         altitudeM = fix?.altitudeM, accuracyM = fix?.accuracyM, fixAgeMs = fix?.let { now - it.wallMs },
         radiosReady = ready, radiosTotal = total, packetsLastMin = seen.size, lastRssi = last?.rssi, lastSnr = last?.snr,
         recording = when { ready == 0 -> Recording.OFF; anyPaused -> Recording.PAUSED; else -> Recording.ON },

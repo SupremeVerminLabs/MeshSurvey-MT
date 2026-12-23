@@ -119,7 +119,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.LiveNetwork(
     val current by rememberUpdatedState(ui)
     val apply by rememberUpdatedState(setUi)
 
-    LaunchedEffect(receiver.key, seconds, filter, terrain, guessHops, rule, seed) {
+    // polls only while the app is started: with background logging on, a hidden Network tab doesn't keep rebuilding the graph
+    val started by meshsurvey.ui.rememberAppStarted()
+    LaunchedEffect(receiver.key, seconds, filter, terrain, guessHops, rule, seed, started) {
+        if (!started) return@LaunchedEffect
         var lastStamp: String? = null
         var builtAt = 0L
         while (isActive) {

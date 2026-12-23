@@ -45,6 +45,9 @@ data class RadioStatus(val state: RadioState = RadioState.DISCONNECTED, val deta
     /** Step, count and still-answering while connecting (null when ready, disconnected or failed). */
     val progress: meshsurvey.core.radio.ConnectProgress? = null)
 
+/** How many observations [SurveyEngine.recent] keeps (newest first); older ones drop off the end. */
+const val RECENT_OBS_MAX = 300
+
 /**
  * The single object a UI talks to. Platform code must:
  *  - call every method from one thread (UI/main thread),
@@ -271,7 +274,7 @@ class SurveyEngine(
         radio.addListener(noise)
         radio.mcSyncMessages = meshsurvey.core.toolkit.BuildVariant.fieldEdition
         logger.addObservationListener { o ->
-            _recent.value = (listOf(o) + _recent.value).take(300)
+            _recent.value = (listOf(o) + _recent.value).take(RECENT_OBS_MAX)
             _stats.value = logger.stats
             _dataVersion.value++
         }

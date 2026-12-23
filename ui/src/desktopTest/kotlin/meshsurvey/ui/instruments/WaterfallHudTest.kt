@@ -77,6 +77,7 @@ class WaterfallHudTest {
             radiosReady = 1, radiosTotal = 2, packetsLastMin = 7, lastRssi = -96, lastSnr = 4.25, recording = Recording.ON)
         val r = Hud.readings(i, HudItem.entries.toList()).associateBy { it.key }
         assertEquals("272° W", r["heading"]!!.value); assertEquals("Heading (compass)", r["heading"]!!.label)
+        assertEquals("Heading (magnetic, no GPS fix)", Hud.readings(i.copy(compassMagnetic = true), listOf(HudItem.HEADING)).single().label)
         assertEquals("36 km/h", r["speed"]!!.value)
         assertEquals("812 m", r["elevation"]!!.value)
         assertEquals("±4 m", r["gps"]!!.value)
