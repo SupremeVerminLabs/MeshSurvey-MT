@@ -115,7 +115,8 @@ private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: F
 
 private enum class View { ALONE, SLOT_A, ASSEMBLY }
 
-private enum class BuilderTab(val label: String) { CATALOG("Catalog"), BUILDS("My builds"), RADIOS("My radios"), ASSEMBLE("WisBlock assembly"), PACKS("Packs") }
+private enum class BuilderTab(val label: String) { CATALOG("Catalog"), BUILDS("My builds"), RADIOS("My radios"), ASSEMBLE("WisBlock assembly"),
+    WIRING("Telemetry wiring"), FIELD("Solar field kit"), PACKS("Packs") }
 
 /**
  * Settings > Node builder preview (pre-alpha). Loads part .glb and .json files from this device. With a base sidecar
@@ -212,6 +213,18 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                 BuilderTab.PACKS -> {
                     PacksTab(lib, pickFiles, { name, text -> platform.saveText(name, "application/json", text) {} }, { libVersion++ },
                         Modifier.fillMaxWidth().weight(1f))
+                    return@Column
+                }
+                BuilderTab.WIRING -> {
+                    WiringTab(lib, libVersion, phone, pickFiles, saveText = { name, mime, text, done -> platform.saveText(name, mime, text, done) },
+                        modifier = Modifier.fillMaxWidth().weight(1f))
+                    return@Column
+                }
+                BuilderTab.FIELD -> {
+                    FieldTab(lib, libVersion, phone, nowMs, pickFiles,
+                        saveText = { name, mime, text, done -> platform.saveText(name, mime, text, done) },
+                        saveBytes = { name, mime, bytes, done -> platform.saveBytes(name, mime, bytes, done) },
+                        viewInAr = ar, nodes = nodes, myNodeNum = myNodeNum, modifier = Modifier.fillMaxWidth().weight(1f))
                     return@Column
                 }
                 BuilderTab.ASSEMBLE -> {}
