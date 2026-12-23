@@ -58,7 +58,12 @@ before any catalogue or AR work is built on them.
   build in 3D and what's recorded: parts and firmware from the latest install, place, antenna and feed line, installs,
   photos and visits, battery, channel use and signal as last heard, and settings backups (`Twins`). Links are kept on the
   device under their own key; nothing is sent to a radio and install history isn't changed.
-
+- **Catalog packs** (Astra's pack 13 and later; see HARDWARE_PACKS.md): import the pack's .zip in Packs. Its 150 parts
+  join the catalog by id with direct maker links and lite models, WisBlock modules sit on RAK19007 in My builds' "Put
+  together" view and in WisBlock assembly using each module's own slot matrix (C and D underneath), and the example layouts
+  can be added as builds. Builds can be saved as a parts list (JSON): one record per part with its links, slots and
+  assembled slot matrices. A RAK13302 without a RAK3401 core is flagged in the build and in that file. None of the pack's
+  models or pictures are in the app or this repository.
 - **Packs from STEP files** (computers only; `core/.../hardware/StepImport.kt`, `ui/.../builder/StepPacks.kt`,
   `DesktopStepImport`): Packs > Make a pack from STEP files. Pick makers' .step or .stp files; each becomes a catalog part
   with a real-size model and its size measured from the model. The meshing is done by an outside converter: Python with the
@@ -80,7 +85,8 @@ before any catalogue or AR work is built on them.
 - Solar estimates against a real panel and battery over a few weeks, including a cloudy spell.
 - Digital twins: link the connected radio and an install record, and check the last-heard battery and signal match the
   radio's own screen.
-
+- Pack 13 on a phone and a PC: import MeshSurvey-13-Claude.zip, open Weather rover from the example builds, check RAK12500
+  shows under the board in "Put together", and save the parts list.
 - STEP packs on a Windows PC with Python and cascadio installed: a RAK WisBlock STEP file from RAK's site comes out the right
   size and way up with its colours, a very detailed file is meshed more coarsely, and a PC without Python says how to get it.
 
