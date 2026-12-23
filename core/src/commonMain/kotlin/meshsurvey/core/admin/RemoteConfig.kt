@@ -99,6 +99,15 @@ object RemoteConfig {
             if (e.from == e.to) return "${e.field.label} is already ${show(e.field, e.to)}"
             if (e.field == RemoteField.PRESET && Wire.parse(r).f(1)?.bool != true)
                 return "The node uses custom radio settings, not a preset. Change those in the Meshtastic app"
+            if (e.field == RemoteField.PRESET) {
+                // the same fit check as a local preset change (ConfigEditor, PresetManager): a preset wider than the node's band
+                // makes its firmware fall back to another preset nobody expects, and the node is lost (review S6)
+                val region = Wire.parse(r).f(7)?.int?.let { meshsurvey.core.radio.Regions.table[it] }
+                    ?: return "The node's region is unset or unknown to this app, so its preset is not changed remotely"
+                val p = meshsurvey.core.radio.Presets.params(e.to.toInt()) ?: return "${show(e.field, e.to)} parameters are not verified; not offered"
+                if ((region.endMhz - region.startMhz) < p.bandwidthKHz / 1000.0)
+                    return "${show(e.field, e.to)} (${p.bandwidthKHz.toInt()} kHz) does not fit region ${region.name}; the node would fall back to another preset"
+            }
         }
         return null
     }

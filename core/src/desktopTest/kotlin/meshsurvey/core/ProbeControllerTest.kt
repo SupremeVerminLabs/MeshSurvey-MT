@@ -448,6 +448,23 @@ class ProbeControllerTest {
         assertEquals(8, m.link.mc.count { frameCode(it) == MeshCoreTx.CMD_GET_CHANNEL }) // once per connection, not every tick
     }
 
+    /** Review S1: turning auto-add on for one radio must not write #wardriving into a different radio that connects later. */
+    @Test fun autoAddIsRememberedPerRadio() {
+        val m = Mc()
+        m.eng.shared.setExperimentalTx(true)
+        m.eng.probes.setAutoChannel(true)                                    // on for radio a1 only
+        val b = MeshCoreTest.ProbeLink()
+        m.eng.connect(b)
+        b.l!!.onMeshCoreFrame(deviceInfo()); b.l!!.onMeshCoreFrame(selfInfo(key(0xb2)))
+        b.l!!.onMeshCoreFrame(byteArrayOf(2, 0, 0, 0, 0)); b.l!!.onMeshCoreFrame(byteArrayOf(4, 0, 0, 0, 0))
+        assertEquals(RadioState.READY, m.eng.radio.state)
+        assertTrue(!m.eng.probes.state.value.autoChannel, "the switch shows radio b2's own setting")
+        m.eng.tick()
+        for (i in 0 until 8) b.l!!.onMeshCoreFrame(byteArrayOf(MeshCoreTx.RESP_CHANNEL_INFO.toByte(), i.toByte()) + (if (i == 0) "Public" else "").encodeToByteArray().copyOf(32) + ByteArray(16) { (if (i == 0) 5 else 0).toByte() })
+        assertTrue(b.mc.none { frameCode(it) == MeshCoreTx.CMD_SET_CHANNEL }, "nothing written to the other radio")
+        assertEquals(1, m.eng.probes.state.value.freeSlot)
+    }
+
     @Test fun existingWardrivingChannelIsReusedAndNothingIsAddedWhenBlockedOrOff() {
         val m = Mc()
         m.eng.shared.setExperimentalTx(true)

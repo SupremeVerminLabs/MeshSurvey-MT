@@ -89,7 +89,13 @@ class MeshCoreAdminTest {
         val cli = r.link.mc.last()
         assertEquals(MeshCoreAdminProto.CMD_SEND_TXT_MSG, cli[0].toInt()); assertEquals(MeshCoreAdminProto.TXT_CLI, cli[1].toInt())
         assertTrue(cli.copyOfRange(7, 13).contentEquals(r.prefix)); assertEquals("get radio", cli.copyOfRange(13, cli.size).decodeToString())
-        // the reply waits in the radio: it says so, the app syncs, the radio hands over the CLI answer
+        // the reply waits in the radio: nothing is read off it until the user turns on reading its inbox (review M2)
+        val idle = r.link.mc.size
+        r.rx(byteArrayOf(0x83.toByte()))
+        assertEquals(idle, r.link.mc.size, "connecting never reads the inbox by itself")
+        r.eng.radio.mcSetSyncMessages(true)
+        assertEquals(MeshCoreAdminProto.CMD_SYNC_NEXT_MESSAGE, r.link.mc.last()[0].toInt(), "turning it on reads what is waiting")
+        // it says so, the app syncs, the radio hands over the CLI answer
         val before = r.link.mc.size
         r.rx(byteArrayOf(0x83.toByte()))
         assertEquals(MeshCoreAdminProto.CMD_SYNC_NEXT_MESSAGE, r.link.mc.last()[0].toInt())
@@ -102,6 +108,15 @@ class MeshCoreAdminTest {
         assertNotNull(a.cli("set tx 20", confirmedKeyHex = "00".repeat(32)))
         assertNull(a.cli("set tx 20", confirmedKeyHex = r.keyHex))
         assertNotNull(a.cli("password x", confirmedKeyHex = r.keyHex))
+    }
+
+    @Test fun readingTheInboxIsOffByDefaultAndGoesOffOnDisconnect() {
+        val r = Rig()
+        assertTrue(!r.eng.radio.mcSyncMessages, "off when the radio connects")
+        r.eng.radio.mcSetSyncMessages(true)
+        assertTrue(r.eng.radio.mcSyncFlow.value)
+        r.eng.disconnect()
+        assertTrue(!r.eng.radio.mcSyncMessages && !r.eng.radio.mcSyncFlow.value, "off again once the radio disconnects")
     }
 
     @Test fun refusedLoginAndSilenceAreReported() {

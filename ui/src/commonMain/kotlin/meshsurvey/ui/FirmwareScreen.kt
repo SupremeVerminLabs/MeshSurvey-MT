@@ -140,7 +140,12 @@ class FirmwareManager(private val platform: PlatformServices, private val clockM
                 val fw = platform.firmware ?: throw IllegalStateException("Installing works in the computer app.")
                 val before = withContext(Dispatchers.Default) { fw.uf2Drives() }.map { it.path }.toSet()
                 step = FwStep.DISCONNECT
-                radio.engine?.disconnect(); delay(1500)
+                radio.engine?.disconnect()
+                // A test preset restore keeps the link open a moment longer (SurveyEngine.isClosing): the 1200-baud reset
+                // must wait for the port to be free, or it fails and the radio never enters its bootloader (review M1).
+                val closeStart = clockMs()
+                while (radio.engine?.isClosing == true && clockMs() - closeStart < 10_000) delay(200)
+                delay(1500)
                 step = FwStep.RESET
                 val port = radio.port
                 if (port != null) withContext(Dispatchers.Default) { fw.resetToBootloader(port) }?.let { stepNote = it }
@@ -149,13 +154,16 @@ class FirmwareManager(private val platform: PlatformServices, private val clockM
                 val start = clockMs()
                 while (drive == null && clockMs() - start < 150_000) {
                     val now = withContext(Dispatchers.Default) { fw.uf2Drives() }
-                    drive = now.firstOrNull { it.path !in before } ?: now.singleOrNull()
+                    // Only a drive that appeared after the reset: a board drive that was already mounted belongs to another
+                    // board, and copying to it would install this radio's firmware on that board (review M1).
+                    drive = now.firstOrNull { it.path !in before }
                     if (drive == null) {
                         if (clockMs() - start > 20_000) step = FwStep.PRESS_RESET
                         delay(1000)
                     }
                 }
-                val d = drive ?: throw IllegalStateException("No radio drive showed up. Nothing was installed; the radio is unchanged.")
+                val d = drive ?: throw IllegalStateException("No radio drive showed up. Nothing was installed; the radio is unchanged." +
+                    if (before.isNotEmpty()) " Board drives that were already plugged in were ignored: unplug other boards and try again." else "")
                 val arch = radio.board?.arch
                 val id = d.boardId.orEmpty()
                 if (arch == Firmware.Arch.NRF52840 && id.contains("RP2", ignoreCase = true) ||
@@ -322,6 +330,7 @@ fun FirmwareScreen(model: UiModel) {
                     (radio.port?.let { " (USB $it)" } ?: "") + ".")
                 Text("File: ${f.name}", fontFamily = MonoFamily, fontSize = 12.sp)
                 Text("The app lets go of the radio, restarts it into its USB drive and copies the file. Keep the cable in until it restarts.", fontSize = 13.sp)
+                Text("Board drives that are already plugged in are ignored; the app only copies to the drive that appears after this radio restarts.", fontSize = 13.sp, color = Pal.muted)
                 if (fm.demo) Text("This is the example: nothing is sent to a radio.", fontSize = 13.sp, color = Pal.warn)
             }
         },

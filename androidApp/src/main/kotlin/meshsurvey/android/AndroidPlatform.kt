@@ -268,6 +268,7 @@ class AndroidPlatform(private val app: Context, private val engine: SurveyEngine
             }
         }
         meshsurvey.core.sources.SourceTransport.SERIAL -> {
+            meshsurvey.core.sources.SourceTransport.serialBaudProblem(baud)?.let { throw IllegalStateException(it) }
             val usb = app.getSystemService(Context.USB_SERVICE) as UsbManager
             val driver = UsbSerialProber.getDefaultProber().findAllDrivers(usb).getOrNull(address.removePrefix("usb:").toIntOrNull() ?: -1)
                 ?: throw IllegalStateException("USB device no longer attached")

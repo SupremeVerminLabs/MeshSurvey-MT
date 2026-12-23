@@ -85,6 +85,11 @@ class RemoteConfigTest {
         assertNotNull(RemoteConfig.check(listOf(RemoteEdit(RemoteField.HOP_LIMIT, 5, 3), RemoteEdit(RemoteField.HOP_LIMIT, 5, 4)), raw))
         assertNotNull(RemoteConfig.check(listOf(RemoteEdit(RemoteField.PRESET, 0, 6)), mapOf(MeshProto.CONFIG_LORA to lora(usePreset = false))))
         assertNull(RemoteConfig.check(listOf(RemoteEdit(RemoteField.PRESET, 0, 6)), raw))
+        // review S6: the preset must fit the node's region, and an unset region refuses
+        fun loraIn(region: Long) = mapOf(MeshProto.CONFIG_LORA to ProtoWriter().bool(1, true).varint(7, region).toByteArray())
+        assertTrue(RemoteConfig.check(listOf(RemoteEdit(RemoteField.PRESET, 0, 8)), loraIn(3))!!.contains("does not fit"))   // SHORT_TURBO in EU_868
+        assertNotNull(RemoteConfig.check(listOf(RemoteEdit(RemoteField.PRESET, 0, 6)), loraIn(0)))                         // region unset
+        assertNull(RemoteConfig.check(listOf(RemoteEdit(RemoteField.PRESET, 0, 8)), loraIn(1)))                            // fits US
         assertTrue(RemoteConfig.risky(RemoteEdit(RemoteField.PRESET, 0, 6)))
         assertNotNull(RemoteConfig.warning(RemoteEdit(RemoteField.PRESET, 0, 6)))
         for (f in RemoteField.entries) assertTrue(RemoteConfig.choices(f).isNotEmpty() && RemoteConfig.choices(f).all { RemoteConfig.show(f, it).isNotBlank() })

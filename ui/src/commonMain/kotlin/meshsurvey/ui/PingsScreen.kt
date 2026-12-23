@@ -95,8 +95,9 @@ fun PingsScreen(model: UiModel) {
                 if (mc) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Switch(st.autoChannel, { engine.probes.setAutoChannel(it) })
                     Column {
-                        Text("Add it automatically when the radio connects")
-                        Text("Into the first empty slot only, never over a used one; it stays on the radio. Not while RX-only is on.",
+                        Text("Add it automatically when this radio connects")
+                        Text("This radio only; other radios keep their own setting. Into the first empty slot only, never over a used one; " +
+                            "it stays on the radio. Not while RX-only is on.",
                             fontSize = 12.sp, color = Pal.muted)
                     }
                 }

@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,8 +112,26 @@ fun ChatScreen(model: UiModel) {
         max = { en -> if (mc && en.direct) ChatController.MESHCORE_DM_MAX_BYTES else if (mc) ChatController.MESHCORE_MAX_BYTES else ChatController.MESHTASTIC_MAX_BYTES },
         notice = if (rxOnly) "Receive only is on in Settings, so sending is paused." else null,
         onOpen = { en -> e.chat.opened(if (en == null || en.direct) null else en.channel) },
-        menu = menu, banner = {},
+        menu = menu, banner = { if (mc) McInboxSwitch(e) },
         send = { en, t -> e.chat.send(en.channel, t, en.peer) })
+}
+
+/**
+ * The user's switch for reading a MeshCore radio's message inbox (review M2). Off by default and off again on disconnect:
+ * reading takes each message off the radio, so the user's own MeshCore app no longer gets it.
+ */
+@Composable
+internal fun McInboxSwitch(e: SurveyEngine) {
+    val on by e.radio.mcSyncFlow.collectAsState()
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Switch(on, { e.radio.mcSetSyncMessages(it) })
+        Column {
+            Text("Read direct messages and replies from this radio", fontSize = 14.sp)
+            Text("Messages are taken off the radio and kept here only until MeshSurvey closes, so your MeshCore app won't get them. " +
+                "Goes off when the radio disconnects.", fontSize = 12.sp, color = Pal.muted)
+        }
+    }
 }
 
 /**

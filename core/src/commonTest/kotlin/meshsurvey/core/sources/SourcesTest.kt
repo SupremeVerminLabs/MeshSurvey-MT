@@ -170,11 +170,26 @@ class SourcesTest {
     private fun nmea(body: String): String { var x = 0; body.forEach { x = x xor it.code }; return "$$body*${x.toString(16).uppercase().padStart(2, '0')}\r\n" }
 
     @Test fun nmeaGpsOnlyMeasuredFixes() {
+        clock.wall = 1_763_942_400_000L + 36_000_000L                 // 10:00:00 UTC, the time in the sentences
         val (c, d) = run(NmeaGpsAdapter, (nmea("GPGST,100000.00,1.0,2.0,1.5,0,3.0,4.0,5.0") + nmea("GPGGA,100000.00,3854.6000,N,12050.4000,W,1,09,0.9,700.0,M,,M,,") +
             nmea("GPGGA,100001.00,3854.6000,N,12050.4000,W,6,09,0.9,700.0,M,,M,,") + "\$GPGGA,bad*00\r\n").encodeToByteArray(), transport = "serial")
         val f = c.fixes.single()
         near(f.lat, 38.91); near(f.lon, -120.84); assertEquals(5.0, f.accuracyM); assertEquals(9, f.satellites)
         assertEquals(setOf(SourceCapability.GPS_FIX), d.discovered)
+    }
+
+    /** Review S5: a stale stream is skipped and an old GST accuracy is not attached to later fixes. */
+    @Test fun nmeaGpsSkipsStaleFixesAndExpiresAccuracy() {
+        clock.wall = 1_763_942_400_000L + 36_000_000L                 // 10:00:00 UTC
+        val c = Collect(); val d = NmeaGpsAdapter.decoder(ctx("tcp"), c)
+        fun feed(s: String) = s.encodeToByteArray().let { d.feed(it, it.size) }
+        feed(nmea("GPGGA,094000.00,3854.6000,N,12050.4000,W,1,09,0.9,700.0,M,,M,,"))   // 20 min old
+        assertTrue(c.fixes.isEmpty()); assertTrue(c.note!!.contains("clock"))
+        feed(nmea("GPGST,100000.00,1.0,2.0,1.5,0,3.0,4.0,5.0") + nmea("GPGGA,100000.00,3854.6000,N,12050.4000,W,1,09,0.9,700.0,M,,M,,"))
+        assertEquals(5.0, c.fixes.last().accuracyM)
+        clock.advance(6_000)
+        feed(nmea("GPGGA,100006.00,3854.6000,N,12050.4000,W,1,09,0.9,700.0,M,,M,,"))
+        assertEquals(2, c.fixes.size); assertNull(c.fixes.last().accuracyM, "the GST is 6 s old")
     }
 
     @Test fun customBoardLinesAndTheMeshtasticHeader() {

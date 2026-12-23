@@ -28,17 +28,29 @@ object NmeaGpsAdapter : SourceAdapter {
         "MeshSurvey sends it nothing (no configuration, no u-blox commands)."
     override val defaultPort = 10110
     override val defaultBaud = 9600
+    const val MAX_CLOCK_SKEW_S = 30
+    const val SIGMA_MAX_AGE_MS = 5_000L
 
     override fun decoder(ctx: DecoderContext, sink: SourceSink): SourceDecoder = object : SourceDecoder {
         private val seen = LinkedHashSet<SourceCapability>()
         override val discovered: Set<SourceCapability> get() = seen
         private var sigma: Double? = null
+        private var sigmaMs = 0L
+        // The same checks as the built-in NMEA reader (review S5): a fix whose UTC is more than 30 s off this device's clock
+        // is stale (a replayed or buffered stream) and is skipped; a GST accuracy older than 5 s is not attached any more.
         private val lines = LineSplitter(256) { l ->
             when (val s = Nmea.parse(l)) {
-                is Nmea.Sentence.Gst -> sigma = s.horizontalSigmaM
+                is Nmea.Sentence.Gst -> { sigma = s.horizontalSigmaM; sigmaMs = ctx.nowMs() }
                 is Nmea.Sentence.Gga -> if (s.isMeasuredFix) {
-                    seen += SourceCapability.GPS_FIX
-                    sink.fix(SourceFix(s.lat!!, s.lon!!, s.altitudeM, sigma, s.satellites, ctx.nowMs()))
+                    val now = ctx.nowMs()
+                    val skew = s.utcSecondOfDay?.let { meshsurvey.core.gps.gpsClockSkewS(it, now) }
+                    if (skew != null && kotlin.math.abs(skew) > MAX_CLOCK_SKEW_S) {
+                        sink.note("Fix skipped: the GPS time differs from this device's clock by ${skew.toInt()} s (old data, or a wrong clock)")
+                    } else {
+                        seen += SourceCapability.GPS_FIX
+                        val acc = sigma?.takeIf { now - sigmaMs in 0..SIGMA_MAX_AGE_MS }
+                        sink.fix(SourceFix(s.lat!!, s.lon!!, s.altitudeM, acc, s.satellites, now))
+                    }
                 }
                 null -> {}
             }

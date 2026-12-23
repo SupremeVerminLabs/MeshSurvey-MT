@@ -269,7 +269,8 @@ class SurveyEngine(
         radio.addListener(chat)
         radio.addListener(mcAdmin)
         radio.addListener(noise)
-        radio.mcSyncMessages = meshsurvey.core.toolkit.BuildVariant.fieldEdition
+        // radio.mcSyncMessages stays off: reading the MeshCore inbox takes messages off the radio, so only the user's switch
+        // on the chat or node admin screen turns it on (review M2)
         logger.addObservationListener { o ->
             _recent.value = (listOf(o) + _recent.value).take(300)
             _stats.value = logger.stats
