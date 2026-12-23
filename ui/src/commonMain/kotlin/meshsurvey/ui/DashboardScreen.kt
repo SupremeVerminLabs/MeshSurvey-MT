@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,6 +65,12 @@ fun DashboardScreen(model: UiModel) {
             if (all.any { model.station.isSimulated(it) }) GearLamp("SIMULATED", StageInk.tx)
         }
         Instruments(all)
+        // Phone redesign (Astra pack 14): one big Start survey key. Logging is passive and starts by itself with a radio and a
+        // position, so the key opens the map with the ready check; nothing is sent.
+        if (LocalUiVariant.current == UiVariant.ANDROID) Button(onClick = { model.tabRequest = Tab.MAP; model.openReadiness = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics { contentDescription = "Start survey: open the map and check you're ready. Passive; nothing is sent." }) {
+            Text("▷  START SURVEY", style = Condensed, fontSize = 22.sp, letterSpacing = 1.5.sp)
+        }
         Favourites(model)
         val ready = all.filter { it.radioStatus.collectAsState().value.state == RadioState.READY }
         GearPanel("D2", "RADIOS · ${ready.size} OF ${all.size} READY", right = {

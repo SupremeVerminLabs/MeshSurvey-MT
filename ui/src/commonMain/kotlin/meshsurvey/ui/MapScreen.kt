@@ -1753,13 +1753,21 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
     var status by remember { mutableStateOf(false) }
     LaunchedEffect(status) { if (status) { delay(6_000); status = false } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Phone redesign (Astra pack 14): Layers and Filters as worded keys when the phone is wide enough (icons below 380 dp)
+        val worded = maxWidth >= 380.dp && d?.pred == null
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MapIconButton(MapIcon.LAYERS, "Layers", on = open == "layers") { onSheet("layers") }
-            MapIconButton(MapIcon.FILTER, "Filters", on = open == "filters", badge = activeFilters(f)) { onSheet("filters") }
+            if (worded) {
+                MapLabelKey(MapIcon.LAYERS, "Layers", "Layers", on = open == "layers", modifier = Modifier.weight(1f)) { onSheet("layers") }
+                MapLabelKey(MapIcon.FILTER, "Filters", "Filters", on = open == "filters", badge = activeFilters(f), modifier = Modifier.weight(1f)) { onSheet("filters") }
+            } else {
+                MapIconButton(MapIcon.LAYERS, "Layers", on = open == "layers") { onSheet("layers") }
+                MapIconButton(MapIcon.FILTER, "Filters", on = open == "filters", badge = activeFilters(f)) { onSheet("filters") }
+            }
             val pred = d?.pred
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
             // Phone redesign: with no prediction there is no chip (Layers has "Add a prediction"), so the row stays light.
-            if (pred == null) Spacer(Modifier.weight(1f))
+            if (pred == null) { if (!worded) Spacer(Modifier.weight(1f)) }
             else Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
                 .then(if (Field.on) Modifier.background(if (open == "prediction") cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.66f), CutCornerShape(topStart = 8.dp))
                     .border(1.dp, cs.primary.copy(alpha = if (open == "prediction") 1f else 0.35f), CutCornerShape(topStart = 8.dp))
@@ -1773,6 +1781,7 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
+      }
         // Phone redesign: the status line shows only what needs attention (a warning or alert); tap the dot for all of it.
         if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model, alertsOnly = !status); FilterChipRow(model) }
         else if (status) MapStatusPill(model)
@@ -1837,13 +1846,14 @@ private fun StatusDot(model: UiModel, onClick: () -> Unit) {
     val rxOnly by model.station.shared.rxOnly.collectAsState()
     val fix by model.engine.fix.collectAsState()
     val txAllowed = expTx && !rxOnly
-    Column(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(24.dp)).clickable(onClick = onClick)
-        .padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    // one line (phone redesign, Astra pack 14): the activity dot, then the GPS accuracy; tap for the full status line
+    Row(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(24.dp)).clickable(onClickLabel = "Show the full status", onClick = onClick)
+        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(16.dp).then(if (txAllowed) Modifier.border(2.dp, ChipColors.bad, CircleShape) else Modifier).padding(3.dp)
             .background(activityColor(sv.activity), CircleShape))
         // fresh shows accuracy, a typed-in position says fixed, an old fix says how old (it is no longer logged)
         val g = gpsState(fix, model.engine)
-        Text(gpsTiny(fix, model.engine), fontSize = 11.sp, maxLines = 1,
+        Text(gpsTiny(fix, model.engine).let { t -> if (t == "GPS" || t.contains("GPS")) t else "GPS $t" }, fontSize = 13.sp, maxLines = 1, fontFamily = if (Field.on) MonoFamily else null,
             color = if (g == meshsurvey.core.status.StatusText.Gps.STALE) Color(0xFFFFB74D) else Pal.onOverlay)
     }
 }

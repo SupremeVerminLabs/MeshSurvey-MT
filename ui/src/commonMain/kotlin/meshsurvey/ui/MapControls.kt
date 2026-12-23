@@ -165,3 +165,27 @@ fun FieldMapKey(label: String, name: String, on: Boolean = false, icon: MapIcon?
         if (wide && on) Led(cs.primary, 8.dp)
     }
 }
+
+/**
+ * Phone map key with a word beside its icon (Layers, Filters): the same face as [MapIconButton], 48 dp tall, so the top row
+ * reads at a glance (phone redesign, Astra pack 14). [badge] adds a small count.
+ */
+@Composable
+fun MapLabelKey(icon: MapIcon, label: String, name: String, on: Boolean = false, badge: Int = 0, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val field = Field.on
+    val shape = if (field) androidx.compose.foundation.shape.CutCornerShape(topStart = 8.dp) else RoundedCornerShape(24.dp)
+    val bg = if (field) (if (on) cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.62f))
+        else if (on) cs.primary else cs.secondaryContainer.copy(alpha = 0.92f)
+    val fg = if (field) (if (on) cs.onPrimary else cs.primary) else if (on) cs.onPrimary else cs.onSecondaryContainer
+    androidx.compose.foundation.layout.Row(modifier.heightIn(min = Dimens.touch).background(bg, shape)
+        .then(if (field) Modifier.border(1.dp, if (on) cs.primary else cs.primary.copy(alpha = 0.35f), shape) else Modifier)
+        .clickable(onClick = onClick).semantics { contentDescription = name }.padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MapIconGlyph(icon, fg, Modifier.size(20.dp))
+        Text(if (field) label.uppercase() else label, style = if (field) Condensed else androidx.compose.ui.text.TextStyle.Default,
+            fontSize = if (field) 16.sp else 14.sp, letterSpacing = if (field) 1.sp else 0.sp, color = fg, maxLines = 1)
+        if (badge > 0) Text("$badge", fontSize = 10.sp, color = cs.onPrimary,
+            modifier = Modifier.background(cs.primary, CircleShape).padding(horizontal = 5.dp))
+    }
+}
