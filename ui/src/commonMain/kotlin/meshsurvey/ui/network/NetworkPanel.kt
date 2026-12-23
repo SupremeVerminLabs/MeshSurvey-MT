@@ -821,7 +821,9 @@ private fun Evolution(ui: NetUi, set: (NetUi) -> Unit) {
     }
     s.evolve?.let { c ->
         androidx.compose.material3.Slider((s.seconds - c).toFloat(), { playing = false; set(ui.copy(settings = s.copy(evolve = (s.seconds - it.toLong()).coerceIn(0, s.seconds)))) },
-            valueRange = 0f..s.seconds.toFloat(), modifier = Modifier.fillMaxWidth().testTag("net.evolve.slider"))
+            valueRange = 0f..s.seconds.toFloat(), modifier = Modifier.fillMaxWidth().testTag("net.evolve.slider"),
+            // the panel is the fixed Repeater web design: the slider keeps its colours in every app theme
+            colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = NetPal.hi, activeTrackColor = NetPal.hi, inactiveTrackColor = NetPal.line))
         Text(if (c == 0L) "Now" else NetText.age(c) + " ago", color = NetPal.desc, fontFamily = NetMono, fontSize = 12.sp, modifier = Modifier.testTag("net.evolve.at"))
     }
 }
