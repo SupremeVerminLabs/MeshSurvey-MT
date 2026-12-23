@@ -345,12 +345,12 @@ private fun PhoneLastSurvey(model: UiModel) {
     val last = androidx.compose.runtime.remember(model.engine) { runCatching { store.sessions().firstOrNull() }.getOrNull() }
     PhoneSection("Last survey", "Past surveys") { model.tabRequest = Tab.HISTORY }
     PhoneListCard {
-        if (last == null) PhoneRow("No surveys yet", "Start one above; each survey is kept here", lead = { PhoneGlyph("⌖") })
+        if (last == null) PhoneRow("No surveys yet", "Start one above; each survey is kept here", lead = { PhoneGlyph("◎") })
         else {
             val mins = ((last.endedMs ?: model.engine.clock.wallMs()) - last.startedMs).coerceAtLeast(0) / 60_000
             val length = if (mins >= 60) "${mins / 60} h ${mins % 60} min" else "$mins min"
             PhoneRow(model.platform.formatDateTime(last.startedMs), listOfNotNull(last.preset, if (last.endedMs == null) "still logging" else length).joinToString(" · "),
-                onClick = { model.tabRequest = Tab.HISTORY }, clickLabel = "Open past surveys", lead = { PhoneGlyph("⌖") })
+                onClick = { model.tabRequest = Tab.HISTORY }, clickLabel = "Open past surveys", lead = { PhoneGlyph("◎") })
         }
     }
 }

@@ -304,8 +304,8 @@ private fun PhonePosition(model: UiModel, hasFix: Boolean, onSettings: () -> Uni
     var open by remember { mutableStateOf(false) }
     PhoneSection("Position")
     PhoneListCard {
-        PhoneRow(model.gpsOption?.label ?: "No position source", if (hasFix) gpsShort(model) else gpsShort(model) + ": logged without a position until a fix arrives",
-            onClick = { open = !open }, clickLabel = if (open) "Hide position choices" else "Choose where the position comes from", lead = { PhoneGlyph("⌖") })
+        PhoneRow(model.gpsOption?.label ?: "Position", if (hasFix) gpsShort(model) else gpsShort(model) + ": logged without a position until a fix arrives",
+            onClick = { open = !open }, clickLabel = if (open) "Hide position choices" else "Choose where the position comes from", lead = { PhoneGlyph("◎") })
         if (open) {
             PhoneRowDivider()
             Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -328,7 +328,7 @@ private fun PhonePosition(model: UiModel, hasFix: Boolean, onSettings: () -> Uni
 private fun PhoneWhatToDo(model: UiModel, onChoose: (Tab, TestRole?) -> Unit) {
     PhoneSection("What to do")
     PhoneListCard {
-        PhoneRow("Open live map", "Just listen · nothing is sent", onClick = { onChoose(Tab.MAP, null) }, lead = { PhoneGlyph("◎") })
+        PhoneRow("Open live map", "Just listen · nothing is sent", onClick = { onChoose(Tab.MAP, null) }, lead = { PhoneGlyph("▦") })
         PhoneRowDivider()
         PhoneRow("Compare radios", "Match packets across receivers", onClick = { model.tabRequest = Tab.DUAL }, lead = { PhoneGlyph("▥") })
         PhoneRowDivider()
