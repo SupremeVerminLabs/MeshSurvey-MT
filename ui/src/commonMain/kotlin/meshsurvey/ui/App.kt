@@ -74,7 +74,7 @@ val Tab.title: String get() = if (!meshsurvey.core.toolkit.BuildVariant.fieldEdi
  * destinations and Live packets moves into Tools.
  */
 val Tab.isChild: Boolean get() = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition)
-    this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE || this == Tab.PROJECTS
+    this == Tab.HISTORY || this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.MONITOR || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE || this == Tab.PROJECTS
 else this == Tab.TEST || this == Tab.PINGS || this == Tab.DUAL || this == Tab.LAB || this == Tab.CHAT || this == Tab.ADMIN || this == Tab.RF || this == Tab.FLEET || this == Tab.OBSERVER || this == Tab.ROUTES || this == Tab.TOPOLOGY || this == Tab.ACTIVE_PREVIEW || this == Tab.SOLAR || this == Tab.DEPLOYMENTS || this == Tab.DIAGNOSTICS || this == Tab.OFFLINE_MAPS || this == Tab.NETSIM || this == Tab.FIRMWARE || this == Tab.PROJECTS
 
 /** Where Back ends up and where the app opens once a radio is set up: the Dashboard in the Field Edition, else the Map. */
@@ -89,8 +89,11 @@ enum class PhoneTab(val label: String, val target: Tab?) {
     HOME("Home", Tab.HOME), COMMS("Comms", Tab.CHAT);
 
     companion object {
-        /** The bar in use: the Field Edition has six (Home, Map, Comms, Radios, Tools, History); the stable app keeps five. */
-        fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(HOME, MAP, COMMS, RADIOS, TOOLS, HISTORY)
+        /**
+         * The bar in use: five tabs (Home, Map, Comms, Radios, Tools). Past surveys (History) is in Tools and on Home, so it no
+         * longer takes a sixth tab that squeezed every label on a 360 dp phone (phone redesign, 2026-12-23).
+         */
+        fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(HOME, MAP, COMMS, RADIOS, TOOLS)
             else listOf(MAP, LIVE, HISTORY, RADIOS, TOOLS)
     }
 }
@@ -100,7 +103,7 @@ fun Tab.phoneParent(): PhoneTab {
     val fe = meshsurvey.core.toolkit.BuildVariant.fieldEdition
     return when (this) {
         Tab.HOME -> PhoneTab.HOME
-        Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
+        Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> if (fe) PhoneTab.TOOLS else PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
         Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
         Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
         Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS, Tab.DIAGNOSTICS, Tab.OFFLINE_MAPS, Tab.NETSIM, Tab.FIRMWARE, Tab.PROJECTS -> PhoneTab.TOOLS

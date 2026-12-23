@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -859,10 +860,16 @@ fun MapScreen(model: UiModel) {
                 }
                 // heading up: the needle always points north, so it doubles as the map's north arrow
                 MapIconButton(MapIcon.NORTH, headingName(), on = model.mapHeadingUp, iconRotation = -model.map.bearing.toFloat()) { toggleHeading() }
-                MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
-                MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
-                MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
                 MapIconButton(MapIcon.CUBE, "3D terrain view", on = show3d) { show3d = !show3d }
+                // Phone redesign: Hold, Fit and Legend sit behind More; Hold stays lit on More while it is on.
+                var more by remember { mutableStateOf(false) }
+                MapIconButton(MapIcon.MORE, if (more) "Fewer map controls" else "More map controls: hold, fit, legend",
+                    on = more || model.mapHold || legend) { more = !more }
+                if (more) {
+                    MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
+                    MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
+                    MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
+                }
             }
             if (!phone && Field.on) Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End) {
@@ -1004,7 +1011,7 @@ fun MapScreen(model: UiModel) {
             // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.
             if (phone) when (sheet) {
                 "layers" -> MapSheet("Layers", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f)) {
-                    LayersSheet(model) { sheet = null; pickNodes = true }
+                    LayersSheet(model, onPrediction = { sheet = null; predDialog = true }) { sheet = null; pickNodes = true }
                 }
                 "filters" -> MapSheet("Filters", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
                     action = "Reset" to { model.mapFilter = model.mapFilter.withFiltersCleared() }) {
@@ -1751,22 +1758,24 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
             MapIconButton(MapIcon.FILTER, "Filters", on = open == "filters", badge = activeFilters(f)) { onSheet("filters") }
             val pred = d?.pred
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
-            Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
+            // Phone redesign: with no prediction there is no chip (Layers has "Add a prediction"), so the row stays light.
+            if (pred == null) Spacer(Modifier.weight(1f))
+            else Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
                 .then(if (Field.on) Modifier.background(if (open == "prediction") cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.66f), CutCornerShape(topStart = 8.dp))
                     .border(1.dp, cs.primary.copy(alpha = if (open == "prediction") 1f else 0.35f), CutCornerShape(topStart = 8.dp))
                     else Modifier.background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp)))
                 .clickable { if (pred != null) onSheet("prediction") else onPrediction() }.padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.Center) {
                 val fg = if (open == "prediction") cs.onPrimary else if (Field.on) cs.primary else cs.onSecondaryContainer
-                if (Field.on && pred == null) Text("PREDICTION", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = fg, maxLines = 1)
-                else Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (pred != null) Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+                Text(pred.name, color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
             }
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
-        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model); FilterChipRow(model) }
-        if (status) MapStatusPill(model)
+        // Phone redesign: the status line shows only what needs attention (a warning or alert); tap the dot for all of it.
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model, alertsOnly = !status); FilterChipRow(model) }
+        else if (status) MapStatusPill(model)
     }
 }
 
@@ -1776,7 +1785,7 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier) {
+fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier, alertsOnly: Boolean = false) {
     val sv = stationView(model)
     val all by model.station.receivers.collectAsState()
     val expTx by model.station.shared.experimentalTx.collectAsState()
@@ -1794,7 +1803,10 @@ fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier) {
         tx = when { sv.sending -> meshsurvey.core.toolkit.FieldTopLine.Tx.SENDING; expTx && !rxOnly -> meshsurvey.core.toolkit.FieldTopLine.Tx.ARMED
             else -> meshsurvey.core.toolkit.FieldTopLine.Tx.RX_ONLY },
         sendingOn = sv.sendingOn.map { it.radioLabel() })
-    val parts = meshsurvey.core.toolkit.FieldTopLine.parts(input)
+    val all0 = meshsurvey.core.toolkit.FieldTopLine.parts(input)
+    val parts = if (!alertsOnly) all0 else all0.filter {
+        it.tone == meshsurvey.core.toolkit.FieldTopLine.Tone.WARN || it.tone == meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT }
+    if (parts.isEmpty()) return
     androidx.compose.foundation.layout.FlowRow(modifier.background(Pal.overlay, RoundedCornerShape(4.dp))
         .clickable(onClickLabel = "Open Radios") { model.tabRequest = Tab.SETUP }
         .semantics(mergeDescendants = true) { contentDescription = meshsurvey.core.toolkit.FieldTopLine.text(input) }
@@ -1857,9 +1869,13 @@ private fun MapSheet(title: String, onClose: () -> Unit, modifier: Modifier, act
 /** Phone Layers sheet: colour metric, square size, which nodes, and the layer switches (the same state as the desktop strip). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
+private fun LayersSheet(model: UiModel, onPrediction: (() -> Unit)? = null, onPickNodes: () -> Unit) {
     val f = model.mapFilter
     fun set(n: MapFilter) { model.mapFilter = n }
+    // Phone redesign: the prediction is a layer, so it is added here (the top row only shows it while one is on)
+    if (onPrediction != null) OutlinedButton(onClick = onPrediction, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+        Text("Prediction: add or change a coverage prediction")
+    }
     Text("Background map", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BaseMap.entries.forEach { b ->

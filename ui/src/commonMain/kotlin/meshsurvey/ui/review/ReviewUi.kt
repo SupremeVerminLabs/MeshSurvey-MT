@@ -67,6 +67,8 @@ import meshsurvey.core.review.ReviewLoader
 import meshsurvey.core.review.ReviewTimeline
 import meshsurvey.core.review.ReviewTimeline.Coverage
 import meshsurvey.ui.Dimens
+import meshsurvey.ui.LocalUiVariant
+import meshsurvey.ui.UiVariant
 import meshsurvey.ui.Pal
 import meshsurvey.ui.UiModel
 import meshsurvey.ui.activeReceivers
@@ -128,7 +130,8 @@ fun ReviewStrip(model: UiModel, docked: Boolean, modifier: Modifier = Modifier) 
             Text(if (r.reviewing && minute != null) "Reviewing ${hm(model, minute.startMs)}–${hm(model, minute.endMs)}" else "Live ${hm(model, now)}",
                 fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("${receivers.size} receiver${if (receivers.size == 1) "" else "s"}" + if (r.reviewing) " logging now" else "", fontSize = 13.sp, color = Pal.muted)
-            Text("GPS: $gps", fontSize = 13.sp, color = Pal.muted)
+            // phone: the map's status dot already shows GPS, so the strip stays one line
+            if (LocalUiVariant.current != UiVariant.ANDROID) Text("GPS: $gps", fontSize = 13.sp, color = Pal.muted)
             if (model.engine.capturePaused.collectAsState().value) Text("PAUSED", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Pal.warn)
             if (r.reviewing && r.loading) Text("reading the log…", fontSize = 12.sp, color = Pal.muted)
             if (!docked || !r.expanded) TextButton(onClick = { r.expanded = !r.expanded }, modifier = Modifier.heightIn(min = Dimens.touch)) {

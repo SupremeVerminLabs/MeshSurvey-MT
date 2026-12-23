@@ -100,19 +100,22 @@ private fun Instruments(all: List<SurveyEngine>) {
     val buckets = newest?.let { n -> (29 downTo 0).map { k -> obs.count { it.rxMs <= n - k * 10_000L && it.rxMs > n - (k + 1) * 10_000L } } }.orEmpty()
     GearPanel("D0", "INSTRUMENTS · ${all.size} RADIO" + if (all.size == 1) "" else "S") {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // phones: two big dials a row; wider screens: a row of four or five (a little slack so rounding never wraps a dial)
-            val perRow = when { maxWidth >= 900.dp -> 5; maxWidth >= 560.dp -> 4; else -> 2 }
-            val w = (maxWidth - 12.dp * (perRow - 1) - 2.dp) / perRow
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                InstrumentGauge("Packets / min", perMin?.toFloat(), 0f, 30f, perMin?.toString(), "PKT", modifier = Modifier.width(w), majors = 6)
-                InstrumentGauge("Best SNR", bestSnr?.toFloat(), -20f, 12f, bestSnr?.let { (if (it > 0) "+" else "") + ((it * 10).roundToInt() / 10.0) }, "dB",
+            // Phone redesign: a phone shows one compact row of small dials (short labels) so Favourites and Radios fit on the
+            // first screen; wider screens keep a row of four or five (a little slack so rounding never wraps a dial)
+            val small = maxWidth < 560.dp
+            val perRow = if (maxWidth >= 900.dp) 5 else 4
+            val gap = if (small) 6.dp else 12.dp
+            val w = (maxWidth - gap * (perRow - 1) - 2.dp) / perRow
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+                InstrumentGauge(if (small) "Pkt/min" else "Packets / min", perMin?.toFloat(), 0f, 30f, perMin?.toString(), "PKT", modifier = Modifier.width(w), majors = 6)
+                InstrumentGauge(if (small) "SNR" else "Best SNR", bestSnr?.toFloat(), -20f, 12f, bestSnr?.let { (if (it > 0) "+" else "") + ((it * 10).roundToInt() / 10.0) }, "dB",
                     listOf(GaugeZone(-20f, -10f, Pal.bad), GaugeZone(-10f, -2f, Pal.warn), GaugeZone(-2f, 12f, Pal.ok)), Modifier.width(w), majors = 8)
-                InstrumentGauge("Channel use", chan?.toFloat(), 0f, 100f, chan?.toInt()?.toString(), "%",
+                InstrumentGauge(if (small) "Channel" else "Channel use", chan?.toFloat(), 0f, 100f, chan?.toInt()?.toString(), "%",
                     listOf(GaugeZone(0f, 25f, Pal.ok), GaugeZone(25f, 50f, Pal.warn), GaugeZone(50f, 100f, Pal.bad)), Modifier.width(w))
-                InstrumentGauge("Lowest battery", batt?.toFloat(), 0f, 100f, batt?.toString(), "%",
+                InstrumentGauge(if (small) "Battery" else "Lowest battery", batt?.toFloat(), 0f, 100f, batt?.toString(), "%",
                     listOf(GaugeZone(0f, 20f, Pal.bad), GaugeZone(20f, 40f, Pal.warn), GaugeZone(40f, 100f, Pal.ok)), Modifier.width(w))
                 if (noise != null || all.any { it.radioStatus.collectAsState().value.info.protocol == MeshProtocol.MESHCORE })
-                    InstrumentGauge("Noise floor", noise?.toFloat(), -130f, -80f, noise?.toString(), "dBm",
+                    InstrumentGauge(if (small) "Noise" else "Noise floor", noise?.toFloat(), -130f, -80f, noise?.toString(), "dBm",
                         listOf(GaugeZone(-130f, -110f, Pal.ok), GaugeZone(-110f, -95f, Pal.warn), GaugeZone(-95f, -80f, Pal.bad)), Modifier.width(w))
             }
         }
@@ -236,9 +239,11 @@ private fun Activity(model: UiModel) {
                 if (g == meshsurvey.core.status.StatusText.Gps.MISSING) Pal.bad else if (g == meshsurvey.core.status.StatusText.Gps.STALE) Pal.warn else Pal.ok)
             GearReadout("Sending", if (rxOnly) "RX ONLY" else "ALLOWED", if (rxOnly) Pal.ok else MaterialTheme.colorScheme.onSurface)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { model.tabRequest = Tab.MAP; model.openReadiness = true }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Ready to survey?") }
             OutlinedButton(onClick = { model.tabRequest = Tab.MONITOR }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Live packets") }
+            // Past surveys left the bottom bar (phone redesign); it opens from here and from Tools
+            OutlinedButton(onClick = { model.tabRequest = Tab.HISTORY }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Past surveys") }
         }
     }
 }

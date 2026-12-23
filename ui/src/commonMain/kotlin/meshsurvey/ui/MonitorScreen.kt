@@ -129,10 +129,22 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
         if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") })
             androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") })
-            if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Signal chart") })
-            if (!short) androidx.compose.material3.FilterChip(waterfall, { setWaterfall(!waterfall) }, { Text("Waterfall") })
-            if (short) androidx.compose.material3.FilterChip(statusOpen, { statusOpen = !statusOpen }, { Text("Status") })
-            if (hudOffered(model)) androidx.compose.material3.FilterChip(false, { model.hudOpen = true }, { Text("HUD") }, Modifier.testTag("live.hud"))
+            if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Chart") })
+            // Phone redesign: the rarer views (Waterfall, HUD, the status panel on a short screen) sit behind one chip
+            var moreViews by remember { mutableStateOf(false) }
+            val hud = hudOffered(model)
+            Box {
+                androidx.compose.material3.FilterChip(waterfall || (short && statusOpen), { moreViews = true },
+                    { Text(if (waterfall) "Waterfall ▾" else if (short && statusOpen) "Status ▾" else "More views ▾") }, Modifier.testTag("live.more"))
+                androidx.compose.material3.DropdownMenu(moreViews, onDismissRequest = { moreViews = false }) {
+                    if (!short) androidx.compose.material3.DropdownMenuItem(text = { Text(if (waterfall) "Hide waterfall" else "Waterfall") },
+                        onClick = { moreViews = false; setWaterfall(!waterfall) }, modifier = Modifier.heightIn(min = Dimens.touch))
+                    if (short) androidx.compose.material3.DropdownMenuItem(text = { Text(if (statusOpen) "Hide status" else "Status") },
+                        onClick = { moreViews = false; statusOpen = !statusOpen }, modifier = Modifier.heightIn(min = Dimens.touch))
+                    if (hud) androidx.compose.material3.DropdownMenuItem(text = { Text("HUD (heads-up display)") },
+                        onClick = { moreViews = false; model.hudOpen = true }, modifier = Modifier.heightIn(min = Dimens.touch).testTag("live.hud"))
+                }
+            }
             if (activeReceivers(model).size > 1) {
                 androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
                 androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
