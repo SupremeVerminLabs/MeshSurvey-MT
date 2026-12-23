@@ -57,7 +57,10 @@ fun DashboardScreen(model: UiModel) {
     val all = receivers.filter { e -> e.radioStatus.collectAsState().value.state != RadioState.DISCONNECTED || e.connectionWanted.collectAsState().value }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        val phone = LocalUiVariant.current == UiVariant.ANDROID
+        // Phone redesign: the status bar above already names the screen, so a phone shows only the Simulated lamp here
+        if (phone) { if (all.any { model.station.isSimulated(it) }) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { GearLamp("SIMULATED", StageInk.tx) } }
+        else Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 if (!LocalCompact.current) Text("00 / FIELD EDITION · OVERVIEW", fontFamily = MonoFamily, fontSize = 12.sp, color = Pal.muted, maxLines = 1)
                 Text("DASHBOARD", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -67,11 +70,18 @@ fun DashboardScreen(model: UiModel) {
         Instruments(all)
         // Phone redesign (Astra pack 14): one big Start survey key. Logging is passive and starts by itself with a radio and a
         // position, so the key opens the map with the ready check; nothing is sent.
-        if (LocalUiVariant.current == UiVariant.ANDROID) Button(onClick = { model.tabRequest = Tab.MAP; model.openReadiness = true },
+        if (phone) Button(onClick = { model.tabRequest = Tab.MAP; model.openReadiness = true },
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics { contentDescription = "Start survey: open the map and check you're ready. Passive; nothing is sent." }) {
             Text("▷  START SURVEY", style = Condensed, fontSize = 22.sp, letterSpacing = 1.5.sp)
         }
-        Favourites(model)
+        Favourites(model, phone)
+        if (phone) { PhoneRadiosReady(model, all); PhoneLastSurvey(model) } else DesktopRadiosAndStatus(model, all)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DesktopRadiosAndStatus(model: UiModel, all: List<SurveyEngine>) {
         val ready = all.filter { it.radioStatus.collectAsState().value.state == RadioState.READY }
         GearPanel("D2", "RADIOS · ${ready.size} OF ${all.size} READY", right = {
             TextButton(onClick = { model.tabRequest = Tab.SETUP }) { Text("Radios") }
@@ -85,7 +95,6 @@ fun DashboardScreen(model: UiModel) {
             }
         }
         Activity(model)
-    }
 }
 
 /**
@@ -106,6 +115,29 @@ private fun Instruments(all: List<SurveyEngine>) {
     val batt = metrics.mapNotNull { it?.batteryLevel?.takeIf { b -> b in 0..100 } }.minOrNull()
     val noise = noises.mapNotNull { n -> n.samples.lastOrNull { it.valid }?.noiseDbm }.minOrNull()
     val buckets = newest?.let { n -> (29 downTo 0).map { k -> obs.count { it.rxMs <= n - k * 10_000L && it.rxMs > n - (k + 1) * 10_000L } } }.orEmpty()
+    if (LocalUiVariant.current == UiVariant.ANDROID) {
+        // Phone redesign (Astra pack 14): four small dials in one framed strip, no heading and no bar chart (Live packets has
+        // the chart). The third dial is channel use, or the noise floor when only MeshCore radios report (they have no channel use).
+        val showNoise = chan == null && noise != null
+        Box(Modifier.fillMaxWidth().fieldPanel(ticks = false).padding(horizontal = 6.dp, vertical = 8.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 4.dp
+                val w = (maxWidth - gap * 3 - 2.dp) / 4
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    InstrumentGauge("Pkt/min", perMin?.toFloat(), 0f, 30f, perMin?.toString(), "PKT", modifier = Modifier.width(w), majors = 6)
+                    InstrumentGauge("Best SNR", bestSnr?.toFloat(), -20f, 12f, bestSnr?.let { (if (it > 0) "+" else "") + ((it * 10).roundToInt() / 10.0) }, "dB",
+                        listOf(GaugeZone(-20f, -10f, Pal.bad), GaugeZone(-10f, -2f, Pal.warn), GaugeZone(-2f, 12f, Pal.ok)), Modifier.width(w), majors = 8)
+                    if (showNoise) InstrumentGauge("Noise", noise?.toFloat(), -130f, -80f, noise?.toString(), "dBm",
+                        listOf(GaugeZone(-130f, -110f, Pal.ok), GaugeZone(-110f, -95f, Pal.warn), GaugeZone(-95f, -80f, Pal.bad)), Modifier.width(w))
+                    else InstrumentGauge("Ch. use", chan?.toFloat(), 0f, 100f, chan?.toInt()?.toString(), "%",
+                        listOf(GaugeZone(0f, 25f, Pal.ok), GaugeZone(25f, 50f, Pal.warn), GaugeZone(50f, 100f, Pal.bad)), Modifier.width(w))
+                    InstrumentGauge("Battery", batt?.toFloat(), 0f, 100f, batt?.toString(), "%",
+                        listOf(GaugeZone(0f, 20f, Pal.bad), GaugeZone(20f, 40f, Pal.warn), GaugeZone(40f, 100f, Pal.ok)), Modifier.width(w))
+                }
+            }
+        }
+        return
+    }
     GearPanel("D0", "INSTRUMENTS · ${all.size} RADIO" + if (all.size == 1) "" else "S") {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Phone redesign: a phone shows one compact row of small dials (short labels) so Favourites and Radios fit on the
@@ -137,9 +169,21 @@ private fun Instruments(all: List<SurveyEngine>) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Favourites(model: UiModel) {
+private fun Favourites(model: UiModel, phone: Boolean = false) {
     model.favouritesVersion // redraw when favourites change
     val (favs, own) = ToolCatalog.favourites(ToolCatalog.parseIds(model.station.store.getMeta("tools_pinned")))
+    if (phone) {
+        // Phone redesign: two big tiles to a row, icon and name; a tool that sends keeps its Sends badge
+        PhoneSection("Favourites", "Edit") { model.openTools = true }
+        favs.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { t -> PhoneFavouriteTile(t, Modifier.weight(1f)) { openTool(model, t) } }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+        if (!own) Text("Suggestions. Star your own in Tools.", fontSize = 12.sp, color = Pal.muted)
+        return
+    }
     GearPanel("D1", "FAVOURITES", right = { TextButton(onClick = { model.openTools = true }) { Text("All tools") } }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             favs.forEach { t -> FavouriteTile(t) { openTool(model, t) } }
@@ -252,6 +296,61 @@ private fun Activity(model: UiModel) {
             OutlinedButton(onClick = { model.tabRequest = Tab.MONITOR }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Live packets") }
             // Past surveys left the bottom bar (phone redesign); it opens from here and from Tools
             OutlinedButton(onClick = { model.tabRequest = Tab.HISTORY }, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Past surveys") }
+        }
+    }
+}
+
+@Composable
+private fun PhoneFavouriteTile(t: ToolCatalog.Tool, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.heightIn(min = 60.dp).fieldPanel(ticks = false).clickable(onClickLabel = "Open ${t.name}", onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FieldIcon(t.id, size = 22.dp, tint = StageInk.rx)
+        Column(Modifier.weight(1f)) {
+            Text(t.name.uppercase(), style = Condensed, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (t.air == ToolCatalog.Air.SENDS) AirBadge(t.air, 11.sp)
+        }
+    }
+}
+
+/** Phone Home: the connected radios as rows (model, protocol and link, state); a tap makes it the radio in use and opens Radios. */
+@Composable
+private fun PhoneRadiosReady(model: UiModel, all: List<SurveyEngine>) {
+    PhoneSection("Radios ready", "Manage") { model.tabRequest = Tab.SETUP }
+    PhoneListCard {
+        if (all.isEmpty()) PhoneRow("Connect a radio", "Bluetooth, USB or network; up to 4 at once", onClick = { model.connectRequest = true; model.tabRequest = Tab.SETUP },
+            lead = { PhoneGlyph("+") })
+        all.forEachIndexed { i, e ->
+            androidx.compose.runtime.key(e) {
+                if (i > 0) PhoneRowDivider()
+                val st by e.radioStatus.collectAsState()
+                val info = st.info
+                val state = when (st.state) {
+                    RadioState.READY -> if (meshsurvey.ui.review.receiverStatus(model, e).kind == meshsurvey.core.review.ReceiverStatus.Kind.RECEIVING) "Receiving" else "Standby"
+                    RadioState.DISCONNECTED -> "Off"
+                    else -> st.state.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+                }
+                val name = DualSetup.modelName(info) ?: info.myNodeNum?.let { radioName(info.protocol, it, null) } ?: "Radio"
+                PhoneRow(name, listOfNotNull(if (info.protocol == MeshProtocol.MESHCORE) "MeshCore" else "Meshtastic", info.linkKind?.label, state).joinToString(" · "),
+                    onClick = { model.engine = e; model.tabRequest = Tab.SETUP }, clickLabel = "Open $name in Radios",
+                    lead = { Led(if (st.state == RadioState.READY) Pal.ok else if (st.state == RadioState.DISCONNECTED) Pal.muted else Pal.warn, 10.dp) })
+            }
+        }
+    }
+}
+
+/** Phone Home: the latest survey (when it started, preset, how long) with Past surveys beside the heading. */
+@Composable
+private fun PhoneLastSurvey(model: UiModel) {
+    val store = model.station.store
+    val last = androidx.compose.runtime.remember(model.engine) { runCatching { store.sessions().firstOrNull() }.getOrNull() }
+    PhoneSection("Last survey", "Past surveys") { model.tabRequest = Tab.HISTORY }
+    PhoneListCard {
+        if (last == null) PhoneRow("No surveys yet", "Start one above; each survey is kept here", lead = { PhoneGlyph("⌖") })
+        else {
+            val mins = ((last.endedMs ?: model.engine.clock.wallMs()) - last.startedMs).coerceAtLeast(0) / 60_000
+            val length = if (mins >= 60) "${mins / 60} h ${mins % 60} min" else "$mins min"
+            PhoneRow(model.platform.formatDateTime(last.startedMs), listOfNotNull(last.preset, if (last.endedMs == null) "still logging" else length).joinToString(" · "),
+                onClick = { model.tabRequest = Tab.HISTORY }, clickLabel = "Open past surveys", lead = { PhoneGlyph("⌖") })
         }
     }
 }

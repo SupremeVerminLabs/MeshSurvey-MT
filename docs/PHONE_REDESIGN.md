@@ -33,7 +33,20 @@ The desktop layout is unchanged.
 Every feature stays reachable; rarely used ones move one tap deeper. Concept frames for a fuller pass are requested
 from Astra (prompt in the project files, `meshsurvey-phone-redesign/astra-prompt.md`).
 
+## Astra pack 14 pass (phone only; desktop and tablet keep their layout)
+
+- **Home:** four small dials in one framed strip (the third is channel use, or the noise floor when only MeshCore radios
+  report), a big Start survey key (opens the map with the ready check; passive, nothing is sent), Favourites as two tiles
+  to a row, Radios ready as rows (tap opens Radios, Manage opens Radios), Last survey as one row with Past surveys beside it.
+  The Status panel is left out on a phone; GPS and sending state are on the status bar, Live packets is in Comms and Tools.
+- **Map:** worded Layers and Filters keys, one-line GPS pill, the strip under the map is one line: lamp with LIVE and the
+  time (or the minute under review), receivers, Review / Live, Timeline.
+- **Radios:** "N LINKED" beside the title, Cards / Rack and a Pair key on one line, one short card per radio (picture, model,
+  protocol and link, a ⋯ menu with Use this one, Details, Disconnect, and a foot line with state, latest signal and
+  battery; preset, channel use, packets logged and noise floor below it). Position is one row that opens the choices;
+  What to do is a list: Open live map, Compare radios, Send tests (A), Receive tests (B).
+- **Tools:** each row has the name, one badge and the star; a long press opens the info.
+
 ## Next, after Vermin's look
 
-- Tools rows: one badge and the star; the info sheet on a tap of the row.
 - Pings: the explanation folded under "How pings work".
