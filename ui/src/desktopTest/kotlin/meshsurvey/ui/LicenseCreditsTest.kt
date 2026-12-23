@@ -18,7 +18,8 @@ class LicenseCreditsTest {
     @Test fun noticeCoversTheCreditedParts() {
         val notice = File(root(), "NOTICE").readText()
         listOf("GeoNames", "OpenStreetMap", "USGS", "Terrain Tiles", "jSerialComm", "usb-serial-for-android", "sqlite-jdbc",
-            "Meshtastic Web Flasher", "Barlow Condensed", "IBM Plex Mono", "JCodec").forEach {
+            "Meshtastic Web Flasher", "Barlow Condensed", "IBM Plex Mono", "JCodec", "RAKwireless", "Adafruit", "Attribution-ShareAlike",
+            "Three.js").forEach {
             assertTrue(notice.contains(it), "NOTICE is missing $it")
         }
     }

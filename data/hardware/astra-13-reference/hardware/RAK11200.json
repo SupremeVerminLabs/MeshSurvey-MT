@@ -1,0 +1,131 @@
+{
+  "id": "RAK11200",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016812396646593856
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0118100660324095
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    20.0,
+    4.98124,
+    36.37987
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016"
+    ],
+    "Substrate": [
+      "Substrate_009"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK11200-lite.glb",
+      "triangles": 7642,
+      "bytes": 182936,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -10.0,
+          0.0,
+          -18.189933
+        ],
+        [
+          10.0,
+          4.98124,
+          18.189934
+        ]
+      ],
+      "sha256": "aa86ab436b4d398b2cebb341894ad34e71818719489f77626358a780ec31d718"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "PCB_1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0312
+        ],
+        [
+          20.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      -6.37987,
+      -1.68124
+    ],
+    [
+      20.0,
+      30.0,
+      3.3
+    ]
+  ],
+  "stepSha256": "51d1b4994df737676f330ea2f950fb173c37651d8aafa421cf8bf3ae426abb05",
+  "category": "Cores",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK11200 · ESP32 Wi-Fi + BLE",
+  "productTitle": "WiFi and BLE Espressif ESP32-WROVER | RAK11200 / RAK11200-C",
+  "productUrl": "https://store.rakwireless.com/products/wiscore-esp32-module-rak11200",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK11200.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK11200-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

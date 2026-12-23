@@ -1,0 +1,247 @@
+{
+  "id": "RAK19002",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362113
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00166599971066432
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004999999832362112
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    6.666,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012"
+    ],
+    "Connectors": [
+      "Connectors_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19002-lite.glb",
+      "triangles": 10207,
+      "bytes": 227532,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          6.666,
+          5.077
+        ]
+      ],
+      "sha256": "b73ec705dc5fb62fd2482c9d7541f1deac3d18315e59ce5ec84820ceeae2e647"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639985
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999418
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639985
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000582
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640005
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999418
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002359623
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00154999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 8.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.016
+        ],
+        [
+          10.077,
+          10.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.666
+    ],
+    [
+      10.077,
+      10.077,
+      5.0
+    ]
+  ],
+  "stepSha256": "4eeaf540c73f00f6382813e8c62ab0f07515ffee2a5e4d49324bf19e38d72c4a",
+  "plug": [
+    "axe624124",
+    [
+      4.999989986420001,
+      8.20048141741768,
+      -1.6659996124338345
+    ],
+    [
+      -9.847251607908447e-06,
+      -1.1579996388908462,
+      -3.200481583746072
+    ]
+  ],
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19002 · Boost converter",
+  "productTitle": "Boost Converter Module Texas Instruments TPS61046 | RAK19002",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-boost-module-rak19002",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19002.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19002-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

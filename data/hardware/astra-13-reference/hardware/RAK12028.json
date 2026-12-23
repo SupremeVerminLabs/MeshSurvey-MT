@@ -1,0 +1,237 @@
+{
+  "id": "RAK12028",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362113
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0013205597997753202
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004999999832362112
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    4.14056,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001"
+    ],
+    "Connectors": [
+      "Connectors_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12028-lite.glb",
+      "triangles": 2090,
+      "bytes": 40208,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          4.14056,
+          5.077
+        ]
+      ],
+      "sha256": "131694b0d9fc3d3f4d7434c0da232872516fa800a7c1af629d8bdc64e3f1e080"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999566
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640012
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360639
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549983
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -0.6706
+        ],
+        [
+          10.077,
+          10.077,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.32056
+    ],
+    [
+      10.077,
+      10.077,
+      2.82
+    ]
+  ],
+  "stepSha256": "8b5c010ed9a8814a80b84c58b2d77ae8e4e3344bcf1090057c54c96639c37dbf",
+  "plug": [
+    "axe624124",
+    [
+      4.999982463086,
+      8.199466277036683,
+      -1.3205597015448347
+    ],
+    [
+      -1.737058560902227e-05,
+      -0.9852796992158577,
+      -3.1994664433650737
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12028 · Fork sensor interface",
+  "productTitle": "Through Beam Fork Sensor Omron EE-SX1041 | RAK12028+RAK12031",
+  "productUrl": "https://store.rakwireless.com/products/rak12028-rak12031-wisblock-through-beam-fork-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12028.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12028-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

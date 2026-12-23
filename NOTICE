@@ -43,6 +43,25 @@ Files in this repository under other licenses
       to make and share derivative works. The translation's changes are noted in
       the file. NTIA makes no warranty for the model or its results.
 
+  ui/src/jvmShared/resources/hardware-packs/catalog-13/  and  data/hardware/astra-13-reference/
+      Astra's MeshSurvey 13 hardware pack, shipped with the app at the owner's
+      request (Dec 23, 2026). It keeps its own terms, set out in
+      credits/SOURCES.md inside it:
+      - RAKwireless part models and pictures: reconstructions made from the STEP
+        files RAKwireless publishes (https://downloads.rakwireless.com/3D_File/WisBlock/).
+        Not reviewed or approved by RAKwireless; written permission to
+        redistribute them has been asked for and not yet given. RAKwireless and
+        its product names belong to RAKwireless. The no-resale term in LICENSE
+        does not apply to these files.
+      - Sensor breakout drawings and models: adapted from Adafruit Industries'
+        EAGLE board designs and the designers named in credits/adafruit, Creative
+        Commons Attribution-ShareAlike 3.0 Unported (license texts and notices in
+        credits/adafruit; the original board files are in the reference folder).
+        The adapted files are shared under the same license, not under LICENSE.
+      - Three.js (MIT License, credits/THREE-LICENSE.txt), bundled only in the
+        reference web pages in data/hardware/astra-13-reference/source/.
+      - Heltec, LILYGO and Seeed Studio names and boards belong to their makers.
+
   data/resources/places/places.tsv.gz
       Place names from GeoNames (https://www.geonames.org) via the cities.json
       package, Creative Commons Attribution 4.0

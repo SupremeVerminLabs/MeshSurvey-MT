@@ -122,7 +122,7 @@ private enum class BuilderTab(val label: String) { CATALOG("Catalog"), BUILDS("M
  * Settings > Node builder preview (pre-alpha). Loads part .glb and .json files from this device. With a base sidecar
  * (schema 2) among them, shows the modules on the base in their slots, using the slots each module's sidecar allows;
  * otherwise one part alone or on RAK19007 slot A over a placeholder board. Turns with a drag and lists sizes and warnings.
- * Reads files only: nothing here talks to a radio, and no part files ship with the app.
+ * Reads files only: nothing here talks to a radio.
  */
 @Composable
 fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: Boolean, nowMs: () -> Long,

@@ -1,0 +1,246 @@
+{
+  "id": "RAK18001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.005
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00166599971066432
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.005
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.0,
+    3.666,
+    10.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011"
+    ],
+    "Connectors": [
+      "Connectors_005"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18001-lite.glb",
+      "triangles": 5104,
+      "bytes": 106084,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.0,
+          0.0,
+          -5.0
+        ],
+        [
+          5.0,
+          3.666,
+          5.0
+        ]
+      ],
+      "sha256": "ace9570a4b127097143979605960fd1dd8a7b26c5fd78f96d186ee855f56a768"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639985
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999419
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639985
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000581
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640005
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999419
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002359624
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00154999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 4.1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.016
+        ],
+        [
+          10.0,
+          10.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.666
+    ],
+    [
+      10.0,
+      10.0,
+      2.0
+    ]
+  ],
+  "stepSha256": "e7b5792f2dc2824bb1000e3f04a3c72a4675d70e04392912f1f556009f79b623",
+  "plug": [
+    "axe624124",
+    [
+      4.999989986420001,
+      8.20048141741768,
+      -1.6659996124338345
+    ],
+    [
+      -9.901821290014823e-06,
+      -1.1579996388908462,
+      -3.2004815291763897
+    ]
+  ],
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18001 · Buzzer",
+  "productTitle": "Buzzer Module Jiangsu MLT-5020 | RAK18001",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-buzzer-module-rak18001",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18001.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

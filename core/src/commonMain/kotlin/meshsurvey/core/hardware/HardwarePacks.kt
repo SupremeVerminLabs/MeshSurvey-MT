@@ -89,6 +89,12 @@ object HardwarePacks {
             staged.notes + "Left out ${skipped.size} file(s) that aren't models, pictures or text (nothing in a pack is run): ${skipped.take(4).joinToString()}")
     }
 
+    /**
+     * A catalog pack that comes with the app: [listing] holds "sha256  path" for every bundled file, and [text] reads one of
+     * them. Only the manifest and catalog are read; null when the app has no such pack or it can't be read.
+     */
+    fun stageBuiltIn(listing: String, text: (String) -> String?): Staged? = CatalogPack.stageBuiltIn(listing, text)
+
     /** When every file sits in one folder (a pack unzipped into its own folder), drop that folder from the names. */
     fun stripTopFolder(files: Map<String, ByteArray>): Map<String, ByteArray> {
         val tops = files.keys.map { it.substringBefore('/', "") }.toSet()

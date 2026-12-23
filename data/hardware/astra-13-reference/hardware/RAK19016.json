@@ -1,0 +1,139 @@
+{
+  "id": "RAK19016",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.009999992699997235
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003999999995365451
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.014999995400005572
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    19.99999,
+    11.82637,
+    29.99999
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19016-lite.glb",
+      "triangles": 11006,
+      "bytes": 242288,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -9.999993,
+          -0.0,
+          -14.999995
+        ],
+        [
+          9.999992,
+          11.826366,
+          14.999995
+        ]
+      ],
+      "sha256": "27e6c6e5e4181717bab072b28561ef4a7d5875bfbb38a02097a267b7ee6cec2a"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          20.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      -0.0,
+      -4.0
+    ],
+    [
+      19.99999,
+      29.99999,
+      7.82637
+    ]
+  ],
+  "stepSha256": "037aab7af81eb9a34a6ce457f3e523842e4b5540384ed968e8df4cabf7bc503c",
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19016 · 5–24 V input",
+  "productTitle": "5-24V Power Slot Module | RAK19016",
+  "productUrl": "https://store.rakwireless.com/products/rak19016-5-24v-power-slot-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19016.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19016-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

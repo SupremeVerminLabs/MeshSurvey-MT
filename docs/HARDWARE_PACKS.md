@@ -10,7 +10,7 @@ The node builder's catalog has three layers, merged in this order (a later entry
    time the builder opens. Nothing in a pack is ever run: only models, pictures and text files are kept.
 3. **Your hardware file**: entries the user adds from a JSON file, without models (Packs > Your hardware file).
 
-RAK-derived models stay device-only until RAK confirms in writing that they may be redistributed.
+Imported packs made from makers' CAD files stay device-only. Astra's MeshSurvey 13 pack also ships with the app at Vermin's request (see NODE_BUILDER.md, Part files and permission).
 
 ## Pack layout
 
@@ -113,7 +113,9 @@ in the part's notes; a breakout's assumed I²C address becomes a tag.
 Only what the app uses is kept: the manifest and catalog, each record's lite model and picture, `telemetry/profiles.json`,
 `telemetry/builds.json`, `field/variants.json`, `field/*.glb`, `assemblies/*.glb` and the credits text. Higher-detail
 models, per-part copies of the records, drawings, web pages and scripts are left out, and nothing is run. Files are checked
-against `SHA256SUMS.txt` when it's there and each model against its record's `sha256`. A catalog pack is always device only.
+against `SHA256SUMS.txt` when it's there and each model against its record's `sha256`. An imported catalog pack is always
+device only. The copy of pack 13 that ships with the app (`hardware-packs/catalog-13/` in the app's resources, with a
+`files.txt` of every file's SHA-256) is read the same way without re-reading every file at start-up.
 
 Slot placement: the base named in the manifest (`"base": "RAK19007"`) gets slots CORE, A, B and IO on top and C and D
 underneath; each module brings its own `mounts` matrix per slot (row-major 4 × 4 on column vectors, metres, child to base),

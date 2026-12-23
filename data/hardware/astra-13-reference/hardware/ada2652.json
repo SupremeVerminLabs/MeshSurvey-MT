@@ -1,0 +1,144 @@
+{
+  "id": "ada2652",
+  "vendor": "Adafruit",
+  "name": "BME280 · #2652",
+  "productTitle": "Temperature · humidity · pressure",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    17.891,
+    2.665,
+    19.05
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/2652",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-BME280-Breakout-PCB/master/Adafruit%20BME280.brd",
+  "boardSha256": "63b1e8a9b0b54b5bc9d352977e5ebe291e6f45c6409181c8db318636447edf64",
+  "thumbnail": "ada2652-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_1"
+    ],
+    "Components": [
+      "Components_2",
+      "Components_3",
+      "Components_4",
+      "Components_5"
+    ],
+    "Substrate": [
+      "Substrate_6"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada2652.glb",
+      "sha256": "c18e65afee5a85f900dec0c9436236720dd0c6db4586926d10126513ec40847d",
+      "triangles": 6576,
+      "bytes": 124584,
+      "boundsMm": [
+        [
+          -8.89,
+          0.0,
+          -9.525
+        ],
+        [
+          9.001,
+          2.665,
+          9.525
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "BME280",
+    "diagram": "ada2652.svg",
+    "sizeMm": [
+      17.78,
+      19.05
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP2",
+        "x": 1.27,
+        "y": 16.51,
+        "net": "5.0V",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP2",
+        "x": 3.81,
+        "y": 16.51,
+        "net": "3.3V",
+        "label": "3Vo",
+        "role": null
+      },
+      {
+        "pin": 3,
+        "header": "JP2",
+        "x": 6.35,
+        "y": 16.51,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 4,
+        "header": "JP2",
+        "x": 8.89,
+        "y": 16.51,
+        "net": "SCK/SCL_5V",
+        "label": "SCK",
+        "role": "C"
+      },
+      {
+        "pin": 5,
+        "header": "JP2",
+        "x": 11.43,
+        "y": 16.51,
+        "net": "SDO/ADR_3V",
+        "label": "SDO",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP2",
+        "x": 13.97,
+        "y": 16.51,
+        "net": "SDI/SDA_5V",
+        "label": "SDI",
+        "role": "D"
+      },
+      {
+        "pin": 7,
+        "header": "JP2",
+        "x": 16.51,
+        "y": 16.51,
+        "net": "CS_5V",
+        "label": "CS",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x77",
+    "metrics": "Temperature · humidity · pressure",
+    "relatedRAK": "RAK1906",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-BME280-Breakout-PCB.md",
+    "loadPathIncluded": false
+  }
+}

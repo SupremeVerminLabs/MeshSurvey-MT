@@ -1,0 +1,153 @@
+{
+  "id": "ada4226",
+  "vendor": "Adafruit",
+  "name": "INA260 · #4226",
+  "productTitle": "Bus voltage · current",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    22.86,
+    8.335,
+    22.86
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/4226",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-INA260-PCB/master/Adafruit%20INA260.brd",
+  "boardSha256": "70f06bf914a16d83663a3447265374dfcb3b36b3c32a25687348a96367421d3a",
+  "thumbnail": "ada4226-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5"
+    ],
+    "Substrate": [
+      "Substrate_6"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada4226.glb",
+      "sha256": "45d7e283aeb10ea6bc2dc5214d9e8d9b536c6921a1c0407e5ef4e4f17297ac0b",
+      "triangles": 8684,
+      "bytes": 162356,
+      "boundsMm": [
+        [
+          -11.43,
+          0.0,
+          -11.43
+        ],
+        [
+          11.43,
+          8.335,
+          11.43
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "INA260",
+    "diagram": "ada4226.svg",
+    "sizeMm": [
+      22.86,
+      22.86
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP2",
+        "x": 2.54,
+        "y": 20.32,
+        "net": "VCC",
+        "label": "VCC",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP2",
+        "x": 5.08,
+        "y": 20.32,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 3,
+        "header": "JP2",
+        "x": 7.62,
+        "y": 20.32,
+        "net": "SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 4,
+        "header": "JP2",
+        "x": 10.16,
+        "y": 20.32,
+        "net": "SDA",
+        "label": "SDA",
+        "role": "D"
+      },
+      {
+        "pin": 5,
+        "header": "JP2",
+        "x": 12.7,
+        "y": 20.32,
+        "net": "ALERT",
+        "label": "ALRT",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP2",
+        "x": 15.24,
+        "y": 20.32,
+        "net": "VBUS",
+        "label": "VBUS",
+        "role": null
+      },
+      {
+        "pin": 7,
+        "header": "JP2",
+        "x": 17.78,
+        "y": 20.32,
+        "net": "IN+",
+        "label": "VIN+",
+        "role": null
+      },
+      {
+        "pin": 8,
+        "header": "JP2",
+        "x": 20.32,
+        "y": 20.32,
+        "net": "IN-",
+        "label": "VIN-",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x40",
+    "metrics": "Bus voltage · current",
+    "relatedRAK": "RAK16000",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-INA260-PCB.md",
+    "loadPathIncluded": false
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "id": "RAK12018",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.018184000015258998
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0010614799858183564
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    36.368,
+    4.22648,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_017",
+      "Electronics_018"
+    ],
+    "Connectors": [
+      "Connectors_016"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12018-lite.glb",
+      "triangles": 37109,
+      "bytes": 829604,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -18.184,
+          0.0,
+          -12.5
+        ],
+        [
+          18.184001,
+          4.226482,
+          12.5
+        ]
+      ],
+      "sha256": "a3d069fa44bc00b02c6a8e1d9d3b94ad5d71a75a32ba3420c7783656e146aa38"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.033573902
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          36.368,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.06148
+    ],
+    [
+      36.368,
+      25.0,
+      3.165
+    ]
+  ],
+  "stepSha256": "37abc8cf741f82dcde8c4f1edcd3faf7c140559d0b9d677879d6886e1038cfc7",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.0614798875878715
+    ],
+    [
+      -12.684007947847398,
+      -0.8557398854972758,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12018 · Barcode interface",
+  "productTitle": "Bar Code Scanner Module RAKINDA LV3296  | RAK12018",
+  "productUrl": "https://store.rakwireless.com/products/rak12018-wisblock-code-scanner",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12018.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12018-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,104 @@
+{
+  "id": "t3",
+  "sourceToCatalogMeters": [
+    [
+      0.0,
+      1.0,
+      0.0,
+      -0.0399673999500025
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0057
+    ],
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.024938771999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    66.0652,
+    13.1,
+    30.417544
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019"
+    ],
+    "Display": [
+      "Display_005",
+      "Display_006"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "t3-lite.glb",
+      "triangles": 18386,
+      "bytes": 366400,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -33.0326,
+          -0.0,
+          -15.208772
+        ],
+        [
+          33.0326,
+          13.1,
+          15.208771
+        ]
+      ],
+      "sha256": "d7dda6b483c4fdf47ea5870dc4db28ba049a3b493780148181cffcbf53b3dc9c"
+    }
+  },
+  "vendor": "LILYGO",
+  "name": "T3-S3 OLED",
+  "notes": "Mechanical reference from T3S3-oled.stp. Flip for the display. Check the exact radio variant and board revision.",
+  "productUrl": "https://lilygo.cc/products/t3s3-v1-0",
+  "cadUrl": "https://raw.githubusercontent.com/Xinyuan-LilyGO/LilyGo-LoRa-Series/master/dimensions/T3S3.7z",
+  "stepSha256": "ea941da0651b20cb5a70e6f1236212edd2eef1917db487f773cbcddd9f78b5f3",
+  "modelBasis": "Vendor mechanical envelope",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "t3-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Display": 16
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "LILYGO"
+}

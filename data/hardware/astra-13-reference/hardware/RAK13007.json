@@ -1,0 +1,173 @@
+{
+  "id": "RAK13007",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.024
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.004448795052228374
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    48.0,
+    23.4488,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_015",
+      "Electronics_016"
+    ],
+    "Connectors": [
+      "Connectors_014"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13007-lite.glb",
+      "triangles": 11075,
+      "bytes": 260404,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -24.0,
+          0.0,
+          -12.5
+        ],
+        [
+          24.0,
+          23.448795,
+          12.5
+        ]
+      ],
+      "sha256": "99f7e6bc702eea427fdf090593a343d84fb2af0a6a07b43a3755a8d337efd801"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0393899
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.000498385
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0020999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          48.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -4.4488
+    ],
+    [
+      48.0,
+      25.0,
+      19.0
+    ]
+  ],
+  "stepSha256": "ac22e397f60e53f043e26fc85a51123935fa2bd589a12f82f7c79e4b99b4caf1",
+  "plug": [
+    "axe640124",
+    [
+      5.499995483398,
+      22.799999575376685,
+      -1.0614798875878715
+    ],
+    [
+      -18.500004725218258,
+      -0.8557398854972758,
+      -10.29999938911217
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13007 · Power relay",
+  "productTitle": "Relay Module 250VAC 5A/10A Omron G5LE-14 DC3 | RAK13007",
+  "productUrl": "https://store.rakwireless.com/products/rak13007-wisblock-relay",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13007.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13007-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,175 @@
+{
+  "id": "RAK1920",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.018
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002500000785931134
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.015100000381469499
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    36.0,
+    11.0,
+    30.2
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_018"
+    ],
+    "Substrate": [
+      "Substrate_005"
+    ],
+    "Connectors": [
+      "Connectors_017"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK1920-lite.glb",
+      "triangles": 14819,
+      "bytes": 300948,
+      "maxBoundsDeltaMm": 2e-06,
+      "boundsMm": [
+        [
+          -18.0,
+          0.0,
+          -15.1
+        ],
+        [
+          17.999998,
+          11.000001,
+          15.1
+        ]
+      ],
+      "sha256": "6da3f615e9dee0ba1f80ad1b730cad5b403bdcffaad982ebd52c9bb5bbe0968c"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.033389877
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.00357438
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.000500122
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.5387
+        ],
+        [
+          36.0,
+          30.2,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.5
+    ],
+    [
+      36.0,
+      30.2,
+      8.5
+    ]
+  ],
+  "stepSha256": "74f61f3a0b539b525510b760469c1ef817ee8ed9be2994b496ea0ccf991ae32c",
+  "plug": [
+    "axe640124",
+    [
+      5.50001763916,
+      22.799978701352682,
+      -2.1886804910728714
+    ],
+    [
+      -12.499981585979619,
+      -1.4193398988761863,
+      -7.699978275179472
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK1920 · Click / Qwiic / Grove",
+  "productTitle": "Sensor Adapter for Click, QWIIC and Grove Modules | RAK1920",
+  "productUrl": "https://store.rakwireless.com/products/rak1920-sensor-adapter-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK1920.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK1920-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

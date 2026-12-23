@@ -1,0 +1,168 @@
+{
+  "id": "RAK18000",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0074999998323621135
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002015999948990652
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012499999832362156
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.154,
+    3.016,
+    25.154
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011"
+    ],
+    "Connectors": [
+      "Connectors_004"
+    ],
+    "Substrate": [
+      "Substrate_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18000-lite.glb",
+      "triangles": 14658,
+      "bytes": 342432,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -7.577,
+          -0.0,
+          -12.577
+        ],
+        [
+          7.577,
+          3.016,
+          12.577
+        ]
+      ],
+      "sha256": "8a45d166bfaef47156a34b80226a0e72a7a4d95af9c9eeb51d1cae08cd057abd"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0035357
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 3.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.016
+        ],
+        [
+          15.077,
+          25.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -2.016
+    ],
+    [
+      15.077,
+      25.077,
+      1.0
+    ]
+  ],
+  "stepSha256": "b2f230af67dc1043d8418b8f186218e4bdbb0eef01dbb7805d4b00c1955a2fd1",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.800004961728682,
+      -1.6659996124338978
+    ],
+    [
+      -1.9999854726772544,
+      -1.1579996388909095,
+      -10.30000483003385
+    ]
+  ],
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18000 · Stereo microphones",
+  "productTitle": "PDM Stereo Microphone Sensor STMicroelectronics MP34DT06J  | RAK18000",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-microphone-module-rak18000",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18000.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18000-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

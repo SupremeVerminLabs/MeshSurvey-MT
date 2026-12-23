@@ -1,0 +1,46 @@
+{
+  "variants": [
+    {
+      "name": "22 dBm \u00b7 standard",
+      "parts": [
+        "RAK19003",
+        "RAK4631"
+      ]
+    },
+    {
+      "name": "22 dBm \u00b7 GNSS",
+      "parts": [
+        "RAK19003",
+        "RAK4631",
+        "RAK12501"
+      ],
+      "gps": true
+    },
+    {
+      "name": "30 dBm \u00b7 high power",
+      "parts": [
+        "RAK19007",
+        "RAK3401",
+        "RAK13302"
+      ],
+      "high": true
+    }
+  ],
+  "links": {
+    "RAK12501": "https://store.rakwireless.com/products/wisblock-rak12501-gnss-module",
+    "RAK13302": "https://store.rakwireless.com/products/rak13302-meshtastic-1w-lora-module",
+    "RAK19003": "https://store.rakwireless.com/products/wisblock-base-board-rak19003",
+    "RAK19007": "https://store.rakwireless.com/products/rak19007-wisblock-base-board-2nd-gen",
+    "RAK4631": "https://store.rakwireless.com/products/rak4631-lpwan-node"
+  },
+  "source": "https://store.rakwireless.com/products/wismesh-repeater-mini-v2",
+  "verifiedByManufacturer": false,
+  "proxy": "CoreProxy represents RAK3401",
+  "units": "m",
+  "shellMm": [
+    150,
+    100,
+    50
+  ],
+  "capacityMah": 3200
+}

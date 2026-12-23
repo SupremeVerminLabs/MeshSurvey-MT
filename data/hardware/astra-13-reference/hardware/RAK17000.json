@@ -1,0 +1,171 @@
+{
+  "id": "RAK17000",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01750003612362079
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0036499998164120783
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00007,
+    16.65,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014"
+    ],
+    "Connectors": [
+      "Connectors_007"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK17000-lite.glb",
+      "triangles": 16896,
+      "bytes": 385248,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.500036,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.500036,
+          16.650001,
+          12.5
+        ]
+      ],
+      "sha256": "632904ab8ddcb28d69ad86c7125f15e87047208847c98ed652d878d3779d39a2"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889936
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.00189154
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0020999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 5.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0058
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.65
+    ],
+    [
+      35.00007,
+      25.0,
+      13.0
+    ]
+  ],
+  "stepSha256": "221f4b901078524cd85ec90b0439d59fc2b21a4dc897c45e404a2d9e7180ee61",
+  "plug": [
+    "axe640124",
+    [
+      5.499995483398,
+      22.799999575376685,
+      -1.6558395238948715
+    ],
+    [
+      -12.000004591107807,
+      -1.1529195349533212,
+      -10.29999938911217
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK17000 · Motor controller",
+  "productTitle": "Motor Control Module Texas Instruments DRV8833 | RAK17000",
+  "productUrl": "https://store.rakwireless.com/products/motor-control-module-rak17000",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK17000.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK17000-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

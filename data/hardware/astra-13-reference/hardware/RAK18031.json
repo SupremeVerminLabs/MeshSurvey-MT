@@ -1,0 +1,164 @@
+{
+  "id": "RAK18031",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.007499997699999999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0019499980109488702
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125000004
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    2.95,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18031-lite.glb",
+      "triangles": 8001,
+      "bytes": 169304,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.499998,
+          -0.0,
+          -12.5
+        ],
+        [
+          7.499997,
+          2.949998,
+          12.5
+        ]
+      ],
+      "sha256": "9ef3c45265a257adde4d594095012fd5e6287f37b083fcd2cdcadcf19d39a16b"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889904
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0035857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.95
+    ],
+    [
+      15.0,
+      25.0,
+      1.0
+    ]
+  ],
+  "stepSha256": "4ee8e39ab39374cf96d97c5d57c5d61cdfe0d6b1afdba8dd39c3ad63699b7ebe",
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18031 · ST PDM mic",
+  "productTitle": "PDM Microphone Sensor 100-10kHz STMicroelectronics MP34DT06J | RAK18031",
+  "productUrl": "https://store.rakwireless.com/products/pdm-microphone-sensor-20-10khz-stmicroelectronics-mp34dt06j-rak18031",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18031.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18031-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -2.0000109999999998,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

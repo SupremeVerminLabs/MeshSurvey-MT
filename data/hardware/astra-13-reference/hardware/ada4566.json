@@ -1,0 +1,119 @@
+{
+  "id": "ada4566",
+  "vendor": "Adafruit",
+  "name": "AHT20 · #4566",
+  "productTitle": "Humidity · temperature",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/4566",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-AHT20-PCB/master/Adafruit%20AHT20%20Temperature%20%26%20Humidity.brd",
+  "boardSha256": "e62842f51add3bb27446ef5ceb85fb929e1063e842dc5c9f1e9974b1be3482d2",
+  "thumbnail": "ada4566-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7"
+    ],
+    "Substrate": [
+      "Substrate_8"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada4566.glb",
+      "sha256": "a88563c9fd9b8e1d74c0e9dcd59eb7781f33661b79c20e01b4696541f57f07c0",
+      "triangles": 5992,
+      "bytes": 115280,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "AHT20",
+    "diagram": "ada4566.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP2",
+        "x": 8.89,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP2",
+        "x": 11.43,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 3,
+        "header": "JP2",
+        "x": 13.97,
+        "y": 15.24,
+        "net": "SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 4,
+        "header": "JP2",
+        "x": 16.51,
+        "y": 15.24,
+        "net": "SDA",
+        "label": "SDA",
+        "role": "D"
+      }
+    ],
+    "assumedAddress": "0x38",
+    "metrics": "Humidity · temperature",
+    "relatedRAK": "RAK1901",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-AHT20-PCB.md",
+    "loadPathIncluded": false
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "id": "RAK13800",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.02710350002057849
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003800000035538956
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    54.207,
+    16.8,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024",
+      "Electronics_025",
+      "Electronics_026"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13800-lite.glb",
+      "triangles": 15095,
+      "bytes": 330472,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -27.1035,
+          -0.0,
+          -12.5
+        ],
+        [
+          27.1035,
+          16.8,
+          12.5
+        ]
+      ],
+      "sha256": "bd708bceb8e76a94bef75b575c7ae4ca330746248df2c5a8e2b3728b226d264d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.042493406
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001735698
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          50.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.8
+    ],
+    [
+      54.207,
+      25.0,
+      13.0
+    ]
+  ],
+  "stepSha256": "f98ba3d2e32d59f382751de2d0525f618e3e121f8c3efd40fa37fdd81756527a",
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13800 · Ethernet",
+  "productTitle": "Ethernet Module WIZnet W5100S-L  | RAK13800",
+  "productUrl": "https://store.rakwireless.com/products/rak13800-wisblock-ethernet-interface",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13800.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13800-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -19.500011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

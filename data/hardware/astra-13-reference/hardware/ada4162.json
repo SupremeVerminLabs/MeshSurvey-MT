@@ -1,0 +1,128 @@
+{
+  "id": "ada4162",
+  "vendor": "Adafruit",
+  "name": "VEML7700 · #4162",
+  "productTitle": "Illuminance",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/4162",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-VEML7700-PCB/master/Adafruit%20VEML7700%20STEMMA%20QT.brd",
+  "boardSha256": "f0532da9153b4f03c503f11ee45e7aed5bac59d63889db30cec4acafd13211f9",
+  "thumbnail": "ada4162-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7"
+    ],
+    "Substrate": [
+      "Substrate_8"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada4162.glb",
+      "sha256": "2491bdb15da8976bb9c5529367a1031dd50d14a62e0ba864967c36dfd7d9be1d",
+      "triangles": 6804,
+      "bytes": 130624,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "VEML7700",
+    "diagram": "ada4162.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP2",
+        "x": 7.62,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP2",
+        "x": 10.16,
+        "y": 15.24,
+        "net": "3.3V",
+        "label": "3Vo",
+        "role": null
+      },
+      {
+        "pin": 3,
+        "header": "JP2",
+        "x": 12.7,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 4,
+        "header": "JP2",
+        "x": 15.24,
+        "y": 15.24,
+        "net": "SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 5,
+        "header": "JP2",
+        "x": 17.78,
+        "y": 15.24,
+        "net": "SDA",
+        "label": "SDA",
+        "role": "D"
+      }
+    ],
+    "assumedAddress": "0x10",
+    "metrics": "Illuminance",
+    "relatedRAK": "RAK12010",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-VEML7700-PCB.md",
+    "loadPathIncluded": false
+  }
+}

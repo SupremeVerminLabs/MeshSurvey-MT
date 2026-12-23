@@ -1,0 +1,136 @@
+{
+  "id": "v3",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.024512476491442968
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.004481399726538303
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      2.7261179424975523e-15
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    52.29477,
+    11.092628,
+    25.4
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_032",
+      "Main_033",
+      "Main_034",
+      "Main_035",
+      "Main_036",
+      "Main_037",
+      "Main_038",
+      "Main_039",
+      "Main_040",
+      "Main_041"
+    ],
+    "Display": [
+      "Display_042",
+      "Display_043",
+      "Display_044",
+      "Display_045",
+      "Display_046",
+      "Display_047"
+    ],
+    "Antenna": [
+      "Antenna_048"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "v3-lite.glb",
+      "triangles": 21812,
+      "bytes": 498464,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -26.147384,
+          0.0,
+          -12.7
+        ],
+        [
+          26.147384,
+          11.092627,
+          12.7
+        ]
+      ],
+      "sha256": "a879c6d2e9f28d0c8d723d42df8535288716df0f763790a48434838342701518"
+    }
+  },
+  "vendor": "Heltec",
+  "name": "WiFi LoRa 32 V3",
+  "notes": "CAD identifies the board as V3.7. Includes the helical antenna and screen stack.",
+  "productUrl": "https://heltec.org/project/wifi-lora-32-v3",
+  "cadUrl": "https://resource.heltec.cn/download/3D/WiFi%20LoRa%2032%20V3(1).STEP",
+  "stepSha256": "ca5a99ed73f9437d5036f74ca0834439761c239714b6fe3d5ca4c1adba262a9f",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "v3-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Display": 16,
+    "Antenna": 6
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "Heltec"
+}

@@ -1,0 +1,147 @@
+{
+  "id": "RAK12029",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017488000869751
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0034000000240412723
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012496999740600501
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    34.976,
+    9.4,
+    24.994
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Connectors": [
+      "Connectors_004"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12029-lite.glb",
+      "triangles": 30100,
+      "bytes": 680348,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -17.488001,
+          -0.0,
+          -12.496999
+        ],
+        [
+          17.488001,
+          9.4,
+          12.497
+        ]
+      ],
+      "sha256": "52963b3827374269dbfed96f66e927a4bcdd78581ef05de9905189c56a16273a"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          34.976,
+          24.994,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.4
+    ],
+    [
+      34.976,
+      24.994,
+      6.0
+    ]
+  ],
+  "stepSha256": "846b23335f28baf325072b6702049722a1cf9a626952fd3785d0676dd514f73d",
+  "plug": [
+    "axe640124",
+    [
+      5.520989264375,
+      22.84649835145068,
+      -1.0614798875878715
+    ],
+    [
+      -11.96701165007946,
+      -0.8557398854972758,
+      -10.349498886521577
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12029 · Inductive sensing",
+  "productTitle": "Inductive Sensor Texas Instruments LDC1614 | RAK12029",
+  "productUrl": "https://store.rakwireless.com/products/rak12029-inductive-proximity-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12029.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12029-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

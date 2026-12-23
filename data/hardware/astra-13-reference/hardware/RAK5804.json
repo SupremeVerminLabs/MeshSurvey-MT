@@ -1,0 +1,105 @@
+{
+  "id": "RAK5804",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.007712364903357127
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0009344800413693563
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.42473,
+    5.18448,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK5804-lite.glb",
+      "triangles": 7921,
+      "bytes": 156692,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.712365,
+          0.0,
+          -12.5
+        ],
+        [
+          7.712365,
+          5.18448,
+          12.5
+        ]
+      ],
+      "sha256": "a617a8df49da644c63fbfe4d0685550d62272f8f42d53ec85d56c8d52b4b151e"
+    }
+  },
+  "mounts": {},
+  "boardData": [],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -0.93448
+    ],
+    [
+      15.42473,
+      25.0,
+      4.25
+    ]
+  ],
+  "stepSha256": "2a76b8abdce5237958d7e7ce0baebb50534d7cdcaad86a11e045f1545a27cb45",
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK5804 · I/O extension",
+  "productTitle": "IO Extension Module | RAK5804",
+  "productUrl": "https://store.rakwireless.com/products/rak5804-wisblock-interface-extension-board",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK5804.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK5804-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {},
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

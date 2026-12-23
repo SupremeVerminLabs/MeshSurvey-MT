@@ -1,0 +1,131 @@
+{
+  "id": "RAK19011",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.029999990799999997
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003500000000206413
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.028500006500000005
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    59.99998,
+    12.7,
+    66.99999
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ],
+    "Connectors": [
+      "Connectors_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19011-lite.glb",
+      "triangles": 40965,
+      "bytes": 782256,
+      "maxBoundsDeltaMm": 2e-06,
+      "boundsMm": [
+        [
+          -29.999991,
+          -0.0,
+          -33.499996
+        ],
+        [
+          29.999989,
+          12.7,
+          33.499997
+        ]
+      ],
+      "sha256": "1ea32e9c355d45f462d9c02bed9c99c5a4090b2fdd72bf5229474175f7348437"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          -5.0,
+          -1.0
+        ],
+        [
+          60.0,
+          62.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      -4.99999,
+      -3.5
+    ],
+    [
+      59.99998,
+      62.0,
+      9.2
+    ]
+  ],
+  "stepSha256": "43c66193b6ced88d61765f6f50961b29be6106c9265ce334e6d59ad548357ea1",
+  "category": "Baseboards",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19011 · Dual I/O + power slot",
+  "productTitle": "Dual IO Base Board with Power Slot | RAK19011",
+  "productUrl": "https://store.rakwireless.com/products/rak19011-dual-io-base-board-with-power-slot",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19011.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19011-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

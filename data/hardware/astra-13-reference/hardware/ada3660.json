@@ -1,0 +1,147 @@
+{
+  "id": "ada3660",
+  "vendor": "Adafruit",
+  "name": "BME680 · #3660",
+  "productTitle": "Temperature · humidity · pressure · gas resistance",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/3660",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-BME680-PCB/master/Adafruit%20BME680.brd",
+  "boardSha256": "482cb7b4bc94ba5d7bd31e36109b513204b307caf7318202cba29f0f747e9859",
+  "thumbnail": "ada3660-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7",
+      "Components_8"
+    ],
+    "Substrate": [
+      "Substrate_9"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada3660.glb",
+      "sha256": "c08dc900b967554bed062b87b4f25de1149618753a0c2dbca668b1deaf089f91",
+      "triangles": 6960,
+      "bytes": 134232,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "BME680",
+    "diagram": "ada3660.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP1",
+        "x": 5.08,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP1",
+        "x": 7.62,
+        "y": 15.24,
+        "net": "3.3V",
+        "label": "3Vo",
+        "role": null
+      },
+      {
+        "pin": 3,
+        "header": "JP1",
+        "x": 10.16,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 4,
+        "header": "JP1",
+        "x": 12.7,
+        "y": 15.24,
+        "net": "SCK/SCL",
+        "label": "SCK",
+        "role": "C"
+      },
+      {
+        "pin": 5,
+        "header": "JP1",
+        "x": 15.24,
+        "y": 15.24,
+        "net": "SDO/ADR",
+        "label": "SDO",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP1",
+        "x": 17.78,
+        "y": 15.24,
+        "net": "SDI/SDA",
+        "label": "SDI",
+        "role": "D"
+      },
+      {
+        "pin": 7,
+        "header": "JP1",
+        "x": 20.32,
+        "y": 15.24,
+        "net": "CS",
+        "label": "CS",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x77",
+    "metrics": "Temperature · humidity · pressure · gas resistance",
+    "relatedRAK": "RAK1906",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-BME680-PCB.md",
+    "loadPathIncluded": false
+  }
+}

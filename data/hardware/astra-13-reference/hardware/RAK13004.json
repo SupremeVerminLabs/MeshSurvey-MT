@@ -1,0 +1,174 @@
+{
+  "id": "RAK13004",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0029700007681845893
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    11.54,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Connectors": [
+      "Connectors_007"
+    ],
+    "Substrate": [
+      "Substrate_011"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13004-lite.glb",
+      "triangles": 22621,
+      "bytes": 536188,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          11.54,
+          12.5
+        ]
+      ],
+      "sha256": "3b8cc436215966b3eb17e3ec83a3a245b5250e263b49ce2cdfc08c2f9ff5e73d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002566459
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0008
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.97
+    ],
+    [
+      35.0,
+      25.0,
+      8.57
+    ]
+  ],
+  "stepSha256": "960aae219b7835c97b60f14d86714048607a262dbd9611f93f4989928eea2511",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.800004961728682,
+      -1.6507595392298982
+    ],
+    [
+      -11.999985769390806,
+      -1.1503795425890668,
+      -10.300004775464167
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13004 · PWM expansion",
+  "productTitle": "PWM Expansion Module NXP PCA9685  | RAK13004",
+  "productUrl": "https://store.rakwireless.com/products/pwm-expansion-module-rak13004",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13004.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13004-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

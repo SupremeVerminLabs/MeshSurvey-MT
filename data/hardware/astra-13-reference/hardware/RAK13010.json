@@ -1,0 +1,176 @@
+{
+  "id": "RAK13010",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017500003100000026
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0036500000183079468
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000400000022
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00001,
+    16.65,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021"
+    ],
+    "Substrate": [
+      "Substrate_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13010-lite.glb",
+      "triangles": 8760,
+      "bytes": 194552,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -17.500003,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.500004,
+          16.65,
+          12.5
+        ]
+      ],
+      "sha256": "b93268579c54ae10a54a64462adc296eef39129d6844a688869843dc172b6f49"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889909
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001885698
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.65
+    ],
+    [
+      35.00001,
+      25.0,
+      13.0
+    ]
+  ],
+  "stepSha256": "1464373591ba7601a4af43377dd134ebbcf50c55212ba398fbbb5cbd9a50a205",
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13010 · SDI-12",
+  "productTitle": "SDI-12 Interface | RAK13010",
+  "productUrl": "https://store.rakwireless.com/products/sdi-12-interface-rak13010",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13010.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13010-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -12.000011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,87 @@
+{
+  "id": "RAK19007",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.029610104999999998
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0027145999999999997
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.015
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    60.77979,
+    12.93568,
+    30.0
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19007-lite.glb",
+      "triangles": 20998,
+      "bytes": 401556,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -30.389898,
+          -0.0,
+          -15.000002
+        ],
+        [
+          30.389898,
+          12.93568,
+          15.0
+        ]
+      ],
+      "sha256": "bc5a758ddd8ccb7bb6103a6e86a0c8c50ae5b12a8f9bee5baeac9c90c15b3442"
+    }
+  },
+  "vendor": "RAKwireless",
+  "name": "RAK19007 · WisBlock Base",
+  "notes": "60 × 30 mm nominal PCB. USB overhang is included in the overall dimensions.",
+  "productUrl": "https://store.rakwireless.com/products/rak19007-wisblock-base-board-2nd-gen",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19007.stp",
+  "stepSha256": "65ce23af1713951c5a5bc02ba8628722846f1639e8d9179785591ac328211bdf",
+  "modelBasis": "Earlier STEP-based reconstruction",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19007-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0
+  },
+  "category": "Baseboards",
+  "mounts": {},
+  "introduced": 10
+}

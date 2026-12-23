@@ -1,0 +1,178 @@
+{
+  "id": "RAK14001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0074999998323621135
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016659997106643562
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012499999832362156
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.154,
+    3.566,
+    25.154
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021"
+    ],
+    "Substrate": [
+      "Substrate_009"
+    ],
+    "Connectors": [
+      "Connectors_016"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14001-lite.glb",
+      "triangles": 14218,
+      "bytes": 328552,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -7.577,
+          0.0,
+          -12.577
+        ],
+        [
+          7.577,
+          3.566,
+          12.577
+        ]
+      ],
+      "sha256": "f89798a877c8cb1c548f9ad73e64d062ec08966ace91b8b2ce799d58326ccb28"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 3.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.016
+        ],
+        [
+          15.077,
+          25.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.666
+    ],
+    [
+      15.077,
+      25.077,
+      1.9
+    ]
+  ],
+  "stepSha256": "39de733a9317280121769d69ae96663553b4828ab191c5f63df4949b62f0b5df",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.800004961728682,
+      -1.6659996124338714
+    ],
+    [
+      -1.9999854726772544,
+      -1.157999638890883,
+      -10.30000483003385
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14001 · RGB LED",
+  "productTitle": "RGB LED Module NCP5623B  | RAK14001",
+  "productUrl": "https://store.rakwireless.com/products/rgb-led-module-rak14001",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14001.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,147 @@
+{
+  "id": "ada2651",
+  "vendor": "Adafruit",
+  "name": "BMP280 · #2651",
+  "productTitle": "Pressure · temperature",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/2651",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-BMP280-Breakout-PCB/master/Adafruit%20BMP280%20STEMMA%20QT.brd",
+  "boardSha256": "298fc9dc2b29183778cda4863d27a83792e84cfe282ea07e38645042f2c15427",
+  "thumbnail": "ada2651-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7",
+      "Components_8"
+    ],
+    "Substrate": [
+      "Substrate_9"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada2651.glb",
+      "sha256": "7d551340c15d0b00611029f90e5d2b47d82eb32da5bb75716b24ea597cd4b397",
+      "triangles": 6960,
+      "bytes": 134236,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "BMP280",
+    "diagram": "ada2651.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP1",
+        "x": 5.08,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP1",
+        "x": 7.62,
+        "y": 15.24,
+        "net": "3.3V",
+        "label": "3Vo",
+        "role": null
+      },
+      {
+        "pin": 3,
+        "header": "JP1",
+        "x": 10.16,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 4,
+        "header": "JP1",
+        "x": 12.7,
+        "y": 15.24,
+        "net": "SCK/SCL",
+        "label": "SCK",
+        "role": "C"
+      },
+      {
+        "pin": 5,
+        "header": "JP1",
+        "x": 15.24,
+        "y": 15.24,
+        "net": "SDO/ADR",
+        "label": "SDO",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP1",
+        "x": 17.78,
+        "y": 15.24,
+        "net": "SDI/SDA",
+        "label": "SDI",
+        "role": "D"
+      },
+      {
+        "pin": 7,
+        "header": "JP1",
+        "x": 20.32,
+        "y": 15.24,
+        "net": "CS",
+        "label": "CS",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x77",
+    "metrics": "Pressure · temperature",
+    "relatedRAK": "RAK1902",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-BMP280-Breakout-PCB.md",
+    "loadPathIncluded": false
+  }
+}

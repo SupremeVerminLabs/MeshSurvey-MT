@@ -1,0 +1,116 @@
+{
+  "id": "RAK4631",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -1.9999999999881224e-08
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      -0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      -0.013199994999999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    20.0,
+    4.40684,
+    30.00001
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK4631-lite.glb",
+      "triangles": 8218,
+      "bytes": 162348,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -10.000001,
+          0.0,
+          -15.000001
+        ],
+        [
+          10.0,
+          4.406841,
+          15.000002
+        ]
+      ],
+      "sha256": "7c4a208c2b851cee43a167fabc9bb7f401e5cbf39f1c205305139b846c4e0cfa"
+    }
+  },
+  "vendor": "RAKwireless",
+  "name": "RAK4631 · WisBlock Core",
+  "notes": "WisBlock core with RAK4630 radio shield. Use the original CORE transform for mounting.",
+  "productUrl": "https://store.rakwireless.com/products/rak4631-lpwan-node",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK4631.stp",
+  "stepSha256": "7053a3d74ec8e3c0aa156051c04e3016a40a0a6c61691f1c79677ef0a73d8208",
+  "modelBasis": "Earlier STEP-based reconstruction",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK4631-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0
+  },
+  "category": "Cores",
+  "mounts": {
+    "CORE": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.007610084999999999
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038856999999999997
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -1.0500000000024379e-07
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "introduced": 10
+}

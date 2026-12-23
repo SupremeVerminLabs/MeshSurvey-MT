@@ -1,0 +1,146 @@
+{
+  "id": "ada2857",
+  "vendor": "Adafruit",
+  "name": "SHT31-D · #2857",
+  "productTitle": "Humidity · temperature",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/2857",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-SHT31-Sensor-Breakout-PCB/master/Adafruit%20SHT31-D%20STEMMA%20QT%20Breakout.brd",
+  "boardSha256": "bf37330d46a9f6ef9a0516d99991d94d1f1447412caadaed982c892c748d6c10",
+  "thumbnail": "ada2857-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7"
+    ],
+    "Substrate": [
+      "Substrate_8"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada2857.glb",
+      "sha256": "7743b1f16a34c8885fe8684eea142133be6e4704270f3c5159b57c60aca0592e",
+      "triangles": 6672,
+      "bytes": 127564,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "SHT31-D",
+    "diagram": "ada2857.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP1",
+        "x": 5.08,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP1",
+        "x": 7.62,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 3,
+        "header": "JP1",
+        "x": 10.16,
+        "y": 15.24,
+        "net": "SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 4,
+        "header": "JP1",
+        "x": 12.7,
+        "y": 15.24,
+        "net": "SDA",
+        "label": "SDA",
+        "role": "D"
+      },
+      {
+        "pin": 5,
+        "header": "JP1",
+        "x": 15.24,
+        "y": 15.24,
+        "net": "ADDR",
+        "label": "ADDR",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP1",
+        "x": 17.78,
+        "y": 15.24,
+        "net": "!RESET",
+        "label": "RST",
+        "role": null
+      },
+      {
+        "pin": 7,
+        "header": "JP1",
+        "x": 20.32,
+        "y": 15.24,
+        "net": "ALERT",
+        "label": "ALRT",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x44",
+    "metrics": "Humidity · temperature",
+    "relatedRAK": "RAK1901",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-SHT31-Sensor-Breakout-PCB.md",
+    "loadPathIncluded": false
+  }
+}

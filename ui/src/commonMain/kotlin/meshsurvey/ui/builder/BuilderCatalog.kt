@@ -214,7 +214,8 @@ fun PacksTab(lib: BuilderLibrary, pickFiles: ((List<PickedFile>) -> Unit) -> Uni
                 Text(p.name, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text(listOfNotNull("${p.items.size} parts", p.sidecars.size.takeIf { it > 0 }?.let { "$it with slot layouts" },
                     if (p.checked) "files checked" else "no checksums", if (p.deviceOnly) "device only" else null).joinToString(" · "), fontSize = 12.sp, color = Pal.muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (lib.isBuiltIn(p)) Text("Comes with the app. Importing this pack again takes its place.", fontSize = 12.sp, color = Pal.muted)
+                else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (confirmRemove == p.id) {
                         OutlinedButton(onClick = { scope.launch { store.remove(p.id); confirmRemove = null; onChanged() } }) { Text("Remove it") }
                         TextButton(onClick = { confirmRemove = null }) { Text("Keep") }

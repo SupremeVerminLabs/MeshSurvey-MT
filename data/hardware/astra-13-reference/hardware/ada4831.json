@@ -1,0 +1,137 @@
+{
+  "id": "ada4831",
+  "vendor": "Adafruit",
+  "name": "LTR390 · #4831",
+  "productTitle": "UV · ambient light",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    4.685,
+    17.78
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/4831",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-LTR390-PCB/main/Adafruit_LTR390.brd",
+  "boardSha256": "4921eb471e06bf0dd4f280b84e1d7253ec15e1702759466929fdff3443cbe945",
+  "thumbnail": "ada4831-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7"
+    ],
+    "Substrate": [
+      "Substrate_8"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada4831.glb",
+      "sha256": "62816f54772510177625d8b35a7875220d5ad8edb1c27f47250e53efebe9a72f",
+      "triangles": 7508,
+      "bytes": 143404,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -8.89
+        ],
+        [
+          12.7,
+          4.685,
+          8.89
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "LTR390",
+    "diagram": "ada4831.svg",
+    "sizeMm": [
+      25.4,
+      17.78
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP1",
+        "x": 6.35,
+        "y": 15.24,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP1",
+        "x": 8.89,
+        "y": 15.24,
+        "net": "3.3V",
+        "label": "3Vo",
+        "role": null
+      },
+      {
+        "pin": 3,
+        "header": "JP1",
+        "x": 11.43,
+        "y": 15.24,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 4,
+        "header": "JP1",
+        "x": 13.97,
+        "y": 15.24,
+        "net": "SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 5,
+        "header": "JP1",
+        "x": 16.51,
+        "y": 15.24,
+        "net": "SDA",
+        "label": "SDA",
+        "role": "D"
+      },
+      {
+        "pin": 6,
+        "header": "JP1",
+        "x": 19.05,
+        "y": 15.24,
+        "net": "INT",
+        "label": "INT",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x53",
+    "metrics": "UV · ambient light",
+    "relatedRAK": "RAK12019",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-LTR390-PCB.md",
+    "loadPathIncluded": false
+  }
+}

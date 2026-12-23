@@ -1,0 +1,130 @@
+{
+  "id": "RAK19018",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.015992348
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.009499998006838557
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    31.9847,
+    22.85,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Substrate": [
+      "Substrate_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19018-lite.glb",
+      "triangles": 13202,
+      "bytes": 320376,
+      "maxBoundsDeltaMm": 2e-06,
+      "boundsMm": [
+        [
+          -15.992348,
+          -0.0,
+          -12.5
+        ],
+        [
+          15.992346,
+          22.849998,
+          12.5
+        ]
+      ],
+      "sha256": "582e5f363156eb50715c4ae8157b9b2e9b3344e39bf4de10b52cc9793e5b2169"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          31.9847,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -9.5
+    ],
+    [
+      31.9847,
+      25.0,
+      13.35
+    ]
+  ],
+  "stepSha256": "a697b912b7d333fc50b8f9a789a33f02ff7f55f18170cae2c05f36ebd0c48c7b",
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19018 · PoE for RAK13800",
+  "productTitle": "PoE Module Silvertel Ag9905MT for RAK13800 | RAK19018",
+  "productUrl": "https://store.rakwireless.com/products/rak19018-poe-module-for-rak13800",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19018.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19018-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

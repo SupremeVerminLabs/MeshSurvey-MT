@@ -1,0 +1,246 @@
+{
+  "id": "RAK1901",
+  "sourceToCatalogMeters": [
+    [
+      -1.0,
+      0.0,
+      0.0,
+      0.004999999832362113
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0014018397928323443
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      -0.004999999832362122
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    2.15284,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK1901-lite.glb",
+      "triangles": 4915,
+      "bytes": 115028,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          2.15284,
+          5.077
+        ]
+      ],
+      "sha256": "f3b335ae56857e36d5bc06fc9b8028049262af6a7f973d2b4a40b1c5bc4bcba2"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009640004
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999932
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009640004
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000068
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009639986
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999932
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360137
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001550009
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Board",
+      [
+        [
+          -0.077,
+          -0.077,
+          -0.7518
+        ],
+        [
+          10.077,
+          10.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.40184
+    ],
+    [
+      10.077,
+      10.077,
+      0.751
+    ]
+  ],
+  "stepSha256": "d14581c373ce4d9a9da3659b9a6e39e8e4eb9c6b909fa4d7a19e09cb59375df8",
+  "plug": [
+    "axe624124",
+    [
+      4.999990436096,
+      1.800031986655682,
+      -1.4018396946018594
+    ],
+    [
+      9.397575609249031e-06,
+      -1.0259196901576626,
+      -3.1999678470159267
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK1901 · Temperature + humidity",
+  "productTitle": "Temperature and Humidity Sensor Sensirion SHTC3 | RAK1901",
+  "productUrl": "https://store.rakwireless.com/products/rak1901-shtc3-temperature-humidity-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK1901.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK1901-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

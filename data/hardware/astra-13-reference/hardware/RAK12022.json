@@ -1,0 +1,131 @@
+{
+  "id": "RAK12022",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175000031
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.004809998003787193
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00001,
+    14.01,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016"
+    ],
+    "Substrate": [
+      "Substrate_001"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12022-lite.glb",
+      "triangles": 7423,
+      "bytes": 176744,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -17.500003,
+          0.0,
+          -12.5
+        ],
+        [
+          17.500004,
+          14.009998,
+          12.5
+        ]
+      ],
+      "sha256": "170f7a70be69fc68cac7c216627fd9fa3a07413f5ba3cfa7421065bfdb1c0a3d"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -4.81
+    ],
+    [
+      35.00001,
+      25.0,
+      9.2
+    ]
+  ],
+  "stepSha256": "7f443fde792976ed1307f2f332161a4b7a825d005d8f3e69abb729442ea0f263",
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12022 · PT100 interface",
+  "productTitle": "MAX31865 PT100 Temperature Sensor Module | RAK12022",
+  "productUrl": "https://store.rakwireless.com/products/max31865-pt100-temperature-sensor-module-rak12022",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12022.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12022-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

@@ -1,0 +1,172 @@
+{
+  "id": "RAK3372",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016653392912003564
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.015
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    20.0,
+    5.17054,
+    30.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Connectors": [
+      "Connectors_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK3372-lite.glb",
+      "triangles": 34110,
+      "bytes": 776632,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -10.0,
+          0.0,
+          -14.999999
+        ],
+        [
+          10.0,
+          5.170538,
+          15.0
+        ]
+      ],
+      "sha256": "106a8a0be458cdf5aed5b4ca3968f39d327214b897a58ceafd999f384c2aa065"
+    }
+  },
+  "mounts": {
+    "CORE": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.007610107
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -9.9e-08
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0153
+        ],
+        [
+          20.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.66534
+    ],
+    [
+      20.0,
+      30.0,
+      3.5052
+    ]
+  ],
+  "stepSha256": "23dc5fded81a51858078cccf4d1c844f4c20b4e9012ee1ee61b58164be6e6e29",
+  "plug": [
+    "axe640124",
+    [
+      10.000002197266,
+      28.20000061297468,
+      -1.6653391929698715
+    ],
+    [
+      2.4207834172784715e-06,
+      -1.1576694073665212,
+      -13.200000948250807
+    ]
+  ],
+  "category": "Cores",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK3372 · STM32WLE5 core",
+  "productTitle": "STM32WLE5 Core Module for LoRaWAN® | RAK3372",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-core-module-rak3372",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK3372.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK3372-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · CORE. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,170 @@
+{
+  "id": "RAK12040",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.03499993
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.011500002399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    5.795,
+    23.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ],
+    "Substrate": [
+      "Substrate_004"
+    ],
+    "Connectors": [
+      "Connectors_005"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12040-lite.glb",
+      "triangles": 4714,
+      "bytes": 114412,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -4.99999,
+          0.0,
+          -11.500003
+        ],
+        [
+          4.999991,
+          5.794998,
+          11.500002
+        ]
+      ],
+      "sha256": "985a96366510f79d198521c7899aa6641b48e6578dfabd9fdfe63d4a9a25bcb5"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004139393
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          29.9999,
+          0.0,
+          -1.0
+        ],
+        [
+          39.9999,
+          23.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      29.99994,
+      0.0,
+      -1.65
+    ],
+    [
+      39.99992,
+      23.0,
+      4.145
+    ]
+  ],
+  "stepSha256": "819f6dc2d24ff87f9435f0a0e5780b4e30683cc769975bb2b03eff3abdbe0b4b",
+  "plug": [
+    "axe624124",
+    [
+      34.99993,
+      21.19950040010769,
+      -1.6499980040310829
+    ],
+    [
+      -2.998185166802614e-07,
+      -1.1499990280202537,
+      -9.699497583788226
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12040 · 8 × 8 thermal array",
+  "productTitle": "8x8 IR Grid-Eye sensor Panasonic AMG8833 | RAK12040",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-8x8-pixel-ir-array-sensor-rak12040",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12040.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12040-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,173 @@
+{
+  "id": "RAK14000",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0105
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002016000216941027
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    21.0,
+    3.216,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016"
+    ],
+    "Connectors": [
+      "Connectors_012"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14000-lite.glb",
+      "triangles": 14908,
+      "bytes": 307132,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -10.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          10.5,
+          3.216,
+          12.5
+        ]
+      ],
+      "sha256": "64a671a2e3e335e467454e359ee34a5fd7454152169e4184180c0e8cc1a6e3fe"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.025889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.003535699
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.00209988
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 7.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.016
+        ],
+        [
+          21.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.016
+    ],
+    [
+      21.0,
+      25.0,
+      1.2
+    ]
+  ],
+  "stepSha256": "a141ee54adc501bd5e14b79efd91ecee6af82225f81e04611c39597318cd54e2",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.79998016619668,
+      -1.6659996124338978
+    ],
+    [
+      -4.9999855533239685,
+      -1.1579996388909095,
+      -10.299979979932164
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14000 · E-paper",
+  "productTitle": "E-Paper Module Solomon Systech Limited SSD1680 | RAK14000",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-epd-module-rak14000",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14000.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14000-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}
