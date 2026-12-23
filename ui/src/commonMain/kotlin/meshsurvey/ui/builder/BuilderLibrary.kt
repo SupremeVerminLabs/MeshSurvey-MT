@@ -10,7 +10,6 @@ import meshsurvey.core.hardware.HwItem
 import meshsurvey.core.hardware.HwJson
 import meshsurvey.core.hardware.VisualLevel
 import meshsurvey.core.store.SqlStore
-import meshsurvey.ui.PickedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -41,7 +40,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         problems = listing?.problems ?: emptyList()
         userItems = user
         catalog = HardwareCatalog(listOf(BuiltInHardware.items) + packs.map { it.items } + listOf(userItems))
-        models.clear(); modelOrder.clear(); sidecarsById = null; showcase.clear()
+        models.clear(); modelOrder.clear(); sidecarsById = null
     }
 
     fun sourceLabel(source: String): String = when (source) {
@@ -88,19 +87,6 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         return if (p != null && isBuiltIn(p)) BundledHardware.read(path) else packStore?.read(packId, path)
     }
 
-    private val showcase = HashMap<String, Set<String>>()
-    /** The base and the parts in a pack's own example layouts (its telemetry/builds.json); just the base when it has none. */
-    private suspend fun showcaseFor(p: HardwarePacks.Staged): Set<String> {
-        showcase[p.id]?.let { return it }
-        val text = if ("telemetry/builds.json" in p.files || isBuiltIn(p)) readFile(p.id, "telemetry/builds.json")?.decodeToString() else null
-        val set = buildSet {
-            add("rak19007")
-            text?.let { t -> meshsurvey.core.hardware.CatalogRecipes.builds(t, "rak19007", 0L).forEach { b -> b.lines.forEach { add(it.itemId.lowercase()) } } }
-        }
-        showcase[p.id] = set
-        return set
-    }
-
     /** A part's sidecar from an installed pack, by catalog id (later packs win); null when no pack has one. */
     fun sidecar(itemId: String): meshsurvey.core.hardware.PartSidecar? {
         val map = sidecarsById ?: buildMap {
@@ -110,7 +96,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     }
 
     /** A module's own child-to-base transform per slot, from a catalog pack; empty when it has none. */
-    fun mounts(itemId: String): Map<String, DoubleArray> = sidecar(itemId)?.mounts ?: emptyMap()
+    fun mounts(itemId: String): Map<String, DoubleArray> = mounts(itemId, null)
 
     /** A data file from the first installed pack that has it, with the pack's id; null when none does. */
     suspend fun packText(path: String): Pair<String, String>? {
@@ -118,29 +104,43 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         return readFile(p.id, path)?.decodeToString()?.let { p.id to it }
     }
 
-    /** Every builder part (sidecar plus model) in installed packs, as files the assembly view can read. */
-    suspend fun packParts(): List<PickedFile> = withContext(Dispatchers.Default) {
-        val out = mutableListOf<PickedFile>()
-        for (p in packs) for ((sku, text) in p.sidecars) {
-            // A big pack (the built-in one, or the same pack imported) has over a hundred parts; loading them all at once is
-            // slow on a phone and can run out of memory, so the assembly view gets the base and the parts in the pack's example
-            // layouts. Every part is still in the catalog and in builds.
-            if (p.sidecars.size > SHOWCASE_OVER && sku.lowercase() !in showcaseFor(p)) continue
-            val named = runCatching { meshsurvey.core.hardware.PartSidecar.parse(text).modelFile }.getOrNull()?.takeIf { it in p.files }
-            val glbPath = named ?: p.files.keys.firstOrNull { it.substringAfterLast('/') == "$sku.glb" } ?: continue
-            val bytes = readFile(p.id, glbPath) ?: continue
-            out += PickedFile("$sku.glb") { bytes }
-            out += PickedFile("$sku.json") { text.encodeToByteArray() }
-        }
-        out
+    /** Base boards with slot positions, RAK19007 first, for the slot picker; empty when no pack has one. */
+    fun slotBases(): List<meshsurvey.core.hardware.PartSidecar> {
+        sidecar("") // fills the map
+        return sidecarsById.orEmpty().values.filter { it.slots.isNotEmpty() }.distinctBy { it.sku.lowercase() }
+            .sortedWith(compareBy({ !it.sku.equals("RAK19007", true) }, { it.previewOnly }, { it.sku }))
     }
+
+    /** The base the slot picker opens on: RAK19007 when a pack has it; null when no pack has a base with slots. */
+    fun slotBase(): meshsurvey.core.hardware.PartSidecar? = slotBases().firstOrNull()
+
+    /** Every module in installed packs that some base can place (its sidecar), by SKU; bases left out. */
+    fun slotModules(): List<meshsurvey.core.hardware.PartSidecar> {
+        val onBases = slotBases().flatMap { it.childMounts.keys }.map { it.lowercase() }.toSet()
+        return sidecarsById.orEmpty().values.filter { !it.isBase && (it.mounts.isNotEmpty() || it.sku.lowercase() in onBases) }.distinctBy { it.sku.lowercase() }
+    }
+
+    /** A module's transform per slot on [baseId] (or on the pack's own base when null or that base has none of its own). */
+    fun mounts(itemId: String, baseId: String?): Map<String, DoubleArray> {
+        val base = baseId?.let { sidecar(it) }?.takeIf { it.childMounts.isNotEmpty() }
+        val sc = sidecar(itemId) ?: return emptyMap()
+        return base?.childMounts?.get(sc.sku) ?: if (baseId == null || baseId.equals("rak19007", true) || base == null) sc.mounts else emptyMap()
+    }
+
+    /** WisBlock cores and modules in installed packs that have no slot placement yet, so the picker can name them. */
+    fun unplacedModules(): List<HwItem> {
+        val ids = packs.map { it.id }.toSet()
+        return catalog.items.filter { it.source in ids && (it.category == meshsurvey.core.hardware.HwCategory.CORE || it.category == meshsurvey.core.hardware.HwCategory.MODULE) &&
+            "wired-telemetry" !in it.tags && slotModules().none { m -> m.sku.equals(it.id, true) } }.distinctBy { it.id }
+    }
+
+    /** The model for a part by SKU (the catalog entry's own model); null when it has none or it can't be read. */
+    suspend fun partModel(sku: String): GlbModel? = catalog[sku.lowercase()]?.let { model(it, VisualLevel.POPULATED)?.first }
 
     companion object {
         const val USER_KEY = "builder_user_hardware"
         const val USER_SOURCE = "user"
         const val MAX_MODELS = 48
-        /** Packs with more builder parts than this give the assembly view only their showcase parts. */
-        const val SHOWCASE_OVER = 24
         /** A starting point for someone writing their own entry. */
         val TEMPLATE: String = HwJson.write(listOfNotNull(BuiltInHardware.items.firstOrNull { it.id == "custom-pcb" }?.copy(id = "my-board", model = "My board")))
     }

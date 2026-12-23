@@ -37,7 +37,9 @@ internal object CatalogPack {
     private fun JsonObject.nums(k: String) = arr(k)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull }
 
     /** Which kept files a screen reads, besides the models and pictures the records name. */
-    private val DATA_FILES = setOf("telemetry/profiles.json", "telemetry/builds.json", "field/variants.json")
+    private val DATA_FILES = setOf("telemetry/profiles.json", "telemetry/builds.json", "field/variants.json", "placement-review.json", "tier.csv")
+    /** Model extensions the app's reader takes; a standard tier that needs any other (Draco) is left out and lite used. */
+    private val READABLE = setOf("EXT_meshopt_compression", "KHR_mesh_quantization")
 
     fun stage(manifestPath: String, files: Map<String, ByteArray>, text: (String) -> String): HardwarePacks.Staged =
         assemble(manifestPath, text(manifestPath), files.keys, { p -> text(p) }, builtIn = false) { keep, wantSha, notes ->
@@ -90,6 +92,7 @@ internal object CatalogPack {
         // and assembly models, and the credits text.
         val keep = LinkedHashSet<String>(listOf(manifestPath, catalogPath))
         val modelOf = HashMap<String, String>(); val pictureOf = HashMap<String, String>(); val wantSha = HashMap<String, String>()
+        val standardOf = HashMap<String, String>()
         val seen = HashSet<String>()
         for (r in records) {
             val sku = r.s("id") ?: continue
@@ -99,7 +102,17 @@ internal object CatalogPack {
                 if (p in present) { keep += p; modelOf[sku] = p; lite.s("sha256")?.let { wantSha[p] = it } } else notes += "$sku: its model ${p.substringAfterLast('/')} wasn't picked"
             }
             r.s("thumbnail")?.let { folder + it }?.takeIf { HwJson.safePath(it) && it in present }?.let { keep += it; pictureOf[sku] = it }
+            // The sharper tier, when the app can read it (packs as made may need Draco, which it can't: then lite stands in).
+            val std = r.obj("lods")?.obj("standard")
+            val needs = std?.arr("requiredExtensions")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList()
+            if (std != null && needs.all { it in READABLE }) std.s("file")?.let { folder + it }?.takeIf { HwJson.safePath(it) && it in present }?.let { p ->
+                keep += p; standardOf[sku] = p; std.s("sha256")?.let { wantSha[p] = it }
+            }
         }
+        // Per-base slot data (pack 14 on): each base names its own file.
+        val basePaths = manifest.obj("bases")?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.takeIf { HwJson.safePath(it) && it in present }?.let { k to it } }
+            ?.toMap() ?: emptyMap()
+        keep += basePaths.values
         for (p in present) {
             val ext = p.substringAfterLast('.', "").lowercase()
             if (p in DATA_FILES || p.startsWith("telemetry/") || (ext == "svg" && p.startsWith(folder)) ||
@@ -111,6 +124,11 @@ internal object CatalogPack {
         if (left.isNotEmpty() && !builtIn) notes += "Left out ${left.size} file(s) this app doesn't use (higher-detail models, notes, scripts): ${left.take(3).joinToString()}"
         val (checked, hadList) = verify(keep, wantSha, notes)
 
+        val bases = basePaths.mapNotNull { (k, p) ->
+            runCatching { json.parseToJsonElement(text(p)) as JsonObject }.getOrNull()?.let { k to it } ?: run { notes += "$p couldn't be read, so ${k}'s slots are left out"; null }
+        }.toMap()
+        val inBases = HashMap<String, MutableList<String>>() // module sku (lower) -> "base:slot" tags
+        for ((b, o) in bases) o.obj("mounts")?.forEach { (child, v) -> (v as? JsonObject)?.keys?.forEach { slot -> inBases.getOrPut(child.lowercase()) { mutableListOf() } += "${b.lowercase()}:$slot" } }
         val slotsByManifest = manifest.obj("slots")?.mapValues { (_, v) -> (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.toSet() ?: emptySet() } ?: emptyMap()
         val items = mutableListOf<HwItem>(); val sidecars = LinkedHashMap<String, String>()
         val done = HashSet<String>()
@@ -134,17 +152,19 @@ internal object CatalogPack {
                 id = sku.lowercase(), category = category, manufacturer = r.s("vendor") ?: "", model = sku,
                 summary = r.s("name")?.substringAfter(" · ") ?: "",
                 sizeMm = dims?.let { listOf(round1(it[0]), round1(it[2]), round1(it[1])) },
-                fitsWith = mounts.keys.map { "${(baseSku ?: "base").lowercase()}:$it" },
+                fitsWith = (mounts.keys.map { "${(baseSku ?: "base").lowercase()}:$it" } + inBases[sku.lowercase()].orEmpty()).distinct(),
                 tags = listOfNotNull("catalog-$version", r.s("category")?.lowercase()?.replace(Regex("[^a-z0-9]+"), "-"),
                     if (tel != null) "wired-telemetry" else null, tel?.s("assumedAddress")?.let { "i2c:$it" }).distinct(),
                 links = links,
-                assets = modelOf[sku]?.let { p -> mapOf(VisualLevel.POPULATED to HwAsset(p, pack = id), VisualLevel.LOW to HwAsset(p, pack = id)) } ?: emptyMap(),
+                assets = modelOf[sku]?.let { p -> mapOf(VisualLevel.POPULATED to HwAsset(standardOf[sku] ?: p, pack = id), VisualLevel.LOW to HwAsset(p, pack = id)) } ?: emptyMap(),
                 icon = pictureOf[sku],
                 notes = listOfNotNull(r.s("notes"), r.s("modelBasis")?.let { "Model: $it." }, checks.takeIf { it.isNotEmpty() }?.let { "Model ${it.joinToString(" and ")}." },
                     tel?.s("license")?.let { "Drawing and model credit: $it." }).joinToString(" "),
                 source = id,
             )
-            if (sku == baseSku || mounts.isNotEmpty() || isBase) sidecars[sku] = sidecar(r, sku, baseSku, mounts, slotsByManifest, isBase, modelOf[sku])
+            val baseFile = bases[sku]
+            if (baseFile != null) sidecars[sku] = baseSidecar(r, sku, baseFile, modelOf[sku])
+            else if (sku == baseSku || mounts.isNotEmpty() || isBase || sku.lowercase() in inBases) sidecars[sku] = sidecar(r, sku, baseSku, mounts, slotsByManifest, isBase, modelOf[sku])
         }
         if (items.isEmpty()) throw HardwarePacks.Rejected("$catalogPath has no usable parts")
         notes += if (builtIn) "Comes with the app. Every model is a visual estimate; placements aren't a fit, wiring or firmware check."
@@ -199,7 +219,35 @@ internal object CatalogPack {
                 for ((slot, m) in mounts) put(slot, buildJsonArray { m.forEach { row -> add(buildJsonArray { row.forEach { add(JsonPrimitive(it)) } }) } })
             })
         }
-        put("glb", buildJsonObject { put("metersPerUnit", 1.0); model?.let { put("file", it) } })
+        put("glb", buildJsonObject {
+            put("metersPerUnit", 1.0); model?.let { put("file", it) }
+            // The model's own box, so the assembly view can mark each slot where its modules sit without loading them.
+            r.obj("lods")?.obj("lite")?.arr("boundsMm")?.takeIf { it.size == 2 && it.all { c -> (c as? JsonArray)?.size == 3 } }?.let { put("boundsMm", it) }
+        })
+        put("validation", buildJsonObject { put("mechanical", "visual-estimate"); put("electrical", "not-verified"); put("firmware", "not-verified") })
+    }.toString()
+
+    /** A base's sidecar from its own slot file (pack 14 on): slots and sides, markers, every module's pose, covers and locks. */
+    private fun baseSidecar(r: JsonObject, sku: String, b: JsonObject, model: String?): String = buildJsonObject {
+        put("schemaVersion", 2); put("sku", sku); put("name", r.s("name") ?: sku); r.s("vendor")?.let { put("vendor", it) }
+        put("slotType", "base")
+        val sides = b.obj("sides")
+        put("slots", buildJsonObject {
+            for (slot in b.obj("slots")?.keys ?: emptySet()) put(slot, buildJsonObject {
+                put("side", if (sides?.s(slot) == "underside" || sides?.s(slot) == "bottom") "bottom" else "top")
+                put("status", "estimated from connector engagement, not a mated drawing")
+            })
+        })
+        b.obj("slotMarkerPositionsMm")?.let { put("slotMarkersMm", it) }
+        b.obj("mounts")?.let { put("childMountsToBaseMeters", it) }
+        b.arr("covers")?.let { put("covers", it) }
+        b.arr("disabled")?.let { put("locked", it) }
+        put("previewOnly", (b["previewOnly"] as? JsonPrimitive)?.booleanOrNull ?: false)
+        b.s("notes")?.let { put("notes", it) }
+        put("glb", buildJsonObject {
+            put("metersPerUnit", 1.0); model?.let { put("file", it) }
+            r.obj("lods")?.obj("lite")?.arr("boundsMm")?.takeIf { it.size == 2 }?.let { put("boundsMm", it) }
+        })
         put("validation", buildJsonObject { put("mechanical", "visual-estimate"); put("electrical", "not-verified"); put("firmware", "not-verified") })
     }.toString()
 

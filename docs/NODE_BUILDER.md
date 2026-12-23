@@ -121,10 +121,34 @@ With a schema 1 sidecar and no base files, the RAK19007 board in the slot view i
 and the socket block are guesses until a real base model arrives. Slot positions come from the part's sidecar and are
 marked unverified there.
 
+## Slot picker (Dec 23)
+
+WisBlock assembly opens on the pack's RAK19007 with a circle on each slot (core, A, B and IO on the top side; C and D on
+the underside, with a Top side / Underside switch). Tapping a circle opens a list of every module the pack places in that
+slot, grouped as the pack groups them, with a search box for long lists. A module that would clash with what is already on
+the board (a slot it would also cover is in use, or another module already covers this slot) is grayed out with the
+reason; the module already in the slot never blocks its replacement (`Assembly.choices`). Circles sit where the pack's
+modules sit in each slot (`Assembly.slotAnchors`). Models load only when a module is placed. The 3D view is drawn at the
+screen's own resolution (up to 1600 px on the long side), smoothed when still. "Open part files" keeps the older view for
+loose .glb/.json files.
+
+Pack 14 (Astra's WisBlock overlay, merged Dec 23) adds slot data for seven bases (RAK19007, RAK19001, RAK19003, RAK19009,
+RAK19010, RAK19011, RAK19026), read per base: each base names its slots and sides, marker positions, a pose for every
+module per slot, the slots a long board also covers, and locked placements with the reason (RAK13302 needs a RAK3401
+core; RAK19003's long sensor poses wait on a board revision check; RAK19026 is look-only). The picker shows locked rows
+with a padlock and the reason, Installed on the module in the slot, and "Remove" for a module in another slot that
+covers this one. Ten of the 19 parts pack 13 couldn't place now have poses; RAK19012 to RAK19017 go only in POWER on
+RAK19009, RAK19010 and RAK19011; RAK1921, RAK19004 and RAK19018 connect by header or cable and stay off the board.
+
+The sharper "standard" tier (about three times the lite triangles) arrived Draco-compressed, which the app's reader
+doesn't take. `tools/hardware/standard-tier.mjs` re-packs it (positions only, 14-bit quantized, meshopt compressed;
+every triangle kept, checked against a reference decoder) and `tools/hardware/merge-overlay.py` folds an overlay into the
+bundled pack. `core/.../hardware/Meshopt.kt` decodes it. Views use the standard tier and keep lite for low detail.
+
 ## Part files and permission
 
 On Dec 23, 2026 Vermin asked for all of Astra's MeshSurvey 13 pack to ship ("Dont exclude anything"). Its catalog, lite
-models, pictures, wiring data and drawings, Mini V2 models and credits are in `ui/src/jvmShared/resources/hardware-packs/catalog-13/`
+models, pictures, wiring data and drawings, Mini V2 models and credits are in `ui/src/jvmShared/resources/hardware-packs/catalog-14/` (pack 13 with Astra's pack 14 overlay merged in)
 and load as a built-in pack (`BundledHardware`); the rest of the hand-off (notes, web bench, per-part records, Adafruit board
 files, scripts, which are never run) is in `data/hardware/astra-13-reference/`. Importing the pack again in Packs takes the
 built-in copy's place.

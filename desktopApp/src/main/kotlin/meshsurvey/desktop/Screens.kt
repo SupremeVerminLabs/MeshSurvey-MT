@@ -399,6 +399,29 @@ object Screens {
                 System.err.println("FAILED ${s.name}: ${e.stackTraceToString()}")
             }
         }
+        // WisBlock slot picker beside Astra's pack 14 frames: board, picker, a two-slot board and the Windows side panel.
+        val builderShots = listOf(
+            Triple("builder-phone-board-light", true, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631"))),
+            Triple("builder-phone-picker-light", true, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631", "A" to "RAK1906"), pick = "A")),
+            Triple("builder-phone-span-light", true, meshsurvey.ui.builder.SlotDemo("RAK19010", mapOf("CORE" to "RAK4631", "A" to "RAK12500"), pick = "B")),
+            Triple("builder-desktop-picker-light", false, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631", "A" to "RAK1906"), pick = "A")),
+        )
+        for ((name, phone, demo) in builderShots.filter { sh -> only == null || only.any { it in sh.first } }) {
+            try {
+                val (w, h, d) = if (phone) Triple(412, 892, 2f) else Triple(1280, 800, 1f)
+                val scene = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d)) {
+                    meshsurvey.ui.MeshSurveyTheme(ThemeMode.LIGHT, systemDark = false) { meshsurvey.ui.builder.SlotAssemblyReview(station.store, phone, demo) }
+                }
+                repeat(16) { scene.render(System.nanoTime()); Thread.sleep(500) }   // models load and the 3D view renders in the background
+                val img = scene.render(System.nanoTime())
+                File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                scene.close()
+                println("rendered $name")
+            } catch (e: Throwable) {
+                failures++
+                System.err.println("FAILED $name: ${e.stackTraceToString()}")
+            }
+        }
         return if (failures == 0) 0 else 1
     }
 

@@ -4,6 +4,7 @@ package meshsurvey.ui.builder
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -111,7 +112,7 @@ class LoadedPart(val fileName: String, val model: GlbModel, val sidecar: PartSid
     }
 }
 
-private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: Float)
+private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: Float, val cam: PartCamera)
 
 private enum class View { ALONE, SLOT_A, ASSEMBLY }
 
@@ -135,6 +136,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
     var libVersion by remember { mutableStateOf(0) }
     LaunchedEffect(libVersion) { runCatching { lib.reload() }; if (libVersion == 0) libVersion = 1 }
     var tab by remember { mutableStateOf(BuilderTab.CATALOG) }
+    var filesMode by remember { mutableStateOf(false) } // WisBlock assembly from picked part files instead of the packs
     val builds = remember { BuildsState(store) }
     var addNote by remember { mutableStateOf<String?>(null) }
     val ar: ((String, ByteArray) -> String?)? = if (platform.canViewInAr) { name, bytes -> platform.viewModelInAr(name, bytes) } else null
@@ -227,17 +229,19 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                         viewInAr = ar, nodes = nodes, myNodeNum = myNodeNum, modifier = Modifier.fillMaxWidth().weight(1f))
                     return@Column
                 }
-                BuilderTab.ASSEMBLE -> {}
+                BuilderTab.ASSEMBLE -> if (!filesMode && libVersion > 0 && lib.slotBase() != null) {
+                    SlotAssembly(lib, libVersion, phone, builds, nowMs, ar, onSavedBuild = { id -> builds.openId = id; tab = BuilderTab.BUILDS },
+                        onOpenFiles = { filesMode = true }, modifier = Modifier.fillMaxWidth().weight(1f))
+                    return@Column
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) {
                 Button(onClick = { open() }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(if (busy) "Loading…" else if (parts.isEmpty()) "Open part files" else "Open others")
                 }
-                if (lib.packs.any { it.sidecars.isNotEmpty() }) OutlinedButton(onClick = {
-                    busy = true
-                    scope.launch { val files = runCatching { lib.packParts() }.getOrDefault(emptyList()); busy = false; load(files) }
-                }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Use my packs") }
+                if (lib.slotBase() != null) OutlinedButton(onClick = { filesMode = false }, enabled = !busy,
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Back to the slot picker") }
                 if (parts.isNotEmpty()) {
                     if (base != null) FilterChip(selected = view == View.ASSEMBLY, onClick = { view = View.ASSEMBLY },
                         label = { Text("On ${base.sku}") })
@@ -248,7 +252,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                 }
             }
             if (parts.isEmpty()) {
-                Text("Pick a part's .glb file and its .json together, or several parts at once, or use the parts in your packs. Include a base board's files " +
+                Text("Pick a part's .glb file and its .json together, or several parts at once. Include a base board's files " +
                     "to see modules in its slots. Models are read at 1 unit = 1 metre and checked against the sizes in each .json.",
                     fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
                 message?.let { Text(it, color = Pal.bad, fontSize = 13.sp) }
@@ -261,7 +265,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
             }
             if (view == View.ASSEMBLY && base != null) {
                 val bs = base.sidecar!!
-                val covers = Assembly.occupancy(placedSides)
+                val covers = Assembly.occupancy(bs, placedSides)
                 modules.forEach { m ->
                     val ms = m.sidecar!!
                     val mine = placed.entries.firstOrNull { it.value == m.sku }?.key
@@ -338,38 +342,70 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
     }
 }
 
-/** The software-rendered picture, redrawn off the main thread at the latest angle; rougher while a drag is under way. */
+/** A tappable spot drawn over the 3D view: a slot circle with its label, at a point in the scene (metres). */
+internal class ViewMarker(val key: String, val label: String, val caption: String?, val at: DoubleArray, val filled: Boolean, val selected: Boolean = false)
+
+/**
+ * The software-rendered picture, redrawn off the main thread at the latest angle. It is drawn at the screen's own resolution
+ * (up to 1600 px on the long side) and smoothed when still; while a drag is under way a quicker, coarser picture stands in.
+ * [markers] are drawn over it and [onTapMarker] gets the key of the one tapped.
+ */
 @Composable
 internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Boolean, gizmoMm: Double,
-                         onDrag: (Float, Float) -> Unit, onDragging: (Boolean) -> Unit, modifier: Modifier) {
+                         onDrag: (Float, Float) -> Unit, onDragging: (Boolean) -> Unit, modifier: Modifier,
+                         markers: List<ViewMarker> = emptyList(), onTapMarker: ((String) -> Unit)? = null, fitToView: Boolean = false) {
     val tm = rememberTextMeasurer()
     val density = LocalDensity.current
     val azNow by rememberUpdatedState(az); val elNow by rememberUpdatedState(el); val dragNow by rememberUpdatedState(dragging)
     val drag by rememberUpdatedState(onDrag); val draggingNow by rememberUpdatedState(onDragging)
+    val markersNow by rememberUpdatedState(markers); val tapNow by rememberUpdatedState(onTapMarker)
     BoxWithConstraints(modifier) {
         val wPx = with(density) { maxWidth.toPx() }.roundToInt().coerceAtLeast(1)
         val hPx = with(density) { maxHeight.toPx() }.roundToInt().coerceAtLeast(1)
-        // render at most 720 px on the long side, then scale up to the box
-        val scale = max(1f, max(wPx, hPx) / 720f)
+        // render at the box's own pixels, at most 1600 on the long side, then scale up to the box
+        val scale = max(1f, max(wPx, hPx) / 1600f)
         val rw = (wPx / scale).roundToInt().coerceAtLeast(1); val rh = (hPx / scale).roundToInt().coerceAtLeast(1)
-        // one zoom for every angle, so turning the part doesn't make it grow and shrink
-        val fit = remember(scene, rw, rh) {
-            val tries = listOf(0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0).flatMap { a -> listOf(a to 30.0, a to 89.0) }
-            val fits = tries.map { (a, e) -> SoftRender.fit(scene, a, e, rw, rh, 0.1) }
-            fits.first().first to fits.minOf { it.second }
+        // One zoom for every angle, so turning the part doesn't make it grow and shrink; or, with [fitToView], a zoom that fills
+        // the box at the angle the view settles on, kept while a drag is under way.
+        var settled by remember { mutableStateOf(az to el) }
+        LaunchedEffect(dragging, az, el) { if (!dragging) settled = az to el }
+        val fit = remember(scene, rw, rh, if (fitToView) settled else null) {
+            if (fitToView) SoftRender.fit(scene, settled.first, settled.second, rw, rh, 0.06)
+            else {
+                val tries = listOf(0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0).flatMap { a -> listOf(a to 30.0, a to 89.0) }
+                val fits = tries.map { (a, e) -> SoftRender.fit(scene, a, e, rw, rh, 0.1) }
+                fits.first().first to fits.minOf { it.second }
+            }
         }
         var frame by remember(scene) { mutableStateOf<Frame?>(null) }
-        LaunchedEffect(scene, rw, rh, gizmoMm) {
+        LaunchedEffect(scene, rw, rh, gizmoMm, fit) {
             snapshotFlow { Triple(azNow, elNow, dragNow) }.conflate().collect { (a, e, d) ->
-                val img = withContext(Dispatchers.Default) {
-                    SoftRender.render(scene, PartCamera(fit.first, a, e, fit.second), rw, rh, if (d) 1 else 2, gizmoMm)
-                }
-                frame = Frame(imageFromArgb(img.width, img.height, img.argb), img.gizmo, scale)
+                // still: full size, smoothed when that stays under about 1.2 million pixels; turning: half size, unsmoothed
+                val div = if (d) 2 else 1
+                val w = (rw / div).coerceAtLeast(1); val h = (rh / div).coerceAtLeast(1)
+                val ss = if (d) 1 else if (rw.toLong() * rh <= 1_200_000L) 2 else 1
+                val cam = PartCamera(fit.first, a, e, fit.second / div)
+                val img = withContext(Dispatchers.Default) { SoftRender.render(scene, cam, w, h, ss, gizmoMm) }
+                frame = Frame(imageFromArgb(img.width, img.height, img.argb), img.gizmo, scale * div, cam)
             }
+        }
+        val circle = with(density) { 20.dp.toPx() }
+        // Markers off the picture (an IO marker past the board's edge, say) are pulled back inside it, so they stay tappable.
+        val inset = with(density) { 24.dp.toPx() }
+        fun spots(f: Frame): List<Pair<ViewMarker, Offset>> = markersNow.map { m ->
+            val p = SoftRender.toScreen(f.cam, f.image.width, f.image.height, m.at)
+            val x = (p[0] * f.scale).toFloat().coerceIn(inset, max(inset, wPx - inset)); val y = (p[1] * f.scale).toFloat().coerceIn(inset, max(inset, hPx - inset))
+            m to Offset(x, y)
         }
         Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
             detectDragGestures(onDragStart = { draggingNow(true) }, onDragEnd = { draggingNow(false) }, onDragCancel = { draggingNow(false) }) { ch, d ->
                 ch.consume(); drag(d.x, d.y)
+            }
+        }.pointerInput(Unit) {
+            detectTapGestures { at ->
+                val f = frame ?: return@detectTapGestures
+                val tap = tapNow ?: return@detectTapGestures
+                spots(f).minByOrNull { (_, o) -> (o - at).getDistance() }?.takeIf { (_, o) -> (o - at).getDistance() <= circle * 1.6f }?.let { tap(it.first.key) }
             }
         }) {
             val f = frame ?: return@Canvas
@@ -384,6 +420,22 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
                         val y = (g[3 + i * 2] + dy / len * 10) * f.scale - lay.size.height / 2f
                         drawText(lay, topLeft = Offset(min(max(x, 0f), size.width - lay.size.width), min(max(y, 0f), size.height - lay.size.height)))
                     }
+                }
+            }
+            val accent = Color(0xFF1F6FEB)
+            for ((m, o) in spots(f)) {
+                if (m.selected) drawCircle(Color(0xFFFFB000), circle + 9f, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f))
+                drawCircle(Color.White.copy(alpha = 0.92f), circle + 3f, o)
+                drawCircle(if (m.filled) accent else Color.White, circle, o)
+                drawCircle(accent, circle, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+                val lay = tm.measure(m.label, TextStyle(fontSize = 13.sp, color = if (m.filled) Color.White else accent, fontWeight = FontWeight.Bold))
+                drawText(lay, topLeft = Offset(o.x - lay.size.width / 2f, o.y - lay.size.height / 2f))
+                m.caption?.let { c ->
+                    val cl = tm.measure(c, TextStyle(fontSize = 11.sp, color = Color(0xFF111111), fontWeight = FontWeight.Medium))
+                    val tl = Offset((o.x - cl.size.width / 2f).coerceIn(0f, max(0f, size.width - cl.size.width)), o.y + circle + 4f)
+                    drawRoundRect(Color.White.copy(alpha = 0.9f), Offset(tl.x - 4f, tl.y - 1f), androidx.compose.ui.geometry.Size(cl.size.width + 8f, cl.size.height + 2f),
+                        androidx.compose.ui.geometry.CornerRadius(6f, 6f))
+                    drawText(cl, topLeft = tl)
                 }
             }
         }
