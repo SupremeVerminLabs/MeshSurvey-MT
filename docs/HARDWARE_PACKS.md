@@ -99,3 +99,11 @@ A folder with a `Batch*.json` manifest (`parts`, `sha256`, `distribution`) besid
 models (`SKU.glb`) and pictures (`SKU.png`) is also a pack: its catalog entries are made from the sidecars, and the
 WisBlock assembly can use its parts ("Use my packs"). Without a manifest the sidecars are read the same way but can't be
 checked against checksums, and the screen says so.
+
+## Packs made from STEP files
+
+On a computer, Packs > Make a pack from STEP files writes a pack in this format: one `<file name>.glb` per STEP file (metres,
++Y up) and a `pack.json` with `"distribution": "device-only"`, an entry per part (`category` and maker as picked, `sizeMm`
+measured from the model, the model as its `populated` asset, tag `from-step`) and every file's SHA-256. The id is
+`step-<pack name>`, so making the same pack again replaces it. Makers' CAD files usually come with terms about sharing; the
+pack stays on the computer that made it.
