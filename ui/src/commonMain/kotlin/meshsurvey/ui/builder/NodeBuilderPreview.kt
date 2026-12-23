@@ -353,7 +353,7 @@ internal class ViewMarker(val key: String, val label: String, val caption: Strin
 @Composable
 internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Boolean, gizmoMm: Double,
                          onDrag: (Float, Float) -> Unit, onDragging: (Boolean) -> Unit, modifier: Modifier,
-                         markers: List<ViewMarker> = emptyList(), onTapMarker: ((String) -> Unit)? = null) {
+                         markers: List<ViewMarker> = emptyList(), onTapMarker: ((String) -> Unit)? = null, fitToView: Boolean = false) {
     val tm = rememberTextMeasurer()
     val density = LocalDensity.current
     val azNow by rememberUpdatedState(az); val elNow by rememberUpdatedState(el); val dragNow by rememberUpdatedState(dragging)
@@ -365,14 +365,20 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
         // render at the box's own pixels, at most 1600 on the long side, then scale up to the box
         val scale = max(1f, max(wPx, hPx) / 1600f)
         val rw = (wPx / scale).roundToInt().coerceAtLeast(1); val rh = (hPx / scale).roundToInt().coerceAtLeast(1)
-        // one zoom for every angle, so turning the part doesn't make it grow and shrink
-        val fit = remember(scene, rw, rh) {
-            val tries = listOf(0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0).flatMap { a -> listOf(a to 30.0, a to 89.0) }
-            val fits = tries.map { (a, e) -> SoftRender.fit(scene, a, e, rw, rh, 0.1) }
-            fits.first().first to fits.minOf { it.second }
+        // One zoom for every angle, so turning the part doesn't make it grow and shrink; or, with [fitToView], a zoom that fills
+        // the box at the angle the view settles on, kept while a drag is under way.
+        var settled by remember { mutableStateOf(az to el) }
+        LaunchedEffect(dragging, az, el) { if (!dragging) settled = az to el }
+        val fit = remember(scene, rw, rh, if (fitToView) settled else null) {
+            if (fitToView) SoftRender.fit(scene, settled.first, settled.second, rw, rh, 0.06)
+            else {
+                val tries = listOf(0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0).flatMap { a -> listOf(a to 30.0, a to 89.0) }
+                val fits = tries.map { (a, e) -> SoftRender.fit(scene, a, e, rw, rh, 0.1) }
+                fits.first().first to fits.minOf { it.second }
+            }
         }
         var frame by remember(scene) { mutableStateOf<Frame?>(null) }
-        LaunchedEffect(scene, rw, rh, gizmoMm) {
+        LaunchedEffect(scene, rw, rh, gizmoMm, fit) {
             snapshotFlow { Triple(azNow, elNow, dragNow) }.conflate().collect { (a, e, d) ->
                 // still: full size, smoothed when that stays under about 1.2 million pixels; turning: half size, unsmoothed
                 val div = if (d) 2 else 1

@@ -106,8 +106,11 @@ fun SlotAssembly(lib: BuilderLibrary, libVersion: Int, phone: Boolean, builds: B
     var pick by remember(base) { mutableStateOf(demo?.takeIf { it.base == base?.sku }?.pick) }
     var details by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var az by remember { mutableStateOf(30.0) }
-    var el by remember { mutableStateOf(if (demo?.top == false) -55.0 else 55.0) }
+    // A phone held upright shows the board lengthwise (turned a quarter), so it fills the screen; a computer, at an angle.
+    val homeAz = if (phone) 90.0 else 30.0
+    val homeEl = if (phone) 62.0 else 55.0
+    var az by remember { mutableStateOf(homeAz) }
+    var el by remember { mutableStateOf(if (demo?.top == false) -homeEl else homeEl) }
     var dragging by remember { mutableStateOf(false) }
 
     fun load(m: PartSidecar) {
@@ -154,10 +157,10 @@ fun SlotAssembly(lib: BuilderLibrary, libVersion: Int, phone: Boolean, builds: B
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            if (hasUnderside) TextButton(onClick = { el = if (top) -55.0 else 55.0 }, modifier = Modifier.heightIn(min = 48.dp)) {
+            if (hasUnderside) TextButton(onClick = { el = if (top) -homeEl else homeEl }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (top) "Show underside" else "Show top side")
             }
-            TextButton(onClick = { az = 30.0; el = if (top) 55.0 else -55.0 }) { Text("Reset view") }
+            TextButton(onClick = { az = homeAz; el = if (top) homeEl else -homeEl }) { Text("Reset view") }
             TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Details") }
             if (viewInAr != null && scene != null) TextButton(onClick = { message = viewInAr("WisBlock build", GlbWriter.write(scene, "WisBlock build")) }) { Text("View in AR") }
             TextButton(onClick = {
@@ -183,7 +186,7 @@ fun SlotAssembly(lib: BuilderLibrary, libVersion: Int, phone: Boolean, builds: B
             Box(m) {
                 if (scene != null) PartViewport(scene, az, el, dragging, gizmoMm = 0.0,
                     onDrag = { dx, dy -> az -= dx * 0.4; el = (el + dy * 0.4).coerceIn(-89.0, 89.0) }, onDragging = { dragging = it },
-                    modifier = Modifier.fillMaxSize().testTag("slotAssemblyView"), markers = markers, onTapMarker = { pick = it })
+                    modifier = Modifier.fillMaxSize().testTag("slotAssemblyView"), markers = markers, onTapMarker = { pick = it }, fitToView = true)
                 else Text("Loading ${base.sku}…", fontSize = 13.sp, modifier = Modifier.padding(12.dp))
             }
         }
