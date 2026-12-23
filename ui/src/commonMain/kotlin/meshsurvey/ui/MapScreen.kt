@@ -2151,7 +2151,7 @@ private fun PhoneSquareSummary(model: UiModel, grid: Grid, key: Long, f: MapFilt
                 bars.forEach { o ->
                     val r = o.rssi
                     val frac = r?.let { ((it + 130f) / 70f).coerceIn(0.12f, 1f) } ?: 0.12f
-                    Box(Modifier.weight(1f).fillMaxHeight(frac).background(if (r == null) Pal.muted else if (r >= -110) Pal.ok else Pal.warn))
+                    Box(Modifier.width(14.dp).fillMaxHeight(frac).background(if (r == null) Pal.muted else if (r >= -110) Pal.ok else Pal.warn))
                 }
             }
         }

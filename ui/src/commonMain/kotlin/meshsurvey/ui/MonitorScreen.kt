@@ -55,6 +55,8 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     val nodes by engine.nodes.collectAsState()
     val events by engine.events.collectAsState()
     var showEvents by remember { mutableStateOf(false) }
+    // phone: the Chart segment (Astra pack 14) shows the signal chart in place of the list
+    var phoneChart by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     val receivers by model.station.receivers.collectAsState()
     var allRadios by remember { mutableStateOf(true) }
@@ -135,9 +137,10 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
         }
         // Phone: Packets / Events / Chart and the receiving-radio choice as chips, always on screen; then Freeze list and More views.
         if (phone) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            androidx.compose.material3.FilterChip(!showEvents, { showEvents = false }, { Text("Packets (${merged.size})") }, Modifier.heightIn(min = Dimens.touch))
-            androidx.compose.material3.FilterChip(showEvents, { showEvents = true }, { Text("Events (${events.size})") }, Modifier.heightIn(min = Dimens.touch))
-            if (!short) androidx.compose.material3.FilterChip(chart, { setChart(!chart) }, { Text("Chart") }, Modifier.heightIn(min = Dimens.touch))
+            // three views, one at a time (Astra pack 14): the list, the event log, or the signal chart
+            androidx.compose.material3.FilterChip(!showEvents && !phoneChart, { showEvents = false; phoneChart = false }, { Text("Packets (${merged.size})") }, Modifier.heightIn(min = Dimens.touch))
+            androidx.compose.material3.FilterChip(showEvents, { showEvents = true; phoneChart = false }, { Text("Events (${events.size})") }, Modifier.heightIn(min = Dimens.touch))
+            if (!short) androidx.compose.material3.FilterChip(phoneChart, { phoneChart = true; showEvents = false }, { Text("Chart") }, Modifier.heightIn(min = Dimens.touch))
             if (activeReceivers(model).size > 1) {
                 androidx.compose.material3.FilterChip(allRadios, { allRadios = true }, { Text("All radios") })
                 androidx.compose.material3.FilterChip(!allRadios, { allRadios = false }, { Text("Only ${engine.radioLabel()}") })
@@ -146,7 +149,7 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
         if (phone) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Freeze list stops the list moving so a row can be read or tapped; recording goes on and new packets wait
             // above (counted on the key); Resume jumps back to the newest. It never stops a survey (that is Stop).
-            if (!showEvents) TextButton(onClick = { frozen = if (frozen == null) merged else null },
+            if (!showEvents && !phoneChart) TextButton(onClick = { frozen = if (frozen == null) merged else null },
                 modifier = Modifier.heightIn(min = Dimens.touch).testTag("live.freeze").semantics {
                     contentDescription = if (frozen == null) "Freeze list. Recording continues." else "Resume the live list, $waiting new packets" }) {
                 Text(if (frozen == null) "❚❚  FREEZE LIST" else "▶  RESUME · $waiting NEW", style = Condensed, fontSize = 15.sp, letterSpacing = 1.sp)
@@ -180,13 +183,15 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
             if (short) TextButton(onClick = { statusOpen = !statusOpen }) { Text(if (statusOpen) "Hide status" else "Status") }
             if (hudOffered(model)) TextButton(onClick = { model.hudOpen = true }, modifier = Modifier.testTag("live.hud")) { Text("HUD") }
         }
-        if (chartShown && !showEvents) Card(Modifier.fillMaxWidth()) {
+        if (if (phone) phoneChart && !short else chartShown && !showEvents) Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp)) { LiveSignalChart(model, merged.map { (e, o) -> e.radioLabel() to o }) }
         }
-        if (waterfallShown && !showEvents) LiveWaterfall(model)
+        if (waterfallShown && !showEvents && !(phone && phoneChart)) LiveWaterfall(model)
         if (showEvents) {
             LazyColumn(Modifier.weight(1f)) { items(events) { Text(it, fontSize = if (phone) 13.sp else 12.sp, fontFamily = MonoFamily,
                 modifier = if (phone) Modifier.padding(vertical = 4.dp) else Modifier) } }
+        } else if (phone && phoneChart && !short) {
+            // Chart view: the chart above is the whole view
         } else if (phone) {
             // Phone: one packet per row, scrolling vertically; tap for every field.
             val multi = activeReceivers(model).size > 1
