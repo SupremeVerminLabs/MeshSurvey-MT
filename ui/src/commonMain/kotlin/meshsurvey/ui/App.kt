@@ -201,6 +201,12 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openRidgeFinder by mutableStateOf(false)
     var openReturnPass by mutableStateOf(false)
     var openTimeMachine by mutableStateOf(false)
+    /** Propagation planner: open request, and whether it is offered at all (Settings; on unless switched off). */
+    var openPlanner by mutableStateOf(false)
+    /** A virtual node for the planner (Node Builder hands builds over here): setting it with [openPlanner] opens the planner on it. */
+    var plannerRequest by mutableStateOf<meshsurvey.core.planner.PlannerRequest?>(null)
+    var plannerEnabled by mutableStateOf(station.store.getMeta("planner.enabled") != "0")
+    fun updatePlannerEnabled(on: Boolean) { plannerEnabled = on; station.store.setMeta("planner.enabled", if (on) "1" else "0") }
     /** Open the go-back list already set to "Along a trip" (screenshots). */
     var revisitAlongTrip = false
     var openLinkPlan by mutableStateOf(false)

@@ -14,7 +14,7 @@ object ToolCatalog {
     enum class Need { RADIO, TWO_RADIOS_SAME_PROTOCOL, GPS, EXPERIMENTAL_TX }
 
     /** Where a tool opens. The app maps these to its screens. */
-    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER, RETURN_PASS, TIME_MACHINE }
+    enum class Target { MAP, LIVE, PINGS, LINK_TEST, COMPARE, LAB, PREDICTION, SITE_FINDER, HISTORY, REMOTE_ADMIN, BEFORE_AFTER, ANTENNA_AIM, SIGNAL_DISTANCE, OVERLAP, REVISIT, TRIP_REVIEW, LINK_PLAN, READINESS, CHAT, NODE_ADMIN, RF_CALC, FLEET, OBSERVER, ROUTES, TOPOLOGY, ACTIVE_PREVIEW, SOLAR, DEPLOYMENTS, DIAGNOSTICS, OFFLINE_MAPS, NETSIM, FIRMWARE, AI_LOOK_OVER, PROJECTS, LINK_CHECK_TWO_WAY, COVERAGE_REPLAY, RIDGE_FINDER, RETURN_PASS, TIME_MACHINE, PROPAGATION_PLANNER }
 
     data class Tool(
         val id: String, val name: String, val group: Group, val air: Air, val summary: String, val target: Target,
@@ -77,6 +77,10 @@ object ToolCatalog {
         Tool("prediction", "Coverage prediction", Group.PLAN, Air.OFFLINE,
             "Predicted coverage from terrain for a transmitter you place, checked against what was heard.", Target.PREDICTION,
             keywords = listOf("longley", "terrain", "predict", "plan", "site")),
+        Tool("propagation-planner", "Propagation planner", Group.PLAN, Air.OFFLINE,
+            "Drag a virtual radio along a route over 3D terrain and watch the predicted coverage, shadows and repeater links change.",
+            Target.PROPAGATION_PLANNER, keywords = listOf("propagation", "simulate", "simulator", "slider", "3d", "terrain", "shadow",
+                "fresnel", "coverage", "route", "gpx", "ridgeline", "drive", "repeater", "predict")),
         Tool("link-plan", "Plan a link", Group.PLAN, Air.OFFLINE,
             "Pick two points: the ground between them, the straight path between the antennas and the space the signal needs.",
             Target.LINK_PLAN, keywords = listOf("link", "profile", "fresnel", "line of sight", "point to point", "path", "height", "solo")),

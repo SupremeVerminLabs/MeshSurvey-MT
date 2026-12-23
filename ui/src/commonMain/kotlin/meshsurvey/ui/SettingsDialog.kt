@@ -216,6 +216,11 @@ fun SettingsDialog(model: UiModel, onClose: () -> Unit) {
                         "Radio connections, including TCP, are not affected.", fontSize = 12.sp)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(model.plannerEnabled, { model.updatePlannerEnabled(it) })
+                    Text("  Propagation planner in Tools: a virtual radio on a route over 3D terrain with predicted coverage. Off hides it; " +
+                        "nothing else changes.", fontSize = 12.sp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(model.terrainAuto, { model.updateTerrainAuto(it) })
                     Text("  Download terrain automatically: when a tool needs height data for an area (prediction, site finder, link " +
                         "plan, network simulator), the missing 1° tiles are fetched from the public AWS terrain tiles (anywhere on land, " +
