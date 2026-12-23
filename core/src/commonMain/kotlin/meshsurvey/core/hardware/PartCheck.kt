@@ -36,6 +36,10 @@ class PartSidecar(
     /** Schema 2: the pack's own review state, e.g. mechanical = visual-estimate, electrical = not-verified. */
     val validation: Map<String, String> = emptyMap(),
     val chip: String? = null,
+    /** Catalog packs: this module's own child-to-base transform for each slot, row by row (rows multiply column vectors). */
+    val mounts: Map<String, DoubleArray> = emptyMap(),
+    /** Catalog packs: the model's path inside its pack, when it isn't `SKU.glb`. */
+    val modelFile: String? = null,
 ) {
     /** A module in one slot: every slot it covers (always including that slot) and the interfaces the pack lists for it. */
     class SlotUse(val reserves: List<String>, val interfaces: List<String>)
@@ -88,6 +92,10 @@ class PartSidecar(
                 val u = v as? JsonObject ?: return@mapNotNull null
                 k to SlotUse(u["reserves"].strings().ifEmpty { listOf(k) }, u["interfaces"].strings())
             }?.toMap() ?: emptyMap()
+            fun rows(v: JsonElement?): DoubleArray? = (v as? JsonArray)?.takeIf { it.size == 4 }?.map { r ->
+                (r as? JsonArray)?.mapNotNull { n -> n.jsonPrimitive.doubleOrNull }?.takeIf { it.size == 4 } }
+                ?.takeIf { r -> r.all { it != null } }?.flatMap { it!! }?.toDoubleArray()?.takeIf { a -> a.all { it.isFinite() } }
+            val mounts = (o["mountsToBaseMeters"] as? JsonObject)?.mapNotNull { (k, v) -> rows(v)?.let { k to it } }?.toMap() ?: emptyMap()
             val validation = (o["validation"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }?.toMap() ?: emptyMap()
             return PartSidecar(
                 o["sku"]?.jsonPrimitive?.contentOrNull ?: "part", o["name"]?.jsonPrimitive?.contentOrNull ?: "",
@@ -96,7 +104,7 @@ class PartSidecar(
                 env?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("height")) },
                 glb?.get("metersPerUnit")?.jsonPrimitive?.doubleOrNull ?: 1.0, bounds, base,
                 allowed ?: base?.allowedSlots, o["baseSku"]?.jsonPrimitive?.contentOrNull ?: base?.sku, slots, outline, uses, validation,
-                (o["chip"] as? JsonPrimitive)?.contentOrNull)
+                (o["chip"] as? JsonPrimitive)?.contentOrNull, mounts, glb?.get("file")?.jsonPrimitive?.contentOrNull?.takeIf { HwJson.safePath(it) })
         }
         private fun JsonObject.num(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull ?: Double.NaN
     }

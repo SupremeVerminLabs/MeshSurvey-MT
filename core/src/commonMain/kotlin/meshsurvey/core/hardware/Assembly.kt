@@ -6,7 +6,8 @@ class BuilderPart(val model: GlbModel, val sidecar: PartSidecar) {
 }
 
 /**
- * Modules on a base, using the base sidecar's per-slot transforms (schema 2). A module goes only in a slot its own sidecar
+ * Modules on a base, using the base sidecar's per-slot transforms (schema 2) or, for catalog packs, each module's own
+ * transform for that slot. A module goes only in a slot its own sidecar
  * allows and the base has a transform for; one module per slot. Placement is a visual estimate (the sidecars mark every
  * transform as unverified), never a collision or fit check.
  */
@@ -26,7 +27,7 @@ object Assembly {
         if (module.baseSku != null && module.baseSku != base.sku) return "${module.sku} is described for ${module.baseSku}, not ${base.sku}"
         val allowed = module.allowedSlots ?: return "${module.sku}'s allowed slots haven't been reviewed yet"
         if (slot !in allowed) return "${module.sku} isn't allowed in slot $slot"
-        if (s.moduleToBase == null) return "Slot $slot has no supported mate in this pack yet"
+        if (s.moduleToBase == null && slot !in module.mounts) return "Slot $slot has no supported mate in this pack yet"
         if (s.slotType != null && module.slotType != null && s.slotType != module.slotType)
             return "Slot $slot takes a ${s.slotType} and ${module.sku} is a ${module.slotType}"
         module.reserves(slot).firstOrNull { it !in base.slots }?.let { return "${module.sku} in $slot would also need slot $it, which ${base.sku} doesn't have" }
@@ -66,7 +67,8 @@ object Assembly {
     fun scene(base: BuilderPart, placed: Map<String, BuilderPart>): PartScene = PartScene().apply {
         add(base.model, base.sidecar.metersPerUnit)
         for ((slot, part) in placed) {
-            val m = base.sidecar.slots[slot]?.moduleToBase ?: continue
+            if (slot !in base.sidecar.slots) continue
+            val m = part.sidecar.mounts[slot] ?: base.sidecar.slots[slot]?.moduleToBase ?: continue
             addTransformed(part.model, part.sidecar.metersPerUnit, m)
         }
     }
@@ -87,7 +89,8 @@ object Assembly {
                 s.status?.let { append(": $it") }
             })
         }
-        add("Mount transforms come from the base sidecar and are estimates, not a mated drawing")
+        add(if (placed.values.any { it.mounts.isNotEmpty() }) "Mount transforms come from the pack and are estimates, not a mated drawing"
+            else "Mount transforms come from the base sidecar and are estimates, not a mated drawing")
         val unchecked = placed.values.filter { it.validation["electrical"] != null || it.validation["firmware"] != null }
         if (unchecked.isNotEmpty()) add("Fit only: wiring, power and firmware support for these modules aren't checked by this preview")
     }

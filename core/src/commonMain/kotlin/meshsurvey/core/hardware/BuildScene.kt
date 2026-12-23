@@ -10,8 +10,11 @@ import kotlin.math.max
 object BuildScene {
     enum class Layout(val label: String) { BENCH("Side by side"), ASSEMBLED("Put together") }
 
-    /** Loaded models by catalog id (for the chosen level), with how to place them. */
-    class Models(val byId: Map<String, Pair<GlbModel, HwAsset>>)
+    /**
+     * Loaded models by catalog id (for the chosen level), with how to place them. [mounts] gives, by catalog id, a module's
+     * child-to-base transform per slot (row by row, metres) from a catalog pack, so slotted modules sit on their base.
+     */
+    class Models(val byId: Map<String, Pair<GlbModel, HwAsset>>, val mounts: Map<String, Map<String, DoubleArray>> = emptyMap())
 
     private const val GAP = 0.012
 
@@ -66,7 +69,11 @@ object BuildScene {
     private fun assembled(parts: List<Pair<HwItem, BuildLine>>, level: VisualLevel, models: Models): PartScene = PartScene().apply {
         val inside = setOf(HwCategory.BASEBOARD, HwCategory.CORE, HwCategory.MODULE, HwCategory.DEVICE, HwCategory.DEV_BOARD,
             HwCategory.TRANSCEIVER, HwCategory.CUSTOM, HwCategory.BATTERY, HwCategory.CHARGER, HwCategory.CONNECTOR)
-        val inner = parts.filter { it.first.category in inside }
+        // A base with a model plus modules that have a transform for their slot are drawn as one board stack.
+        val baseLine = parts.firstOrNull { (i, _) -> i.category == HwCategory.BASEBOARD && models.byId[i.id] != null }
+        val stacked = if (baseLine == null) emptyList() else parts.filter { (i, l) -> l.slot != null && models.byId[i.id] != null &&
+            models.mounts[i.id]?.containsKey(l.slot) == true }.distinctBy { it.second.slot }
+        val inner = parts.filter { it.first.category in inside } - stacked.toSet()
         val box = parts.firstOrNull { it.first.category == HwCategory.ENCLOSURE }?.first
         val units = parts.filter { it.first.category in setOf(HwCategory.SOLAR_REPEATER, HwCategory.HANDHELD) }
         val exploded = level == VisualLevel.EXPLODED
@@ -86,6 +93,13 @@ object BuildScene {
         placed.forEachIndexed { k, (i, cx, _) ->
             val lift = if (exploded) (k + 1) * 0.02 else 0.0
             addPart(this, i, partLevel, models, cx - widest / 2, floor + lift, 0.0)
+            if (baseLine != null && i == baseLine.first) for ((mi, ml) in stacked) {
+                val m = models.mounts.getValue(mi.id).getValue(ml.slot!!).copyOf()
+                val model = models.byId.getValue(mi.id)
+                val apart = if (exploded) (if (ml.slot == "C" || ml.slot == "D") -0.012 else 0.012) else 0.0
+                m[3] += cx - widest / 2; m[7] += floor + lift + apart
+                addTransformed(model.first, model.second.scaleToMeters, m)
+            }
         }
         var top = caseH
         units.forEachIndexed { k, (u, _) ->

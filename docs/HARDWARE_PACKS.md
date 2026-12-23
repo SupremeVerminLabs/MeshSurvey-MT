@@ -99,3 +99,24 @@ A folder with a `Batch*.json` manifest (`parts`, `sha256`, `distribution`) besid
 models (`SKU.glb`) and pictures (`SKU.png`) is also a pack: its catalog entries are made from the sidecars, and the
 WisBlock assembly can use its parts ("Use my packs"). Without a manifest the sidecars are read the same way but can't be
 checked against checksums, and the screen says so.
+
+## Catalog packs (Astra's packs 12 and 13)
+
+A folder or .zip with `manifest.json` naming its catalog (`"catalog": "hardware/index.json"`) is read as a catalog pack
+(`core/.../hardware/CatalogPack.kt`). Each catalog record becomes a part: its id lowercased (so `RAK19007` adds to the
+built-in `rak19007` and to earlier packs' entry instead of making a second copy), maker, name, size from
+`sourceDimensionsXYZmm` shown as width (X), depth (Z) and height (Y), the maker's `productUrl` and `cadUrl` as direct links
+(https only; no affiliate or redirect links are added), the lite model (`lods.lite.file`) for the populated and simple levels
+and its picture. The record's model basis and its "not checked against a real board / not approved by the maker" flags go
+in the part's notes; a breakout's assumed I²C address becomes a tag.
+
+Only what the app uses is kept: the manifest and catalog, each record's lite model and picture, `telemetry/profiles.json`,
+`telemetry/builds.json`, `field/variants.json`, `field/*.glb`, `assemblies/*.glb` and the credits text. Higher-detail
+models, per-part copies of the records, drawings, web pages and scripts are left out, and nothing is run. Files are checked
+against `SHA256SUMS.txt` when it's there and each model against its record's `sha256`. A catalog pack is always device only.
+
+Slot placement: the base named in the manifest (`"base": "RAK19007"`) gets slots CORE, A, B and IO on top and C and D
+underneath; each module brings its own `mounts` matrix per slot (row-major 4 × 4 on column vectors, metres, child to base),
+which the WisBlock assembly and builds use to put it on the base. Missing slots mean unknown: nothing is inferred about
+electrical fit, pins, clearance or firmware. Other bases are inspectable only. `telemetry/builds.json` layouts can be added
+as example builds (My builds > Add the pack's example builds). Models that share one file share one loaded copy.
