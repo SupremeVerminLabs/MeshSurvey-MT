@@ -300,7 +300,7 @@ internal fun DrawScope.paintPlanner(st: PlannerState, tm: TextMeasurer): PaintHi
     // Network plan nodes and their modelled links (platform spec 8): proposed amber, existing teal.
     val scn = st.scenario
     if (scn != null && st.showNetwork) {
-        val at = scn.nodes.associate { it.id to projLL(it.lat, it.lon, it.profile.antennaM * o.exaggeration) }
+        val at = scn.nodes.associate { it.id to projLL(it.lat, it.lon, it.profile.antennaM) }
         st.network?.links?.forEach { l -> val a = at[l.a]; val b = at[l.b]; if (a != null && b != null) drawLine(Color(0xFF72BDFF), Offset(a.x, a.y), Offset(b.x, b.y), 2f,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))) }
         for (nd in scn.nodes) {
@@ -319,11 +319,11 @@ internal fun DrawScope.paintPlanner(st: PlannerState, tm: TextMeasurer): PaintHi
         drawRect(Color(0xFF0B1620), Offset(p.x - sz - 1, p.y - sz - 1), Size(2 * sz + 2, 2 * sz + 2))
         drawRect(rgb(c.kind.rgb), Offset(p.x - sz, p.y - sz), Size(2 * sz, 2 * sz))
     }
-    // Known nodes: reachable ones green, others grey; locked ones get a label.
+    // Known nodes: reachable ones green, others grey; locked ones get a label. Heights go in as metres: the projection
+    // already applies the vertical exaggeration, so multiplying here too would float nodes above their Fresnel tubes.
     val nodeHits = ArrayList<Pair<String, Offset>>()
-    val exag = o.exaggeration
     for (n in st.nodes) {
-        val p = projLL(n.target.lat, n.target.lon, n.target.heightM * exag) ?: continue
+        val p = projLL(n.target.lat, n.target.lon, n.target.heightM) ?: continue
         val locked = st.locked.any { it.id == n.target.id }
         val reach = st.reach[n.target.id]
         val c = when (reach) { true -> Color(0xFF3DFF6E); false -> Color(0xFFF0453A); null -> PInk.dim }
@@ -348,16 +348,16 @@ internal fun DrawScope.paintPlanner(st: PlannerState, tm: TextMeasurer): PaintHi
     val pos = here
     if (pos != null) {
         val ground = projLL(pos.lat, pos.lon, 0.0)
-        val top = projLL(pos.lat, pos.lon, max(st.radio.antennaM * exag, span * 0.05))
+        val top = projLL(pos.lat, pos.lon, max(st.radio.antennaM, span * 0.05))
         if (ground != null && top != null) {
             // In cinema, every node predicted reachable lights up a line to the radio (spec 10).
             if (st.cinema) for (n in st.nodes) if (st.reach[n.target.id] == true) {
-                val t = projLL(n.target.lat, n.target.lon, n.target.heightM * exag) ?: continue
+                val t = projLL(n.target.lat, n.target.lon, n.target.heightM) ?: continue
                 drawLine(Color(0xFF3DFF6E).copy(alpha = .25f), Offset(top.x, top.y), Offset(t.x, t.y), 7f)
                 drawLine(Color(0xFF3DFF6E), Offset(top.x, top.y), Offset(t.x, t.y), 1.6f)
             }
             for (l in st.links) {
-                val t = projLL(l.target.lat, l.target.lon, l.target.heightM * exag) ?: continue
+                val t = projLL(l.target.lat, l.target.lon, l.target.heightM) ?: continue
                 val col = linkColour(l.state)
                 drawLine(Color.Black.copy(alpha = .5f), Offset(top.x, top.y), Offset(t.x, t.y), 6f)
                 drawLine(col, Offset(top.x, top.y), Offset(t.x, t.y), 3f)

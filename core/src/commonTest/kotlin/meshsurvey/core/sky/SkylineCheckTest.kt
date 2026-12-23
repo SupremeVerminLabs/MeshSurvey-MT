@@ -60,4 +60,24 @@ class SkylineCheckTest {
         assertNull(SkylineCheck.horizonAlong({ _, _ -> null }, 38.9, -120.8, 2.0, 90.0, 5000.0))
         assertEquals(31, SkylineCheck.fan(74.0).size); assertEquals(44.0, SkylineCheck.fan(74.0).first())
     }
+
+    @Test fun canopyIsJudgedFromThePhoneNotTheMastTop() {
+        // Review example: a 20 m mast, 15 m trees 100 m away toward B, B (20 m) 8 km off on level ground.
+        val level = List(81) { 0.0 }
+        val fromMast = SkylineCheck.targetAngle(level, 8_000.0, 20.0, 20.0)!!
+        assertEquals(-0.03, round(fromMast * 100) / 100)
+        assertEquals(-2.9, r1(SkylineCheck.angleDeg(20.0, 100.0, 15.0)))            // the trees seen from the mast top
+        val canopy = SkylineCheck.angleDeg(SkylineCheck.PHONE_EYE_M, 100.0, 15.0)   // the same trees traced with the phone
+        assertEquals(7.7, r1(canopy))
+        val fromPhone = SkylineCheck.targetAngle(level, 8_000.0, SkylineCheck.PHONE_EYE_M, 20.0)!!
+        assertEquals(0.1, r1(fromPhone))
+        // From where the trace was made the trees do block; the gap is measured between angles from the same eye.
+        assertEquals(-7.6, r1(SkylineCheck.gap(fromPhone, canopy, 0.3).deg!!))
+        // A short link shows why mixing eyes is wrong: B (6 m) 500 m away, a low tree line traced at +0.2°.
+        val short = List(11) { 0.0 }
+        val mixed = SkylineCheck.gap(SkylineCheck.targetAngle(short, 500.0, 20.0, 6.0), 0.2, 0.1)
+        val same = SkylineCheck.gap(SkylineCheck.targetAngle(short, 500.0, SkylineCheck.PHONE_EYE_M, 6.0), 0.2, 0.1)
+        assertEquals(SkylineCheck.Status.BELOW, mixed.status)    // what the screen said before
+        assertEquals(SkylineCheck.Status.ABOVE, same.status)     // the phone really sees the target above that line
+    }
 }

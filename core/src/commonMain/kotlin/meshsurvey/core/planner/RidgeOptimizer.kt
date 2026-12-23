@@ -7,6 +7,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 import kotlin.math.sin
 
 /**
@@ -97,12 +98,14 @@ object RidgeOptimizer {
         for ((la, lo) in spots) {
             if (isCancelled()) return null
             val x = g.frame.x(lo); val y = g.frame.y(la)
-            val fp = Propagation.fast(g, x, y, radio, 2)
+            val ground = elev.at(la, lo) ?: g.at(x, y)      // the real tile under the spot, not the coarse grid's blend
+            val fp = Propagation.fast(g, x, y, radio, 2, txGroundM = ground)
             val rep = existing.count { RepeaterLinks.evaluate(la, lo, radio.copy(listenerM = it.heightM), it, elev, false, 120.0, 150).reachable }
             val dest = destinations.count { d ->
                 val dx = g.frame.x(d.lon); val dy = g.frame.y(d.lat)
                 if (g.inside(dx, dy)) {
-                    val i = ((dx + g.halfM) / g.step).toInt().coerceIn(0, g.n - 1); val j = ((dy + g.halfM) / g.step).toInt().coerceIn(0, g.n - 1)
+                    // nearest cell, as AreaGrid.knownAt reads it
+                    val i = round((dx + g.halfM) / g.step).toInt().coerceIn(0, g.n - 1); val j = round((dy + g.halfM) / g.step).toInt().coerceIn(0, g.n - 1)
                     val v = fp[i, j]; !v.isNaN() && v >= 0
                 } else RepeaterLinks.evaluate(la, lo, radio, d, elev, false, 120.0, 150).reachable
             }
@@ -113,7 +116,7 @@ object RidgeOptimizer {
                 val az = (-60..60 step 15).map { south + it }
                 az.count { horizonAt(g, x, y, z0, it) < 15.0 }.toDouble() / az.size
             } else 1.0
-            raws += Raw(la, lo, g.at(x, y), fp.areaKm2(g), rep, dest, hor, sun)
+            raws += Raw(la, lo, ground, fp.areaKm2(g), rep, dest, hor, sun)
         }
         if (raws.isEmpty()) return emptyList()
         val maxArea = raws.maxOf { it.area }.coerceAtLeast(1e-9)

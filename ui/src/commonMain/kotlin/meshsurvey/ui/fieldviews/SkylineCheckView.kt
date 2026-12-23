@@ -87,15 +87,22 @@ class SkylineScene(
     val terrainAtTarget: SkylineCheck.Horizon?,
     /** Bearing to terrain horizon angle (null where terrain is missing); null while not read yet. */
     val panorama: List<Pair<Double, Double?>>? = null,
+    /**
+     * The far antenna's angle seen from a phone held at end A ([SkylineCheck.PHONE_EYE_M] above the ground), where the canopy is
+     * traced. The canopy verdict and the camera use this one, so both angles come from the same eye; the terrain comparison keeps
+     * [targetAngleDeg] from the mast top.
+     */
+    val targetFromPhoneDeg: Double? = targetAngleDeg,
 ) {
     fun withPanorama(p: List<Pair<Double, Double?>>) = SkylineScene(viewpoint, target, lat, lon, targetBearingDeg, targetDistM, eyeHeightM,
-        targetAngleDeg, terrainAtTarget, p)
+        targetAngleDeg, terrainAtTarget, p, targetFromPhoneDeg)
 
     companion object {
         fun from(r: LinkPlan.Result): SkylineScene = SkylineScene(r.request.a.label, r.request.b.label, r.request.a.lat, r.request.a.lon,
             r.bearingDeg, r.distanceM, r.request.heightAM,
             SkylineCheck.targetAngle(r.profile, r.distanceM, r.request.heightAM, r.request.heightBM, r.request.k),
-            SkylineCheck.horizon(r.profile, r.distanceM, r.request.heightAM, r.request.k))
+            SkylineCheck.horizon(r.profile, r.distanceM, r.request.heightAM, r.request.k),
+            targetFromPhoneDeg = SkylineCheck.targetAngle(r.profile, r.distanceM, SkylineCheck.PHONE_EYE_M, r.request.heightBM, r.request.k))
     }
 }
 
@@ -170,7 +177,8 @@ fun SkylineCheckContent(
     var editing by remember { mutableStateOf(false) }
     var cameraOn by remember { mutableStateOf(false) }
     val terrainGap = SkylineCheck.gap(scene.targetAngleDeg, scene.terrainAtTarget?.angleDeg, uncertaintyDeg)
-    val canopyGap = SkylineCheck.gap(scene.targetAngleDeg, canopyAtTarget, uncertaintyDeg)
+    // The canopy was traced with the phone at eye height, so it is compared with the target seen from there, not from the mast top.
+    val canopyGap = SkylineCheck.gap(scene.targetFromPhoneDeg, canopyAtTarget, uncertaintyDeg)
     val useCanopy = showCanopy
     val g = if (useCanopy) canopyGap else terrainGap
     val bearing = "${scene.targetBearingDeg.roundToInt().toString().padStart(3, '0')}° T"
@@ -192,7 +200,7 @@ fun SkylineCheckContent(
                 Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val (label, body) = when (g.status) {
                         SkylineCheck.Status.UNKNOWN -> (if (useCanopy) "Canopy" else "Terrain") + " comparison unavailable" to
-                            (if (scene.targetAngleDeg == null || scene.terrainAtTarget == null) "Part of the profile has no terrain on this device, so " +
+                            (if ((if (useCanopy) scene.targetFromPhoneDeg else scene.targetAngleDeg) == null || (!useCanopy && scene.terrainAtTarget == null)) "Part of the profile has no terrain on this device, so " +
                                 "the modelled skyline isn't drawn as clear. Get the missing tiles, then check again." else "Trace the tree line at $bearing first.")
                         SkylineCheck.Status.UNRESOLVED -> "Unresolved: closer than the alignment" to
                             "The gap is smaller than the ±${fmtUnc(uncertaintyDeg)} you set for how well the view lined up. Line up on a known landmark and trace again."
@@ -210,6 +218,10 @@ fun SkylineCheckContent(
                     Text("Target ${scene.targetAngleDeg?.let { SkylineCheck.degText(it, uncertaintyDeg) } ?: "unknown"} above your horizontal" +
                         (scene.terrainAtTarget?.let { ", terrain horizon ${LinkPlan.distText(it.atM)} away" } ?: "") + ".",
                         color = FvInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("sk.facts"))
+                    if (useCanopy) Text("The tree line is judged from where you stood to trace it (phone about ${fmtEye(SkylineCheck.PHONE_EYE_M)} up): " +
+                        "the target is ${scene.targetFromPhoneDeg?.let { SkylineCheck.degText(it, uncertaintyDeg) } ?: "unknown"} from there. " +
+                        "A ${fmtEye(scene.eyeHeightM)} mast sees nearby trees lower, so it may clear what blocks the view from the ground.",
+                        color = FvInk.dim, fontSize = 12.sp, modifier = Modifier.testTag("sk.eye"))
                 }
             }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { view(Modifier.weight(1.7f)); panel(Modifier.weight(1f)) }
@@ -243,6 +255,7 @@ fun SkylineCheckContent(
 }
 
 private fun fmtUnc(u: Double) = if (u >= 1.0) "${u.roundToInt()}°" else "$u°"
+private fun fmtEye(m: Double) = if (m == m.roundToInt().toDouble()) "${m.roundToInt()} m" else "${(m * 10).roundToInt() / 10.0} m"
 
 /** Bearing across (target ± 30°), elevation up, both scaled to the scene. */
 @Composable
@@ -251,7 +264,7 @@ private fun Panorama(scene: SkylineScene, trace: Skyline?, useCanopy: Boolean, e
     val tm = rememberTextMeasurer()
     val half = 30.0
     val vals = buildList {
-        scene.targetAngleDeg?.let { add(it) }; scene.terrainAtTarget?.let { add(it.angleDeg) }
+        (if (useCanopy) scene.targetFromPhoneDeg else scene.targetAngleDeg)?.let { add(it) }; scene.terrainAtTarget?.let { add(it.angleDeg) }
         scene.panorama?.forEach { (_, a) -> a?.let { add(it) } }
         trace?.bins?.forEach { (b, el) -> if (abs(norm180(Skyline.binCentre(b) - scene.targetBearingDeg)) <= half) add(el) }
     }
@@ -315,7 +328,8 @@ private fun Panorama(scene: SkylineScene, trace: Skyline?, useCanopy: Boolean, e
         val tx = x(scene.targetBearingDeg)
         drawPath(Path().apply { moveTo(tx, tape + 8.dp.toPx()); lineTo(tx - 6.dp.toPx(), tape); lineTo(tx + 6.dp.toPx(), tape); close() }, FvInk.sel)
         drawLine(FvInk.text.copy(alpha = .6f), Offset(tx, tape), Offset(tx, size.height), 1.2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)))
-        scene.targetAngleDeg?.let { ta ->
+        // The canopy comparison sees the target from the phone's height, the terrain one from the mast top.
+        (if (useCanopy) scene.targetFromPhoneDeg else scene.targetAngleDeg)?.let { ta ->
             val ty = y(ta)
             val obst = if (useCanopy) trace?.elevationAt(scene.targetBearingDeg) else scene.terrainAtTarget?.angleDeg
             obst?.let { o ->
@@ -372,7 +386,8 @@ private fun BoxScope.CameraOverlay(f: ArFrame?, scene: SkylineScene, trace: Skyl
                 if (p != null && q != null) drawLine(FvInk.review, p, q, 4.dp.toPx())
             }
         }
-        val ta = scene.targetAngleDeg
+        // The camera is the phone at eye height, so the target is drawn where it appears from there.
+        val ta = scene.targetFromPhoneDeg
         val tp = if (ta != null) px(scene.targetBearingDeg, ta) else null
         if (tp != null) {
             drawCircle(FvInk.text, 9.dp.toPx(), tp, style = Stroke(3.dp.toPx()))

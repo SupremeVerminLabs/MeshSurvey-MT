@@ -55,7 +55,8 @@ object NetworkPlan {
         val per = HashMap<String, FloatArray>()
         for (node in on) {
             if (isCancelled()) return null
-            val fp = Propagation.fast(g, g.frame.x(node.lon), g.frame.y(node.lat), node.profile.toward(s.listener), stride)
+            val fp = Propagation.fast(g, g.frame.x(node.lon), g.frame.y(node.lat), node.profile.toward(s.listener), stride,
+                txGroundM = elev.at(node.lat, node.lon))
             per[node.id] = fp.margin
             for (c in 0 until n * n) {
                 val v = fp.margin[c]

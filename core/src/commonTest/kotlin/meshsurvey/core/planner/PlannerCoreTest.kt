@@ -279,4 +279,46 @@ class PlannerCoreTest {
         val back = NetworkPlan.decode(NetworkPlan.encode(listOf(s)))
         assertEquals(listOf(s), back)
     }
+
+    @Test fun treesStandOnLandOnlyInTheQuickModelAndLinks() {
+        val water = AreaGrid.sample(frame, 31, 3_000.0) { _, _ -> 0.0 }
+        val bare = Propagation.fast(water, 0.0, 0.0, PlannerRadio())
+        val trees = Propagation.fast(water, 0.0, 0.0, PlannerRadio(clutterM = 10.0))
+        assertEquals(bare[30, 15], trees[30, 15])                 // no "trees" on open water
+        val land = AreaGrid.sample(frame, 31, 3_000.0) { _, _ -> 2.0 }
+        assertTrue(Propagation.fast(land, 0.0, 0.0, PlannerRadio(clutterM = 10.0))[30, 15] < Propagation.fast(land, 0.0, 0.0, PlannerRadio())[30, 15])
+        // Across water the link's clearance verdict and its envelope agree (both leave the water bare).
+        val t = PlannerTarget("r", "Far shore", lat0, frame.lon(3_000.0), 6.0)
+        val elev = Elevation { _, lo -> val x = frame.x(lo); if (x < -2_990 || x > 2_990) 5.0 else 0.0 }
+        val l = RepeaterLinks.evaluate(lat0, frame.lon(-3_000.0), PlannerRadio(antennaM = 2.0, clutterM = 10.0), t, elev, detailed = true)
+        val env = assertNotNull(l.envelope)
+        assertTrue(abs(env.minClearM - l.clearance.minClearanceM) < 0.5, "envelope ${env.minClearM} vs clearance ${l.clearance.minClearanceM}")
+        assertTrue(env.minClearM > 0)
+        assertTrue(l.minAntennaM!! < 30, "${l.minAntennaM}")
+    }
+
+    @Test fun realGroundUnderTheRadioLiftsTheQuickModel() {
+        val g = AreaGrid.sample(frame, 61, 3_000.0, ridgeGround(80.0))
+        val radio = PlannerRadio()
+        val grid = Propagation.fast(g, -1_500.0, 0.0, radio)
+        assertEquals(grid[50, 30], Propagation.fast(g, -1_500.0, 0.0, radio, txGroundM = g.at(-1_500.0, 0.0))[50, 30])
+        // a summit the coarse grid smooths away: the antenna really stands 100 m higher and clears the ridge
+        val summit = Propagation.fast(g, -1_500.0, 0.0, radio, txGroundM = 600.0)
+        assertTrue(summit[50, 30] - grid[50, 30] > 10, "summit ${summit[50, 30]} grid ${grid[50, 30]}")
+    }
+
+    @Test fun standingNextToTheRepeaterIsFavourable() {
+        val t = PlannerTarget("r", "Here", lat0, lon0, 6.0)
+        val l = RepeaterLinks.evaluate(lat0, frame.lon(5.0), PlannerRadio(), t, Elevation { _, _ -> null }, detailed = false)
+        assertEquals(LinkState.FAVOURABLE, l.state)
+        assertTrue(l.reachable && l.marginDb.isFinite() && l.marginDb > 50, "${l.marginDb}")
+    }
+
+    @Test fun routeAcrossTheAntimeridianStaysNearIt() {
+        val r = assertNotNull(PlannerRoute.of(listOf(RoutePoint(-17.0, 179.99), RoutePoint(-17.0, -179.99)), stepM = 50.0))
+        for (f in listOf(0.0, 0.25, 0.5, 0.75, 1.0)) {
+            val lo = r.at(f).lon
+            assertTrue(abs(lo) > 179.98 && abs(lo) <= 180.0, "f $f lon $lo")
+        }
+    }
 }

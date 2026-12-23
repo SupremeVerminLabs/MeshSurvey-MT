@@ -58,7 +58,8 @@ object RepeaterLinks {
         val n = min(maxPoints, max(3, ceil(d / stepM).toInt() + 1))
         val pts = List(n) { i -> LinkPlan.pointAt(lat, lon, t.lat, t.lon, i.toDouble() / (n - 1)) }
         val prof = pts.map { (la, lo) -> elev.at(la, lo) }
-        if (d < 20) return PlannerLink(t, d, brg, Double.NaN, 0.0, LinkState.UNKNOWN,
+        // Standing next to the node (under 20 m): no terrain between, so free space alone, and the link is favourable.
+        if (d < 20) return PlannerLink(t, d, brg, radio.marginDb(PlannerMath.fsplDb(d, radio.freqMhz)), 0.0, LinkState.FAVOURABLE,
             Clearance.Result(Clearance.Status.UNKNOWN, Double.NaN, Double.NaN, -1), null, null, prof, detailed)
         val withClutter = if (radio.clutterM > 0) prof.mapIndexed { i, e -> if (i == 0 || i == n - 1 || e == null || e <= 0) e else e + radio.clutterM } else prof
         val cl = Clearance.analyze(withClutter, d, radio.freqMhz, radio.antennaM, t.heightM)

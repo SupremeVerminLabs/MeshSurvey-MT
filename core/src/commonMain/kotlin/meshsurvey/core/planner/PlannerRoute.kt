@@ -32,7 +32,11 @@ class PlannerRoute private constructor(val lat: DoubleArray, val lon: DoubleArra
         val seg = distM[i + 1] - distM[i]
         val t = if (seg <= 0) 0.0 else ((d - distM[i]) / seg).coerceIn(0.0, 1.0)
         val la = lat[i] + (lat[i + 1] - lat[i]) * t
-        val lo = lon[i] + (lon[i + 1] - lon[i]) * t
+        // across the antimeridian (179.99 to −179.99) go the short way, not through longitude 0
+        var dLon = lon[i + 1] - lon[i]
+        if (dLon > 180) dLon -= 360 else if (dLon < -180) dLon += 360
+        var lo = lon[i] + dLon * t
+        if (lo > 180) lo -= 360 else if (lo < -180) lo += 360
         return Pos(la, lo, d, LinkPlan.bearingDeg(lat[i], lon[i], lat[i + 1], lon[i + 1]), i + t)
     }
 
