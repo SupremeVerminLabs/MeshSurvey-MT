@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
  * [Clearance]'s; this only lays it out along the path and adds two declared assumptions:
  *  - [Setup.fraction]: the share of the first Fresnel zone that should stay clear (60 % by default, an illustrative criterion);
  *  - [Setup.vegetationM]: trees or clutter on top of the terrain, a separate assumption that is 0 unless the user sets it.
+ *    It applies on land only (terrain above 0 m), never over water.
  * An incomplete profile gives no envelope and no verdict: a missing tile suppresses the whole-path answer.
  */
 object ClearanceLab {
@@ -66,7 +67,8 @@ object ClearanceLab {
         val d = DoubleArray(n + 1) { totalM * it / n }
         val inner = { i: Int -> i in 1 until n }
         val ground = DoubleArray(n + 1) { g[it] + if (inner(it)) Clearance.earthBulge(d[it], totalM - d[it], k) else 0.0 }
-        val clutter = DoubleArray(n + 1) { ground[it] + if (inner(it)) setup.vegetationM else 0.0 }
+        // Trees stand on land only: water (0 m or below in the terrain) gets none, as in Coverage prediction and the planner.
+        val clutter = DoubleArray(n + 1) { ground[it] + if (inner(it) && g[it] > 0) setup.vegetationM else 0.0 }
         val ray = DoubleArray(n + 1) { a + (b - a) * it / n }
         val rad = DoubleArray(n + 1) { if (inner(it)) Clearance.fresnelRadius(d[it], totalM - d[it], freqMHz) else 0.0 }
         fun margin(i: Int) = ray[i] - setup.fraction * rad[i] - clutter[i]

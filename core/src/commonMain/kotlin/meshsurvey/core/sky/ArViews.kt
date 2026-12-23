@@ -57,12 +57,15 @@ data class ArSettings(val on: Set<ArLayer> = setOf(ArLayer.HORIZON), val quality
     companion object {
         const val META_KEY = "ar.settings"
 
-        /** Reads [text]; nothing stored, or a damaged record, gives the default (horizon on, medium quality). */
-        fun load(text: String?): ArSettings {
+        /**
+         * Reads [text]; nothing stored, or a damaged record, gives the default (horizon on, [defaultQuality]). The screen passes
+         * the app's Drawing quality as [defaultQuality], so Low in Settings starts AR at Low until AR's own chip is changed.
+         */
+        fun load(text: String?, defaultQuality: ArQuality = ArQuality.MEDIUM): ArSettings {
             val v = text.orEmpty().lineSequence().mapNotNull { l -> l.indexOf('=').takeIf { it > 0 }?.let { l.substring(0, it).trim() to l.substring(it + 1).trim() } }.toMap()
-            if (v.isEmpty()) return ArSettings()
+            if (v.isEmpty()) return ArSettings(quality = defaultQuality)
             val on = ArLayer.entries.filter { l -> v[l.key]?.toBooleanStrictOrNull() ?: (l == ArLayer.HORIZON) }.toSet()
-            return ArSettings(on, ArQuality.entries.firstOrNull { it.name == v["quality"] } ?: ArQuality.MEDIUM)
+            return ArSettings(on, ArQuality.entries.firstOrNull { it.name == v["quality"] } ?: defaultQuality)
         }
     }
 }
@@ -258,10 +261,15 @@ data class HorizonMark(
 )
 
 object NetworkHorizon {
-    /** Eye height above sea level and where it came from: the GPS height, else terrain plus [EYE_ABOVE_GROUND_M], else unknown. */
+    /**
+     * Eye height above sea level and where it came from: terrain under you plus [EYE_ABOVE_GROUND_M] where a tile covers you,
+     * else the GPS height, else unknown. Terrain comes first because phone GPS gives height above the WGS84 ellipsoid (tens of
+     * metres off sea level in many places, e.g. about 30 m in California) and wanders ±10 m, while the tiles measure height
+     * above sea level: a GPS eye can sit under the ground and put every ridge 45° up.
+     */
     fun eye(gpsAltM: Double?, groundM: Double?): Pair<Double?, Basis> = when {
-        gpsAltM != null -> gpsAltM to Basis.MEASURED
         groundM != null -> groundM + EYE_ABOVE_GROUND_M to Basis.PREDICTED
+        gpsAltM != null -> gpsAltM to Basis.MEASURED
         else -> null to Basis.UNKNOWN
     }
 

@@ -87,4 +87,15 @@ class StepImportTest {
         assertTrue(staged.notes.isEmpty(), staged.notes.toString())
         assertEquals("part", StepImport.slug("..."))
     }
+
+    @Test fun longPackAndFileNamesStillMakeAValidId() {
+        val c = StepImport.normalize(StepImport.readModel("board.glb", cascadioBoard), StepImport.Options(), true)
+        val id = StepImport.packId("WisBlock parts from RAK website December")
+        val name = "RAK19007_WisBlock_Base_Board_2nd_Gen_Rev_B.step"
+        val item = StepImport.entry(name, id, HwCategory.BASEBOARD, "RAKwireless", c, "cascadio", "Dec 22, 2026")
+        assertTrue(item.id.length <= 64, item.id)
+        assertTrue(item.id.endsWith("." + StepImport.slug(name)), item.id)
+        val files = StepImport.packFiles(id, "WisBlock parts", listOf(item), mapOf(StepImport.slug(name) + ".glb" to c.glb))
+        assertEquals(listOf(item.id), HardwarePacks.stage(files).items.map { it.id })
+    }
 }

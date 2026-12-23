@@ -81,12 +81,17 @@ fun TimeMachineBody(history: CoverageHistory.History?, date: (Long) -> String, m
             while (playing) { delay(900); if (k >= last) playing = false else k++ }
         }
         val st = remember(history, k) { history.after(k) }
+        // the map's extent comes from the last day, which holds every square ever measured, so it stays put while PLAY runs
+        val extent = remember(history) {
+            history.after(last).latest.keys.map { history.grid.bounds(it) }.takeIf { it.isNotEmpty() }
+                ?.let { b -> doubleArrayOf(b.minOf { it.lat0 }, b.maxOf { it.lat1 }, b.minOf { it.lon0 }, b.maxOf { it.lon1 }) }
+        }
         val d = history.days[k]
         Text("Day ${k + 1} of ${history.days.size} · ${date(d.startMs)}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("tm.day"))
         Text("${st.new.size} new square${if (st.new.size == 1) "" else "s"} · ${st.latest.size} measured so far · " +
             "${st.stronger.size} stronger · ${st.weaker.size} weaker (of ${st.revisited} surveyed again)",
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("tm.summary"))
-        Box(Modifier.fillMaxWidth().weight(1f).background(TmBg, RoundedCornerShape(8.dp))) { Squares(history.grid, st, Modifier.fillMaxSize().testTag("tm.map")) }
+        Box(Modifier.fillMaxWidth().weight(1f).background(TmBg, RoundedCornerShape(8.dp))) { Squares(history.grid, st, extent, Modifier.fillMaxSize().testTag("tm.map")) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { playing = !playing }, modifier = Modifier.heightIn(min = Dimens.touch).testTag("tm.play")) {
                 Text(if (playing) "Pause" else "Play")
@@ -101,13 +106,11 @@ fun TimeMachineBody(history: CoverageHistory.History?, date: (Long) -> String, m
 }
 
 @Composable
-private fun Squares(grid: Grid, st: CoverageHistory.State, modifier: Modifier) {
-    // The whole history's extent stays fixed so squares don't jump as days are added: the latest state covers every square.
+private fun Squares(grid: Grid, st: CoverageHistory.State, extent: DoubleArray?, modifier: Modifier) {
+    // The whole history's extent ([extent]: lat0, lat1, lon0, lon1) stays fixed so squares don't jump as days are added.
     Canvas(modifier) {
-        val keys = st.latest.keys
-        if (keys.isEmpty()) return@Canvas
-        val b = keys.map { grid.bounds(it) }
-        val lat0 = b.minOf { it.lat0 }; val lat1 = b.maxOf { it.lat1 }; val lon0 = b.minOf { it.lon0 }; val lon1 = b.maxOf { it.lon1 }
+        if (st.latest.isEmpty() || extent == null) return@Canvas
+        val lat0 = extent[0]; val lat1 = extent[1]; val lon0 = extent[2]; val lon1 = extent[3]
         val kx = cos((lat0 + lat1) / 2 * kotlin.math.PI / 180)
         val spanX = (lon1 - lon0) * kx; val spanY = lat1 - lat0
         val pad = 16.dp.toPx()

@@ -29,7 +29,7 @@ object HardwarePacks {
     const val MAX_FILE_BYTES = 12L * 1024 * 1024
     const val MAX_PACK_BYTES = 96L * 1024 * 1024
     const val MAX_FILES = 800
-    private val ALLOWED = setOf("glb", "gltf", "bin", "png", "jpg", "jpeg", "webp", "json", "txt", "md")
+    private val ALLOWED = setOf("glb", "gltf", "bin", "png", "jpg", "jpeg", "webp", "json", "txt", "md", "license") // .license: plain licence text, kept with credits
 
     /** A pack that passed its checks: what goes in the catalog, which files it keeps, and plain notes for the screen. */
     class Staged(

@@ -184,6 +184,7 @@ object BuildPerformance {
         val charger = parts.firstOrNull { it.second.charger != null }?.second
         val eff = charger?.charger?.efficiency ?: 0.6
         if (panels.isNotEmpty() && charger == null) notes += "No charger part, so 60 % of the panel's rated output is counted (a simple board charger)"
+        BuildExport.solarVoltageWarning(b, cat)?.let { notes += it }
         val solar = if (listen != null && txExtra != null) SolarPlan.run(SolarPlan.Inputs(
             listenMa = listen + moduleMa, txExtraMa = txExtra, gpsMa = p?.gpsMa ?: 0.0, gpsOn = b.gpsOn, screenMa = p?.screenMa ?: 0.0,
             screenShare = b.screenShare, sendsPerHour = role.sendsPerHour, params = params, batteryMah = batteryMah ?: 0.0, batteryV = batteryV,

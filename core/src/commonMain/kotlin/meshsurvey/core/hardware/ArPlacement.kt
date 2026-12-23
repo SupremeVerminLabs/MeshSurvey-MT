@@ -55,10 +55,11 @@ class ArMesh(val batches: List<ArBatch>, val min: FloatArray, val max: FloatArra
             if (model.triangles == 0) throw GlbException("The model has no triangles to place.")
             val (lo, hi) = model.bounds
             val cx = ((lo[0] + hi[0]) / 2).toFloat(); val by = lo[1].toFloat(); val cz = ((lo[2] + hi[2]) / 2).toFloat()
-            val groups = LinkedHashMap<Int, MutableList<Float>>()
+            // One growable float buffer per material (no boxed floats: a big build is millions of values).
+            val groups = LinkedHashMap<Int, FloatBuf>()
             var used = 0; var skipped = 0
             for (p in model.primitives) {
-                val out = groups.getOrPut(p.material) { mutableListOf() }
+                val out = groups.getOrPut(p.material) { FloatBuf() }
                 var t = 0
                 while (t + 2 < p.indices.size) {
                     if (used >= maxTriangles) { skipped += (p.indices.size - t) / 3; break }
@@ -74,14 +75,14 @@ class ArMesh(val batches: List<ArBatch>, val min: FloatArray, val max: FloatArra
                     val len = sqrt(nx * nx + ny * ny + nz * nz)
                     if (!(len > 0f) || len.isNaN()) { skipped++; continue }
                     nx /= len; ny /= len; nz /= len
-                    out.addAll(listOf(ax, ay, az, nx, ny, nz, bx, byy, bz, nx, ny, nz, qx, qy, qz, nx, ny, nz))
+                    out.add(ax, ay, az, nx, ny, nz); out.add(bx, byy, bz, nx, ny, nz); out.add(qx, qy, qz, nx, ny, nz)
                     used++
                 }
             }
             if (skipped > 0) warnings += "$skipped triangles were left out (broken, flat or past the ${maxTriangles / 1000}k-triangle limit for AR)."
-            val batches = groups.entries.filter { it.value.isNotEmpty() }.map { (mi, list) ->
+            val batches = groups.entries.filter { it.value.size > 0 }.map { (mi, buf) ->
                 val m = model.materials.getOrNull(mi)
-                ArBatch(list.toFloatArray(), m?.r ?: 0.72f, m?.g ?: 0.74f, m?.b ?: 0.76f, m?.a ?: 1f)
+                ArBatch(buf.toArray(), m?.r ?: 0.72f, m?.g ?: 0.74f, m?.b ?: 0.76f, m?.a ?: 1f)
             }.sortedBy { if (it.a < 0.999f) 1 else 0 }
             if (batches.isEmpty()) throw GlbException("None of the model's triangles could be drawn.")
             val min = floatArrayOf((lo[0] - cx).toFloat(), 0f, (lo[2] - cz).toFloat())
@@ -89,6 +90,21 @@ class ArMesh(val batches: List<ArBatch>, val min: FloatArray, val max: FloatArra
             return ArMesh(batches, min, max, warnings)
         }
     }
+}
+
+/** A FloatArray that doubles when full; [toArray] copies out exactly what was added. */
+private class FloatBuf {
+    private var a = FloatArray(1024)
+    var size = 0
+        private set
+
+    fun add(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float) {
+        if (size + 6 > a.size) a = a.copyOf(maxOf(a.size * 2, size + 6))
+        a[size] = x; a[size + 1] = y; a[size + 2] = z; a[size + 3] = nx; a[size + 4] = ny; a[size + 5] = nz
+        size += 6
+    }
+
+    fun toArray(): FloatArray = a.copyOf(size)
 }
 
 /** 4 × 4 matrices stored column by column, as OpenGL and ARCore use them. */

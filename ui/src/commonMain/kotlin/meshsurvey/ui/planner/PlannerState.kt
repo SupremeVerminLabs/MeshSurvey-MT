@@ -3,7 +3,10 @@ package meshsurvey.ui.planner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import meshsurvey.core.model.KnownNode
 import meshsurvey.core.plan.Elevation
@@ -65,9 +68,16 @@ class PlannerState(val model: UiModel?) {
     var area by mutableStateOf<PlannerArea.Spec?>(null)
     var grid by mutableStateOf<AreaGrid?>(null)
     var terrainNote by mutableStateOf("Loading terrain…")
-    /** Tiles read so far, by (south, west): kept for the session so moving the area does not read files again. */
-    val tiles = HashMap<Pair<Int, Int>, TerrainTile?>()
-    var terrain: TerrainSet? = null
+    /**
+     * Tiles read so far, by (south, west): kept for the session so moving the area does not read files again. Only tiles that
+     * loaded are kept: a missing or failed one is asked for again next time (the store itself remembers ocean tiles and failed
+     * downloads), so a load cancelled halfway never leaves terrain marked as missing. Guarded by [tileLock].
+     */
+    private val tiles = HashMap<Pair<Int, Int>, TerrainTile>()
+    private val tileLock = Mutex()
+    /** Every tile loaded so far, as one set. Compose state, so links and the forecast are worked out again when tiles arrive. */
+    var terrain by mutableStateOf<TerrainSet?>(null)
+        private set
 
     var footprint by mutableStateOf<Footprint?>(null)
     /** Area a handheld would cover from the same spot, for the antenna slider's gain or loss. */
@@ -129,12 +139,12 @@ class PlannerState(val model: UiModel?) {
 
     fun loadSaved() {
         val store = model?.station?.store ?: return
-        profiles = meshsurvey.core.planner.RadioProfiles.builtIn + meshsurvey.core.planner.RadioProfiles.decode(store.getMeta(meshsurvey.core.planner.RadioProfiles.META_KEY))
+        // The user's own equipment profiles (Settings > Equipment, or Node Builder's "Use as equipment profile") as radios here.
+        profiles = meshsurvey.core.planner.RadioProfiles.builtIn + store.profiles().filter { it.originDevice == null }.map { p ->
+            meshsurvey.core.planner.RadioProfile("eq:${p.id}", p.name, antennaGainDbi = (p.antennaGainDbi ?: 2.15).coerceIn(-10.0, 30.0),
+                antennaM = (p.antennaHeightM ?: 1.5).coerceIn(0.5, 300.0), source = if (p.id.startsWith("build-")) "node-builder" else "user")
+        }
         scenarios = meshsurvey.core.planner.NetworkPlan.decode(store.getMeta(meshsurvey.core.planner.NetworkPlan.META_KEY))
-    }
-    fun saveProfiles() {
-        model?.station?.store?.setMeta(meshsurvey.core.planner.RadioProfiles.META_KEY,
-            meshsurvey.core.planner.RadioProfiles.encode(profiles.filter { it.source != "built-in" }))
     }
     fun saveScenarios() { model?.station?.store?.setMeta(meshsurvey.core.planner.NetworkPlan.META_KEY, meshsurvey.core.planner.NetworkPlan.encode(scenarios)) }
 
@@ -157,29 +167,65 @@ class PlannerState(val model: UiModel?) {
     /** Where the radio is now, or null without a route. */
     fun position(): PlannerRoute.Pos? = route?.at(f.toDouble())
 
-    /** Real terrain where tiles are loaded, else the planner grid where it has data; null where nothing is known. */
+    /**
+     * Real terrain where tiles are loaded (a void sample is unknown, never sea level), else the planner grid where no tile
+     * exists and the grid has data; null where nothing is known.
+     */
     fun elevation(): Elevation {
         val set = terrain; val g = grid
         return Elevation { la, lo ->
-            set?.known(la, lo) ?: g?.let { gg -> val x = gg.frame.x(lo); val y = gg.frame.y(la); if (gg.knownAt(x, y)) gg.at(x, y) else null }
+            val tile = set?.tileAt(la, lo)
+            if (tile != null) tile.nearestKnown(la, lo)
+            else g?.let { gg -> val x = gg.frame.x(lo); val y = gg.frame.y(la); if (gg.knownAt(x, y)) gg.at(x, y) else null }
         }
+    }
+
+    /**
+     * Makes sure these tiles are read (each once per session) and returns the terrain with every tile loaded so far. A cancelled
+     * load is passed on, not stored as "no tile"; two loads at once take turns.
+     */
+    suspend fun ensureTiles(keys: Collection<Pair<Int, Int>>): TerrainSet? = tileLock.withLock {
+        val store = model?.platform?.terrain
+        var added = false
+        if (store != null) for (k in keys) {
+            if (tiles.containsKey(k)) continue
+            val t = try { store.load(k.first, k.second) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (t != null) { tiles[k] = t; added = true }
+        }
+        if (added || (terrain == null && tiles.isNotEmpty())) terrain = runCatching { TerrainSet(tiles.values.toList()) }.getOrNull()
+        terrain
+    }
+
+    /** Tiles along the paths from the route to each target, read before links and the forecast so a neighbouring tile isn't "unknown". */
+    suspend fun ensureTilesFor(route: PlannerRoute?, targets: List<PlannerTarget>) {
+        if (route == null || targets.isEmpty() || model == null) return
+        val keys = LinkedHashSet<Pair<Int, Int>>()
+        // Route points about every 5 km (tiles are 1°, about 111 km), then each path to a target about every 5 km.
+        val m = maxOf(2, minOf(route.size, kotlin.math.ceil(route.lengthM / 5_000.0).toInt() + 1))
+        val ends = List(m) { route.at(it.toDouble() / (m - 1)) }
+        for (t in targets) for (e in ends) {
+            val d = meshsurvey.core.plan.LinkPlan.distanceM(e.lat, e.lon, t.lat, t.lon)
+            val steps = maxOf(2, kotlin.math.ceil(d / 5_000.0).toInt())
+            for (i in 0..steps) {
+                val (la, lo) = meshsurvey.core.plan.LinkPlan.pointAt(e.lat, e.lon, t.lat, t.lon, i.toDouble() / steps)
+                keys += floor(la).toInt() to floor(lo).toInt()
+            }
+        }
+        // A route far from its repeaters could ask for many tiles (≈3 MB each in memory); past a handful, leave those links unknown.
+        if (keys.size <= 9) withContext(Dispatchers.Default) { ensureTiles(keys) }
     }
 
     /** Reads the tiles a square needs (once each) and samples the planner grid. */
     suspend fun loadArea(spec: PlannerArea.Spec): Pair<AreaGrid, String> = withContext(Dispatchers.Default) {
         val latR = spec.halfM / 111_320.0
         val lonR = spec.halfM / (111_320.0 * cos(spec.centerLat * PI / 180).coerceAtLeast(0.01))
-        val store = model?.platform?.terrain
+        val keys = ArrayList<Pair<Int, Int>>()
         for (la in floor(spec.centerLat - latR).toInt()..floor(spec.centerLat + latR).toInt())
-            for (lo in floor(spec.centerLon - lonR).toInt()..floor(spec.centerLon + lonR).toInt()) {
-                val k = la to lo
-                if (!tiles.containsKey(k)) tiles[k] = if (store == null) null else runCatching { store.load(la, lo) }.getOrNull()
-            }
-        val have = tiles.values.filterNotNull()
-        terrain = if (have.isEmpty()) null else runCatching { TerrainSet(have) }.getOrNull()
+            for (lo in floor(spec.centerLon - lonR).toInt()..floor(spec.centerLon + lonR).toInt()) keys += la to lo
+        val set = ensureTiles(keys)
         val n = PlannerArea.gridSize(spec.halfM, maxGrid)
-        val set = terrain
-        val g = AreaGrid.sample(LocalFrame(spec.centerLat, spec.centerLon), n, spec.halfM) { la, lo -> set?.elevation(la, lo) }
+        // A void sample is unknown (grey), not a 0 m pit; the grid step (hundreds of metres) makes nearest versus bilinear moot.
+        val g = AreaGrid.sample(LocalFrame(spec.centerLat, spec.centerLon), n, spec.halfM) { la, lo -> set?.known(la, lo) }
         val msg = when {
             set == null -> "No terrain on this device for this area, so nothing can be predicted. Turn on Download terrain automatically in Settings, or add terrain in Offline maps."
             g.knownCount < n * n -> "Part of this area has no terrain data; it shows grey (insufficient data)."

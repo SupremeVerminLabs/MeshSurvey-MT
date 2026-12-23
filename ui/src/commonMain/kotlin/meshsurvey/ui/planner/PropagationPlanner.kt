@@ -88,18 +88,8 @@ fun PropagationPlanner(model: UiModel, onClose: () -> Unit, modifier: Modifier =
         st.scale = if (model.signalPalette == meshsurvey.core.map.SignalPalette.COLOUR_SAFE) BandScale.COLOUR_SAFE else BandScale.CLASSIC
         st.loadNodes()
         st.loadSaved()
-        val req = model.plannerRequest
         val shown = model.shownRoute
-        if (req != null) {
-            // A virtual node from Node Builder (or another tool): use its radio, stand it where it was placed, start a plan with it.
-            model.plannerRequest = null
-            st.profiles = st.profiles.filterNot { it.id == req.profile.id } + req.profile
-            st.useProfile(req.profile)
-            val la = req.lat ?: Mercator.lat(model.map.cy); val lo = req.lon ?: Mercator.lon(model.map.cx)
-            st.setRoute(listOf(RoutePoint(la, lo)), req.name)
-            st.scenario = meshsurvey.core.planner.NetworkPlan.Scenario("nb-${req.profile.id}", req.name,
-                listOf(meshsurvey.core.planner.NetworkPlan.Node(req.profile.id, req.name, la, lo, req.profile, proposed = true)))
-        } else if (shown != null && shown.points.size >= 2) st.setRoute(shown.points, shown.name) else exampleRoute(model, st)
+        if (shown != null && shown.points.size >= 2) st.setRoute(shown.points, shown.name) else exampleRoute(model, st)
     }
     PlannerBody(st, onClose, modifier)
 }
@@ -148,11 +138,14 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
     }
     // Route forecast: whenever the route, radio or destinations change (not on every slider move).
     LaunchedEffect(Unit) {
-        snapshotFlow { listOf(st.route, st.radio, st.locked, st.nodes, st.grid) }.collectLatest {
+        snapshotFlow { listOf(st.route, st.radio, st.locked, st.nodes, st.grid, st.terrain) }.collectLatest {
             val route = st.route ?: return@collectLatest
             if (st.grid == null) return@collectLatest
             val targets = st.locked.ifEmpty { nearestRepeaters(st, route) }
             if (targets.isEmpty()) { st.forecast = null; return@collectLatest }
+            // Repeaters up to 40 km out: read the tiles along their paths too, not only those under the square. New tiles
+            // change st.terrain, which runs this (and the links below) again with them.
+            st.ensureTilesFor(route, targets)
             val job = coroutineContext[Job]
             val elev = st.elevation()
             st.forecast = withContext(Dispatchers.Default) { RouteForecast.run(route, st.radio, targets, elev, if (st.android) 120 else 200) { job?.isActive == false } }
@@ -170,7 +163,7 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
     }
     // Calculation: quick on every move, detailed once still. collectLatest drops a detailed run as soon as the radio moves again.
     LaunchedEffect(Unit) {
-        snapshotFlow { listOf(st.grid, st.route, st.f, st.radio, st.view, st.locked, st.dragging || st.playing, st.nodes) }.collectLatest { k ->
+        snapshotFlow { listOf(st.grid, st.route, st.f, st.radio, st.view, st.locked, st.dragging || st.playing, st.nodes, st.terrain) }.collectLatest { k ->
             if (st.exporting) return@collectLatest
             val g = st.grid ?: return@collectLatest
             val pos = st.position() ?: return@collectLatest
@@ -181,12 +174,14 @@ fun PlannerBody(st: PlannerState, onClose: () -> Unit, modifier: Modifier = Modi
             val elev = st.elevation()
             val inArea = st.nodes.filter { g.inside(g.frame.x(it.target.lon), g.frame.y(it.target.lat)) || st.locked.any { l -> l.id == it.target.id } }.take(80)
             val quick = withContext(Dispatchers.Default) {
-                val fp = Propagation.fast(g, x, y, radio, st.stride)
+                // The real ground under the radio (terrain tile), so the antenna isn't put on the coarse grid's smoothed summit.
+                val tg = elev.at(pos.lat, pos.lon)
+                val fp = Propagation.fast(g, x, y, radio, st.stride, txGroundM = tg)
                 // Same quick calculation on both sides, so the comparison never mixes the quick and detailed models.
                 val hh = if (radio.antennaM != Mount.HANDHELD.metres)
-                    Propagation.fast(g, x, y, radio, 2).areaKm2(g) - Propagation.fast(g, x, y, radio.copy(antennaM = Mount.HANDHELD.metres), 2).areaKm2(g) else null
+                    Propagation.fast(g, x, y, radio, 2, txGroundM = tg).areaKm2(g) - Propagation.fast(g, x, y, radio.copy(antennaM = Mount.HANDHELD.metres), 2, txGroundM = tg).areaKm2(g) else null
                 val vol = if (st.view == meshsurvey.ui.planner.PlannerView.VOLUME)
-                    Propagation.VOLUME_HEIGHTS.drop(1).map { h -> Propagation.fast(g, x, y, radio, 2, h) } else emptyList()
+                    Propagation.VOLUME_HEIGHTS.drop(1).map { h -> Propagation.fast(g, x, y, radio, 2, h, tg) } else emptyList()
                 val links = st.locked.map { RepeaterLinks.evaluate(pos.lat, pos.lon, radio, it, elev, detailed = false) }
                 val reach = inArea.associate { it.target.id to RepeaterLinks.evaluate(pos.lat, pos.lon, radio, it.target, elev, false, 150.0, 120).reachable }
                 Calc(fp, hh, vol, links, reach)

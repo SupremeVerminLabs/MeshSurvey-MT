@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 
 actual fun decodeImage(bytes: ByteArray): ImageBitmap? =
-    try { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() } catch (_: Exception) { null }
+    try { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() } catch (_: Throwable) { null }
 
 actual fun encodePng(img: ImageBitmap): ByteArray? = try {
     org.jetbrains.skia.Image.makeFromBitmap(img.asSkiaBitmap())

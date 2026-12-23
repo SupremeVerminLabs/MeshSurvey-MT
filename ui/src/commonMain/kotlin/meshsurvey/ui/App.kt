@@ -203,8 +203,6 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var openTimeMachine by mutableStateOf(false)
     /** Propagation planner: open request, and whether it is offered at all (Settings; on unless switched off). */
     var openPlanner by mutableStateOf(false)
-    /** A virtual node for the planner (Node Builder hands builds over here): setting it with [openPlanner] opens the planner on it. */
-    var plannerRequest by mutableStateOf<meshsurvey.core.planner.PlannerRequest?>(null)
     var plannerEnabled by mutableStateOf(station.store.getMeta("planner.enabled") != "0")
     fun updatePlannerEnabled(on: Boolean) { plannerEnabled = on; station.store.setMeta("planner.enabled", if (on) "1" else "0") }
     /** Open the go-back list already set to "Along a trip" (screenshots). */
@@ -555,7 +553,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     LaunchedEffect(Unit) { if (model.gpsOption == null) platform.defaultGps()?.let { model.startGps(it) } }
     // End of a real session: offer to contribute it (only if the user wants to be asked and it has not been decided).
     val receiversNow by station.receivers.collectAsState()
-    receiversNow.filter { !station.isSimulated(it) }.forEach { e ->
+    receiversNow.filter { !station.isSimulated(it) }.forEach { e -> androidx.compose.runtime.key(e) {
         val ended by e.lastEndedSession.collectAsState()
         LaunchedEffect(ended) {
             val id = ended ?: return@LaunchedEffect
@@ -563,11 +561,17 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             if (c.settings.destination != meshsurvey.core.community.Destination.OFF && c.settings.promptAfterSession && !c.settings.autoUploadActive &&
                 c.status(id) == null && model.promptSession == null) model.promptSession = id
         }
+        // The engine keeps its last ended session for the whole process, so remember which ones were shown: reopening the app
+        // must not open an old debrief again.
         LaunchedEffect(ended) {
             val id = ended ?: return@LaunchedEffect
-            if (meshsurvey.ui.fieldviews.debriefAuto(model)) model.debriefSession = id
+            val shown = station.store.getMeta(meshsurvey.ui.fieldviews.DEBRIEF_SHOWN_KEY)?.split(',').orEmpty()
+            if (meshsurvey.ui.fieldviews.debriefAuto(model) && id !in shown) {
+                station.store.setMeta(meshsurvey.ui.fieldviews.DEBRIEF_SHOWN_KEY, (shown + id).takeLast(8).joinToString(","))
+                model.debriefSession = id
+            }
         }
-    }
+    } }
     // Auto-upload (only when the user gave the standing permission in Settings), off the UI thread. Independent of who
     // ticks the engine: on Android a service ticks it, and this loop used to never start there (audit GUI-04).
     // Manual-only in this version (ShareSettings.AUTOMATIC_UPLOADS_ENABLED = false): the loop is not started at all, so neither an

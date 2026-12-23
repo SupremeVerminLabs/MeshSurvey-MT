@@ -69,13 +69,19 @@ fun AntennaAimDialog(model: UiModel, onClose: () -> Unit) {
 
     // Recent direct transmitters to choose from (last 15 minutes), refreshed every 5 s; readings every 2 s while aiming.
     var choices by remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
+    // the database reads run off the main thread (Dispatchers.Default), so the screen doesn't stutter as a sweep grows
     LaunchedEffect(receiver, now / 5000) {
-        choices = receiver?.let { r -> AntennaAim.aimable(store.observations(ObsFilter(fromMs = now - 15 * 60_000L, toMs = now, receiverNode = r))) } ?: emptyList()
+        val r = receiver; val t0 = now
+        choices = if (r == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { AntennaAim.aimable(store.observations(ObsFilter(fromMs = t0 - 15 * 60_000L, toMs = t0, receiverNode = r))) }.getOrDefault(emptyList())
+        }
     }
     var readings by remember { mutableStateOf<List<AntennaAim.Reading>>(emptyList()) }
     LaunchedEffect(receiver, target, start, now / 2000) {
-        val r = receiver; val t = target
-        readings = if (r != null && t != null && start > 0) AntennaAim.readings(store.observations(ObsFilter(fromMs = start, toMs = now, receiverNode = r)), t) else emptyList()
+        val r = receiver; val t = target; val s0 = start; val t0 = now
+        readings = if (r != null && t != null && s0 > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { AntennaAim.readings(store.observations(ObsFilter(fromMs = s0, toMs = t0, receiverNode = r)), t) }.getOrDefault(emptyList())
+        } else emptyList()
     }
     val readout = AntennaAim.now(readings, now)
     val verdict = AntennaAim.compare(marks.mapValues { (_, ws) -> readings.filter { rd -> ws.any { (a, b) -> rd.ms >= a && (b == 0L || rd.ms <= b) } } } +

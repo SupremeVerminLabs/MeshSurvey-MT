@@ -462,6 +462,27 @@ object BuiltInHardware {
    ]
   },
   {
+   "id": "rak3401",
+   "category": "CORE",
+   "manufacturer": "RAKwireless",
+   "model": "RAK3401",
+   "summary": "WisBlock core: Nordic nRF52840 with no LoRa radio of its own, made to pair with the RAK13302 1 W LoRa module in the IO slot",
+   "fitsWith": [
+    "rak19007:CORE"
+   ],
+   "tags": [
+    "wisblock",
+    "core"
+   ],
+   "links": [
+    {
+     "label": "RAKwireless",
+     "url": "https://www.rakwireless.com"
+    }
+   ],
+   "notes": "The radio and its output come from the RAK13302 module; add it to the build."
+  },
+  {
    "id": "wismesh-repeater-mini",
    "category": "SOLAR_REPEATER",
    "manufacturer": "RAKwireless",

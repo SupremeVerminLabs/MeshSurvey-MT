@@ -70,11 +70,13 @@ class ArData(
 /** A breadcrumb as seen from where you stand. [heightBasis] PREDICTED when terrain gave its ground height, UNKNOWN when flat ground was assumed. */
 class PlacedCrumb(val crumb: Breadcrumbs.Crumb, val bearingDeg: Double, val elevationDeg: Double, val heightBasis: Basis)
 
-/** Receptions with a position round a spot, newest first, for the breadcrumbs. Read-only. */
-fun loadCrumbObs(model: UiModel, lat: Double, lon: Double, radiusM: Double): List<Observation> = runCatching {
-    val dLat = radiusM / 111_320.0; val dLon = radiusM / (111_320.0 * kotlin.math.cos(lat * kotlin.math.PI / 180).coerceAtLeast(0.05))
-    model.station.store.observations(ObsFilter(withPositionOnly = true, bbox = doubleArrayOf(lat - dLat, lat + dLat, lon - dLon, lon + dLon), limit = 20_000, newestFirst = true))
-}.getOrDefault(emptyList())
+/** Receptions with a position round a spot, newest first, for the breadcrumbs. Read-only, off the main thread. */
+suspend fun loadCrumbObs(model: UiModel, lat: Double, lon: Double, radiusM: Double): List<Observation> = withContext(Dispatchers.Default) {
+    runCatching {
+        val dLat = radiusM / 111_320.0; val dLon = radiusM / (111_320.0 * kotlin.math.cos(lat * kotlin.math.PI / 180).coerceAtLeast(0.05))
+        model.station.store.observations(ObsFilter(withPositionOnly = true, bbox = doubleArrayOf(lat - dLat, lat + dLat, lon - dLon, lon + dLon), limit = 20_000, newestFirst = true))
+    }.getOrDefault(emptyList())
+}
 
 /** Places breadcrumbs: on the terrain where tiles cover them, else on flat ground [NetworkHorizon.EYE_ABOVE_GROUND_M] below the eye. */
 fun placeCrumbs(crumbs: List<Breadcrumbs.Crumb>, lat: Double, lon: Double, eyeAltM: Double?, ground: ((Double, Double) -> Double?)?): List<PlacedCrumb> =
@@ -90,7 +92,10 @@ fun groundOf(set: TerrainSet): (Double, Double) -> Double? = { la, lo ->
     set.tileAt(la, lo)?.let { t -> if (t.nearestKnown(la, lo) == null) null else t.elevation(la, lo) }
 }
 
-/** Cached tiles only (never downloads) round a point, at most [max] of them (a 1-arc-second tile is about 26 MB in memory). */
+/** The tiles [loadArTerrain] would look for round a point: when this set doesn't change, there is nothing new to load. */
+fun arTilesFor(lat: Double, lon: Double, rangeM: Double): Set<Pair<Int, Int>> = Terrain.tilesFor(lat, lon, rangeM).toSet()
+
+/** Cached tiles only (never downloads) round a point, at most [max] of them (stored tiles are 3 arc-second, about 3 MB each in memory). */
 suspend fun loadArTerrain(model: UiModel, lat: Double, lon: Double, rangeM: Double, max: Int = 4): TerrainSet? {
     val store = model.platform.terrain ?: return null
     val cached = runCatching { store.list() }.getOrDefault(emptyList())
@@ -100,11 +105,12 @@ suspend fun loadArTerrain(model: UiModel, lat: Double, lon: Double, rangeM: Doub
     return if (tiles.isEmpty()) null else runCatching { TerrainSet(tiles) }.getOrNull()
 }
 
-/** Receptions from the last 30 days with a "heard from" id, newest first, summarised per known node. Read-only. */
-fun loadSignals(model: UiModel, known: List<KnownNode>, nowMs: Long): Map<String, NodeSignal.Summary> =
+/** Receptions from the last 30 days with a "heard from" id, newest first, summarised per known node. Read-only, off the main thread. */
+suspend fun loadSignals(model: UiModel, known: List<KnownNode>, nowMs: Long): Map<String, NodeSignal.Summary> = withContext(Dispatchers.Default) {
     runCatching {
         NodeSignal.summarize(model.station.store.observations(ObsFilter(fromMs = nowMs - 30L * 86_400_000L, toMs = nowMs, limit = 20_000, newestFirst = true)), known)
     }.getOrDefault(emptyMap())
+}
 
 /** Builds [ArData] off the main thread: terrain scan (when the terrain layer or the horizon needs it) and the placed marks. */
 suspend fun buildArData(settings: ArSettings, lat: Double, lon: Double, gpsAltM: Double?, targets: List<RidgeFinder.Target>,
@@ -170,5 +176,6 @@ fun horizonReadout(m: HorizonMark, eyeBasis: Basis, nowMs: Long): List<String> =
     }
     if (m.placed.target.kind != "saved site") add(m.signal?.let { "Signal (measured): " + NodeSignal.line(it, nowMs) + "." } ?: "Your radios haven't heard it directly in the last 30 days.")
     add("Position: ${if (m.placed.target.kind == "saved site") "saved by you" else "as the node reports it (reported)"}.")
-    if (eyeBasis == Basis.PREDICTED) add("Your own height comes from terrain, not GPS, so look angles are approximate.")
+    if (eyeBasis == Basis.PREDICTED) add("Your eye height is the terrain under you plus ${NetworkHorizon.EYE_ABOVE_GROUND_M} m (predicted from terrain tiles), not GPS height.")
+    else if (eyeBasis == Basis.MEASURED) add("Your eye height is the GPS height (no terrain tile here), which can be tens of metres off, so look angles are approximate.")
 }

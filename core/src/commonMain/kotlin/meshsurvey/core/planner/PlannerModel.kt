@@ -132,7 +132,7 @@ object PlannerMath {
     const val EARTH_R = 6_371_000.0
     const val K = 4.0 / 3.0
 
-    fun fsplDb(dM: Double, fMhz: Double) = 32.45 + 20 * log10(fMhz) + 20 * log10(dM.coerceAtLeast(1.0) / 1000.0)
+    fun fsplDb(dM: Double, fMhz: Double) = meshsurvey.core.plan.RfCalc.fspl(dM.coerceAtLeast(1.0) / 1000.0, fMhz)
 
     /** How far the earth drops below a flat line [dM] from the antenna, with the standard 4/3 effective radius, m. */
     fun drop(dM: Double) = dM * dM / (2 * K * EARTH_R)

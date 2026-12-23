@@ -38,6 +38,8 @@ for sku in ["RAK1901","RAK1902","RAK1903","RAK1904","RAK1905","RAK1906","RAK1200
         notes="Slots from the module's sidecar. Wiring, power and firmware support aren't checked by the builder.")
 add(id="rak19003",category="BASEBOARD",manufacturer="RAKwireless",model="RAK19003",summary="WisBlock Mini base board: one core slot and fewer sensor slots, for small builds",tags=["wisblock"],links=RAK)
 add(id="rak3312",category="CORE",manufacturer="RAKwireless",model="RAK3312",summary="WisBlock core: Espressif ESP32-S3 with a Semtech SX1262 LoRa radio",radio={"chip":"ESP32-S3 + SX1262","maxTxDbm":22},tags=["wisblock","core"],links=RAK)
+add(id="rak3401",category="CORE",manufacturer="RAKwireless",model="RAK3401",summary="WisBlock core: Nordic nRF52840 with no LoRa radio of its own, made to pair with the RAK13302 1 W LoRa module in the IO slot",
+    fitsWith=["rak19007:CORE"],tags=["wisblock","core"],links=RAK,notes="The radio and its output come from the RAK13302 module; add it to the build.")
 add(id="wismesh-repeater-mini",category="SOLAR_REPEATER",manufacturer="RAKwireless",model="WisMesh Repeater Mini",summary="Small solar repeater in a weatherproof case, built on WisBlock",firmware=MESH,tags=["solar","repeater","wisblock"],links=RAK)
 add(id="wismesh-repeater",category="SOLAR_REPEATER",manufacturer="RAKwireless",model="WisMesh Repeater",summary="Full-size solar repeater with a larger panel and battery, built on WisBlock",firmware=MESH,tags=["solar","repeater","wisblock"],links=RAK)
 add(id="wismesh-pocket",category="HANDHELD",manufacturer="RAKwireless",model="WisMesh Pocket",summary="Handheld mesh radio with screen and battery, built on WisBlock",firmware=MESH,tags=["handheld","wisblock"],links=RAK)
