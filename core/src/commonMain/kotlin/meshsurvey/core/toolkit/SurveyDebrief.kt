@@ -1,5 +1,6 @@
 package meshsurvey.core.toolkit
 
+import meshsurvey.core.analysis.Stats.median
 import meshsurvey.core.map.Grid
 import meshsurvey.core.model.Observation
 import meshsurvey.core.model.Source
@@ -45,17 +46,13 @@ object SurveyDebrief {
         val headline: String,
     )
 
-    private fun median(v: List<Double>): Double? {
-        if (v.isEmpty()) return null
-        val s = v.sorted(); val m = s.size / 2
-        return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2
-    }
-
     private fun usable(o: Observation) = o.source == Source.LOCAL_RF && o.lat != null && o.lon != null &&
         (o.accuracyM ?: Double.MAX_VALUE) <= TripReview.USABLE_ACCURACY_M
 
     fun build(grid: Grid, review: TripReview.Review, track: List<TrackPoint>, obs: List<Observation>,
-              beforeTrack: List<TrackPoint>, beforeObs: List<Observation>): Debrief {
+              beforeTrack: List<TrackPoint>, beforeObs: List<Observation>,
+              /** Senders heard before this trip anywhere (not only near it); see [TripReview.Loaded.earlierNodes]. */
+              earlierNodes: Set<Long> = beforeObs.map { it.fromNode }.toSet()): Debrief {
         val located = obs.filter(::usable)
         val byCell = located.groupBy { grid.key(it.lat!!, it.lon!!) }
         val cells = byCell.map { (k, list) ->
@@ -92,7 +89,6 @@ object SurveyDebrief {
 
         // Unusual events.
         val events = ArrayList<Event>()
-        val earlierNodes = beforeObs.map { it.fromNode }.toSet()
         obs.filter { it.source == Source.LOCAL_RF }.groupBy { it.fromNode }.forEach { (node, list) ->
             if (node !in earlierNodes) {
                 val first = list.minBy { it.rxMs }

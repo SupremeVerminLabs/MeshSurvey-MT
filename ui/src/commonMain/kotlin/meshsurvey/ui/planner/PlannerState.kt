@@ -139,12 +139,12 @@ class PlannerState(val model: UiModel?) {
 
     fun loadSaved() {
         val store = model?.station?.store ?: return
-        profiles = meshsurvey.core.planner.RadioProfiles.builtIn + meshsurvey.core.planner.RadioProfiles.decode(store.getMeta(meshsurvey.core.planner.RadioProfiles.META_KEY))
+        // The user's own equipment profiles (Settings > Equipment, or Node Builder's "Use as equipment profile") as radios here.
+        profiles = meshsurvey.core.planner.RadioProfiles.builtIn + store.profiles().filter { it.originDevice == null }.map { p ->
+            meshsurvey.core.planner.RadioProfile("eq:${p.id}", p.name, antennaGainDbi = (p.antennaGainDbi ?: 2.15).coerceIn(-10.0, 30.0),
+                antennaM = (p.antennaHeightM ?: 1.5).coerceIn(0.5, 300.0), source = if (p.id.startsWith("build-")) "node-builder" else "user")
+        }
         scenarios = meshsurvey.core.planner.NetworkPlan.decode(store.getMeta(meshsurvey.core.planner.NetworkPlan.META_KEY))
-    }
-    fun saveProfiles() {
-        model?.station?.store?.setMeta(meshsurvey.core.planner.RadioProfiles.META_KEY,
-            meshsurvey.core.planner.RadioProfiles.encode(profiles.filter { it.source != "built-in" }))
     }
     fun saveScenarios() { model?.station?.store?.setMeta(meshsurvey.core.planner.NetworkPlan.META_KEY, meshsurvey.core.planner.NetworkPlan.encode(scenarios)) }
 

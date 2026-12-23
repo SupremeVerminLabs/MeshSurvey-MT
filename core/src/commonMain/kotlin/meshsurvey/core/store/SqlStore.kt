@@ -551,6 +551,13 @@ class SqlStore(private val db: SqlDriver) {
         }.toMap()
     }
 
+    /** Which of [nodes] were heard (any receiver, any source) before [toMs]. Only node ids come back, so a long history stays cheap. */
+    fun nodesHeardBefore(toMs: Long, nodes: Collection<Long>): Set<Long> =
+        nodes.distinct().chunked(500).flatMap { part ->
+            db.query("SELECT DISTINCT from_node FROM observation WHERE rx_ms < ? AND from_node IN (${part.joinToString(",") { "?" }})",
+                listOf<Any?>(toMs) + part) { it.long(0)!! }
+        }.toSet()
+
     fun countObservations(f: ObsFilter = ObsFilter()): Int {
         val args = ArrayList<Any?>()
         return db.query("SELECT COUNT(*) FROM observation WHERE ${where(f, args)}", args) { it.int(0) ?: 0 }.first()
@@ -561,11 +568,13 @@ class SqlStore(private val db: SqlDriver) {
         listOf(t.sessionId, t.ms, t.lat, t.lon, t.accuracyM, b(t.radioReady), t.source.name, o(t.originDevice))
     )
 
-    fun track(fromMs: Long? = null, toMs: Long? = null, sessionId: String? = null): List<TrackPoint> {
+    /** [bbox] = latMin, latMax, lonMin, lonMax, as in [ObsFilter.bbox]. */
+    fun track(fromMs: Long? = null, toMs: Long? = null, sessionId: String? = null, bbox: DoubleArray? = null): List<TrackPoint> {
         val w = ArrayList<String>(); val a = ArrayList<Any?>()
         fromMs?.let { w += "ms >= ?"; a += it }
         toMs?.let { w += "ms < ?"; a += it }
         sessionId?.let { w += "session_id = ?"; a += it }
+        bbox?.let { bb -> w += "lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?"; a.addAll(listOf(bb[0], bb[1], bb[2], bb[3])) }
         return trackWhere("WHERE " + (if (w.isEmpty()) "1" else w.joinToString(" AND ")) + " ORDER BY ms", a)
     }
 

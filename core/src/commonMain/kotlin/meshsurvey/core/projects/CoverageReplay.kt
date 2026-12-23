@@ -4,7 +4,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * Coverage Time Machine: daily windows of a controlled coverage test (known sends and unique receipts per grid cell),
+ * Coverage replay (before and after): daily windows of a controlled coverage test (known sends and unique receipts per grid cell),
  * compared before and after a change. Only cells tested on both dates with enough sends are compared; a cell seen on one
  * date only is "missing", never a loss. The change is descriptive: it does not say the equipment or placement caused it.
  *

@@ -2,8 +2,14 @@ package meshsurvey.core.toolkit
 
 import meshsurvey.core.map.Grid
 import meshsurvey.core.model.Observation
+import meshsurvey.core.model.SurveySession
 import meshsurvey.core.model.TrackPoint
+import meshsurvey.core.store.ObsFilter
+import meshsurvey.core.store.SqlStore
 import meshsurvey.core.util.Geo
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 
 /**
  * Trip review (toolkit, Tools > Survey): what one recorded session actually covered. Distance is summed only between usable
@@ -25,6 +31,38 @@ object TripReview {
         val gpsJumps: Int, val lines: List<String>,
     ) {
         val durationMs get() = endMs - startMs
+    }
+
+    /** One session's track and receptions, the earlier ones near it, and which of its senders were heard before it. */
+    class Loaded(val track: List<TrackPoint>, val obs: List<Observation>, val beforeTrack: List<TrackPoint>,
+                 val beforeObs: List<Observation>, val earlierNodes: Set<Long>)
+
+    /**
+     * Loads what [review] and [SurveyDebrief.build] need, shared by Trip review and the debrief. The earlier data is limited to
+     * the session's area ([areaAround]) so a long log is never read whole; both only compare squares this session touched
+     * and their neighbours, so the results are the same.
+     */
+    fun load(store: SqlStore, grid: Grid, s: SurveySession): Loaded {
+        val t = store.track(sessionId = s.id)
+        val o = store.observations(ObsFilter(sessionId = s.id))
+        val box = areaAround(grid, t, o)
+        val bt = if (box == null) emptyList() else store.track(toMs = s.startedMs, bbox = box)
+        val bo = if (box == null) emptyList() else store.observations(ObsFilter(toMs = s.startedMs, bbox = box))
+        return Loaded(t, o, bt, bo, store.nodesHeardBefore(s.startedMs, o.map { it.fromNode }))
+    }
+
+    /**
+     * Box (latMin, latMax, lonMin, lonMax) around the positions, two grid squares wider on every side: one for the square a
+     * position falls in, one for its neighbours (the debrief's "never surveyed" squares). Null when nothing has a position.
+     */
+    fun areaAround(grid: Grid, track: List<TrackPoint>, obs: List<Observation>): DoubleArray? {
+        val lats = track.map { it.lat } + obs.mapNotNull { o -> o.lat?.takeIf { o.lon != null } }
+        val lons = track.map { it.lon } + obs.mapNotNull { o -> o.lon?.takeIf { o.lat != null } }
+        if (lats.isEmpty()) return null
+        val dLat = 2 * grid.sizeM / 111_320.0
+        val edge = minOf(89.0, maxOf(abs(lats.min()), abs(lats.max())) + dLat)
+        val dLon = 2 * grid.sizeM / (111_320.0 * cos(edge * PI / 180).coerceAtLeast(0.01))
+        return doubleArrayOf(lats.min() - dLat, lats.max() + dLat, lons.min() - dLon, lons.max() + dLon)
     }
 
     /** [before] = track points and receptions from earlier sessions, to tell new squares from ones visited already. */

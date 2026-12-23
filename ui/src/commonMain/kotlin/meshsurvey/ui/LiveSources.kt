@@ -74,7 +74,11 @@ fun LiveSourcesSection(model: UiModel) {
         s.lastFix?.let { f -> Text("Position ${fmt5(f.lat)}, ${fmt5(f.lon)}" + (f.satellites?.let { " · $it satellites" } ?: "") +
             (f.accuracyM?.let { " · ±${it.toInt()} m" } ?: ""), fontSize = 12.sp) }
         s.note?.let { Text(it, fontSize = 12.sp, color = Pal.warn) }
-        TextButton(onClick = { hub.stop(s.id) }) { Text("Stop") }
+        TextButton(onClick = {
+            // If this source was the position source, stop using it too, so the status doesn't keep saying a fix is coming in.
+            if (model.gpsOption?.id == SOURCE_GPS_PREFIX + s.id) model.stopGps()
+            hub.stop(s.id)
+        }) { Text("Stop") }
     }
     if (spectrum.isNotEmpty()) {
         val top = spectrum.maxBy { it.db }
