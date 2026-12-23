@@ -30,6 +30,9 @@ class ArViewsTest {
         assertEquals(s, ArSettings.load(s.text()))
         assertFalse(ArSettings.load(s.text()).has(ArLayer.HORIZON))
         assertTrue(ArSettings().toggle(ArLayer.PLACE).has(ArLayer.PLACE))
+        // nothing stored: start from the app's drawing quality; a stored choice wins over it
+        assertEquals(ArQuality.LOW, ArSettings.load(null, ArQuality.LOW).quality)
+        assertEquals(ArQuality.LOW, ArSettings.load(s.text(), ArQuality.HIGH).quality)
     }
 
     @Test fun destinationMatchesLookAngle() {
@@ -92,8 +95,11 @@ class ArViewsTest {
         assertEquals(false, s.hidden)
         val none = NetworkHorizon.marks(lat0, lon0, null, targets.take(1), null, emptyMap(), null, 0) { Basis.REPORTED }
         assertEquals(Basis.UNKNOWN, none.single().heightBasis); assertNull(none.single().hidden)
-        assertEquals(Basis.MEASURED, NetworkHorizon.eye(700.0, 690.0).second)
+        // terrain under you wins over GPS height (ellipsoid, not sea level); GPS only where no tile covers you
+        assertEquals(691.5 to Basis.PREDICTED, NetworkHorizon.eye(660.0, 690.0))
         assertEquals(691.5 to Basis.PREDICTED, NetworkHorizon.eye(null, 690.0))
+        assertEquals(700.0 to Basis.MEASURED, NetworkHorizon.eye(700.0, null))
+        assertEquals(null to Basis.UNKNOWN, NetworkHorizon.eye(null, null))
     }
 
     /** Two ridges north: 300 m at 3 km, then a taller 600 m one at 8 km that still sits lower in the view, so it is hidden. */

@@ -61,6 +61,8 @@ enum class Recording(val word: String) { ON("REC"), PAUSED("PAUSED"), OFF("NOT R
 /** Everything the HUD shows, as plain values (built by the screen from the engine; checked in tests without one). */
 data class HudInput(
     val compassDeg: Double? = null,
+    /** True while the compass has no declination yet (no GPS fix), so [compassDeg] is from magnetic north, not true north. */
+    val compassMagnetic: Boolean = false,
     val courseDeg: Double? = null,
     val speedMps: Double? = null,
     val altitudeM: Double? = null,
@@ -130,7 +132,7 @@ object Hud {
         return items.map { item ->
             when (item) {
                 HudItem.HEADING -> when {
-                    i.compassDeg != null -> Reading("heading", "Heading (compass)", "${i.compassDeg.roundToInt() % 360}° ${compassPoint(i.compassDeg)}", Origin.MEASURED)
+                    i.compassDeg != null -> Reading("heading", if (i.compassMagnetic) "Heading (magnetic, no GPS fix)" else "Heading (compass)", "${i.compassDeg.roundToInt() % 360}° ${compassPoint(i.compassDeg)}", Origin.MEASURED)
                     fresh && i.courseDeg != null -> Reading("heading", "Heading (GPS track)", "${i.courseDeg.roundToInt() % 360}° ${compassPoint(i.courseDeg)}", Origin.MEASURED)
                     else -> Reading.unknown("heading", "Heading")
                 }

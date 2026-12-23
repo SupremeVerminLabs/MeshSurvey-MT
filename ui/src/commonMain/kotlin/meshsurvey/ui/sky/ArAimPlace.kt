@@ -120,14 +120,20 @@ fun rememberArAim(model: UiModel, known: List<KnownNode>, on: Boolean, headings:
     var target by remember { mutableStateOf<String?>(null) }
     var from by remember { mutableStateOf(0L) }
     var earlier by remember { mutableStateOf(AimTrack.decode(runCatching { store.getMeta(AimTrack.META_KEY) }.getOrNull())) }
+    // database reads and the heading sort run off the main thread, so the camera overlay keeps its frame rate
     val choices by produceState(emptyList<Pair<String, Int>>(), receiver, tick / 5000) {
-        value = receiver?.let { r -> runCatching { AntennaAim.aimable(store.observations(ObsFilter(fromMs = tick - 15 * 60_000L, toMs = tick, receiverNode = r))) }.getOrNull() } ?: emptyList()
+        val now = tick
+        value = receiver?.let { r -> withContext(Dispatchers.Default) { runCatching { AntennaAim.aimable(store.observations(ObsFilter(fromMs = now - 15 * 60_000L, toMs = now, receiverNode = r))) }.getOrNull() } } ?: emptyList()
     }
-    val readings by produceState(emptyList<AntennaAim.Reading>(), receiver, target, from, tick / 1000) {
-        val r = receiver; val t = target
-        value = if (r != null && t != null && from > 0) runCatching { AntennaAim.readings(store.observations(ObsFilter(fromMs = from, toMs = tick, receiverNode = r)), t) }.getOrDefault(emptyList()) else emptyList()
+    val sweep by produceState(emptyList<AntennaAim.Reading>() to BearingSweep.bins(emptyList()), receiver, target, from, tick / 1000) {
+        val r = receiver; val t = target; val start = from; val now = tick
+        val hs = headings.toList()   // copied here on the main thread, where the screen adds to it
+        value = if (r != null && t != null && start > 0) withContext(Dispatchers.Default) {
+            val rs = runCatching { AntennaAim.readings(store.observations(ObsFilter(fromMs = start, toMs = now, receiverNode = r)), t) }.getOrDefault(emptyList())
+            rs to BearingSweep.bins(AimTrack.directions(rs, hs))
+        } else emptyList<AntennaAim.Reading>() to BearingSweep.bins(emptyList())
     }
-    val bins = BearingSweep.bins(AimTrack.directions(readings, headings.toList()))
+    val readings = sweep.first; val bins = sweep.second
     val note = when {
         receiver == null -> "Connect a radio to aim an antenna. Alignment only listens: nothing is sent."
         choices.isEmpty() && target == null -> "No node heard directly in the last 15 minutes yet. Alignment needs packets from the node you aim at."
@@ -151,6 +157,8 @@ fun rememberArPlace(ar: ArData?, targets: List<RidgeFinder.Target>, on: Boolean,
     val ground = ar?.ground
     val report by produceState<RepeaterPlacement.Report?>(null, spot, mast, ground) {
         val s = spot
+        // a mast drag changes the height every metre: wait for it to rest, so the stale runs are cancelled before they start
+        if (s != null) delay(250)
         value = if (s == null || ar == null) null else withContext(Dispatchers.Default) {
             val here = ground?.invoke(ar.fromLat, ar.fromLon)
             val eyeAbove = if (here != null && ar.eyeAltM != null) (ar.eyeAltM - here).coerceIn(1.0, 60.0) else 1.5

@@ -9,7 +9,11 @@ fun <T> assertEquals(expected: T, actual: T, message: String? = null) = org.juni
 fun assertNotEquals(illegal: Any?, actual: Any?, message: String? = null) = org.junit.Assert.assertNotEquals(message, illegal, actual)
 fun assertTrue(actual: Boolean, message: String? = null) = org.junit.Assert.assertTrue(message, actual)
 fun assertFalse(actual: Boolean, message: String? = null) = org.junit.Assert.assertFalse(message, actual)
-fun <T : Any> assertNotNull(actual: T?, message: String? = null): T { org.junit.Assert.assertNotNull(message, actual); return actual!! }
+@OptIn(kotlin.contracts.ExperimentalContracts::class)
+fun <T : Any> assertNotNull(actual: T?, message: String? = null): T {
+    kotlin.contracts.contract { returns() implies (actual != null) }
+    org.junit.Assert.assertNotNull(message, actual); return actual!!
+}
 fun assertNull(actual: Any?, message: String? = null) = org.junit.Assert.assertNull(message, actual)
 fun fail(message: String? = null): Nothing { org.junit.Assert.fail(message); throw AssertionError(message) }
 inline fun <reified T : Throwable> assertFailsWith(block: () -> Unit): T {

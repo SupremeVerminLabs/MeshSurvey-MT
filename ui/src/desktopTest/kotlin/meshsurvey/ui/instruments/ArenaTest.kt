@@ -57,6 +57,18 @@ class ArenaTest {
         assertEquals(listOf<Double?>(null, 0.5), mt.trend[1])
     }
 
+    @Test fun aFullBufferMovesTheWindowSoScrolledOffPacketsArentMissed() {
+        // A's buffer (cap 3 here) is full: its oldest kept packet is 60 s old, so packet 9 (90 s ago) may have scrolled off A
+        val a = Arena.Lane("1", "Busy", "MESHTASTIC", now - 600_000, listOf(obs(now - 10_000, 3, 1.0), obs(now - 30_000, 2, 1.0), obs(now - 60_000, 1, 1.0)))
+        val b = Arena.Lane("2", "Quiet", "MESHTASTIC", now - 600_000, listOf(obs(now - 90_000, 9, 1.0, receiver = 2), obs(now - 60_000, 1, 1.0, receiver = 2)))
+        val g = Arena.build(listOf(a, b), now, cap = 3).single()
+        assertEquals(now - 60_000, g.windowStartMs)
+        assertEquals(0, g.stats[0].missed, "packet 9 only left A's buffer")
+        assertEquals(Arena.LaneStat(1, 2, 1.0), g.stats[1])
+        // not full: the window keeps the whole matched span
+        assertEquals(now - 600_000, Arena.build(listOf(a, b), now, cap = 4).single().windowStartMs)
+    }
+
     @Test fun arenaRenders() = runDesktopComposeUiTest(width = 760, height = 700) {
         val lanes = (0 until 3).map { i ->
             Arena.Lane("${i + 1}", listOf("Base", "Car", "Roof")[i], "MESHTASTIC", now - 600_000,

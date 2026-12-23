@@ -295,8 +295,14 @@ private fun inspectFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngin
 private fun LiveWaterfall(model: UiModel) {
     val store = model.station.store
     var w by remember { mutableStateOf<meshsurvey.ui.studies.Waterfall.Result?>(null) }
-    androidx.compose.runtime.LaunchedEffect(store) {
-        while (true) {
+    // Packet waterfall (instrument view): offered beside the SNR ridges while its switch in Settings > Appearance is on
+    val offered = model.instruments.shown(meshsurvey.ui.instruments.Instrument.WATERFALL, model.visual.level)
+    var packets by remember { mutableStateOf(store.getMeta("live.waterfall.mode") != "ridges") }
+    fun setMode(p: Boolean) { packets = p; store.setMeta("live.waterfall.mode", if (p) "packets" else "ridges") }
+    // the SNR ridges poll only while they are the mode shown (the packet waterfall polls for itself)
+    val ridgesShown = !(offered && packets)
+    androidx.compose.runtime.LaunchedEffect(store, ridgesShown) {
+        while (ridgesShown) {
             val now = model.station.clock.wallMs()
             w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 meshsurvey.ui.studies.Waterfall.build(store.observations(meshsurvey.core.store.ObsFilter(fromMs = now - meshsurvey.ui.studies.Waterfall.WINDOW_MS, toMs = now)), now)
@@ -304,10 +310,6 @@ private fun LiveWaterfall(model: UiModel) {
             kotlinx.coroutines.delay(meshsurvey.ui.studies.Waterfall.SLICE_MS)
         }
     }
-    // Packet waterfall (instrument view): offered beside the SNR ridges while its switch in Settings > Appearance is on
-    val offered = model.instruments.shown(meshsurvey.ui.instruments.Instrument.WATERFALL, model.visual.level)
-    var packets by remember { mutableStateOf(store.getMeta("live.waterfall.mode") != "ridges") }
-    fun setMode(p: Boolean) { packets = p; store.setMeta("live.waterfall.mode", if (p) "packets" else "ridges") }
     if (offered) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.material3.FilterChip(packets, { setMode(true) }, { Text("Packets") }, Modifier.heightIn(min = Dimens.touch).testTag("waterfall.mode.packets"))
         androidx.compose.material3.FilterChip(!packets, { setMode(false) }, { Text("SNR ridges") }, Modifier.heightIn(min = Dimens.touch).testTag("waterfall.mode.ridges"))

@@ -836,15 +836,19 @@ private fun DependencySim(data: NetData, ui: NetUi, set: (NetUi) -> Unit, home: 
     val s = ui.settings
     val eligible = remember(data.network, s.seconds, s.filter) { data.network.links.filter { it.seconds <= s.seconds && it.matches(s.filter) } }
     val ends = remember(eligible) { eligible.flatMap { listOf(it.id.from, it.id.to) }.toSet() + home }
-    val top = remember(eligible, s.removed) { critical(home, ends, eligible, s.removed) }
+    // one search per node (O(N·(N+E))): off the main thread; null until the first answer, and the last answer stays while it updates
+    val top by produceState<List<Pair<String, Int>>?>(null, eligible, ends, s.removed) {
+        val removed = s.removed
+        value = withContext(Dispatchers.Default) { critical(home, ends, eligible, removed) }
+    }
     val lost = remember(eligible, s.out) { cutOff(home, ends, eligible, s.out) }
     val name = { id: String -> data.network.byId[id]?.name ?: data.displayId(id) }
     fun change(r: Set<String>) = set(ui.copy(settings = s.copy(removed = r, route = emptyList(), picked = null, focus = false)))
     H3("Dependency simulator")
     Desc("Take repeaters out of the shown graph to see who would lose their way to your radio. Only the links shown now count. Nothing is changed on any radio.")
-    if (top.isEmpty() && s.removed.isEmpty()) Text("No single node here cuts anyone off from your radio in these links.", color = NetPal.desc,
+    if (top?.isEmpty() == true && s.removed.isEmpty()) Text("No single node here cuts anyone off from your radio in these links.", color = NetPal.desc,
         fontFamily = NetMono, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).testTag("net.deps.none"))
-    top.forEachIndexed { i, (id, n) ->
+    top.orEmpty().forEachIndexed { i, (id, n) ->
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${name(id)} · $n depend${if (n == 1) "s" else ""} on it", color = NetPal.fg, fontFamily = NetMono, fontSize = 12.sp,
                 modifier = Modifier.weight(1f), maxLines = 1)
