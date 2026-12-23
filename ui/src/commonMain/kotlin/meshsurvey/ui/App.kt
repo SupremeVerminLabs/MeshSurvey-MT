@@ -455,10 +455,14 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
         } else platform.startGps(opt, manual, { station.onFix(it) }, { gpsStatus = it })
     }
 
-    /** Running passive sources that deliver receiver positions, offered as position sources. */
+    /**
+     * Running passive sources that deliver receiver positions, offered as position sources. A UDP source takes datagrams from
+     * any sender on the network, so it says so (review S4).
+     */
     fun sourceGpsOptions(): List<GpsOption> = station.sources.statuses.value
         .filter { meshsurvey.core.sources.SourceCapability.GPS_FIX in it.declared }
-        .map { GpsOption(SOURCE_GPS_PREFIX + it.id, "External GPS source: ${it.label}") }
+        .map { GpsOption(SOURCE_GPS_PREFIX + it.id, "External GPS source: ${it.label}" +
+            if (it.transport == meshsurvey.core.sources.SourceTransport.UDP) " (any device on this network can send to it)" else "") }
 
     /** The radio whose GPS is the station position (when radio GPS is chosen). */
     var radioGpsEngine: SurveyEngine? = null
@@ -1044,7 +1048,7 @@ fun PresetBanner(model: UiModel) {
             c.status.name.lowercase().replace('_', ' ') + (c.note?.let { " — $it" } ?: "") + (msg?.let { " · $it" } ?: ""),
             fontSize = 13.sp, color = pal.onBanner, modifier = Modifier.weight(1f))
         if (thisRadio && radio.state == RadioState.READY && c.status != meshsurvey.core.model.PresetChangeStatus.RESTORING)
-            TextButton(onClick = { msg = engine.presets.restore() ?: "restore sent" }) { Text("Restore original now") }
+            TextButton(onClick = { msg = engine.presets.restore() ?: "restore sent" }) { Text("Restore original preset now") }
         else if (!thisRadio) Text("Connect that radio to restore", fontSize = 12.sp, color = pal.onBanner)
     }
 }

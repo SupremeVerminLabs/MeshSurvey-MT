@@ -249,7 +249,10 @@ class DesktopPlatform(private val home: File, private val engine: SurveyEngine) 
         meshsurvey.core.sources.ReceiveTransport = when (transport) {
         meshsurvey.core.sources.SourceTransport.TCP -> meshsurvey.core.sources.TcpReceive.parse(address, defaultPort).let { (h, p) -> meshsurvey.core.sources.TcpReceive(h, p, post) }
         meshsurvey.core.sources.SourceTransport.UDP -> meshsurvey.core.sources.UdpReceive.parse(address, defaultPort).let { (g, p) -> meshsurvey.core.sources.UdpReceive(p, g, post) }
-        meshsurvey.core.sources.SourceTransport.SERIAL -> SerialReceive(address.trim().ifEmpty { throw IllegalStateException("Pick a serial port") }, baud)
+        meshsurvey.core.sources.SourceTransport.SERIAL -> {
+            meshsurvey.core.sources.SourceTransport.serialBaudProblem(baud)?.let { throw IllegalStateException(it) }
+            SerialReceive(address.trim().ifEmpty { throw IllegalStateException("Pick a serial port") }, baud)
+        }
         else -> throw IllegalStateException("${transport.label} sources are not available on Windows yet")
     }
 

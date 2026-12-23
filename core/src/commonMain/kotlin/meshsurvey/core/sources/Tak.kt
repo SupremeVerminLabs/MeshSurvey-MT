@@ -98,7 +98,8 @@ object TakCotAdapter : SourceAdapter {
             text.append(data.decodeToString(0, len))
             while (true) {
                 val s = text.indexOf("<event"); if (s < 0) { if (text.length > 4096) text.clear(); return }
-                val tagEnd = text.indexOf(">", s); if (tagEnd < 0) break
+                // "<event" never followed by '>' (a wrong port, a binary feed): capped like an unfinished event (review N1)
+                val tagEnd = text.indexOf(">", s); if (tagEnd < 0) { if (text.length > MAX_EVENT) text.clear(); break }
                 val end = if (text[tagEnd - 1] == '/') tagEnd + 1 else text.indexOf("</event>", tagEnd).let { if (it < 0) -1 else it + 8 }
                 if (end < 0) { if (text.length > MAX_EVENT) text.clear(); break }
                 parseXml(text.substring(s, end))?.let(::emit)

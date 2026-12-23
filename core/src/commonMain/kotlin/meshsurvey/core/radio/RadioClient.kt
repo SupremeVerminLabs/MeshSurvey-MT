@@ -353,9 +353,12 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     }
 
     /**
-     * Remote admin to a node that lists this radio's public key as an admin key: read-only requests (config, metadata) and
-     * reboot only — every other AdminMessage field is refused here. PKI-encrypted, never broadcast, never this radio itself.
-     * Only [meshsurvey.core.admin.RemoteAdmin] calls this, from an explicit user action. RX-only and other blocks apply.
+     * Remote admin to a node that lists this radio's public key as an admin key. Allowed here ([MeshProto.remoteAdminAllowed],
+     * [MeshProto.REMOTE_ADMIN_FIELDS]): config and metadata reads, reboot, and since Dec 14 2026 a set_config of the node's
+     * device, position or LoRa section carrying its session key. Every other AdminMessage field is refused. Which fields a
+     * set_config may change, and to which values, is checked by [meshsurvey.core.admin.RemoteConfig] before this is called;
+     * this gate only checks the message's shape. PKI-encrypted, never broadcast, never this radio itself. Only
+     * [meshsurvey.core.admin.RemoteAdmin] calls this, from an explicit user action. RX-only and other blocks apply.
      */
     fun sendAdminRemote(to: Long, adminPayload: ByteArray): Long? {
         val l = link ?: return null
@@ -464,10 +467,24 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
     }
 
     /**
-     * Field Edition: read messages the MeshCore radio queues (direct messages, channel messages, CLI replies from nodes this
-     * radio administers) when it says some are waiting. Off in stable builds, which only listen to the raw packet log.
+     * MeshCore: read the messages the radio queues (direct messages, channel messages, CLI replies from nodes this radio
+     * administers) when it says some are waiting. Each message read is taken OUT of the radio's queue, so the user's own
+     * MeshCore app never sees it, and MeshSurvey keeps it in memory only. Off by default: connecting or surveying never
+     * reads the inbox. Only the user's switch ([mcSetSyncMessages]) turns it on, for this connection; it goes off again
+     * whenever the radio stops being ready (review M2).
      */
     var mcSyncMessages = false
+        private set
+    private val _mcSync = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** [mcSyncMessages] for the screens. */
+    val mcSyncFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = _mcSync
+
+    /** The user's switch for [mcSyncMessages]. Turning it on also reads what is already waiting. Only for a ready MeshCore radio. */
+    fun mcSetSyncMessages(on: Boolean) {
+        mcSyncMessages = on && state == RadioState.READY && protocol == MeshProtocol.MESHCORE
+        _mcSync.value = mcSyncMessages
+        if (mcSyncMessages) sendMc(MeshCoreAdminProto.syncNext())
+    }
 
     /** MeshCore: this radio's own radio stats (noise floor, last RSSI/SNR, airtime). Local to the radio, nothing is sent over the air. */
     fun mcReadRadioStats(): Boolean {
@@ -818,6 +835,7 @@ class RadioClient(private val clock: Clock, private val random: Random = Random.
         val key = "$s/$probing/$probeTries/$mcStage/$mcTries/$configAttempts"
         if (key != stepKey) { stepKey = key; stepSinceMs = clock.monotonicMs() }
         state = s
+        if (s != RadioState.READY && mcSyncMessages) { mcSyncMessages = false; _mcSync.value = false }
         listeners.forEach { it.onRadioState(s, detail) }
     }
 }

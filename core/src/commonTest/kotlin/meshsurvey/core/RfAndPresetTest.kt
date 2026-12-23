@@ -254,6 +254,39 @@ class PresetChangeTest {
         assertTrue(e2.events.value.any { it.contains("changed since the test preset") })
     }
 
+    /** Review S2: a manual restore after the radio's settings changed puts back only the preset, never the old copy of the rest. */
+    @Test fun manualRestoreAfterADriftPutsBackOnlyThePreset() {
+        val (engine, link, clock) = setup()
+        val original = link.loraRaw.copyOf()
+        engine.presets.apply(engine.presets.plan(8), autoRestore = false)
+        run(engine, clock, 5)
+        // someone sets hop limit 5 in another app while the test preset is on
+        val drifted = Wire.patchVarints(link.loraRaw, mapOf(8 to 5L))
+        assertTrue(engine.radio.sendAdminToLocalNode(MeshProto.adminSetLora(drifted)))
+        run(engine, clock, 15)
+        assertEquals(PresetChangeStatus.ACTIVE, engine.presetChange.value!!.status)
+        assertNull(engine.presets.restore())                             // the user taps Restore
+        run(engine, clock, 15)
+        val now = Wire.parse(link.loraRaw)
+        assertEquals(0, now.f(2)?.int ?: 0, "back on LONG_FAST")
+        assertTrue(now.f(1)!!.bool)
+        assertEquals(5, now.f(8)!!.int, "the newer hop limit is kept")
+        assertEquals(Wire.diffFields(link.loraRaw, original), listOf(8))
+        assertNull(engine.presetChange.value)
+        assertEquals(PresetChangeStatus.RESTORED, engine.store.presetChanges().last().status)
+    }
+
+    @Test fun presetOnlyRestorePatchesFieldsOneAndTwo() {
+        val original = ProtoWriter().bool(1, true).varint(7, 1).varint(8, 3).int32(10, 27).toByteArray()      // LONG_FAST (0, absent)
+        val current = ProtoWriter().bool(1, true).varint(2, 8).varint(7, 3).varint(8, 5).int32(10, 20).toByteArray()
+        val out = Wire.parse(meshsurvey.core.preset.PresetManager.presetOnlyRestore(current, original))
+        assertNull(out.f(2), "modem_preset back to its default")
+        assertTrue(out.f(1)!!.bool)
+        assertEquals(listOf(3, 5, 20), listOf(out.f(7)!!.int, out.f(8)!!.int, out.f(10)!!.int), "everything else stays as it is now")
+        assertTrue(meshsurvey.core.preset.PresetManager.presetBack(meshsurvey.core.preset.PresetManager.presetOnlyRestore(current, original), original))
+        assertFalse(meshsurvey.core.preset.PresetManager.presetBack(current, original))
+    }
+
     @Test fun withoutAutoRestoreTheTestPresetStays() {
         val (engine, link, clock) = setup()
         engine.presets.apply(engine.presets.plan(8), autoRestore = false)

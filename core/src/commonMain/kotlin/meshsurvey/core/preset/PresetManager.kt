@@ -30,6 +30,8 @@ data class PresetPlan(
     val budgetDirect: TestBudget?,
     val warnings: List<String>,
     val blockers: List<String>,
+    /** The radio the plan was made for; [PresetManager.apply] refuses another radio with identical settings (review N3). */
+    val nodeNum: Long? = null,
 ) {
     val canApply get() = blockers.isEmpty()
 }
@@ -71,6 +73,21 @@ class PresetManager(
 
         private fun cmp(a: Pair<Int, Int>, b: Pair<Int, Int>) = compareValuesBy(a, b, { it.first }, { it.second })
         fun firmwareSupported(v: Pair<Int, Int>) = cmp(v, MIN_FIRMWARE) >= 0 && cmp(v, MAX_FIRMWARE) <= 0
+
+        /** use_preset and modem_preset of a LoRa section, absent fields read as 0 (proto3 defaults). */
+        private fun presetFields(raw: ByteArray): Pair<Long, Long> = Wire.parse(raw).let { (it.f(1)?.raw ?: 0L) to (it.f(2)?.raw ?: 0L) }
+
+        /**
+         * [current] with only what MeshSurvey ever changes, use_preset and modem_preset, put back from [original]. Every other
+         * field keeps the radio's current value, so a setting changed since (region, power, slot) is never undone (review S2).
+         */
+        fun presetOnlyRestore(current: ByteArray, original: ByteArray): ByteArray {
+            val (use, preset) = presetFields(original)
+            return Wire.patchVarints(current, mapOf(1 to use, 2 to preset))
+        }
+
+        /** True when [raw] has the same use_preset and modem_preset as [original]: MeshSurvey's change is undone. */
+        fun presetBack(raw: ByteArray, original: ByteArray): Boolean = presetFields(raw) == presetFields(original)
 
         /** Exact manual restore steps. Valid because only use_preset/modem_preset are ever changed and custom configs are refused. */
         fun manualRestoreText(c: PresetChange): String {
@@ -158,7 +175,7 @@ class PresetManager(
             warnings += "${region.name} has a ${region.dutyCyclePct} % duty-cycle limit, which the firmware enforces (tests may be refused with DUTY_CYCLE_LIMIT)."
 
         return PresetPlan(target, targetName, info.preset, raw ?: ByteArray(0), tempRaw, before, after,
-            targetParams?.let { TestBudget.of(it, true) }, targetParams?.let { TestBudget.of(it, false) }, warnings, blockers)
+            targetParams?.let { TestBudget.of(it, true) }, targetParams?.let { TestBudget.of(it, false) }, warnings, blockers, info.myNodeNum)
     }
 
     /** Sends the change described by [plan]. Call only after the user confirmed the plan. Returns an error or null. */
@@ -166,6 +183,7 @@ class PresetManager(
         if (!plan.canApply) return plan.blockers.first()
         radio.transmitBlock()?.let { return "$it: temporary preset changes are for active tests" }
         val me = radio.info.myNodeNum ?: return "Local node number unknown"
+        if (me != plan.nodeNum) return "A different radio is connected than the one this was reviewed for; review the plan again"
         // the config must not have changed since the plan was made
         if (!radio.info.loraRaw.contentEqualsNullable(plan.originalRaw)) return "The radio's configuration changed; review the plan again"
         val c = PresetChange(nodeNum = me, createdMs = clock.wallMs(), originalRaw = plan.originalRaw, tempRaw = plan.tempRaw,
@@ -187,12 +205,20 @@ class PresetManager(
         return null
     }
 
-    /** Sends the exact original LoRa config back. Returns an error or null. */
+    /**
+     * Puts the original preset back. While the radio is still exactly on the test configuration, that is the exact original
+     * LoRa section. If its LoRa settings changed since (region, power or slot in another app, or a months-old backup was
+     * re-imported), only use_preset and modem_preset go back onto the radio's current settings, so nothing newer is undone
+     * (review S2). Returns an error or null.
+     */
     fun restore(): String? {
         val me = radio.info.myNodeNum ?: return "Radio not connected"
         val c = openFor(me) ?: return "Nothing to restore for this radio"
         if (radio.state != RadioState.READY) return "Radio not connected"
-        if (!radio.sendAdminToLocalNode(MeshProto.adminSetLora(c.originalRaw))) return "The radio did not accept the restore message"
+        val current = radio.info.loraRaw ?: return "The radio's LoRa settings have not been read yet"
+        val payload = if (Wire.sameFields(current, c.tempRaw)) c.originalRaw else presetOnlyRestore(current, c.originalRaw)
+        if (Wire.sameFields(payload, current)) return "The radio is already on ${c.originalPreset ?: "its original preset"}; nothing was sent"
+        if (!radio.sendAdminToLocalNode(MeshProto.adminSetLora(payload))) return "The radio did not accept the restore message"
         store.updatePresetChange(c.id, PresetChangeStatus.RESTORING, clock.wallMs(), null)
         refreshAtMono = clock.monotonicMs() + REFRESH_AFTER_MS
         notifyChanged()
@@ -225,6 +251,9 @@ class PresetManager(
             }
             PresetChangeStatus.RESTORING, PresetChangeStatus.RESTORE_UNCONFIRMED, PresetChangeStatus.ACTIVE -> when {
                 onOriginal -> set(PresetChangeStatus.RESTORED, if (c.status == PresetChangeStatus.ACTIVE) "original configuration detected" else null)
+                // only the preset was put back onto settings changed since (restore, S2): MeshSurvey's change is undone
+                !onTemp && presetBack(raw, c.originalRaw) -> set(PresetChangeStatus.RESTORED, "original preset back; other LoRa settings " +
+                    "differ from when the test started in " + Wire.diffFields(raw, c.originalRaw).joinToString { fieldName(it) })
                 !onTemp -> set(if (c.status == PresetChangeStatus.ACTIVE) PresetChangeStatus.ACTIVE else PresetChangeStatus.RESTORE_UNCONFIRMED,
                     "radio config differs from the original in " + Wire.diffFields(raw, c.originalRaw).joinToString { fieldName(it) })
                 else -> {}

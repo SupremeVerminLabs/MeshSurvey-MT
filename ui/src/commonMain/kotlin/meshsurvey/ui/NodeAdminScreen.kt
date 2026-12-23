@@ -114,6 +114,8 @@ fun NodeAdminScreen(model: UiModel) {
                     onSelect = { e.mcAdmin.select(it) }, onLogin = { e.mcAdmin.login(it) },
                     onStatus = { e.mcAdmin.requestStatus() }, onTelemetry = { e.mcAdmin.requestTelemetry() },
                     onCli = { c, k -> e.mcAdmin.cli(c, k) })
+                // CLI answers arrive in the radio's message inbox: they only show here while this is on (review M2)
+                if (st.target != null) McInboxSwitch(e)
             }
         }
     }

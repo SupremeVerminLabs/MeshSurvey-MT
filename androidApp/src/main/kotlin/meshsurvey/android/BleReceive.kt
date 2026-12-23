@@ -81,7 +81,11 @@ class BleReceive(private val ctx: Context, private val address: String, private 
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> main { if (!g.requestMtu(247)) g.discoverServices() }
-                BluetoothProfile.STATE_DISCONNECTED -> main { listener?.onState(LinkState.DISCONNECTED, "Bluetooth connection ended") }
+                BluetoothProfile.STATE_DISCONNECTED -> main {
+                    // free the GATT client: Android allows only a few, and new connections fail (status 133) once they run out (review N4)
+                    runCatching { g.close() }; if (g == gatt) gatt = null
+                    listener?.onState(LinkState.DISCONNECTED, "Bluetooth connection ended")
+                }
             }
         }
 

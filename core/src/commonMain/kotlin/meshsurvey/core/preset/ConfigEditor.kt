@@ -46,6 +46,8 @@ data class ConfigPlan(
     val isRestore: Boolean = false,
     /** The radio's bytes each changed section was planned from; [ConfigEditor.apply] refuses if they changed since. */
     val base: Map<Int, ByteArray> = emptyMap(),
+    /** The radio the plan was made for; [ConfigEditor.apply] refuses another radio with identical settings (review N3). */
+    val nodeNum: Long? = null,
 ) {
     val canApply get() = blockers.isEmpty() && sections.isNotEmpty()
 }
@@ -273,7 +275,7 @@ class ConfigEditor(
             if (savedFor(i.myNodeNum) == null) warnings += "There is no saved copy for this radio yet: its current settings are saved first, " +
                 "so you can go back with Restore last save."
         }
-        return ConfigPlan(sections, expected, changes, warnings, blockers, base = baseOf(i, sections.keys))
+        return ConfigPlan(sections, expected, changes, warnings, blockers, base = baseOf(i, sections.keys), nodeNum = i.myNodeNum)
     }
 
     private fun baseOf(i: RadioInfo, secs: Set<Int>): Map<Int, ByteArray> =
@@ -307,7 +309,7 @@ class ConfigEditor(
             warnings += "Everything in these sections goes back to how it was when saved, including changes made since in other apps."
             warnings += "The radio restarts to apply the change; the app reconnects and confirms."
         }
-        return ConfigPlan(sections, expected, changes, warnings, blockers, isRestore = true, base = baseOf(i, sections.keys))
+        return ConfigPlan(sections, expected, changes, warnings, blockers, isRestore = true, base = baseOf(i, sections.keys), nodeNum = i.myNodeNum)
     }
 
     private fun commonBlockers(i: RadioInfo, blockers: MutableList<String>) {
@@ -334,6 +336,7 @@ class ConfigEditor(
     fun apply(plan: ConfigPlan): String? {
         if (!plan.canApply) return plan.blockers.firstOrNull() ?: "Nothing to change"
         val me = radio.info.myNodeNum ?: return "Local node number unknown"
+        if (me != plan.nodeNum) return "A different radio is connected than the one this was reviewed for; review again"
         // the radio's settings must not have changed since the plan was made
         if (plan.base.keys != plan.sections.keys || plan.base.any { (sec, b) -> rawOf(radio.info, sec)?.let { Wire.sameFields(it, b) } != true })
             return "The radio's settings changed since this was reviewed; review again"

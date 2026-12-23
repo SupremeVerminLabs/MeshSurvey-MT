@@ -119,7 +119,7 @@ class ProbeController(
         shareCoordinates = store.getMeta(SHARE_COORDS_KEY) == "1",
         rssiFilter = store.getMeta(RSSI_FILTER_KEY) != "0",
         carpeater = store.getMeta(CARPEATER_KEY)?.ifEmpty { null },
-        autoChannel = store.getMeta(AUTO_CHANNEL_KEY) == "1",
+        autoChannel = false,   // per radio: read once a MeshCore radio is connected (autoChannelOn)
         smartRecentH = store.getMeta(SMART_RECENT_KEY)?.toIntOrNull()?.takeIf { it in SMART_RECENT_OPTIONS_H }
             ?: (SMART_RECENT_MS / 3600_000).toInt(),
     )))
@@ -191,8 +191,18 @@ class ProbeController(
     /** How long a heard square stays covered for smart pinging. Not part of the pacing profiles. */
     fun setSmartRecentH(h: Int) { if (h !in SMART_RECENT_OPTIONS_H) return; store.setMeta(SMART_RECENT_KEY, h.toString()); publish { it.copy(smartRecentH = h) } }
 
+    /**
+     * "Add #wardriving automatically" is kept per radio, by its public key: turning it on for one MeshCore radio never makes
+     * the app write the channel into another radio that connects later (review S1). The old shared key is no longer read.
+     */
+    private fun autoChannelKey(): String? =
+        radio.info.publicKeyHex?.takeIf { radio.protocol == MeshProtocol.MESHCORE && it.isNotEmpty() }?.let { "$AUTO_CHANNEL_KEY:$it" }
+    private fun autoChannelOn(): Boolean = autoChannelKey()?.let { store.getMeta(it) == "1" } ?: false
+
+    /** For the connected MeshCore radio only; does nothing when no MeshCore radio is identified. */
     fun setAutoChannel(on: Boolean) {
-        store.setMeta(AUTO_CHANNEL_KEY, if (on) "1" else "0")
+        val key = autoChannelKey() ?: return
+        store.setMeta(key, if (on) "1" else "0")
         publish { it.copy(autoChannel = on) }
     }
 
@@ -269,14 +279,15 @@ class ProbeController(
         mcReadMono = null
         val wd = mcChannels.values.filter { it.isWardriving }.minByOrNull { it.index }
         val free = mcChannels.values.filter { it.isEmpty }.minByOrNull { it.index }?.index
-        publish { it.copy(channelSlot = wd?.index, freeSlot = if (wd == null) free else null, channelNote = when {
+        val auto = autoChannelOn()
+        publish { it.copy(autoChannel = auto, channelSlot = wd?.index, freeSlot = if (wd == null) free else null, channelNote = when {
             wd != null -> "${MeshCoreTx.WARDRIVING_NAME} in slot ${wd.index}"
             mcChannels.isEmpty() -> "the radio did not list its channels"
             free == null -> "no empty channel slot on this radio"
             else -> "needs ${MeshCoreTx.WARDRIVING_NAME} (slot $free is empty)"
         }) }
         // MeshMapper's channel set-up: create #wardriving (or reuse it). Only into an empty slot; never on RX-only/Stop.
-        if (autoAddPending && wd == null && free != null && _state.value.autoChannel && experimentalAllowed() && radio.transmitBlock() == null) addChannel()
+        if (autoAddPending && wd == null && free != null && auto && experimentalAllowed() && radio.transmitBlock() == null) addChannel()
         autoAddPending = false
     }
 
@@ -490,6 +501,9 @@ class ProbeController(
      * same slot is someone's private channel, so nothing is sent until its own list has been read.
      */
     fun onRadioState(state: meshsurvey.core.radio.RadioState) {
+        // the auto-add switch shown is this radio's own (S1)
+        val auto = state == meshsurvey.core.radio.RadioState.READY && autoChannelOn()
+        if (_state.value.autoChannel != auto) publish { it.copy(autoChannel = auto) }
         if (state == meshsurvey.core.radio.RadioState.READY) return
         autoChecked = false; autoAddPending = false; mcReadMono = null; mcChannels.clear()
         val s = _state.value

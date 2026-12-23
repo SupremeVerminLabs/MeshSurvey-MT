@@ -127,8 +127,10 @@ fun LiveSourcesSection(model: UiModel) {
     }
     OutlinedButton(onClick = {
         val t = transport ?: return@OutlinedButton
+        val speed = baud.toIntOrNull() ?: a.defaultBaud
+        if (t == SourceTransport.SERIAL) SourceTransport.serialBaudProblem(speed)?.let { msg = it; return@OutlinedButton }
         msg = try {
-            val tr = model.platform.openSourceTransport(t, address, baud.toIntOrNull() ?: a.defaultBaud, a.defaultPort)
+            val tr = model.platform.openSourceTransport(t, address, speed, a.defaultPort)
             hub.start(a, tr); null
         } catch (e: Exception) { e.message ?: "Could not start" }
     }, enabled = transport != null) { Text("Start") }

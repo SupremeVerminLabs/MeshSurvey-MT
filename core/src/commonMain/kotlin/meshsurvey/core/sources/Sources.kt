@@ -39,6 +39,18 @@ enum class SourceTransport(val label: String, val capability: Capabilities.Trans
     TCP("TCP", Capabilities.Transport.TCP),
     UDP("UDP", Capabilities.Transport.UDP),
     FILE("Saved file", Capabilities.Transport.FILE),
+    ;
+
+    companion object {
+        /**
+         * Why a receive-only serial source may not open at [baud], or null. Opening a port at 1200 baud and closing it is the
+         * "1200-baud touch" that restarts nRF52 and RP2040 boards into their firmware-update drive (the firmware installer
+         * relies on it), so a listen-only source would knock such a radio off the air (review S3).
+         */
+        fun serialBaudProblem(baud: Int): String? = if (baud == 1200)
+            "1200 baud restarts many radio boards (nRF52, RP2040) into their firmware-update mode, so it isn't used for listening. " +
+                "KISS TNCs usually use 9600 or 115200." else null
+    }
 }
 
 /**
