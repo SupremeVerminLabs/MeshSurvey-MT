@@ -50,7 +50,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import meshsurvey.core.map.Grid
 import meshsurvey.core.model.TrackPoint
-import meshsurvey.core.store.ObsFilter
 import meshsurvey.core.toolkit.SurveyDebrief
 import meshsurvey.core.toolkit.TripReview
 import meshsurvey.ui.Tab
@@ -61,6 +60,9 @@ import kotlin.math.roundToInt
 
 /** The meta key for "open the debrief after each recording"; anything but "off" means on. */
 const val DEBRIEF_AUTO_KEY = "debrief_after_recording"
+
+/** The meta key holding the last few session ids whose debrief opened by itself (comma-separated, newest last). */
+const val DEBRIEF_SHOWN_KEY = "debrief.shown"
 
 /** Whether the debrief opens by itself when a recording ends (on unless turned off). */
 fun debriefAuto(model: UiModel): Boolean = model.station.store.getMeta(DEBRIEF_AUTO_KEY) != "off"
@@ -79,11 +81,10 @@ fun SurveyDebriefDialog(model: UiModel, sessionId: String?, onClose: () -> Unit)
         val r = withContext(Dispatchers.Default) {
             val s = store.sessions().let { all -> if (sessionId != null) all.firstOrNull { it.id == sessionId } else all.firstOrNull() } ?: return@withContext null
             val end = s.endedMs ?: model.engine.clock.wallMs()
-            val t = store.track(sessionId = s.id)
-            val o = store.observations(ObsFilter(sessionId = s.id))
-            val bt = store.track(toMs = s.startedMs); val bo = store.observations(ObsFilter(toMs = s.startedMs))
-            val review = TripReview.review(grid, s.startedMs, end, t, o, bt, bo)
-            Triple(model.platform.formatDateTime(s.startedMs) + (s.preset?.let { " · $it" } ?: ""), t, SurveyDebrief.build(grid, review, t, o, bt, bo))
+            val l = TripReview.load(store, grid, s)
+            val review = TripReview.review(grid, s.startedMs, end, l.track, l.obs, l.beforeTrack, l.beforeObs)
+            Triple(model.platform.formatDateTime(s.startedMs) + (s.preset?.let { " · $it" } ?: ""), l.track,
+                SurveyDebrief.build(grid, review, l.track, l.obs, l.beforeTrack, l.beforeObs, l.earlierNodes))
         }
         if (r == null) missing = true else { title = r.first; track = r.second; debrief = r.third }
     }

@@ -53,15 +53,9 @@ object CoverageHistory {
     fun build(samples: List<Sample>, grid: Grid, dayStart: (Long) -> Long): History {
         val byDay = samples.groupBy { dayStart(it.ms) }.toSortedMap()
         val days = byDay.map { (start, list) ->
-            val cells = list.groupBy { grid.key(it.lat, it.lon) }.mapValues { (_, l) -> median(l.mapNotNull { it.snr }) }
+            val cells = list.groupBy { grid.key(it.lat, it.lon) }.mapValues { (_, l) -> meshsurvey.core.analysis.Stats.median(l.mapNotNull { it.snr }) }
             Day(start, cells, list.size)
         }
         return History(grid, days)
-    }
-
-    fun median(v: List<Double>): Double? {
-        if (v.isEmpty()) return null
-        val s = v.sorted(); val n = s.size
-        return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2
     }
 }

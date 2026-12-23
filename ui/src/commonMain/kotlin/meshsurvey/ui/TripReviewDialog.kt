@@ -35,7 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import meshsurvey.core.map.Grid
 import meshsurvey.core.model.SurveySession
-import meshsurvey.core.store.ObsFilter
 import meshsurvey.core.toolkit.SignalDistance
 import meshsurvey.core.toolkit.TripReview
 
@@ -63,8 +62,8 @@ fun TripReviewDialog(model: UiModel, onClose: () -> Unit) {
         review = null
         review = withContext(Dispatchers.Default) {
             val end = s.endedMs ?: now
-            TripReview.review(grid, s.startedMs, end, store.track(sessionId = s.id), store.observations(ObsFilter(sessionId = s.id)),
-                store.track(toMs = s.startedMs), store.observations(ObsFilter(toMs = s.startedMs)))
+            val l = TripReview.load(store, grid, s)
+            TripReview.review(grid, s.startedMs, end, l.track, l.obs, l.beforeTrack, l.beforeObs)
         }
     }
 
