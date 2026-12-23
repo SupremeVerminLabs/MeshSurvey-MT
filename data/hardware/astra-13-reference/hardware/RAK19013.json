@@ -1,0 +1,134 @@
+{
+  "id": "RAK19013",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.009999992699997235
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0017865326159289606
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.015124004101256439
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    19.99999,
+    7.38653,
+    30.82799
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19013-lite.glb",
+      "triangles": 9804,
+      "bytes": 230508,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -9.999993,
+          0.0,
+          -15.413996
+        ],
+        [
+          9.999992,
+          7.386532,
+          15.413996
+        ]
+      ],
+      "sha256": "e5333883af90dca9d935701cb93d36ed6d7d743dbc3a064146f34122375089eb"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0008
+        ],
+        [
+          20.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      -0.28999,
+      -1.78653
+    ],
+    [
+      19.99999,
+      30.538,
+      5.6
+    ]
+  ],
+  "stepSha256": "347d3cad79bfbbab2c79bab30dbc662953f15fbce79cbdc9b675c97692a66d6a",
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19013 · LiPo + solar",
+  "productTitle": "LiPo Solar Power Slot Module | RAK19013",
+  "productUrl": "https://store.rakwireless.com/products/rak19013-lipo-solar-power-slot-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19013.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19013-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

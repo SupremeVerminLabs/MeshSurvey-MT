@@ -1,0 +1,173 @@
+{
+  "id": "RAK13302",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0030000000000004884
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    11.54,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13302-lite.glb",
+      "triangles": 14061,
+      "bytes": 298032,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          11.54,
+          12.5
+        ]
+      ],
+      "sha256": "9e10558c2e6818f7a9a918cd04ed06d86fd3bfd60139ecb8a22bc563f2fe530e"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889898
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002535698
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099908
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 7.5 1.1.1",
+      [
+        [
+          -0.0,
+          -0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      -0.0,
+      -3.0
+    ],
+    [
+      35.0,
+      25.0,
+      8.54
+    ]
+  ],
+  "stepSha256": "2c5cdefb65131c91435a74b697cb2cfd37d4c7d65a15415fe467bb264bdc500d",
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13302 · 1 W LoRa",
+  "productTitle": "High Power Module for LoRa® with SX1262 + SKY66122 Booster | High-power LoRa hardware capable of up to 1W (30 dBm) output | RAK13302",
+  "productUrl": "https://store.rakwireless.com/products/rak13302-meshtastic-1w-lora-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13302.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13302-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40_2X20_4MM_M",
+    [
+      5.499996940625,
+      22.800007623222456,
+      -1.6499975498918094
+    ],
+    [
+      -12.000003059375,
+      -1.1499975498918094,
+      -10.300007623222456
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

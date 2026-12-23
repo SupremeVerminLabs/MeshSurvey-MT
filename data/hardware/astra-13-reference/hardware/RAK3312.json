@@ -1,0 +1,176 @@
+{
+  "id": "RAK3312",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016653392912003564
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.015
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    20.0,
+    4.66534,
+    30.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019"
+    ],
+    "Connectors": [
+      "Connectors_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK3312-lite.glb",
+      "triangles": 20376,
+      "bytes": 418836,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -10.0,
+          0.0,
+          -14.999999
+        ],
+        [
+          10.0,
+          4.66534,
+          15.0
+        ]
+      ],
+      "sha256": "b155fffebb4eb57c3df5ec13e6bb19f60991d8b2bcb59976305f159f8034f9a9"
+    }
+  },
+  "mounts": {
+    "CORE": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.007610107
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        -9.9e-08
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0153
+        ],
+        [
+          20.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.66534
+    ],
+    [
+      20.0,
+      30.0,
+      3.0
+    ]
+  ],
+  "stepSha256": "8b335ba4b63767874d204646cadd41aaa0c0f560f2f47bdd8ab7930b10a0a4ef",
+  "plug": [
+    "axe640124",
+    [
+      10.000002197266,
+      28.20000061297468,
+      -1.6653391929698715
+    ],
+    [
+      2.4207834172784715e-06,
+      -1.1576694073665212,
+      -13.200000948250807
+    ]
+  ],
+  "category": "Cores",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK3312 · ESP32-S3 + LoRa",
+  "productTitle": "Espressif ESP32-S3 WiFi BLE Dual Core Module for LoRaWAN® with LoRa SX1262 | RAK3312",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-core-module-rak3312-lora-wifi-ble",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK3312.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK3312-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · CORE. Check electrical and firmware support. The store page may include accessories outside this model."
+}

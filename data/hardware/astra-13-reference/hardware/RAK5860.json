@@ -1,0 +1,186 @@
+{
+  "id": "RAK5860",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      0.03464803731996787
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0021592783336516343
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      -0.015481644668517027
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    38.90793,
+    4.77728,
+    25.42471
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024",
+      "Electronics_025",
+      "Electronics_026",
+      "Electronics_027",
+      "Electronics_028"
+    ],
+    "Connectors": [
+      "Connectors_029"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK5860-lite.glb",
+      "triangles": 55416,
+      "bytes": 1218824,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -19.453963,
+          0.0,
+          -12.712356
+        ],
+        [
+          19.453964,
+          4.777278,
+          12.712356
+        ]
+      ],
+      "sha256": "36c5b04d93927c3f0a923dfa659bc7c981bc2a700ac9b5d96e0f122ca08dd0f2"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.034840821
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.003128261
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.001878587
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 18.1.1",
+      [
+        [
+          -54.102,
+          -28.194,
+          -0.7518
+        ],
+        [
+          -19.102,
+          -3.194,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -54.102,
+      -28.194,
+      -2.15928
+    ],
+    [
+      -15.19407,
+      -2.76929,
+      2.618
+    ]
+  ],
+  "stepSha256": "6fd76ea650c50a84b44989d6a07eb6b6645e4375efe1beff292271cea03f5c1a",
+  "plug": [
+    "axe640124",
+    [
+      -48.59896302413,
+      -5.402957669496318,
+      -1.4018396946018714
+    ],
+    [
+      -11.996963249554767,
+      -1.0259196990460682,
+      -10.291042855903726
+    ]
+  ],
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK5860 · BG77 cellular",
+  "productTitle": "NB-IoT LTE CAT M1 Quectel BG77 | Cellular IoT Module | RAK5860",
+  "productUrl": "https://store.rakwireless.com/products/rak5860-lte-nb-iot-extension-board",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK5860.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK5860-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

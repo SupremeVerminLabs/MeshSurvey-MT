@@ -1,0 +1,111 @@
+{
+  "id": "RAK5802",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017500030752526794
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0036499998164120783
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00006,
+    16.65,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK5802-lite.glb",
+      "triangles": 24396,
+      "bytes": 531500,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.500031,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.500031,
+          16.650001,
+          12.5
+        ]
+      ],
+      "sha256": "61b5dd132e43deed2da4641f6ce3b1f2398e7645c1644094cbb2d193a00921c1"
+    }
+  },
+  "mounts": {},
+  "boardData": [],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.65
+    ],
+    [
+      35.00006,
+      25.0,
+      13.0
+    ]
+  ],
+  "stepSha256": "0a0500f3e3d3d68a037b8153b28661cf15fb8be884e661cd3bf769b33fc24a18",
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK5802 · RS-485",
+  "productTitle": "RS485 Module 3PEAK TP8485E | RAK5802",
+  "productUrl": "https://store.rakwireless.com/products/rak5802-rs485-interface",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK5802.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK5802-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {},
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

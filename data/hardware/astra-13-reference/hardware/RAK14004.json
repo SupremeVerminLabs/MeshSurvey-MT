@@ -1,0 +1,177 @@
+{
+  "id": "RAK14004",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0010614799858183564
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    2.26148,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020"
+    ],
+    "Connectors": [
+      "Connectors_013"
+    ],
+    "Substrate": [
+      "Substrate_014"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14004-lite.glb",
+      "triangles": 46968,
+      "bytes": 1119392,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          2.26148,
+          12.5
+        ]
+      ],
+      "sha256": "1ece259c2a753f7130937f818b831197cf2a95caca14f2eba5b2b8928fc50733"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889902
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          35.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.06148
+    ],
+    [
+      35.0,
+      25.0,
+      1.2
+    ]
+  ],
+  "stepSha256": "a9422ca9e2efa0bc82d3f38c108e917e4e13359b3bcf9251b99631c5bf8342c6",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.0614798875878715
+    ],
+    [
+      -12.000007396146806,
+      -0.8557398854972758,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14004 · Keypad interface",
+  "productTitle": "RAK14004+RAK14009 | WisBlock Keypad Module",
+  "productUrl": "https://store.rakwireless.com/products/rak14004-rak14009-wisblock-keypad-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14004.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14004-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

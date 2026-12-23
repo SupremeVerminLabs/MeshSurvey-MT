@@ -1,0 +1,177 @@
+{
+  "id": "RAK14012",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003600000119535258
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    12.49,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020"
+    ],
+    "Connectors": [
+      "Connectors_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14012-lite.glb",
+      "triangles": 10723,
+      "bytes": 225228,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.5,
+          0.0,
+          -12.5
+        ],
+        [
+          7.5,
+          12.49,
+          12.5
+        ]
+      ],
+      "sha256": "11ef193f2cd842c3f000936a92f4e8a82f7231c847b7b1db1e3b7fe7cafc95e4"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889902
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.00134718
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          15.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.6
+    ],
+    [
+      15.0,
+      25.0,
+      8.89
+    ]
+  ],
+  "stepSha256": "e79f49b402a68bda7ee41896f24f58ea921f60ef4352400444ec527caee716d2",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.0614798875878715
+    ],
+    [
+      -2.0000071540029367,
+      -0.8557398854972758,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14012 · RGB matrix",
+  "productTitle": "RGB LED Matrix Module | RAK14012",
+  "productUrl": "https://store.rakwireless.com/products/rak14012-wisblock-16x16-rgb-led-matrix",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14012.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14012-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

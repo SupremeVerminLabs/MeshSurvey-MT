@@ -1,0 +1,173 @@
+{
+  "id": "RAK13801",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017500003100000026
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981021154272
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000400000022
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00001,
+    4.55,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13801-lite.glb",
+      "triangles": 10910,
+      "bytes": 260544,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -17.500003,
+          0.0,
+          -12.5
+        ],
+        [
+          17.500004,
+          4.549998,
+          12.5
+        ]
+      ],
+      "sha256": "b9cef454f14dbea235c154961289689c383c55621a4f59db94b57a2e269d0363"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889884
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      35.00001,
+      25.0,
+      2.9
+    ]
+  ],
+  "stepSha256": "f760a6c8588ebc7e672c689e69653896eddc69bacd7937863b984914c9ae5166",
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13801 · UWB ranging",
+  "productTitle": "UWB Module Decawave DWM1000 | RAK13801",
+  "productUrl": "https://store.rakwireless.com/products/uwb-module-decawave-dwm1000-rak13801",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13801.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13801-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.500014400000001,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -11.999985599999999,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

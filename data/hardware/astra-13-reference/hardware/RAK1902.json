@@ -1,0 +1,247 @@
+{
+  "id": "RAK1902",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362112
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0014018397928323204
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004999999832362104
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    2.16194,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012"
+    ],
+    "Connectors": [
+      "Connectors_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK1902-lite.glb",
+      "triangles": 3670,
+      "bytes": 84696,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          2.16194,
+          5.077
+        ]
+      ],
+      "sha256": "58ea5c9e81b10965309f9428a8e868f6565b0103f4dde82743c73e554e4b22dc"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639986
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999927
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639986
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000073
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640004
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999927
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360132
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549991
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -0.7518
+        ],
+        [
+          10.077,
+          10.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.40184
+    ],
+    [
+      10.077,
+      10.077,
+      0.7601
+    ]
+  ],
+  "stepSha256": "71dcde2995c808a30265b72f8bba3bdbe11f35b8cd60f6979d657ab940cf969d",
+  "plug": [
+    "axe624124",
+    [
+      4.999990469971,
+      8.19997256731968,
+      -1.4018396946018346
+    ],
+    [
+      -9.363700608666647e-06,
+      -1.0259196990460313,
+      -3.199972733648071
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK1902 · Pressure",
+  "productTitle": "Barometric Pressure Sensor STMicroelectronics LPS22HB | RAK1902",
+  "productUrl": "https://store.rakwireless.com/products/rak1902-kps22hb-barometric-pressure-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK1902.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK1902-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

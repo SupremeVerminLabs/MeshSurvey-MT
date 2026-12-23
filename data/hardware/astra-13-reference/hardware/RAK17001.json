@@ -1,0 +1,185 @@
+{
+  "id": "RAK17001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003600000119535258
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    12.8,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_025",
+      "Electronics_026",
+      "Electronics_027",
+      "Electronics_028"
+    ],
+    "Connectors": [
+      "Connectors_024"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK17001-lite.glb",
+      "triangles": 42559,
+      "bytes": 993252,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          12.8,
+          12.5
+        ]
+      ],
+      "sha256": "9f9ae2d1e97955289c0d19ef849d77958f228c204ab8ec5b9739ff45b778a11d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0328899
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001956017
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0020999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0203
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.6
+    ],
+    [
+      35.0,
+      25.0,
+      9.2
+    ]
+  ],
+  "stepSha256": "b9954ef9b9f9e8e72b4f123c3d23bbe937974d8e3676a170ea02f40d3b1e7938",
+  "plug": [
+    "axe640124",
+    [
+      5.499995483398,
+      22.799999575376685,
+      -1.6703176113198712
+    ],
+    [
+      -12.000004591107807,
+      -1.1601586181278243,
+      -10.29999938911217
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK17001 · H-bridge driver",
+  "productTitle": "H-Bridge Motor Driver ST Microelectronics STSPIN250 | RAK17001",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-h-bridge-motor-driver-rak17001",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK17001.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK17001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

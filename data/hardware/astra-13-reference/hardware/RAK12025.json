@@ -1,0 +1,245 @@
+{
+  "id": "RAK12025",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004999999832362113
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016703177095503201
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.004999999832362112
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.154,
+    2.65532,
+    10.154
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_010"
+    ],
+    "Connectors": [
+      "Connectors_009"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12025-lite.glb",
+      "triangles": 12294,
+      "bytes": 294216,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.077,
+          0.0,
+          -5.077
+        ],
+        [
+          5.077,
+          2.655318,
+          5.077
+        ]
+      ],
+      "sha256": "95028d15799f1a7209c7187773107ec682b5b11248f7ddf435e3e5e09f828791"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639978
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999566
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640012
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000434
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360639
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001549983
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -1.0203
+        ],
+        [
+          10.077,
+          10.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.077,
+      -0.077,
+      -1.67032
+    ],
+    [
+      10.077,
+      10.077,
+      0.985
+    ]
+  ],
+  "stepSha256": "4b2532748de60169b60279e35d9bdaf89d6d491625dd4fba79c47e555a3f4fc9",
+  "plug": [
+    "axe624124",
+    [
+      4.999982463086,
+      8.199466277036683,
+      -1.6703176113198346
+    ],
+    [
+      -1.737058560902227e-05,
+      -1.1601586181277876,
+      -3.1994664433650737
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12025 · Gyroscope",
+  "productTitle": "Gyroscope Sensor STMicroelectronics I3G4250D | RAK12025",
+  "productUrl": "https://store.rakwireless.com/products/rak12025-wisblock-gyroscope-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12025.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12025-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

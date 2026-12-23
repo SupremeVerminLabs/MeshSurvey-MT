@@ -1,0 +1,171 @@
+{
+  "id": "RAK19006",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00971347547428614
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0031683959737421772
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    19.42695,
+    8.1684,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ],
+    "Substrate": [
+      "Substrate_006"
+    ],
+    "Connectors": [
+      "Connectors_014"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19006-lite.glb",
+      "triangles": 22235,
+      "bytes": 469676,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -9.713475,
+          -0.0,
+          -12.5
+        ],
+        [
+          9.713476,
+          8.168396,
+          12.5
+        ]
+      ],
+      "sha256": "98f150b05dfb5645206e0b83522d68a56b80aa075a102f877f9e4864780c2083"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.025103372
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002378224
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099894
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1.1",
+      [
+        [
+          -0.0,
+          0.0,
+          -1.0109
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      0.0,
+      -3.1684
+    ],
+    [
+      19.42695,
+      25.0,
+      5.0
+    ]
+  ],
+  "stepSha256": "43478d7976dcec32a36abc56c2cbad4f2f5988bbe730d78c49ed90868e0f21fc",
+  "plug": [
+    "axe640124",
+    [
+      5.499998038125,
+      22.799993657778682,
+      -1.6609196277688714
+    ],
+    [
+      -2.000001794236936,
+      -1.155459646526602,
+      -10.299993471514167
+    ]
+  ],
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19006 · Wireless charging",
+  "productTitle": "Wireless Charger Module ConvenientPower CPS3008 | RAK19006",
+  "productUrl": "https://store.rakwireless.com/products/wireless-charge-module-rak19006",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19006.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19006-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

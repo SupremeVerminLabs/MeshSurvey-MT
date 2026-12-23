@@ -1,0 +1,172 @@
+{
+  "id": "RAK12012",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0014694797043530727
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    3.12348,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Connectors": [
+      "Connectors_012"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12012-lite.glb",
+      "triangles": 13788,
+      "bytes": 327380,
+      "maxBoundsDeltaMm": 0.0015,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          3.12198,
+          12.5
+        ]
+      ],
+      "sha256": "8f36b93c907051f81257be843be796e74da2c0f87416f5c0e358a2665613b889"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889898
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0034777
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099907
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          35.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.46948
+    ],
+    [
+      35.0,
+      25.0,
+      1.654
+    ]
+  ],
+  "stepSha256": "db71dcdeada51b7a58be141ac836586a2eaf89a7de9451d0e8884bfea32badae",
+  "plug": [
+    "axe640124",
+    [
+      5.499996801836,
+      22.800006935005683,
+      -1.0614798875878715
+    ],
+    [
+      -12.000003272669806,
+      -0.8557398854972758,
+      -10.300006748741168
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12012 · Heart rate",
+  "productTitle": "Heart Rate Sensor Maxim Integrated MAX30102 | RAK12012",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-heart-rate-sensor-rak12012",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12012.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12012-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

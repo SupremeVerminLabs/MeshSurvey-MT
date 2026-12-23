@@ -1,0 +1,154 @@
+{
+  "id": "RAK19003",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.018111728155031242
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003400000024041261
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.015
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    37.77454,
+    9.4,
+    30.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024",
+      "Electronics_025",
+      "Electronics_026",
+      "Electronics_027",
+      "Electronics_028",
+      "Electronics_029",
+      "Electronics_030",
+      "Electronics_031",
+      "Electronics_032",
+      "Electronics_033",
+      "Electronics_034",
+      "Electronics_035",
+      "Electronics_036",
+      "Electronics_037"
+    ],
+    "Connectors": [
+      "Connectors_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19003-lite.glb",
+      "triangles": 68416,
+      "bytes": 1444300,
+      "maxBoundsDeltaMm": 2e-06,
+      "boundsMm": [
+        [
+          -18.887272,
+          -0.0,
+          -14.999999
+        ],
+        [
+          18.88727,
+          9.4,
+          15.0
+        ]
+      ],
+      "sha256": "ff9e50312534311cf57687b00c9c198b4291899c497eed53ff8ed00fcf25812c"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 7.5 1.1.1",
+      [
+        [
+          -0.001,
+          0.0,
+          -1.0
+        ],
+        [
+          36.999,
+          30.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.77554,
+      0.0,
+      -3.4
+    ],
+    [
+      36.999,
+      30.0,
+      6.0
+    ]
+  ],
+  "stepSha256": "3c25e95f34cf57e3c207a680350d2ba67dd19adc8fe2d1e21dc6b63f399dc013",
+  "category": "Baseboards",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19003 · Mini base",
+  "productTitle": "WisBlock Mini Base Board | RAK19003",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-base-board-rak19003",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19003-VC-VD-VE.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19003-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

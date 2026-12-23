@@ -1,0 +1,166 @@
+{
+  "id": "RAK12037",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.025118002354223633
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0028546000017035393
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    50.236,
+    12.151,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011"
+    ],
+    "Substrate": [
+      "Substrate_001"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12037-lite.glb",
+      "triangles": 49725,
+      "bytes": 900464,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -25.118002,
+          -0.0,
+          -12.5
+        ],
+        [
+          25.118002,
+          12.151,
+          12.5
+        ]
+      ],
+      "sha256": "d5af91ca93d589dac5fe6659f12e20a6c9077115090709b3127b79430b1c23b3"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.040507908
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002681098
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          50.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.8546
+    ],
+    [
+      50.236,
+      25.0,
+      9.2964
+    ]
+  ],
+  "stepSha256": "261982684ebde2e283e2cf84eed518b9b83529cb2d579b4bd960bff3b686d2b7",
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12037 · SCD30 CO₂",
+  "productTitle": "CO2 Sensor Sensirion SCD30 | RAK12037",
+  "productUrl": "https://store.rakwireless.com/products/co2-sensor-sensirion-scd30-rak12037",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12037.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12037-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -19.500011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

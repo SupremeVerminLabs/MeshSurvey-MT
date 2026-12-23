@@ -1,0 +1,165 @@
+{
+  "id": "RAK18003",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017614977767581603
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002500040811653921
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999281
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.23001,
+    4.85004,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18003-lite.glb",
+      "triangles": 27198,
+      "bytes": 532852,
+      "maxBoundsDeltaMm": 2.5e-05,
+      "boundsMm": [
+        [
+          -17.614978,
+          3e-06,
+          -12.5
+        ],
+        [
+          17.615003,
+          4.850041,
+          12.5
+        ]
+      ],
+      "sha256": "43a3c22c058037e100bfa2d80832cde532f82204fc96a8547316de56de336fdf"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.033004884
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.003035657
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -3e-05,
+      -0.0,
+      -2.50004
+    ],
+    [
+      35.22998,
+      25.0,
+      2.35
+    ]
+  ],
+  "stepSha256": "b9a0d4e1f17f3078505c5c084f1fab81d719495ec9725080c14bfbdff3755720",
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18003 · Audio interposer",
+  "productTitle": "WisBlock Audio Interposer | RAK18003",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-audio-interposer-rak18003",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18003.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18003-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -12.000011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

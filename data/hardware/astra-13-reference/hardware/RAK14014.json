@@ -1,0 +1,168 @@
+{
+  "id": "RAK14014",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01751158555563149
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002029998104738588
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.01248841794999995
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.02317,
+    4.03,
+    25.02317
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14014-lite.glb",
+      "triangles": 19774,
+      "bytes": 421760,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.511586,
+          0.0,
+          -12.511582
+        ],
+        [
+          17.511585,
+          4.029998,
+          12.511583
+        ]
+      ],
+      "sha256": "3ed4550853821ed7ee8c7230f678327edee7eaf34a5a4fc12b60ca46124c54b0"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032901492
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0035057
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002110979
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      -0.02316,
+      -2.03
+    ],
+    [
+      35.02317,
+      25.0,
+      2.0
+    ]
+  ],
+  "stepSha256": "c6458a6d5da9fa2f42ced627e9674422123c766f72faf870b27a56dfbae0f063",
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14014 · Touch TFT interface",
+  "productTitle": "240x320 Pixel Full Color TFT Display with Touch Screen | RAK14014",
+  "productUrl": "https://store.rakwireless.com/products/240x320-pixel-full-color-tft-display-with-touch-screen-rak14014",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14014.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14014-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -12.000011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

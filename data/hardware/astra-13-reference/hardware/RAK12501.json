@@ -1,0 +1,173 @@
+{
+  "id": "RAK12501",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.004986626086217775
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00140183979283232
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.01149999983236215
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.18075,
+    3.90184,
+    23.154
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_016"
+    ],
+    "Substrate": [
+      "Substrate_008"
+    ],
+    "Connectors": [
+      "Connectors_015"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12501-lite.glb",
+      "triangles": 7905,
+      "bytes": 167268,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.090373,
+          0.0,
+          -11.577
+        ],
+        [
+          5.090374,
+          3.90184,
+          11.577
+        ]
+      ],
+      "sha256": "6b59458f3cf7259a205c7e9d2f446b777b4d556ace3ff2de12021eabcb71e60d"
+    }
+  },
+  "mounts": {
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.004140502
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.001563365
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 6.1.1.1",
+      [
+        [
+          -0.077,
+          -0.077,
+          -0.7518
+        ],
+        [
+          10.077,
+          23.077,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.10375,
+      -0.077,
+      -1.40184
+    ],
+    [
+      10.077,
+      23.077,
+      2.5
+    ]
+  ],
+  "stepSha256": "806991244fd2e8be7159bbd7487216689ad80ad83f421886e683c25e1e5167e4",
+  "plug": [
+    "axe624124",
+    [
+      4.999991335449001,
+      21.200607302427684,
+      -1.4018396946018346
+    ],
+    [
+      -8.498222608288586e-06,
+      -1.0259196990460313,
+      -9.700607334645625
+    ]
+  ],
+  "category": "GNSS",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12501 · L76K GNSS",
+  "productTitle": "GNSS GPS Location Module Quectel L76K | Compact GNSS Module with UART, Ideal for Low-power Tracking | RAK12501",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-rak12501-gnss-module",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12501.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12501-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

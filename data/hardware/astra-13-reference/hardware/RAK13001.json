@@ -1,0 +1,172 @@
+{
+  "id": "RAK13001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003669770222030849
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    18.71241,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Connectors": [
+      "Connectors_008"
+    ],
+    "Substrate": [
+      "Substrate_009"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13001-lite.glb",
+      "triangles": 33614,
+      "bytes": 700884,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          18.712406,
+          12.5
+        ]
+      ],
+      "sha256": "c942b38b0bc5cf3c84f44239ebd0413b77e6a30bd33f7de1976f04b6684676b0"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0328899
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001633009
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0020999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.7671
+        ],
+        [
+          35.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.66977
+    ],
+    [
+      35.0,
+      25.0,
+      15.04264
+    ]
+  ],
+  "stepSha256": "7c5156cb5e28166b43b79906f35c101b8992cb86ef83952cb08ca05af8f965a1",
+  "plug": [
+    "axe640124",
+    [
+      5.499995483398,
+      22.799999575376685,
+      -1.4170797082018713
+    ],
+    [
+      -12.000004591107807,
+      -1.0335397066400807,
+      -10.29999938911217
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13001 · 2 A relay",
+  "productTitle": "Relay Module 30V 2A HONGFA HF46F | RAK13001",
+  "productUrl": "https://store.rakwireless.com/products/relay-io-rak13001",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13001.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,250 @@
+{
+  "id": "RAK12010",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.005
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0010614799858183201
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.005
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.0,
+    3.2736,
+    10.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015"
+    ],
+    "Connectors": [
+      "Connectors_006"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12010-lite.glb",
+      "triangles": 4767,
+      "bytes": 108040,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.0,
+          0.0,
+          -5.0
+        ],
+        [
+          5.0,
+          3.273603,
+          5.0
+        ]
+      ],
+      "sha256": "86c97457888dfbe2eb30f28cf0df24d49c3fc771a75f6f7f18b00c031ffc2755"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639975
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999804
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639975
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000196
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640015
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999804
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360009
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00154998
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -0.4115
+        ],
+        [
+          10.0,
+          10.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.06148
+    ],
+    [
+      10.0,
+      10.0,
+      2.21212
+    ]
+  ],
+  "stepSha256": "8d214be03bc15f1c71a0c950858bee7fdcd84ccda08895d38efcb2727c3d1d9a",
+  "plug": [
+    "axe624124",
+    [
+      4.999979929731,
+      8.200096076020683,
+      -1.0614798875878346
+    ],
+    [
+      -1.9958510290685183e-05,
+      -0.8557398854972389,
+      -3.2000961877793923
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12010 · VEML7700 light",
+  "productTitle": "Light Sensor Vishay VEML7700 | RAK12010",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-ambient-light-sensor-rak12010",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12010.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12010-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

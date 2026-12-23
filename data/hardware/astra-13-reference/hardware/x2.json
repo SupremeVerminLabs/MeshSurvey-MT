@@ -1,0 +1,146 @@
+{
+  "id": "x2",
+  "sourceToCatalogMeters": [
+    [
+      -1.0,
+      0.0,
+      0.0,
+      0.003208328831467681
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.000249999985098839
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0,
+      -0.006111399955412509
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    24.36334,
+    13.96,
+    17.78
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_034",
+      "Main_035",
+      "Main_036",
+      "Main_037",
+      "Main_042",
+      "Main_043",
+      "Main_050",
+      "Main_051",
+      "Main_053",
+      "Main_054",
+      "Main_055"
+    ],
+    "Camera": [
+      "Camera_030",
+      "Camera_031",
+      "Camera_032",
+      "Camera_033"
+    ],
+    "Expansion": [
+      "Expansion_038",
+      "Expansion_039",
+      "Expansion_040",
+      "Expansion_041",
+      "Expansion_044",
+      "Expansion_045",
+      "Expansion_046",
+      "Expansion_047",
+      "Expansion_048",
+      "Expansion_049"
+    ],
+    "Shield": [
+      "Shield_052"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "x2-lite.glb",
+      "triangles": 28961,
+      "bytes": 652104,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -12.18167,
+          0.0,
+          -8.89
+        ],
+        [
+          12.181669,
+          13.96,
+          8.89
+        ]
+      ],
+      "sha256": "ea0edfc28a3e2f2ca8b0b7f107ed0a95414bc2cf7afe30aaae412a8a2bf471ae"
+    }
+  },
+  "vendor": "Seeed Studio",
+  "name": "XIAO ESP32S3 Sense",
+  "notes": "Camera assembly, expansion board and card socket included. Confirm camera revision before planning clearance.",
+  "productUrl": "https://www.seeedstudio.com/XIAO-ESP32S3-Sense-p-5639.html",
+  "cadUrl": "https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/seeed-studio-xiao-esp32s3-sense-3d_model.zip",
+  "stepSha256": "a37c6b41d5660cd3310fea05edde0238762fe00da4de623936b7ca66814cb698",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "x2-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Camera": 19,
+    "Expansion": 9,
+    "Shield": 9
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "Seeed Studio"
+}

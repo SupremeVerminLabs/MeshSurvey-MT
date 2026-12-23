@@ -1,0 +1,243 @@
+{
+  "id": "RAK12054",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00499999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0050000027
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    3.4,
+    10.00001
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12054-lite.glb",
+      "triangles": 2594,
+      "bytes": 59076,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -4.99999,
+          0.0,
+          -5.000003
+        ],
+        [
+          4.99999,
+          3.399998,
+          5.000003
+        ]
+      ],
+      "sha256": "7d482326f1c27b9d1de5b70df5ef610bc7b8e557f042d74990171a0933eaccab"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999979
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360226
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          10.0,
+          10.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      9.99998,
+      10.00001,
+      1.75
+    ]
+  ],
+  "stepSha256": "2a2d0fe456bfbb2bfc2566a4eb41cc146bf01538883c7a756aefaf98d63c1957",
+  "plug": [
+    "axe624124",
+    [
+      4.9999899999999995,
+      8.199882000107694,
+      -1.6499980040310829
+    ],
+    [
+      -1.0935425809321941e-07,
+      -1.1499990280202537,
+      -3.199879317898679
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12054 · Magnetic encoder",
+  "productTitle": "Magnetic Encoder Osram AS5600-ASOT | RAK12054",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-hall-effect-magnetic-sensor-rak12054",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12054.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12054-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

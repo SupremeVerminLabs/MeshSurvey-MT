@@ -1,0 +1,167 @@
+{
+  "id": "RAK14008",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075000104
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981021154272
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.00002,
+    3.51956,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012"
+    ],
+    "Substrate": [
+      "Substrate_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14008-lite.glb",
+      "triangles": 4177,
+      "bytes": 100272,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.50001,
+          0.0,
+          -12.5
+        ],
+        [
+          7.500011,
+          3.519558,
+          12.5
+        ]
+      ],
+      "sha256": "e967a7563613ecc2fea78d5668da5b3da04108e362431679d8a2d41187416c1d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889891
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      15.00002,
+      25.0,
+      1.86956
+    ]
+  ],
+  "stepSha256": "f8afcb96da1061db9d46be45986cb0393ee3787f787540e88dccf5c3484d30ed",
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14008 · Gesture sensor",
+  "productTitle": "Gesture Sensor PixArt Imaging PAJ7620U2 | RAK14008",
+  "productUrl": "https://store.rakwireless.com/products/rak14008-gesture-recognition-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14008.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14008-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.500014400000001,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -1.9999855999999987,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

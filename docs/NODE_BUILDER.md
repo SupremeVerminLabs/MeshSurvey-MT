@@ -62,8 +62,8 @@ before any catalogue or AR work is built on them.
   join the catalog by id with direct maker links and lite models, WisBlock modules sit on RAK19007 in My builds' "Put
   together" view and in WisBlock assembly using each module's own slot matrix (C and D underneath), and the example layouts
   can be added as builds. Builds can be saved as a parts list (JSON): one record per part with its links, slots and
-  assembled slot matrices. A RAK13302 without a RAK3401 core is flagged in the build and in that file. None of the pack's
-  models or pictures are in the app or this repository.
+  assembled slot matrices. A RAK13302 without a RAK3401 core is flagged in the build and in that file. Since Dec 23 the pack also comes with the
+  app (see Part files and permission), so all of this works without importing anything.
 - **Packs from STEP files** (computers only; `core/.../hardware/StepImport.kt`, `ui/.../builder/StepPacks.kt`,
   `DesktopStepImport`): Packs > Make a pack from STEP files. Pick makers' .step or .stp files; each becomes a catalog part
   with a real-size model and its size measured from the model. The meshing is done by an outside converter: Python with the
@@ -92,7 +92,8 @@ Two more builder tabs read pack 13's data from an installed pack (any pack holdi
   Lid off, separation, cell position (−42 to +42 mm), wall or pole bracket, a box-overlap check on assembled positions, the
   pack's own exported model per variant, energy with and without sun (the pack's formulas), Save model (.glb), View in AR, and
   a deployment record (JSON) with the assumptions and, when a connected radio has reported device metrics, that reading with
-  its node id and time. Without the pack every piece is a plain block at published sizes; RAK board models stay device-only.
+  its node id and time. The pack comes with the app, so its models are used without importing anything; with no pack at all
+  every piece is a plain block at published sizes.
   Nothing here is approved by RAK, and the check can't show fit or weather sealing.
 
 ## Needs physical testing
@@ -122,7 +123,14 @@ marked unverified there.
 
 ## Part files and permission
 
-Part models derived from manufacturers' STEP files are **not stored in this repository** and do not ship with the app
-until the manufacturer has confirmed in writing that they may be redistributed. RAK's datasheet pages say "All rights
-reserved" and publish no terms for their 3D files. Once permission is confirmed, the files need their own entry in
-NOTICE, as the community licence can't cover them.
+On Dec 23, 2026 Vermin asked for all of Astra's MeshSurvey 13 pack to ship ("Dont exclude anything"). Its catalog, lite
+models, pictures, wiring data and drawings, Mini V2 models and credits are in `ui/src/jvmShared/resources/hardware-packs/catalog-13/`
+and load as a built-in pack (`BundledHardware`); the rest of the hand-off (notes, web bench, per-part records, Adafruit board
+files, scripts, which are never run) is in `data/hardware/astra-13-reference/`. Importing the pack again in Packs takes the
+built-in copy's place.
+
+RAK's models are reconstructions from the STEP files RAK publishes. RAK's datasheet pages say "All rights reserved" and
+publish no terms for their 3D files, and RAK hasn't yet confirmed in writing that the models may be redistributed; that
+request is still open (RAK-REVIEW.md). The Adafruit breakout drawings and models are adapted from CC BY-SA 3.0 board files
+and keep that licence, with the notices and licence texts in the pack's credits folder. NOTICE and Settings > About list
+all of this.

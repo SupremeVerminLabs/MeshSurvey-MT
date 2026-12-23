@@ -1,0 +1,175 @@
+{
+  "id": "RAK12005",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0031683959737421772
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.0,
+    7.95,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018"
+    ],
+    "Connectors": [
+      "Connectors_015"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12005-lite.glb",
+      "triangles": 12624,
+      "bytes": 252088,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          7.5,
+          7.95,
+          12.5
+        ]
+      ],
+      "sha256": "80935edae17a49aae8653571de849e9c8d6d39d58fcd867d6d1061df3121aee0"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889902
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002383304
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099906
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 8.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.016
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.1684
+    ],
+    [
+      15.0,
+      25.0,
+      4.7816
+    ]
+  ],
+  "stepSha256": "1f5bb19fe64adbccbff80e26b82c8caf5a9be028c31f2c488b66a8665a0f7e69",
+  "plug": [
+    "axe640124",
+    [
+      5.499992678359,
+      22.800005889224686,
+      -1.6659996124338978
+    ],
+    [
+      -2.0000071540029367,
+      -1.1579996388909095,
+      -10.30000570296017
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12005 · Rain interface",
+  "productTitle": "Rain Sensor Microchip MCP606 | RAK12005+RAK12030",
+  "productUrl": "https://store.rakwireless.com/products/rain-sensor-rak12005-module-and-rak12030-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12005.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12005-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

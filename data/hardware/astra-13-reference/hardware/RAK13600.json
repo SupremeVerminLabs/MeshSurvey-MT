@@ -1,0 +1,151 @@
+{
+  "id": "RAK13600",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017488000869751
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.002075000289630852
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012496999740600501
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    34.976,
+    5.885,
+    24.994
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020"
+    ],
+    "Connectors": [
+      "Connectors_021"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13600-lite.glb",
+      "triangles": 68570,
+      "bytes": 1691808,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -17.488001,
+          0.0,
+          -12.496999
+        ],
+        [
+          17.488001,
+          5.885,
+          12.497
+        ]
+      ],
+      "sha256": "3e33c88fdc3f0a9fc2a262577e336d44c9cf645378ddaadf25884ec0b9496d34"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0504
+        ],
+        [
+          34.976,
+          24.994,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -2.075
+    ],
+    [
+      34.976,
+      24.994,
+      3.81
+    ]
+  ],
+  "stepSha256": "d342614cb75295d8712d19c31eed805f00950ce5553d337804cc32c436cf158f",
+  "plug": [
+    "axe640124",
+    [
+      5.521004523164,
+      22.846986632700684,
+      -1.7004420372078712
+    ],
+    [
+      -11.966996391290461,
+      -1.1752208658074195,
+      -10.34998716777158
+    ]
+  ],
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13600 · NFC / RFID",
+  "productTitle": "NFC RFID NXP PN532 | RAK13600",
+  "productUrl": "https://store.rakwireless.com/products/rak13600-wisblock-nfc-reader",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13600.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13600-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

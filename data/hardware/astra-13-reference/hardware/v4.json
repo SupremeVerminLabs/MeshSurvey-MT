@@ -1,0 +1,158 @@
+{
+  "id": "v4",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.9966722471678042
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      -0.9923068140580138
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      1.0068447825559388
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    52.801205,
+    10.658772,
+    25.4
+  ],
+  "groups": {
+    "Screws": [
+      "Screws_000",
+      "Screws_001",
+      "Screws_002",
+      "Screws_067"
+    ],
+    "Main": [
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_032",
+      "Main_033",
+      "Main_034",
+      "Main_035",
+      "Main_036",
+      "Main_037",
+      "Main_038",
+      "Main_039",
+      "Main_040",
+      "Main_041",
+      "Main_042",
+      "Main_043",
+      "Main_044"
+    ],
+    "Display": [
+      "Display_045",
+      "Display_046",
+      "Display_047",
+      "Display_048",
+      "Display_049",
+      "Display_050",
+      "Display_051",
+      "Display_052",
+      "Display_053",
+      "Display_054",
+      "Display_055",
+      "Display_056",
+      "Display_057",
+      "Display_058",
+      "Display_059",
+      "Display_060",
+      "Display_061",
+      "Display_062"
+    ],
+    "Spacers": [
+      "Spacers_063",
+      "Spacers_064",
+      "Spacers_065",
+      "Spacers_066"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "v4-lite.glb",
+      "triangles": 28961,
+      "bytes": 601492,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -26.400603,
+          0.0,
+          -12.7
+        ],
+        [
+          26.400603,
+          10.658772,
+          12.7
+        ]
+      ],
+      "sha256": "ea64459c1430b40c79d08ce64445d529fd03023d9b7dc2192fc91adec1c115dc"
+    }
+  },
+  "vendor": "Heltec",
+  "name": "WiFi LoRa 32 V4",
+  "notes": "Board marked V4.3 in the CAD. The store may offer V4.3.1. Check the revision before ordering.",
+  "productUrl": "https://heltec.org/project/wifi-lora-32-v4",
+  "cadUrl": "https://resource.heltec.cn/download/3D/WiFi%20LoRa%2032%20V4(1).STEP",
+  "stepSha256": "27c908a16f16f784f128199b29f564e832df8b3347106ae72a0160599212fd5e",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "v4-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Screws": 25,
+    "Main": 0,
+    "Display": 16,
+    "Spacers": 7
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "Heltec"
+}

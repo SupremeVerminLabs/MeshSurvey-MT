@@ -14,7 +14,8 @@ import meshsurvey.ui.PickedFile
 
 /**
  * Everything the builder knows about hardware on this device: the built-in catalog, installed packs and the user's own
- * hardware file, merged in that order. Reading a pack's model goes through the pack store, so nothing is bundled.
+ * hardware file, merged in that order. The pack that comes with the app is read from the app's own files; imported packs
+ * through the pack store.
  */
 class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackStore?) {
     var packs: List<HardwarePacks.Staged> = emptyList(); private set
@@ -28,7 +29,9 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
 
     suspend fun reload() {
         val listing = packStore?.list()
-        packs = listing?.packs ?: emptyList()
+        val installed = listing?.packs ?: emptyList()
+        val builtIn = BundledHardware.pack?.takeIf { b -> installed.none { it.id == b.id } }
+        packs = listOfNotNull(builtIn) + installed
         problems = listing?.problems ?: emptyList()
         userItems = HwJson.parse(store.getMeta(USER_KEY) ?: "[]", USER_SOURCE).items
         catalog = HardwareCatalog(listOf(BuiltInHardware.items) + packs.map { it.items } + listOf(userItems))
@@ -38,7 +41,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     fun sourceLabel(source: String): String = when (source) {
         HwItem.BUILT_IN -> "Comes with the app"
         USER_SOURCE -> "Your hardware file"
-        else -> packs.firstOrNull { it.id == source }?.let { "Pack: ${it.name}" } ?: "Pack $source"
+        else -> packs.firstOrNull { it.id == source }?.let { if (isBuiltIn(it)) "Comes with the app (${it.name})" else "Pack: ${it.name}" } ?: "Pack $source"
     }
 
     /** The model for [level] (or the nearest level the entry has a model for); null when it has none or it can't be read. */
@@ -47,14 +50,14 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         // Parts that share a model file share one loaded copy; each keeps its own catalog entry.
         val key = packs.firstOrNull { it.id == asset.pack }?.files?.get(asset.path) ?: (asset.pack + "/" + asset.path)
         val m = if (key in models) { modelOrder.remove(key); modelOrder.addLast(key); models[key] }
-        else runCatching { packStore?.read(asset.pack, asset.path)?.let { Glb.read(it) } }.getOrNull().also {
+        else runCatching { readFile(asset.pack, asset.path)?.let { Glb.read(it) } }.getOrNull().also {
             models[key] = it; modelOrder.addLast(key)
             while (modelOrder.size > MAX_MODELS) models.remove(modelOrder.removeFirst())
         }
         return m?.let { it to asset }
     }
 
-    suspend fun icon(item: HwItem): ByteArray? = item.icon?.let { path -> packStore?.read(item.source, path) }
+    suspend fun icon(item: HwItem): ByteArray? = item.icon?.let { path -> readFile(item.source, path) }
 
     /** Adds the entries in a hardware file to the user's own list (same id replaces), and returns what was read. */
     fun importUserFile(text: String): HwJson.Parsed {
@@ -70,6 +73,23 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     fun exportUserFile(): String = HwJson.write(userItems)
     fun clearUserFile() = store.setMeta(USER_KEY, HwJson.write(emptyList()))
 
+    /** Whether [p] is the hardware pack that comes with the app (not one imported on this device). */
+    fun isBuiltIn(p: HardwarePacks.Staged): Boolean = p === BundledHardware.pack
+
+    /** One file of a pack, from the app itself for the built-in pack or from the pack store for imported ones. */
+    suspend fun readFile(packId: String, path: String): ByteArray? {
+        val p = packs.firstOrNull { it.id == packId }
+        return if (p != null && isBuiltIn(p)) BundledHardware.read(path) else packStore?.read(packId, path)
+    }
+
+    private var showcase: Set<String>? = null
+    private fun builtInShowcase(): Set<String> = showcase ?: buildSet {
+        add("rak19007")
+        BundledHardware.read("telemetry/builds.json")?.decodeToString()?.let { t ->
+            meshsurvey.core.hardware.CatalogRecipes.builds(t, "rak19007", 0L).forEach { b -> b.lines.forEach { add(it.itemId.lowercase()) } }
+        }
+    }.also { showcase = it }
+
     /** A part's sidecar from an installed pack, by catalog id (later packs win); null when no pack has one. */
     fun sidecar(itemId: String): meshsurvey.core.hardware.PartSidecar? {
         val map = sidecarsById ?: buildMap {
@@ -84,16 +104,19 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     /** A data file from the first installed pack that has it, with the pack's id; null when none does. */
     suspend fun packText(path: String): Pair<String, String>? {
         val p = packs.firstOrNull { path in it.files } ?: return null
-        return packStore?.read(p.id, path)?.decodeToString()?.let { p.id to it }
+        return readFile(p.id, path)?.decodeToString()?.let { p.id to it }
     }
 
     /** Every builder part (sidecar plus model) in installed packs, as files the assembly view can read. */
     suspend fun packParts(): List<PickedFile> {
         val out = mutableListOf<PickedFile>()
         for (p in packs) for ((sku, text) in p.sidecars) {
+            // The built-in pack has over a hundred parts; loading them all at once is slow on a phone, so the assembly view
+            // gets the base and the parts in its example layouts. Every part is still in the catalog and in builds.
+            if (isBuiltIn(p) && sku.lowercase() !in builtInShowcase()) continue
             val named = runCatching { meshsurvey.core.hardware.PartSidecar.parse(text).modelFile }.getOrNull()?.takeIf { it in p.files }
             val glbPath = named ?: p.files.keys.firstOrNull { it.substringAfterLast('/') == "$sku.glb" } ?: continue
-            val bytes = packStore?.read(p.id, glbPath) ?: continue
+            val bytes = readFile(p.id, glbPath) ?: continue
             out += PickedFile("$sku.glb") { bytes }
             out += PickedFile("$sku.json") { text.encodeToByteArray() }
         }

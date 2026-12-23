@@ -1,0 +1,177 @@
+{
+  "id": "RAK13006",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175000031
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0036000000092503547
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00001,
+    12.15,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022"
+    ],
+    "Substrate": [
+      "Substrate_001"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13006-lite.glb",
+      "triangles": 9369,
+      "bytes": 206556,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -17.500003,
+          0.0,
+          -12.5
+        ],
+        [
+          17.500004,
+          12.15,
+          12.5
+        ]
+      ],
+      "sha256": "a927b191a5201264d159e58965d9c6208e72b6636ed49fe07e545cb4bb17988d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889909
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001935698
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.6
+    ],
+    [
+      35.00001,
+      25.0,
+      8.55
+    ]
+  ],
+  "stepSha256": "3f09fa347c60082808db4cdee45f06c1740b389e1cb48aa04ea5212e1b49e55e",
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13006 · CAN bus",
+  "productTitle": "CAN Bus Interface Microchip MCP2518FD | RAK13006",
+  "productUrl": "https://store.rakwireless.com/products/can-bus-interface-microchip-mcp2518fd-rak13006",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13006.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13006-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -12.000011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

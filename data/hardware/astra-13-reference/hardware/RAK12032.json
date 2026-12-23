@@ -1,0 +1,248 @@
+{
+  "id": "RAK12032",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.00499999
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0016499981022615809
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0050000027
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    9.99998,
+    2.54,
+    10.00001
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12032-lite.glb",
+      "triangles": 4358,
+      "bytes": 109732,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -4.99999,
+          0.0,
+          -5.000003
+        ],
+        [
+          4.99999,
+          2.539998,
+          5.000003
+        ]
+      ],
+      "sha256": "48c8883dcd68ff5997cafc59dca50465d6023ab51d35cdf0cb19c04de345924b"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.002999979
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009639995
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.010000021
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002360226
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00155
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          10.0,
+          10.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.65
+    ],
+    [
+      9.99998,
+      10.00001,
+      0.89
+    ]
+  ],
+  "stepSha256": "141db95b0a0a2b83a1b85acbe95c39d7451fea35cec3120f2d51ba66eca97191",
+  "plug": [
+    "axe624124",
+    [
+      4.9999899999999995,
+      8.199882000107694,
+      -1.6499980040310829
+    ],
+    [
+      -1.0935425809321941e-07,
+      -1.1499990280202537,
+      -3.199879317898679
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12032 · 3-axis motion",
+  "productTitle": "3-Axis Accelerometer Analog Devices ADXL313 | RAK12032",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-3-axis-acceleration-sensor-rak12032",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12032.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12032-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

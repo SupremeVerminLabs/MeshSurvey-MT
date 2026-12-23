@@ -1,0 +1,174 @@
+{
+  "id": "RAK13005",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0036499998164120783
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    16.65,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Connectors": [
+      "Connectors_001"
+    ],
+    "Electronics": [
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13005-lite.glb",
+      "triangles": 15090,
+      "bytes": 322320,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          16.650001,
+          12.5
+        ]
+      ],
+      "sha256": "2f4386be5d9b63d6346829dbf3cb3caf58e363bc646a6227079e340c6f2bcaae"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889881
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0019017
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 7.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.016
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.65
+    ],
+    [
+      35.0,
+      25.0,
+      13.0
+    ]
+  ],
+  "stepSha256": "a8d806de46b6c3f564637338c810aca6c9800fa46ac03e2afb2e0e138f46f126",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.800004961728682,
+      -1.6659996124338978
+    ],
+    [
+      -11.999985769390806,
+      -1.1579996388909095,
+      -10.300004775464167
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13005 · LIN bus",
+  "productTitle": "LIN Module Infineon TLE7259-3 | RAK13005",
+  "productUrl": "https://store.rakwireless.com/products/lin-bus-module-rak13005",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13005.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13005-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

@@ -1,0 +1,174 @@
+{
+  "id": "RAK13003",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017499999195337
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0029700007681845893
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125000001490115
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    34.492,
+    11.54,
+    24.492
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Connectors": [
+      "Connectors_005"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13003-lite.glb",
+      "triangles": 10474,
+      "bytes": 229584,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.245999,
+          0.0,
+          -12.246001
+        ],
+        [
+          17.245999,
+          11.54,
+          12.246
+        ]
+      ],
+      "sha256": "5751cbb5a30889d0977fd882e9ef83dad16828312d775f12c38ba0421860aa23"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.03288988
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002566459
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.254,
+          0.254,
+          -1.0008
+        ],
+        [
+          34.746,
+          24.746,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.254,
+      0.254,
+      -2.97
+    ],
+    [
+      34.746,
+      24.746,
+      8.57
+    ]
+  ],
+  "stepSha256": "d8049ff5928c12981b8888b2b634da94228c801ff0ad545a60d8122a6ebf9466",
+  "plug": [
+    "axe640124",
+    [
+      5.500014305115,
+      22.800004961728682,
+      -1.6507595392298982
+    ],
+    [
+      -11.999985041795044,
+      -1.1503795425890668,
+      -10.300004571737354
+    ]
+  ],
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13003 · GPIO expansion",
+  "productTitle": "IO Expansion Module Microchip MCP23017 | RAK13003",
+  "productUrl": "https://store.rakwireless.com/products/io-expansion-module-rak13003",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13003.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13003-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

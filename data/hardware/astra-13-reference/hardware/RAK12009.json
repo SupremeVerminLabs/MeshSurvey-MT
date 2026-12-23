@@ -1,0 +1,181 @@
+{
+  "id": "RAK12009",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003684557984619
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    15.64456,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_020",
+      "Electronics_021",
+      "Electronics_022",
+      "Electronics_023",
+      "Electronics_024"
+    ],
+    "Connectors": [
+      "Connectors_019"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK12009-lite.glb",
+      "triangles": 36904,
+      "bytes": 827124,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.5,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.5,
+          15.644559,
+          12.5
+        ]
+      ],
+      "sha256": "052106852b8fd185689d6c812772049f0353f00abc80d9b89e36a1b4c5dd6253"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889906
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001865465
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099905
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0143
+        ],
+        [
+          35.0,
+          25.0,
+          -0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.68456
+    ],
+    [
+      35.0,
+      25.0,
+      11.96
+    ]
+  ],
+  "stepSha256": "e4db2712ef396f179219dd1f4142345ccc9d23048862d6cd25e463311bb4364a",
+  "plug": [
+    "axe640124",
+    [
+      5.499988891602,
+      22.800005221128682,
+      -1.6643231721948712
+    ],
+    [
+      -12.000011182903805,
+      -1.1571613501270681,
+      -10.300005034864167
+    ]
+  ],
+  "category": "Sensors",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK12009 · MQ-3 gas",
+  "productTitle": "Gas Sensor Winsen Electronics MQ3 | RAK12009",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-mq3-gas-sensor-rak12009",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK12009.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK12009-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

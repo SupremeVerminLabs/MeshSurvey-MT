@@ -1,0 +1,131 @@
+{
+  "id": "RAK19009",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.018499988400006055
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003500000000206413
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.014999995399994557
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    36.99998,
+    12.7,
+    29.99999
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ],
+    "Connectors": [
+      "Connectors_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19009-lite.glb",
+      "triangles": 18687,
+      "bytes": 368124,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -18.499988,
+          -0.0,
+          -14.999995
+        ],
+        [
+          18.49999,
+          12.7,
+          14.999995
+        ]
+      ],
+      "sha256": "1493531a9b0a58a90b8bbc2de3430fe37b57dcbe648ddd566fcbedc8374224d5"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          37.0,
+          30.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -0.0,
+      -0.0,
+      -3.5
+    ],
+    [
+      36.99998,
+      29.99999,
+      9.2
+    ]
+  ],
+  "stepSha256": "ee6a27bb72841232f9947882cf9b011a6a09529c504b3efdf7b2c2011a79d700",
+  "category": "Baseboards",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19009 · Mini + power slot",
+  "productTitle": "Mini Base Board with Power Slot | RAK19009",
+  "productUrl": "https://store.rakwireless.com/products/rak19009-mini-base-board-with-power-slot",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19009.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19009-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

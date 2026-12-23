@@ -1,0 +1,114 @@
+{
+  "id": "RAK19014",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0096100836530043
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0008746001000000008
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.014854998907012933
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    20.7798,
+    7.5,
+    30.28998
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017",
+      "Electronics_018",
+      "Electronics_019",
+      "Electronics_020"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK19014-lite.glb",
+      "triangles": 81818,
+      "bytes": 1557872,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -10.389901,
+          0.0,
+          -15.144991
+        ],
+        [
+          10.389901,
+          7.499998,
+          15.144991
+        ]
+      ],
+      "sha256": "76b3f740b55a551e70a305ebda30c854e0a51f53325123e55e1d44ae033c0ed0"
+    }
+  },
+  "mounts": {},
+  "boardData": [],
+  "sourceBoxMm": [
+    [
+      -0.77982,
+      -0.28999,
+      -0.8746
+    ],
+    [
+      19.99998,
+      29.99999,
+      6.6254
+    ]
+  ],
+  "stepSha256": "5fba7d50bd10481218b761b6c25abe860880fe17248fa3f0b49e2f0c4b6ec2b9",
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK19014 · USB + battery",
+  "productTitle": "USB Battery Power Slot Module | RAK19014",
+  "productUrl": "https://store.rakwireless.com/products/usb-battery-power-slot-module-rak19014",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK19014.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK19014-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {},
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

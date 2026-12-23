@@ -1,0 +1,172 @@
+{
+  "id": "RAK16002",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0075000104
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003999999995365451
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999999
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    15.00002,
+    13.2,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_015",
+      "Electronics_016",
+      "Electronics_017"
+    ],
+    "Substrate": [
+      "Substrate_002"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK16002-lite.glb",
+      "triangles": 8194,
+      "bytes": 185200,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -7.50001,
+          -0.0,
+          -12.5
+        ],
+        [
+          7.500011,
+          13.2,
+          12.5
+        ]
+      ],
+      "sha256": "9285fc4cd0575a6d737c918c4055fd6efe6e436e5f135cfcde0492374912855d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.022889891
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001535698
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          15.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -4.0
+    ],
+    [
+      15.00002,
+      25.0,
+      9.2
+    ]
+  ],
+  "stepSha256": "65f829c93d721807e243d644f73420f07c702ce1dff5d4ef8cf12a0e0c66e4b5",
+  "category": "Power",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK16002 · Coulomb counter",
+  "productTitle": "Coulomb Sensor Analog Devices LTC2941 | RAK16002",
+  "productUrl": "https://store.rakwireless.com/products/rak16002-coulomb-sensor",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK16002.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK16002-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.500014400000001,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -1.9999855999999987,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

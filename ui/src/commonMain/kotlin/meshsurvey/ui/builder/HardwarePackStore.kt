@@ -5,7 +5,7 @@ import meshsurvey.ui.PickedFile
 
 /**
  * Hardware packs kept in the app's own storage on this device (Android app files, or the app's folder on Windows). Packs
- * are never bundled with the app or uploaded. On a computer a pack folder can also be copied straight into [folderHint];
+ * are never uploaded (the one pack that comes with the app is [BundledHardware], read separately). On a computer a pack folder can also be copied straight into [folderHint];
  * it is checked the next time the builder opens.
  */
 interface HardwarePackStore {

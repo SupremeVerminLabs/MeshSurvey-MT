@@ -1,0 +1,138 @@
+{
+  "id": "ada904",
+  "vendor": "Adafruit",
+  "name": "INA219 · #904",
+  "productTitle": "Bus voltage · current",
+  "category": "Wired telemetry",
+  "modelBasis": "EAGLE layout · estimated heights",
+  "notes": "Approximate component bodies and 1.6 mm PCB. Match the board revision and pad labels before wiring.",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "sourceDimensionsXYZmm": [
+    25.4,
+    8.335,
+    20.32
+  ],
+  "introduced": 12,
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "productUrl": "https://www.adafruit.com/product/904",
+  "cadUrl": "https://raw.githubusercontent.com/adafruit/Adafruit-INA219-Current-Sensor-PCB/master/Adafruit%20INA219%20STEMMA%20QT.brd",
+  "boardSha256": "2a114d101bf924a550649b8eadee45d16584debab93e88410f6f2ab86a05fb45",
+  "thumbnail": "ada904-card.webp",
+  "groups": {
+    "Pads": [
+      "Pads_0",
+      "Pads_3"
+    ],
+    "Components": [
+      "Components_1",
+      "Components_2",
+      "Components_4",
+      "Components_5",
+      "Components_6",
+      "Components_7",
+      "Components_8"
+    ],
+    "Substrate": [
+      "Substrate_9"
+    ]
+  },
+  "explodeMm": {
+    "Components": 4
+  },
+  "mounts": {},
+  "lods": {
+    "lite": {
+      "file": "ada904.glb",
+      "sha256": "6a560087b6263df40bc485dd9372240b9fa01d3df4439c76a63a3b28f5a871ae",
+      "triangles": 8900,
+      "bytes": 168504,
+      "boundsMm": [
+        [
+          -12.7,
+          0.0,
+          -10.16
+        ],
+        [
+          12.7,
+          8.335,
+          10.16
+        ]
+      ]
+    }
+  },
+  "telemetry": {
+    "label": "INA219",
+    "diagram": "ada904.svg",
+    "sizeMm": [
+      25.4,
+      20.32
+    ],
+    "header": [
+      {
+        "pin": 1,
+        "header": "JP1",
+        "x": 6.35,
+        "y": 17.78,
+        "net": "VCC",
+        "label": "VIN",
+        "role": "V"
+      },
+      {
+        "pin": 2,
+        "header": "JP1",
+        "x": 8.89,
+        "y": 17.78,
+        "net": "GND",
+        "label": "GND",
+        "role": "G"
+      },
+      {
+        "pin": 3,
+        "header": "JP1",
+        "x": 11.43,
+        "y": 17.78,
+        "net": "SCL",
+        "label": "SCL",
+        "role": "C"
+      },
+      {
+        "pin": 4,
+        "header": "JP1",
+        "x": 13.97,
+        "y": 17.78,
+        "net": "SDA",
+        "label": "SDA",
+        "role": "D"
+      },
+      {
+        "pin": 5,
+        "header": "JP1",
+        "x": 16.51,
+        "y": 17.78,
+        "net": "VIN-",
+        "label": "VIN-",
+        "role": null
+      },
+      {
+        "pin": 6,
+        "header": "JP1",
+        "x": 19.05,
+        "y": 17.78,
+        "net": "VIN+",
+        "label": "VIN+",
+        "role": null
+      }
+    ],
+    "assumedAddress": "0x40",
+    "metrics": "Bus voltage · current",
+    "relatedRAK": "RAK16000",
+    "license": "Adafruit Industries • CC BY-SA • see credits/adafruit/Adafruit-INA219-Current-Sensor-PCB.md",
+    "loadPathIncluded": false
+  }
+}

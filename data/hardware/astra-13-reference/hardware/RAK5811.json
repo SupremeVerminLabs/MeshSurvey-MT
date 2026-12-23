@@ -1,0 +1,168 @@
+{
+  "id": "RAK5811",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.01749999511098926
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0036500000183079494
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125000004
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    34.99999,
+    16.65,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ],
+    "Substrate": [
+      "Substrate_003"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK5811-lite.glb",
+      "triangles": 12080,
+      "bytes": 262872,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -17.499995,
+          -0.0,
+          -12.5
+        ],
+        [
+          17.499995,
+          16.65,
+          12.5
+        ]
+      ],
+      "sha256": "3899569a51071b9cc67b4ab8c2ba2615b7d7cdb0c21c29e3b78d3a4e7d932e09"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889901
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.001885698
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002099397
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE_9",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.65
+    ],
+    [
+      34.99999,
+      25.0,
+      13.0
+    ]
+  ],
+  "stepSha256": "f2bbbf7c22080eff8478d90e3b7d2487f3166c4576f77cf69f449f44d8620d20",
+  "category": "Interfaces & drivers",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK5811 · 0–5 V input",
+  "productTitle": "0-5V Interface Module STMicroelectronics LM2902 | RAK5811",
+  "productUrl": "https://store.rakwireless.com/products/rak5811-0-5v-analog-interface",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK5811.STEP",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK5811-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M_6",
+    [
+      5.499989,
+      22.799497201651306,
+      -1.6499980038849398
+    ],
+    [
+      -12.000011,
+      -1.1499980038849398,
+      -10.299497201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

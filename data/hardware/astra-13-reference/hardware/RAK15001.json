@@ -1,0 +1,245 @@
+{
+  "id": "RAK15001",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.005
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.00166599971066432
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.005
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    10.0,
+    2.216,
+    10.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_009",
+      "Electronics_010"
+    ],
+    "Connectors": [
+      "Connectors_008"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK15001-lite.glb",
+      "triangles": 6137,
+      "bytes": 142172,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -5.0,
+          0.0,
+          -5.0
+        ],
+        [
+          5.0,
+          2.216,
+          5.0
+        ]
+      ],
+      "sha256": "80d92176e7325a481f7ba70e79d9347f130ce9019657081ffc4f41d70eea5e87"
+    }
+  },
+  "mounts": {
+    "A": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639985
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999419
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        -1.0,
+        0.0,
+        0.0,
+        0.009639985
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0038857
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        -0.003000581
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "C": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.009640005
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        0.0,
+        0.0,
+        -1.0,
+        0.009999419
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "D": [
+      [
+        0.0,
+        0.0,
+        1.0,
+        -0.002359624
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0,
+        0.00259
+      ],
+      [
+        1.0,
+        0.0,
+        0.0,
+        -0.00154999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 5.1.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.016
+        ],
+        [
+          10.0,
+          10.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -1.666
+    ],
+    [
+      10.0,
+      10.0,
+      0.55
+    ]
+  ],
+  "stepSha256": "7755fe7a672318d9f60d35c78bb777c4c1d64bb403c60f6b219cf3af43f12330",
+  "plug": [
+    "axe624124",
+    [
+      4.999989986420001,
+      8.20048141741768,
+      -1.6659996124338345
+    ],
+    [
+      -9.901821290014823e-06,
+      -1.1579996388908462,
+      -3.2004815291763897
+    ]
+  ],
+  "category": "Storage",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK15001 · Flash",
+  "productTitle": "Flash Module GigaDevice GD25Q16 | RAK15001",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-flash-module-rak15001",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK15001.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK15001-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · A, B, C, D. Check electrical and firmware support. The store page may include accessories outside this model."
+}

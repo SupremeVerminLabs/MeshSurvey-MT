@@ -1,0 +1,132 @@
+{
+  "id": "x0",
+  "sourceToCatalogMeters": [
+    [
+      -1.0,
+      0.0,
+      0.0,
+      0.002567649260663383
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      0.0002500000000000021
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0,
+      -0.006111399955412509
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    22.481981,
+    4.46,
+    17.78
+  ],
+  "groups": {
+    "Main": [
+      "Main_000",
+      "Main_001",
+      "Main_002",
+      "Main_003",
+      "Main_004",
+      "Main_005",
+      "Main_006",
+      "Main_007",
+      "Main_008",
+      "Main_009",
+      "Main_010",
+      "Main_011",
+      "Main_012",
+      "Main_013",
+      "Main_014",
+      "Main_015",
+      "Main_016",
+      "Main_017",
+      "Main_018",
+      "Main_019",
+      "Main_020",
+      "Main_021",
+      "Main_022",
+      "Main_023",
+      "Main_024",
+      "Main_025",
+      "Main_026",
+      "Main_027",
+      "Main_028",
+      "Main_029",
+      "Main_030",
+      "Main_031",
+      "Main_032",
+      "Main_033",
+      "Main_034",
+      "Main_035",
+      "Main_036",
+      "Main_037",
+      "Main_038",
+      "Main_039",
+      "Main_040",
+      "Main_041",
+      "Main_042",
+      "Main_043",
+      "Main_044",
+      "Main_046",
+      "Main_047"
+    ],
+    "Shield": [
+      "Shield_045"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "x0-lite.glb",
+      "triangles": 12867,
+      "bytes": 297848,
+      "maxBoundsDeltaMm": 0.0,
+      "boundsMm": [
+        [
+          -11.240991,
+          -0.0,
+          -8.89
+        ],
+        [
+          11.24099,
+          4.46,
+          8.89
+        ]
+      ],
+      "sha256": "002f360037d4acae1738b754d43388508a2ba0439b9c196967925fd5538553ac"
+    }
+  },
+  "vendor": "Seeed Studio",
+  "name": "XIAO nRF52840 Sense",
+  "notes": "Seeed lists this archive under Sense. The file name is XIAO-nRF52840 v15. Check sensor population before assigning a SKU.",
+  "productUrl": "https://www.seeedstudio.com/Seeed-XIAO-BLE-Sense-nRF52840-p-5253.html",
+  "cadUrl": "https://files.seeedstudio.com/wiki/XIAO-BLE/seeed-studio-xiao-nrf52840-3d-model.zip",
+  "stepSha256": "7aae140f838ec4ccf624e1902c56fb5ad1161d8dc3b0d759ba379d1a83d75890",
+  "modelBasis": "Vendor STEP tessellation",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "x0-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Main": 0,
+    "Shield": 9
+  },
+  "introduced": 10,
+  "mounts": {},
+  "category": "Seeed Studio"
+}

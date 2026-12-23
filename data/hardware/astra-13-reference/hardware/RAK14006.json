@@ -1,0 +1,175 @@
+{
+  "id": "RAK14006",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.0175
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0032891670045129663
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.0125
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.0,
+    35.78917,
+    25.0
+  ],
+  "groups": {
+    "Electronics": [
+      "Electronics_000",
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013",
+      "Electronics_014",
+      "Electronics_017",
+      "Electronics_018"
+    ],
+    "Connectors": [
+      "Connectors_015"
+    ],
+    "Substrate": [
+      "Substrate_016"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK14006-lite.glb",
+      "triangles": 43511,
+      "bytes": 964828,
+      "maxBoundsDeltaMm": 0.0001,
+      "boundsMm": [
+        [
+          -17.5,
+          0.0001,
+          -12.5
+        ],
+        [
+          17.5,
+          35.789165,
+          12.5
+        ]
+      ],
+      "sha256": "44cd3caabb958e79ae2776416f634be76225510317a6749613b107f1fa567ade"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0328899
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.002252373
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0020999
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 2.1.1",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0058
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      0.0,
+      0.0,
+      -3.28917
+    ],
+    [
+      35.0,
+      25.0,
+      32.5
+    ]
+  ],
+  "stepSha256": "c368bcf3b3689e4aa430a2590600d72b7fce77f70ceb10ba1d788809092f51de",
+  "plug": [
+    "axe640124",
+    [
+      5.499995483398,
+      22.799999575376685,
+      -1.6558395238948715
+    ],
+    [
+      -12.000004591107807,
+      -1.1529195349533212,
+      -10.29999938911217
+    ]
+  ],
+  "category": "Displays & controls",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK14006 · Rotary input",
+  "productTitle": "Rotary Input Module BOURNS PEC11L-4125F-S0020 | RAK14006",
+  "productUrl": "https://store.rakwireless.com/products/rak14006-wisblock-rotary-input",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK14006.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK14006-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

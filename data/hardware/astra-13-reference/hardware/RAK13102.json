@@ -1,0 +1,128 @@
+{
+  "id": "RAK13102",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.038400000653867
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.004859996845605492
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.05472500011077555
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    50.0,
+    10.61,
+    29.45
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007",
+      "Electronics_008",
+      "Electronics_009",
+      "Electronics_010",
+      "Electronics_011",
+      "Electronics_012",
+      "Electronics_013"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK13102-lite.glb",
+      "triangles": 28813,
+      "bytes": 576960,
+      "maxBoundsDeltaMm": 1e-06,
+      "boundsMm": [
+        [
+          -25.000001,
+          0.0,
+          -14.725
+        ],
+        [
+          25.0,
+          10.609997,
+          14.725001
+        ]
+      ],
+      "sha256": "4052b55adf9d6f0c5f7f0d92d8a87b6cd9efd1b815ae7386ac76a1171794f8c6"
+    }
+  },
+  "mounts": {},
+  "boardData": [
+    [
+      "Open CASCADE STEP translator 6.8 1.1.1.1",
+      [
+        [
+          13.4,
+          40.0,
+          -1.6
+        ],
+        [
+          63.4,
+          69.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      13.4,
+      40.0,
+      -4.86
+    ],
+    [
+      63.4,
+      69.45,
+      5.75
+    ]
+  ],
+  "stepSha256": "b4fb4110e0fec618ca510c803069799341dd42e6eff8d8c0a2c3b69debb073be",
+  "category": "Radio & network",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK13102 · Blues NoteCarrier",
+  "productTitle": "WisBlock Blues NoteCarrier | RAK13102",
+  "productUrl": "https://store.rakwireless.com/products/wisblock-blues-notecarrier-rak13102",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK13102.step",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK13102-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "notes": "Individual model. No RAK19007 alignment verified. The store page may include accessories outside this model."
+}

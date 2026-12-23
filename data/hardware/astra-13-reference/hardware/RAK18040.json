@@ -1,0 +1,162 @@
+{
+  "id": "RAK18040",
+  "sourceToCatalogMeters": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      -0.017499977772800903
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.003199998100538469
+    ],
+    [
+      0.0,
+      -1.0,
+      0.0,
+      0.012500000399999281
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "sourceDimensionsXYZmm": [
+    35.00001,
+    5.55,
+    25.0
+  ],
+  "groups": {
+    "Substrate": [
+      "Substrate_000"
+    ],
+    "Electronics": [
+      "Electronics_001",
+      "Electronics_002",
+      "Electronics_003",
+      "Electronics_004",
+      "Electronics_005",
+      "Electronics_006",
+      "Electronics_007"
+    ]
+  },
+  "lods": {
+    "lite": {
+      "file": "RAK18040-lite.glb",
+      "triangles": 20520,
+      "bytes": 408132,
+      "maxBoundsDeltaMm": 2.5e-05,
+      "boundsMm": [
+        [
+          -17.499978,
+          0.0,
+          -12.5
+        ],
+        [
+          17.500004,
+          5.549998,
+          12.5
+        ]
+      ],
+      "sha256": "dc816c27ccae913ecc002b7e5e9c28a3a519026e1e2d7fd7122b1325df3d5b6d"
+    }
+  },
+  "mounts": {
+    "IO": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.032889884
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0023357
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.002098889
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "boardData": [
+    [
+      "BOARD_OUTLINE",
+      [
+        [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        [
+          35.0,
+          25.0,
+          0.0
+        ]
+      ]
+    ]
+  ],
+  "sourceBoxMm": [
+    [
+      -3e-05,
+      -0.0,
+      -3.2
+    ],
+    [
+      34.99998,
+      25.0,
+      2.35
+    ]
+  ],
+  "stepSha256": "b73711fa0f849c18bcd5d056ed2250352a3c85a4d8dd4f520287bcb77d14ab3a",
+  "category": "Audio",
+  "introduced": 11,
+  "vendor": "RAKwireless",
+  "name": "RAK18040 · Analog mic to I²S",
+  "productTitle": "Analog Microphone to I2S Module Nuvoton NAU85L40B | RAK18040",
+  "productUrl": "https://store.rakwireless.com/products/analog-microphone-to-i2s-module-nuvoton-nau85l40b-rak18040",
+  "cadUrl": "https://downloads.rakwireless.com/3D_File/WisBlock/3D_RAK18040.stp",
+  "modelBasis": "RAK STEP geometry",
+  "physicalCheck": false,
+  "manufacturerApproved": false,
+  "thumbnail": "RAK18040-card.webp",
+  "units": "m",
+  "baseAnchor": [
+    0,
+    0,
+    0
+  ],
+  "explodeMm": {
+    "Electronics": 4,
+    "Connectors": -2
+  },
+  "plug": [
+    "BTB40-2X20-4MM-M",
+    [
+      5.499989,
+      22.798989201651306,
+      -1.6499980038849398
+    ],
+    [
+      -12.000011,
+      -1.1499980038849398,
+      -10.298989201651306
+    ]
+  ],
+  "notes": "RAK19007 preview · IO. Check electrical and firmware support. The store page may include accessories outside this model."
+}

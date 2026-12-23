@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Weather rover",
+    "slots": {
+      "CORE": "RAK4631",
+      "A": "RAK1906",
+      "D": "RAK12500"
+    },
+    "goal": "Log environmental conditions alongside GNSS positions. Keep the sensor ventilated and away from heat sources."
+  },
+  {
+    "name": "Power survey",
+    "slots": {
+      "CORE": "RAK4631",
+      "IO": "RAK16000",
+      "A": "RAK1901"
+    },
+    "goal": "Compare current draw and ambient conditions. The external current measurement circuit needs separate review."
+  },
+  {
+    "name": "Daylight survey",
+    "slots": {
+      "CORE": "RAK4631",
+      "A": "RAK12010",
+      "B": "RAK12019",
+      "D": "RAK12501"
+    },
+    "goal": "Compare brightness and UV along a route. Check the optical window and firmware support before deployment."
+  },
+  {
+    "name": "Minimal node",
+    "slots": {
+      "CORE": "RAK4631"
+    },
+    "goal": "Start with the base and core, then choose modules. Check antenna, power source, enclosure and regional band separately."
+  }
+]
