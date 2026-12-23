@@ -316,7 +316,10 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                     }, fontSize = 11.sp, color = Pal.muted)
                 }
             }
-            (perf.notes + perf.unknownParts.map { "$it isn't in the catalog on this device" }).forEach { Text(it, fontSize = 12.sp, color = Pal.muted) }
+            val solarWarning = meshsurvey.core.hardware.BuildExport.solarVoltageWarning(b, lib.catalog)
+            (perf.notes + perf.unknownParts.map { "$it isn't in the catalog on this device" }).forEach {
+                Text(it, fontSize = 12.sp, color = if (it == solarWarning) Pal.bad else Pal.muted)
+            }
             if (state.owned.isNotEmpty() && b.lines.isNotEmpty()) {
                 val buy = Inventory.toBuy(b, state.owned)
                 Text(if (buy.isEmpty()) "You have every part for this build." else "Still to get: " +
@@ -383,6 +386,7 @@ private fun BuildDetail(lib: BuilderLibrary, state: BuildsState, b: NodeBuild, v
                 }) { Text("View in AR") }
             }
             message?.let { Text(it, fontSize = 12.sp) }
+            // The solar-voltage warning shows in red with the estimates above, so only the part rules here.
             meshsurvey.core.hardware.BuildExport.warnings(b).forEach { Text(it, fontSize = 12.sp, color = Pal.bad) }
             OutlinedTextField(b.notes, { update(b.copy(notes = it.take(2000))) }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
         }

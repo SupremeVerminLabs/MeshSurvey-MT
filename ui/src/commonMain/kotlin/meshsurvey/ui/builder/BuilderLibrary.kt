@@ -11,6 +11,8 @@ import meshsurvey.core.hardware.HwJson
 import meshsurvey.core.hardware.VisualLevel
 import meshsurvey.core.store.SqlStore
 import meshsurvey.ui.PickedFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Everything the builder knows about hardware on this device: the built-in catalog, installed packs and the user's own
@@ -28,14 +30,18 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     private var sidecarsById: Map<String, meshsurvey.core.hardware.PartSidecar>? = null
 
     suspend fun reload() {
-        val listing = packStore?.list()
+        // The first call parses the bundled pack's index (hundreds of KB) and reads the database: off the UI thread.
+        val (listing, builtInPack, user) = withContext(Dispatchers.Default) {
+            val listing = packStore?.list()
+            Triple(listing, BundledHardware.pack, HwJson.parse(store.getMeta(USER_KEY) ?: "[]", USER_SOURCE).items)
+        }
         val installed = listing?.packs ?: emptyList()
-        val builtIn = BundledHardware.pack?.takeIf { b -> installed.none { it.id == b.id } }
+        val builtIn = builtInPack?.takeIf { b -> installed.none { it.id == b.id } }
         packs = listOfNotNull(builtIn) + installed
         problems = listing?.problems ?: emptyList()
-        userItems = HwJson.parse(store.getMeta(USER_KEY) ?: "[]", USER_SOURCE).items
+        userItems = user
         catalog = HardwareCatalog(listOf(BuiltInHardware.items) + packs.map { it.items } + listOf(userItems))
-        models.clear(); modelOrder.clear(); sidecarsById = null
+        models.clear(); modelOrder.clear(); sidecarsById = null; showcase.clear()
     }
 
     fun sourceLabel(source: String): String = when (source) {
@@ -50,7 +56,7 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         // Parts that share a model file share one loaded copy; each keeps its own catalog entry.
         val key = packs.firstOrNull { it.id == asset.pack }?.files?.get(asset.path) ?: (asset.pack + "/" + asset.path)
         val m = if (key in models) { modelOrder.remove(key); modelOrder.addLast(key); models[key] }
-        else runCatching { readFile(asset.pack, asset.path)?.let { Glb.read(it) } }.getOrNull().also {
+        else withContext(Dispatchers.Default) { runCatching { readFile(asset.pack, asset.path)?.let { Glb.read(it) } }.getOrNull() }.also {
             models[key] = it; modelOrder.addLast(key)
             while (modelOrder.size > MAX_MODELS) models.remove(modelOrder.removeFirst())
         }
@@ -82,13 +88,18 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
         return if (p != null && isBuiltIn(p)) BundledHardware.read(path) else packStore?.read(packId, path)
     }
 
-    private var showcase: Set<String>? = null
-    private fun builtInShowcase(): Set<String> = showcase ?: buildSet {
-        add("rak19007")
-        BundledHardware.read("telemetry/builds.json")?.decodeToString()?.let { t ->
-            meshsurvey.core.hardware.CatalogRecipes.builds(t, "rak19007", 0L).forEach { b -> b.lines.forEach { add(it.itemId.lowercase()) } }
+    private val showcase = HashMap<String, Set<String>>()
+    /** The base and the parts in a pack's own example layouts (its telemetry/builds.json); just the base when it has none. */
+    private suspend fun showcaseFor(p: HardwarePacks.Staged): Set<String> {
+        showcase[p.id]?.let { return it }
+        val text = if ("telemetry/builds.json" in p.files || isBuiltIn(p)) readFile(p.id, "telemetry/builds.json")?.decodeToString() else null
+        val set = buildSet {
+            add("rak19007")
+            text?.let { t -> meshsurvey.core.hardware.CatalogRecipes.builds(t, "rak19007", 0L).forEach { b -> b.lines.forEach { add(it.itemId.lowercase()) } } }
         }
-    }.also { showcase = it }
+        showcase[p.id] = set
+        return set
+    }
 
     /** A part's sidecar from an installed pack, by catalog id (later packs win); null when no pack has one. */
     fun sidecar(itemId: String): meshsurvey.core.hardware.PartSidecar? {
@@ -108,25 +119,28 @@ class BuilderLibrary(private val store: SqlStore, val packStore: HardwarePackSto
     }
 
     /** Every builder part (sidecar plus model) in installed packs, as files the assembly view can read. */
-    suspend fun packParts(): List<PickedFile> {
+    suspend fun packParts(): List<PickedFile> = withContext(Dispatchers.Default) {
         val out = mutableListOf<PickedFile>()
         for (p in packs) for ((sku, text) in p.sidecars) {
-            // The built-in pack has over a hundred parts; loading them all at once is slow on a phone, so the assembly view
-            // gets the base and the parts in its example layouts. Every part is still in the catalog and in builds.
-            if (isBuiltIn(p) && sku.lowercase() !in builtInShowcase()) continue
+            // A big pack (the built-in one, or the same pack imported) has over a hundred parts; loading them all at once is
+            // slow on a phone and can run out of memory, so the assembly view gets the base and the parts in the pack's example
+            // layouts. Every part is still in the catalog and in builds.
+            if (p.sidecars.size > SHOWCASE_OVER && sku.lowercase() !in showcaseFor(p)) continue
             val named = runCatching { meshsurvey.core.hardware.PartSidecar.parse(text).modelFile }.getOrNull()?.takeIf { it in p.files }
             val glbPath = named ?: p.files.keys.firstOrNull { it.substringAfterLast('/') == "$sku.glb" } ?: continue
             val bytes = readFile(p.id, glbPath) ?: continue
             out += PickedFile("$sku.glb") { bytes }
             out += PickedFile("$sku.json") { text.encodeToByteArray() }
         }
-        return out
+        out
     }
 
     companion object {
         const val USER_KEY = "builder_user_hardware"
         const val USER_SOURCE = "user"
         const val MAX_MODELS = 48
+        /** Packs with more builder parts than this give the assembly view only their showcase parts. */
+        const val SHOWCASE_OVER = 24
         /** A starting point for someone writing their own entry. */
         val TEMPLATE: String = HwJson.write(listOfNotNull(BuiltInHardware.items.firstOrNull { it.id == "custom-pcb" }?.copy(id = "my-board", model = "My board")))
     }

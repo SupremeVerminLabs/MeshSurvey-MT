@@ -172,7 +172,12 @@ internal fun WiringTab(lib: BuilderLibrary, libVersion: Int, phone: Boolean, pic
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("${mod.label}: ${mod.metrics}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
         mod.relatedRak?.let { Text("WisBlock counterpart: $it. That compares the sensor only, not size, power or cost.", fontSize = 12.sp) }
-        mod.credit?.let { Text("Pad positions: $it", fontSize = 12.sp, color = Pal.muted) }
+        // The pack's credit points at a credits/ file the app can't open; show the licence's address instead (CC BY-SA 3.0 asks for it).
+        mod.credit?.let { c ->
+            val shown = if ("CC BY-SA" in c) c.replace(Regex("\\s*•\\s*see credits/\\S+"), "").replace("CC BY-SA", "CC BY-SA 3.0") +
+                " • https://creativecommons.org/licenses/by-sa/3.0/" else c
+            Text("Pad positions: $shown", fontSize = 12.sp, color = Pal.muted)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             Button(onClick = {
                 val svg = WiringGuide.exportSvg(g, host.id, mod.id, highlight) ?: return@Button

@@ -125,10 +125,14 @@ object StepImport {
             if (bytes.size < 84) throw GlbException("The converted .stl file is too short.")
             val n = Glb.u32(bytes, 80)
             if (n < 0 || 84L + n.toLong() * 50 > bytes.size) throw GlbException("The converted .stl file is cut short.")
+            if (n == 0) throw GlbException("The converted .stl file has no triangles.")
+            // Triangle count is known: fill a plain FloatArray (no boxed floats).
+            val flat = FloatArray(n * 9)
             for (t in 0 until n) {
                 val o = 84 + t * 50 + 12
-                for (k in 0 until 9) pos += Float.fromBits(Glb.u32(bytes, o + k * 4))
+                for (k in 0 until 9) flat[t * 9 + k] = Float.fromBits(Glb.u32(bytes, o + k * 4))
             }
+            return GlbModel(listOf(GlbPrimitive(flat, IntArray(n * 3) { it }, 0)), listOf(GREY), emptyList(), "stl")
         }
         val tris = pos.size / 9
         if (tris == 0) throw GlbException("The converted .stl file has no triangles.")
@@ -189,7 +193,9 @@ object StepImport {
     }
 
     fun entry(fileName: String, packId: String, category: HwCategory, manufacturer: String, converted: Converted, converter: String, dateText: String): HwItem {
-        val id = "$packId.${slug(fileName)}"
+        // Catalog ids are at most 64 characters: keep the whole part name (at most 48) and shorten the pack id to fit.
+        val part = slug(fileName)
+        val id = packId.take(64 - 1 - part.length).trimEnd('.', '-') + "." + part
         return HwItem(
             id = id, category = category, manufacturer = manufacturer.ifBlank { "Unknown maker" }, model = slug(fileName),
             summary = "Made from ${fileName.substringAfterLast('/').substringAfterLast('\\')} on this computer.",

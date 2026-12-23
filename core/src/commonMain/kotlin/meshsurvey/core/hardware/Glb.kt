@@ -154,9 +154,12 @@ object Glb {
             val type = a["componentType"]!!.jsonPrimitive.int
             val size = SIZES[type] ?: throw GlbException("Accessor $i has an unknown component type $type.")
             val start = (v["byteOffset"]?.jsonPrimitive?.int ?: 0) + (a["byteOffset"]?.jsonPrimitive?.int ?: 0)
-            val stride = v["byteStride"]?.jsonPrimitive?.int ?: (comps * size)
+            // A missing or zero stride means tightly packed; any other stride must at least hold one element.
+            val stride = (v["byteStride"]?.jsonPrimitive?.int ?: 0).let { if (it == 0) comps * size else it }
             val count = a["count"]!!.jsonPrimitive.int
-            if (count > 0 && start + (count - 1) * stride + comps * size > bin.size) throw GlbException("Accessor $i runs past the end of the data.")
+            if (start < 0 || count < 0 || stride < comps * size) throw GlbException("Accessor $i has a bad offset, count or stride.")
+            // In Long, so a huge count or stride can't wrap around and pass.
+            if (count > 0 && start.toLong() + (count - 1).toLong() * stride + comps * size > bin.size) throw GlbException("Accessor $i runs past the end of the data.")
             return intArrayOf(start, count, comps, type, stride)
         }
 
@@ -183,9 +186,7 @@ object Glb {
 
         fun ints(i: Int): IntArray {
             val a = accessor(i)
-            val (start, count, _, type, stride0) = layout(i, a)
-            val size = SIZES[type]!!
-            val stride = if (stride0 == 0) size else stride0
+            val (start, count, _, type, stride) = layout(i, a)
             return IntArray(count) { e ->
                 val o = start + e * stride
                 when (type) { 5121 -> bin[o].toInt() and 0xFF; 5123 -> u16(bin, o); 5125 -> u32(bin, o); else -> throw GlbException("Indices of type $type are not allowed.") }

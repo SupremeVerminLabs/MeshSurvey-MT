@@ -65,7 +65,7 @@ class DesktopStepImport(
                 val tail = r.second.lines().map { it.trim() }.filter { it.isNotEmpty() }.takeLast(3).joinToString(" / ").take(400)
                 throw StepImportSupport.Failed("The converter stopped with code ${r.first}" + (if (tail.isNotEmpty()) ": $tail" else "."))
             }
-            if (out.length() > MAX_OUTPUT_BYTES) throw StepImportSupport.Failed("The converter's model is over ${MAX_OUTPUT_BYTES / (1024 * 1024)} MB.")
+            if (out.length() > MAX_OUTPUT_BYTES) throw StepImportSupport.Failed("The converter's model is over ${MAX_OUTPUT_BYTES / (1024 * 1024)} MB.", tooBig = true)
             StepImportSupport.Output(out.name, out.readBytes(), fromCascadio)
         } finally {
             dir.deleteRecursively()
@@ -91,6 +91,7 @@ class DesktopStepImport(
 
     companion object {
         const val TIMED_OUT = -999
-        const val MAX_OUTPUT_BYTES = 400L * 1024 * 1024
+        /** A pack file holds at most 12 MB, so a converter output much bigger than this could never fit anyway. */
+        const val MAX_OUTPUT_BYTES = 64L * 1024 * 1024
     }
 }

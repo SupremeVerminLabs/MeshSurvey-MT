@@ -51,6 +51,24 @@ class NodeBuildTest {
     }
 
     @Test
+    fun aSixVoltPanelStraightOnAWisBlockBaseIsWarned() {
+        // 5 W panel, 6 V, on a RAK19007 with no separate charger: over the board's 5.5 V solar input.
+        val direct = NodeBuild("s", "Solar", listOf(BuildLine("rak19007"), BuildLine("rak4631"), BuildLine("solar-5w")))
+        assertTrue(BuildPerformance.run(direct, cat).notes.any { it.contains("5.5 V") })
+        assertTrue(BuildExport.warnings(direct, cat).any { it.contains("5.5 V") })
+        assertTrue(BuildExport.warnings(direct).isEmpty(), "without the catalog the panel's voltage isn't known")
+        // The board's own charger is still the board's input, so it doesn't clear the warning; RAK19003 is the same.
+        assertTrue(BuildExport.warnings(direct.copy(lines = direct.lines + BuildLine("chg-board")), cat).isNotEmpty())
+        val mini = direct.copy(lines = listOf(BuildLine("rak19003"), BuildLine("rak4631"), BuildLine("solar-10w")))
+        assertTrue(BuildExport.solarVoltageWarning(mini, cat)!!.startsWith("RAK19003"))
+        // A separate charger, a 5 V panel or a board other than these clears it.
+        assertNull(BuildExport.solarVoltageWarning(direct.copy(lines = direct.lines + BuildLine("chg-mppt")), cat))
+        assertNull(BuildExport.solarVoltageWarning(direct.copy(lines = listOf(BuildLine("rak19007"), BuildLine("solar-1w"))), cat))
+        assertNull(BuildExport.solarVoltageWarning(NodeBuild("h", "Heltec", listOf(BuildLine("heltec-v3"), BuildLine("solar-5w"))), cat))
+        assertTrue(BuildPerformance.run(repeater, cat).notes.none { it.contains("5.5 V") }, "the example repeater has an MPPT charger")
+    }
+
+    @Test
     fun outputAboveTheChipIsCappedAndSaid() {
         val r = BuildPerformance.run(repeater.copy(txDbm = 30.0), cat)
         assertEquals(22.0, r["txDbm"]!!.value)

@@ -75,7 +75,7 @@ internal fun FieldTab(lib: BuilderLibrary, libVersion: Int, phone: Boolean, nowM
     var lidOff by remember { mutableStateOf(false) }
     var cellOffset by remember { mutableStateOf(23f) }
     var showDesigner by remember { mutableStateOf(false) }
-    var energy by remember { mutableStateOf(FieldBuilds.Energy()) }
+    var energy by remember { mutableStateOf(FieldBuilds.Energy(capacityMah = field.capacityMah ?: 3200.0)) }
     var message by remember { mutableStateOf<String?>(null) }
     var az by remember { mutableStateOf(35.0) }
     var el by remember { mutableStateOf(30.0) }
@@ -93,7 +93,7 @@ internal fun FieldTab(lib: BuilderLibrary, libVersion: Int, phone: Boolean, nowM
             val d = if (f == null) emptyMap() else DESIGNER_EXPORTS.mapIndexedNotNull { i, p -> f.read(p)?.let { b -> runCatching { i to Glb.read(b) }.getOrNull() } }.toMap()
             Triple(v, m, d)
         }
-        loaded.first?.let { field = it }
+        loaded.first?.let { field = it; it.capacityMah?.let { c -> energy = energy.copy(capacityMah = c) } }
         models = loaded.second; designer = loaded.third
         if (variantIx !in field.variants.indices) variantIx = 0
         if (picked.isNotEmpty() && loaded.second.isEmpty() && loaded.first == null) message = "Those files had no field models or variants.json."
@@ -114,7 +114,7 @@ internal fun FieldTab(lib: BuilderLibrary, libVersion: Int, phone: Boolean, nowM
     Column(modifier.verticalScroll(rememberScrollState()).testTag("builderField")) {
         Text("Estimated layouts · not approved by RAK", fontSize = 12.sp, color = Pal.warn)
         Text(files?.label?.let { "Models from $it" + if (plain.isNotEmpty()) "; plain blocks for ${plain.joinToString { FieldBuilds.name(it) }}" else "" }
-            ?: "Plain blocks at published sizes. Add Astra's pack 13 in Packs, or pick its field and hardware files, to see the models.",
+            ?: "Pack models couldn't be read; showing plain blocks at published sizes. Pick the pack's field and hardware files to try again.",
             fontSize = 12.sp, color = Pal.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             field.variants.forEachIndexed { i, v -> FilterChip(variantIx == i, { variantIx = i }, { Text(v.name) }) }
@@ -159,18 +159,18 @@ internal fun FieldTab(lib: BuilderLibrary, libVersion: Int, phone: Boolean, nowM
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("Energy with and without sun", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Text("Enter battery-side currents including every accessory. Only the 3200 mAh capacity comes from RAK's listing; the rest are examples " +
+        Text("Enter battery-side currents including every accessory. Only the battery capacity comes from the pack (RAK's listing); the rest are examples " +
             "and don't change with the variant.", fontSize = 12.sp, color = Pal.muted)
         val e = energy
         val inputs = listOf(
             EnergyInput("Battery mAh", e.capacityMah) { v -> e.copy(capacityMah = v) }, EnergyInput("Nominal V", e.volts) { v -> e.copy(volts = v) },
-            EnergyInput("Usable %", e.usablePct) { v -> e.copy(usablePct = v) }, EnergyInput("Idle mA", e.idleMa) { v -> e.copy(idleMa = v) },
-            EnergyInput("Active mA", e.activeMa) { v -> e.copy(activeMa = v) }, EnergyInput("Active %", e.activePct) { v -> e.copy(activePct = v) },
+            EnergyInput("Usable %", e.usablePct, 100.0) { v -> e.copy(usablePct = v) }, EnergyInput("Idle mA", e.idleMa) { v -> e.copy(idleMa = v) },
+            EnergyInput("Active mA", e.activeMa) { v -> e.copy(activeMa = v) }, EnergyInput("Active %", e.activePct, 100.0) { v -> e.copy(activePct = v) },
             EnergyInput("Panel W", e.panelW) { v -> e.copy(panelW = v) }, EnergyInput("Peak sun h", e.sunHours) { v -> e.copy(sunHours = v) },
-            EnergyInput("Solar yield %", e.yieldPct) { v -> e.copy(yieldPct = v) })
+            EnergyInput("Solar yield %", e.yieldPct, 100.0) { v -> e.copy(yieldPct = v) })
         inputs.chunked(if (phone) 2 else 3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { i -> EnergyField(i.label, i.value) { v -> energy = i.set(v) } }
+                row.forEach { i -> EnergyField(i.label, i.value, i.max, field.capacityMah) { v -> energy = i.set(v) } }
             }
         }
         EnergyBars(energy)
@@ -205,18 +205,18 @@ internal fun FieldTab(lib: BuilderLibrary, libVersion: Int, phone: Boolean, nowM
         Text("The model and AR use what's on screen, including separation and the bracket. Put the lid back and separation at 0 for an assembled model. " +
             "AR places it on a table at real size (1 unit = 1 metre); brackets are tabletop previews with no wall or pole alignment.",
             fontSize = 12.sp, color = Pal.muted)
-        if (plain.any { it.startsWith("RAK") }) Text("RAK board models stay on this device until RAK gives written permission to ship them.", fontSize = 12.sp, color = Pal.muted)
         message?.let { Text(it, fontSize = 12.sp, color = Pal.muted, modifier = Modifier.padding(bottom = 12.dp)) }
     }
 }
 
-private class EnergyInput(val label: String, val value: Double, val set: (Double) -> FieldBuilds.Energy)
+private class EnergyInput(val label: String, val value: Double, val max: Double = Double.MAX_VALUE, val set: (Double) -> FieldBuilds.Energy)
 
+/** A number box; a value below 0 or over [max] (100 for percentages) is shown as an error and not used. [reset] refills it from [value]. */
 @Composable
-private fun EnergyField(label: String, value: Double, onValue: (Double) -> Unit) {
-    var text by remember(label) { mutableStateOf(trim(value)) }
-    val bad = text.toDoubleOrNull()?.let { it < 0 } ?: true
-    OutlinedTextField(text, { t -> text = t; t.toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() }?.let(onValue) },
+private fun EnergyField(label: String, value: Double, max: Double, reset: Any?, onValue: (Double) -> Unit) {
+    var text by remember(label, reset) { mutableStateOf(trim(value)) }
+    val bad = text.toDoubleOrNull()?.let { it < 0 || it > max } ?: true
+    OutlinedTextField(text, { t -> text = t; t.toDoubleOrNull()?.takeIf { it >= 0 && it <= max && it.isFinite() }?.let(onValue) },
         label = { Text(label, fontSize = 11.sp) }, isError = bad, singleLine = true, modifier = Modifier.width(150.dp))
 }
 

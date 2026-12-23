@@ -19,7 +19,8 @@ interface StepImportSupport {
 
     class Check(val ready: Boolean, val description: String)
     class Output(val fileName: String, val bytes: ByteArray, val fromCascadio: Boolean)
-    class Failed(message: String) : Exception(message)
+    /** [tooBig]: the output was over the size limit, so a coarser setting may still work. */
+    class Failed(message: String, val tooBig: Boolean = false) : Exception(message)
 }
 
 /** Turns picked STEP files into a device-only hardware pack, file by file, saying what happened to each. */
@@ -46,10 +47,12 @@ object StepPackMaker {
             val tolerances = if (custom.isNullOrBlank()) StepImport.TOLERANCES_MM else listOf(StepImport.TOLERANCES_MM.first())
             var done = false
             for (tol in tolerances) {
-                val out = try { support.convert(f, custom, tol) } catch (e: Exception) {
+                // Throwable, not Exception: a huge converter output can run out of memory, and that must not close the app.
+                val out = try { support.convert(f, custom, tol) } catch (e: Throwable) {
+                    if (e is StepImportSupport.Failed && e.tooBig && tol != tolerances.last()) continue
                     report += "${f.name}: not converted. ${e.message ?: e}"; done = true; break
                 }
-                val c = try { StepImport.normalize(StepImport.readModel(out.fileName, out.bytes), options, out.fromCascadio) } catch (e: Exception) {
+                val c = try { StepImport.normalize(StepImport.readModel(out.fileName, out.bytes), options, out.fromCascadio) } catch (e: Throwable) {
                     report += "${f.name}: the converter's file couldn't be read. ${e.message ?: e}"; done = true; break
                 }
                 if (c.glb.size > HardwarePacks.MAX_FILE_BYTES) {

@@ -100,6 +100,9 @@ class ArPlacementActivity : ComponentActivity() {
     private val showSaved = mutableStateOf(false)
     private val arPossible = mutableStateOf(true)
     private val busy = mutableStateOf(false)
+    /** The model has been read (or failed to read); until then the screen says it's opening. */
+    private val loaded = mutableStateOf(false)
+    private var resumedNow = false
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (!ok) fallTo3d("Camera access wasn't allowed, so AR can't start. This is the 3D view; allow the camera in Android settings to use AR.")
@@ -113,31 +116,50 @@ class ArPlacementActivity : ComponentActivity() {
         name = intent.getStringExtra(EXTRA_NAME)?.take(80)?.ifBlank { null } ?: "Build"
         wantAr = intent.getBooleanExtra(EXTRA_AR, true)
         previews.value = ArPreviews.decode(runCatching { previewList.readText() }.getOrNull())
-        val m = try {
-            ArMesh.from(Glb.read(File(cacheDir, MODEL_FILE).readBytes()))
-        } catch (e: Exception) {
-            loadError.value = "The build's model couldn't be opened: ${e.message ?: e.javaClass.simpleName}"; null
+        setContent { MaterialTheme { Screen() } }
+        // Reading and batching a big build takes seconds and a lot of memory, so it runs off the UI thread; an out-of-memory
+        // error is caught like any other failure and shown, rather than closing the app.
+        Thread {
+            val result = try {
+                Result.success(ArMesh.from(Glb.read(File(cacheDir, MODEL_FILE).readBytes())))
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+            runOnUiThread { if (!isDestroyed) showModel(result) }
+        }.start()
+    }
+
+    private fun showModel(result: Result<ArMesh>) {
+        val m = result.getOrElse { e ->
+            loadError.value = if (e is OutOfMemoryError) "The build's model is too big to open on this phone." else
+                "The build's model couldn't be opened: ${e.message ?: e.javaClass.simpleName}"
+            loaded.value = true
+            return
         }
         mesh = m
-        if (m != null) {
-            m.warnings.firstOrNull()?.let { notice.value = it }
-            val r = ArRenderer(m) { st -> runOnUiThread { status.value = st } }
-            renderer = r
-            glView = GLSurfaceView(this).apply {
-                preserveEGLContextOnPause = true
-                setEGLContextClientVersion(2)
-                setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-                setRenderer(r)
-                renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-                setOnTouchListener(Touch())
-            }
+        m.warnings.firstOrNull()?.let { notice.value = it }
+        val r = ArRenderer(m) { st -> runOnUiThread { status.value = st } }
+        renderer = r
+        glView = GLSurfaceView(this).apply {
+            preserveEGLContextOnPause = true
+            setEGLContextClientVersion(2)
+            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            setRenderer(r)
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            setOnTouchListener(Touch())
         }
-        setContent { MaterialTheme { Screen() } }
+        loaded.value = true
+        if (resumedNow) resumeView()
     }
 
     override fun onResume() {
         super.onResume()
+        resumedNow = true
         if (renderer == null) return
+        resumeView()
+    }
+
+    private fun resumeView() {
         if (wantAr) {
             val s = session
             if (s == null) startAr() else runCatching { s.resume() }.onFailure { fallTo3d(cameraTrouble(it)) }
@@ -148,6 +170,7 @@ class ArPlacementActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        resumedNow = false
         if (renderer == null) return
         glView.onPause()
         session?.pause()
@@ -353,6 +376,11 @@ class ArPlacementActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val err by loadError
+        val ready by loaded
+        if (!ready) {
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) { Text("Opening the build's model…") }
+            return
+        }
         if (err != null || renderer == null) {
             Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
                 Text(err ?: "The build's model couldn't be opened.")
