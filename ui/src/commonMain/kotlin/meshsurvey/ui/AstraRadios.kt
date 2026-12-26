@@ -56,8 +56,11 @@ enum class AxRadiosPage(val title: String) {
     SOURCES("Other sources"), RX_ONLY("Receive only"),
 }
 
-/** For off-screen shots: the Radios page to open first. Read once by the next Radios tab, then cleared. */
-var axRadiosStartPage: AxRadiosPage? = null
+/**
+ * A Radios page to open: set it (and open Tab.SETUP) to land on that page, e.g. RX_ONLY from the status strip's RX ONLY key,
+ * or before an off-screen shot. The Radios tab opens it, then clears it.
+ */
+var axRadiosStartPage by mutableStateOf<AxRadiosPage?>(null)
 
 /** The slot letter's colour: A in the accent, B in the information blue (as in the frames), C and D in the text colour. */
 @Composable
@@ -74,6 +77,8 @@ internal fun axPresetName(p: String?): String? = p?.let { s ->
 @Composable
 internal fun AxRadiosScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole?) -> Unit) {
     var page by remember { mutableStateOf(axRadiosStartPage.also { axRadiosStartPage = null }) }
+    val wanted = axRadiosStartPage
+    androidx.compose.runtime.LaunchedEffect(wanted) { if (wanted != null) { page = wanted; axRadiosStartPage = null } }
     androidx.compose.runtime.LaunchedEffect(model.connectRequest) {
         if (model.connectRequest) { page = AxRadiosPage.CONNECT; model.connectRequest = false }
     }
