@@ -602,6 +602,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
     if (meshsurvey.core.toolkit.BuildVariant.fieldEdition && model.linkCues) LinkCueWatcher(model)
     MeshSurveyTheme(model.theme, systemDark) {
+        // Astra's themes draw signal squares in the pack's colours (same band edges); Colour-safe still wins when chosen.
+        meshsurvey.core.map.Scales.palette = if (Ax.on && model.signalPalette == meshsurvey.core.map.SignalPalette.STANDARD)
+            meshsurvey.core.map.SignalPalette.SURVEY else model.signalPalette
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         Surface(Modifier.fillMaxSize().fieldBackdrop().pointerInput(Unit) {

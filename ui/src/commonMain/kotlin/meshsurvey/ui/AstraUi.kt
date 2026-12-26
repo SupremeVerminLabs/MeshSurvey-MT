@@ -428,17 +428,20 @@ fun AxTag(text: String, color: Color = Ax.tk.accent, icon: String? = null) {
 
 // ------------------------------------------------------------------ signal key
 
-/** Best-SNR bands from the pack: below −10, −10 to −5, −5 to 0, 0 to 4, 4 and up (dB). */
+/**
+ * Signal key colours from the pack (worst to best). The band edges stay the app's own (SNR −12 / −7 / 0 / +5 dB, RSSI
+ * −122 / −115 / −105 / −90 dBm), so maps of older sessions, exports and the community layer keep meaning the same thing.
+ */
 object AxBands {
-    val bounds = listOf(-10.0, -5.0, 0.0, 4.0)
     val colors = listOf(Color(0xFFEE7467), Color(0xFFFE985F), Color(0xFFFFD477), Color(0xFFC7ED75), Color(0xFF9CEA79))
     val quiet = Color(0xFFBAC3BD)
-    fun color(snr: Double): Color = colors[bounds.count { snr >= it }]
+    val snrLabels = listOf("< −12", "−12", "−7", "0", "+5 dB")
+    val rssiLabels = listOf("< −122", "−122", "−115", "−105", "−90")
 }
 
 /** The legend bar under the map: five swatches with their lower bounds, and the quiet-cell cross. */
 @Composable
-fun AxBandKey(title: String, count: String?, quietCount: Int?, modifier: Modifier = Modifier, note: String? = null) {
+fun AxBandKey(title: String, count: String?, quietCount: Int?, modifier: Modifier = Modifier, note: String? = null, rssi: Boolean = false) {
     val t = Ax.tk
     AxPanel(modifier) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -451,7 +454,7 @@ fun AxBandKey(title: String, count: String?, quietCount: Int?, modifier: Modifie
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         AxBands.colors.forEach { c -> Box(Modifier.weight(1f).height(9.dp).clip(RoundedCornerShape(2.dp)).background(c)) }
                     }
-                    Row { listOf("< −10", "−10", "−5", "0", "+4 dB").forEach { s ->
+                    Row { (if (rssi) AxBands.rssiLabels else AxBands.snrLabels).forEach { s ->
                         Text(s, fontFamily = MonoFamily, fontSize = 11.sp, color = t.secondary, modifier = Modifier.weight(1f), maxLines = 1) } }
                 }
                 if (quietCount != null) Column(horizontalAlignment = Alignment.Start) {

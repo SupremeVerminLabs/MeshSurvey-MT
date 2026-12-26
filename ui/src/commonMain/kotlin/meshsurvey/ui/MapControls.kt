@@ -44,6 +44,14 @@ enum class MapIcon { LAYERS, FILTER, CENTER, LOCK, FIT, INFO, GEAR, NORTH, CUBE,
 
 @Composable
 fun MapIconGlyph(icon: MapIcon, color: Color, modifier: Modifier = Modifier.size(22.dp)) {
+    // Astra's interface: its line icons (the north needle keeps Vermin's drawing, which turns with the map)
+    if (Ax.on && icon != MapIcon.NORTH) {
+        val id = when (icon) {
+            MapIcon.LAYERS -> "layers"; MapIcon.FILTER -> "filter"; MapIcon.CENTER -> "aim"; MapIcon.LOCK -> "lock"; MapIcon.FIT -> "expand"
+            MapIcon.INFO -> "info"; MapIcon.GEAR -> "settings"; MapIcon.CUBE -> "cube"; MapIcon.MORE -> "more"; MapIcon.NORTH -> "up"
+        }
+        AxIcons.vector(id)?.let { androidx.compose.material3.Icon(it, null, modifier, tint = color); return }
+    }
     // Field Edition: Vermin's vector for this control. The caller's modifier (size, bearing rotation) is used as given.
     if (Field.on) {
         val id = when (icon) {
@@ -120,16 +128,21 @@ fun MapIconButton(icon: MapIcon, name: String, on: Boolean = false, badge: Int =
                   iconRotation: Float = 0f, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val field = Field.on
-    // Field look: a square, cut-corner key on a dark recessed face, lit edge when on (like a switch on rugged gear)
-    val shape = if (field) androidx.compose.foundation.shape.CutCornerShape(topStart = 8.dp) else CircleShape
-    val bg = if (field) (if (on) cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.62f))
+    val ax = Ax.t
+    // Field look: a square, cut-corner key on a dark recessed face, lit edge when on (like a switch on rugged gear).
+    // Astra: a rounded key on the panel colour with the theme's stroke; on = selected surface with an accent edge.
+    val shape = if (ax != null) RoundedCornerShape(10.dp) else if (field) androidx.compose.foundation.shape.CutCornerShape(topStart = 8.dp) else CircleShape
+    val bg = if (ax != null) (if (on) ax.selectedSurface else ax.panel.copy(alpha = 0.95f))
+        else if (field) (if (on) cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.62f))
         else if (on) cs.primary else cs.secondaryContainer.copy(alpha = 0.92f)
-    val fg = if (field) (if (on) cs.onPrimary else cs.primary) else if (on) cs.onPrimary else cs.onSecondaryContainer
+    val fg = if (ax != null) (if (on) ax.accent else ax.text)
+        else if (field) (if (on) cs.onPrimary else cs.primary) else if (on) cs.onPrimary else cs.onSecondaryContainer
     var tip by remember { mutableStateOf(false) }
     val up = with(androidx.compose.ui.platform.LocalDensity.current) { (Dimens.touch + 6.dp).roundToPx() }
     LaunchedEffect(tip) { if (tip) { kotlinx.coroutines.delay(1500); tip = false } }
     Box(Modifier.size(Dimens.touch).background(bg, shape)
-        .then(if (field) Modifier.border(1.dp, if (on) cs.primary else cs.primary.copy(alpha = 0.35f), shape) else Modifier)
+        .then(if (ax != null) Modifier.border(ax.outlineWidth.dp, if (on) ax.accent else ax.stroke, shape)
+            else if (field) Modifier.border(1.dp, if (on) cs.primary else cs.primary.copy(alpha = 0.35f), shape) else Modifier)
         .combinedClickable(onClick = onClick, onLongClick = { onLongClick?.invoke() ?: run { tip = true } })
         .semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
         MapIconGlyph(icon, fg, Modifier.size(22.dp).rotate(iconRotation))

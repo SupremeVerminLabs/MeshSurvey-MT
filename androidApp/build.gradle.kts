@@ -12,9 +12,12 @@ val appVersionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
 // Pre-alpha toolkit variant (branch experimental/toolkit-prealpha): its own application id and label so it installs next to
 // the stable app, never the private release key, never a tagged release.
 val toolkitPrealpha = (findProperty("meshsurvey.toolkitPrealpha") as String?) == "true"
+// Design test build (CI job "preview" on astra-* branches): its own application id and name so it installs next to the stable
+// app with its own data, signed with the public test key only, never released through the update channels.
+val designPreview = (findProperty("meshsurvey.designPreview") as String?) == "true"
 
 // The private release key is used only when the keystore file and all three secrets are present.
-val hasReleaseKey = !toolkitPrealpha && !System.getenv("ANDROID_KEYSTORE_FILE").isNullOrBlank() &&
+val hasReleaseKey = !toolkitPrealpha && !designPreview && !System.getenv("ANDROID_KEYSTORE_FILE").isNullOrBlank() &&
     File(System.getenv("ANDROID_KEYSTORE_FILE")).isFile &&
     !System.getenv("ANDROID_KEYSTORE_PASSWORD").isNullOrEmpty() &&
     !System.getenv("ANDROID_KEY_ALIAS").isNullOrEmpty() &&
@@ -24,15 +27,15 @@ android {
     namespace = "meshsurvey.android"
     compileSdk = 35
     defaultConfig {
-        applicationId = if (toolkitPrealpha) "meshsurvey.lite.toolkit" else "meshsurvey.lite"
+        applicationId = if (toolkitPrealpha) "meshsurvey.lite.toolkit" else if (designPreview) "meshsurvey.lite.redesign" else "meshsurvey.lite"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode
-        versionName = if (toolkitPrealpha) "$appVersion-toolkit-prealpha" else appVersion
+        versionName = if (toolkitPrealpha) "$appVersion-toolkit-prealpha" else if (designPreview) "$appVersion-redesign-test" else appVersion
         buildConfigField("boolean", "TOOLKIT_PREALPHA", toolkitPrealpha.toString())
         // Field Edition launcher icon for the toolkit install only; the stable app keeps its own icon.
         manifestPlaceholders["meshSurveyAppIcon"] = if (toolkitPrealpha) "@mipmap/ic_meshsurvey_field" else "@mipmap/ic_launcher"
-        resValue("string", "app_name", if (toolkitPrealpha) "MeshSurvey Toolkit PRE-ALPHA" else "MeshSurvey Lite")
+        resValue("string", "app_name", if (toolkitPrealpha) "MeshSurvey Toolkit PRE-ALPHA" else if (designPreview) "MeshSurvey Redesign test" else "MeshSurvey Lite")
     }
     signingConfigs {
         // PUBLIC test key committed to the repository. Debug builds always use it, so debug APKs install over

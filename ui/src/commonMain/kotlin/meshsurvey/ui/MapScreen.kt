@@ -4,6 +4,7 @@ package meshsurvey.ui
 import meshsurvey.core.quality.ConfidenceClass
 import meshsurvey.core.quality.ConfidenceRules
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -257,6 +258,8 @@ fun MapScreen(model: UiModel) {
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing)))
         else null
     val phone = LocalUiVariant.current == UiVariant.ANDROID
+    // Astra's interface on a phone (frame 10): metric tabs over the map, a three-key rail, the signal key and the mode tabs below.
+    val ax = phone && Ax.on
     // Phone: one sheet at a time over the map (Layers or Filters); the map stays where it is.
     var sheet by remember { mutableStateOf<String?>(null) }
     var pickNodes by remember { mutableStateOf(false) }
@@ -821,7 +824,10 @@ fun MapScreen(model: UiModel) {
             val dens = androidx.compose.ui.platform.LocalDensity.current
             var topBarH by remember { mutableStateOf(0.dp) }
             var panelH by remember { mutableStateOf(0.dp) }
-            if (phone) PhoneTopBar(model, data, sheet, Modifier.align(Alignment.TopStart).fillMaxWidth()
+            if (ax) AxMapTop(model, data, Modifier.align(Alignment.TopStart).fillMaxWidth()
+                .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(horizontal = 12.dp, vertical = 10.dp),
+                onFilters = { sheet = if (sheet == "filters") null else "filters" }, onPrediction = { sheet = null; predDialog = true })
+            else if (phone) PhoneTopBar(model, data, sheet, Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(12.dp),
                 onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
             val compact = LocalCompact.current
@@ -844,7 +850,12 @@ fun MapScreen(model: UiModel) {
             // Short screens (landscape): the rail scrolls rather than running under the bottom panel.
             if (phone) Column(Modifier.align(Alignment.TopEnd)
                 .padding(end = 12.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp, bottom = panelH + 28.dp)
-                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (Field.on) 4.dp else 10.dp)) {
+                .verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (ax) 8.dp else if (Field.on) 4.dp else 10.dp)) {
+                // Astra rail: Layers and Filters first (the top row holds the metric tabs instead)
+                if (ax) {
+                    MapIconButton(MapIcon.LAYERS, "Map layers", on = sheet == "layers") { sheet = if (sheet == "layers") null else "layers" }
+                    MapIconButton(MapIcon.FILTER, "Filter the map", on = sheet == "filters", badge = activeFilters(f)) { sheet = if (sheet == "filters") null else "filters" }
+                }
                 // centre: tap centres; a second tap within 3 s, or a long press, turns Follow on (lit while following)
                 var lastCentre by remember { mutableStateOf(0L) }
                 fun follow() { model.mapFollow = !model.mapFollow; if (model.mapFollow) fix?.let { model.map.centerOn(it.lat, it.lon, maxOf(model.map.zoom, 15.0)) } }
@@ -859,13 +870,20 @@ fun MapScreen(model: UiModel) {
                     lastCentre = now
                 }
                 // heading up: the needle always points north, so it doubles as the map's north arrow
-                MapIconButton(MapIcon.NORTH, headingName(), on = model.mapHeadingUp, iconRotation = -model.map.bearing.toFloat()) { toggleHeading() }
-                MapIconButton(MapIcon.CUBE, "3D terrain view", on = show3d) { show3d = !show3d }
+                if (!ax) {
+                    MapIconButton(MapIcon.NORTH, headingName(), on = model.mapHeadingUp, iconRotation = -model.map.bearing.toFloat()) { toggleHeading() }
+                    MapIconButton(MapIcon.CUBE, "3D terrain view", on = show3d) { show3d = !show3d }
+                }
                 // Phone redesign: Hold, Fit and Legend sit behind More; Hold stays lit on More while it is on.
+                // Astra keeps three keys on the rail, so North and 3D move behind More too (lit on More while either is on).
                 var more by remember { mutableStateOf(false) }
-                MapIconButton(MapIcon.MORE, if (more) "Fewer map controls" else "More map controls: hold, fit, legend",
-                    on = more || model.mapHold || legend) { more = !more }
+                MapIconButton(MapIcon.MORE, if (more) "Fewer map controls" else if (ax) "More map controls: north, 3D, hold, fit, legend" else "More map controls: hold, fit, legend",
+                    on = more || model.mapHold || legend || (ax && (model.mapHeadingUp || show3d))) { more = !more }
                 if (more) {
+                    if (ax) {
+                        MapIconButton(MapIcon.NORTH, headingName(), on = model.mapHeadingUp, iconRotation = -model.map.bearing.toFloat()) { toggleHeading() }
+                        MapIconButton(MapIcon.CUBE, "3D terrain view", on = show3d) { show3d = !show3d }
+                    }
                     MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
                     MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
                     MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
@@ -973,7 +991,17 @@ fun MapScreen(model: UiModel) {
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
                 if (data?.probesTruncated == true) Text("Showing the newest ${MAP_PING_LIMIT / 1000}k probes that match the filters. Narrow the time filter for older probes.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
-                MapModeBar(model, Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }.padding(bottom = 4.dp))
+                if (ax) Column(Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!predictionErrorOn(f)) data?.let { d ->
+                        val heard = d.cells.values.count { it.observations > 0 }
+                        val quiet = d.cells.values.count { it.observations == 0 && it.cls == meshsurvey.core.map.CellClass.SURVEYED_NOTHING_HEARD }
+                        AxBandKey(if (f.metric == meshsurvey.core.map.Metric.RSSI) "Best RSSI per cell" else "Best SNR per cell", "$heard heard", quiet,
+                            rssi = f.metric == meshsurvey.core.map.Metric.RSSI,
+                            note = if (d.cells.isEmpty()) "Nothing logged in this selection yet." else "Empty map space has no measurement.")
+                    }
+                    MapModeBar(model, Modifier.padding(bottom = 4.dp))
+                }
+                else MapModeBar(model, Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }.padding(bottom = 4.dp))
                 if (!phone) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
@@ -1974,8 +2002,22 @@ fun MapModeBar(model: UiModel, modifier: Modifier = Modifier) {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
             Text("■ STOP sending", fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1)
         }
+        // Astra (frame 10): Passive / Ping / Active as one segmented row; the protocol filter lives in Filters.
+        if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) {
+            val sel = if (st.active) 2 else 0
+            AxSegmented(listOf("Passive", "Ping", if (st.active) "Active ●" else "Active"), sel) { i ->
+                if (held) { msg = "Held: tap the lock to release"; return@AxSegmented }
+                when (i) {
+                    0 -> { stopAll(model); msg = if (sending) "Stopped: listening only" else null }
+                    1 -> msg = if (rxOnly) "Receive only is on: pings are blocked (tap RX ONLY at the top to change)" else ready() ?: model.engine.probes.ping()
+                    else -> msg = if (rxOnly) "Receive only is on: active pings are blocked (tap RX ONLY at the top to change)"
+                        else if (st.active) { model.engine.probes.stopActive("Active stopped: listening only"); "Active stopped: listening only" }
+                        else ready() ?: model.engine.probes.startActive()
+                }
+            }
+        }
         // One panel: the protocol shown (one button that cycles) and what this app sends. Hold locks it, except STOP.
-        Row(Modifier.then(if (Field.on) Modifier.background(Color.Black.copy(alpha = 0.7f), CutCornerShape(topStart = 10.dp))
+        else Row(Modifier.then(if (Field.on) Modifier.background(Color.Black.copy(alpha = 0.7f), CutCornerShape(topStart = 10.dp))
                 .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CutCornerShape(topStart = 10.dp))
                 else Modifier.background(Pal.overlay, RoundedCornerShape(16.dp))).padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2182,5 +2224,44 @@ private fun SquareFigure(value: String, label: String, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = Condensed, fontSize = 28.sp, color = StageInk.rx, maxLines = 1)
         Text(label, style = Condensed, fontSize = 13.sp, letterSpacing = 1.sp, color = Pal.muted, maxLines = 1)
+    }
+}
+
+/**
+ * Astra frame 10, over the top of the map: Best SNR / RSSI / Prediction tabs, then the cell size key (tap for Filters) and,
+ * with a prediction loaded, its name. Prediction opens the prediction picker when none is loaded yet.
+ */
+@Composable
+private fun AxMapTop(model: UiModel, d: MapData?, modifier: Modifier, onFilters: () -> Unit, onPrediction: () -> Unit) {
+    val f = model.mapFilter
+    val t = Ax.tk
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val sel = if (predictionErrorOn(f)) 2 else if (f.metric == meshsurvey.core.map.Metric.RSSI) 1 else 0
+        AxSegmented(listOf("Best SNR", "RSSI", "Prediction"), sel) { i ->
+            when (i) {
+                0 -> model.mapFilter = f.copy(metric = meshsurvey.core.map.Metric.SNR, compare = false, style = MapStyle.SIGNAL)
+                1 -> model.mapFilter = f.copy(metric = meshsurvey.core.map.Metric.RSSI, compare = false, style = MapStyle.SIGNAL)
+                else -> if (f.predictionId != null) model.mapFilter = f.copy(compare = true) else onPrediction()
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(t.panel.copy(alpha = 0.95f))
+                .border(t.outlineWidth.dp, t.stroke, RoundedCornerShape(8.dp)).clickable(onClickLabel = "Change the cell size and filters", onClick = onFilters)
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AxIcon("grid", size = 18.dp, tint = t.text)
+                Text("${f.cellM} m cells", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1)
+            }
+            d?.pred?.let { pr ->
+                Row(Modifier.weight(1f, fill = false).heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(t.panel.copy(alpha = 0.95f))
+                    .border(t.outlineWidth.dp, t.stroke, RoundedCornerShape(8.dp)).clickable(onClickLabel = "Change the prediction", onClick = onPrediction)
+                    .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AxIcon("terrain", size = 18.dp, tint = t.text)
+                    Text(pr.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+        }
+        // what needs attention (warnings only), as on the earlier phone top bar
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model, alertsOnly = true); FilterChipRow(model) }
     }
 }
