@@ -58,7 +58,6 @@ enum class AxRadiosPage(val title: String) {
 
 /** For off-screen shots: the Radios page to open first. Read once by the next Radios tab, then cleared. */
 var axRadiosStartPage: AxRadiosPage? = null
-private val axShotHack = mutableListOf(AxRadiosPage.RECORDING, AxRadiosPage.SOURCES) // TEMP-SHOTS
 
 /** The slot letter's colour: A in the accent, B in the information blue (as in the frames), C and D in the text colour. */
 @Composable
@@ -74,7 +73,7 @@ internal fun axPresetName(p: String?): String? = p?.let { s ->
 /** Radios tab on phones in the Astra themes: the radio list, or one of its pages. */
 @Composable
 internal fun AxRadiosScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole?) -> Unit) {
-    var page by remember { mutableStateOf((axRadiosStartPage ?: axShotHack.removeFirstOrNull()).also { axRadiosStartPage = null }) }
+    var page by remember { mutableStateOf(axRadiosStartPage.also { axRadiosStartPage = null }) }
     androidx.compose.runtime.LaunchedEffect(model.connectRequest) {
         if (model.connectRequest) { page = AxRadiosPage.CONNECT; model.connectRequest = false }
     }
@@ -157,8 +156,8 @@ internal fun AxInfoPanel(title: String, body: String?, modifier: Modifier = Modi
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AxIcon(icon, size = 22.dp, tint = t.information)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.information)
-            if (body != null) Text(body, fontSize = 14.sp, color = t.text)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = t.information)
+            if (body != null) Text(body, fontSize = 13.sp, color = t.text)
         }
     }
 }
@@ -172,8 +171,8 @@ internal fun AxLockPanel(title: String, body: String?, icon: String = "lock") {
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AxIcon(icon, size = 22.dp, tint = t.accent)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.accent)
-                if (body != null) Text(body, fontSize = 14.sp, color = t.text)
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = t.accent)
+                if (body != null) Text(body, fontSize = 13.sp, color = t.text)
             }
         }
     }
