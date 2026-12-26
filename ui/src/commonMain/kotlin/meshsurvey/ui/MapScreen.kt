@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -859,10 +860,16 @@ fun MapScreen(model: UiModel) {
                 }
                 // heading up: the needle always points north, so it doubles as the map's north arrow
                 MapIconButton(MapIcon.NORTH, headingName(), on = model.mapHeadingUp, iconRotation = -model.map.bearing.toFloat()) { toggleHeading() }
-                MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
-                MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
-                MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
                 MapIconButton(MapIcon.CUBE, "3D terrain view", on = show3d) { show3d = !show3d }
+                // Phone redesign: Hold, Fit and Legend sit behind More; Hold stays lit on More while it is on.
+                var more by remember { mutableStateOf(false) }
+                MapIconButton(MapIcon.MORE, if (more) "Fewer map controls" else "More map controls: hold, fit, legend",
+                    on = more || model.mapHold || legend) { more = !more }
+                if (more) {
+                    MapIconButton(MapIcon.LOCK, if (model.mapHold) "Held: map and panel locked" else "Hold (lock map and panel)", on = model.mapHold) { model.mapHold = !model.mapHold }
+                    MapIconButton(MapIcon.FIT, "Fit everything logged") { fitAll() }
+                    MapIconButton(MapIcon.INFO, "Legend", on = legend) { legend = !legend }
+                }
             }
             if (!phone && Field.on) Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End) {
@@ -1004,7 +1011,7 @@ fun MapScreen(model: UiModel) {
             // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.
             if (phone) when (sheet) {
                 "layers" -> MapSheet("Layers", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f)) {
-                    LayersSheet(model) { sheet = null; pickNodes = true }
+                    LayersSheet(model, onPrediction = { sheet = null; predDialog = true }) { sheet = null; pickNodes = true }
                 }
                 "filters" -> MapSheet("Filters", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
                     action = "Reset" to { model.mapFilter = model.mapFilter.withFiltersCleared() }) {
@@ -1423,11 +1430,15 @@ private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data:
     // A side panel (landscape) has no levels: Back closes it.
     PlatformBackHandler(enabled = true) { if (level > 0 && !side) setLevel(level - 1) else onClose() }
     val cell = data?.cells?.get(key)
-    val maxH = when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
+    // the phone's square summary (Astra pack 14) needs a little over half the map; the map stays visible above it
+    val phoneSummary = !side && level < 2 && LocalUiVariant.current == UiVariant.ANDROID
+    val maxH = if (phoneSummary) mapHeight * 0.62f else when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
     androidx.compose.material3.Surface(if (side) modifier else modifier.fillMaxWidth().heightIn(max = maxH),
         shape = if (side) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         tonalElevation = 3.dp, shadowElevation = 8.dp) {
-        Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
+        if (phoneSummary) {
+            PhoneSquareSummary(model, grid, key, f, data, cell, onPackets = { setLevel(2) }, onClose = onClose)
+        } else Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
             // handle: tap to step up a level (wraps back to the summary)
             if (!side) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).clickable { setLevel((level + 1) % 3) }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
@@ -1746,27 +1757,38 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
     var status by remember { mutableStateOf(false) }
     LaunchedEffect(status) { if (status) { delay(6_000); status = false } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Phone redesign (Astra pack 14): Layers and Filters as worded keys when the phone is wide enough (icons below 380 dp)
+        val worded = maxWidth >= 380.dp && d?.pred == null
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MapIconButton(MapIcon.LAYERS, "Layers", on = open == "layers") { onSheet("layers") }
-            MapIconButton(MapIcon.FILTER, "Filters", on = open == "filters", badge = activeFilters(f)) { onSheet("filters") }
+            if (worded) {
+                MapLabelKey(MapIcon.LAYERS, "Layers", "Layers", on = open == "layers", modifier = Modifier.weight(1f)) { onSheet("layers") }
+                MapLabelKey(MapIcon.FILTER, "Filters", "Filters", on = open == "filters", badge = activeFilters(f), modifier = Modifier.weight(1f)) { onSheet("filters") }
+            } else {
+                MapIconButton(MapIcon.LAYERS, "Layers", on = open == "layers") { onSheet("layers") }
+                MapIconButton(MapIcon.FILTER, "Filters", on = open == "filters", badge = activeFilters(f)) { onSheet("filters") }
+            }
             val pred = d?.pred
             val cs = androidx.compose.material3.MaterialTheme.colorScheme
-            Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
+            // Phone redesign: with no prediction there is no chip (Layers has "Add a prediction"), so the row stays light.
+            if (pred == null) { if (!worded) Spacer(Modifier.weight(1f)) }
+            else Column(Modifier.weight(1f).heightIn(min = Dimens.touch)
                 .then(if (Field.on) Modifier.background(if (open == "prediction") cs.primary.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.66f), CutCornerShape(topStart = 8.dp))
                     .border(1.dp, cs.primary.copy(alpha = if (open == "prediction") 1f else 0.35f), CutCornerShape(topStart = 8.dp))
                     else Modifier.background(if (open == "prediction") cs.primary else cs.secondaryContainer.copy(alpha = 0.92f), RoundedCornerShape(24.dp)))
                 .clickable { if (pred != null) onSheet("prediction") else onPrediction() }.padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.Center) {
                 val fg = if (open == "prediction") cs.onPrimary else if (Field.on) cs.primary else cs.onSecondaryContainer
-                if (Field.on && pred == null) Text("PREDICTION", style = Condensed, fontSize = 16.sp, letterSpacing = 1.2.sp, color = fg, maxLines = 1)
-                else Text(pred?.name ?: "Prediction", color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (pred != null) Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
+                Text(pred.name, color = fg, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(d.let(::predSummary) ?: "choose its transmitter", color = fg.copy(alpha = 0.8f), fontSize = 12.sp, maxLines = 1)
             }
             StatusDot(model) { status = !status }
             MapIconButton(MapIcon.GEAR, "Settings") { model.settingsOpen = true }
         }
-        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model); FilterChipRow(model) }
-        if (status) MapStatusPill(model)
+      }
+        // Phone redesign: the status line shows only what needs attention (a warning or alert); tap the dot for all of it.
+        if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) { FieldTopLineRow(model, alertsOnly = !status); FilterChipRow(model) }
+        else if (status) MapStatusPill(model)
     }
 }
 
@@ -1776,7 +1798,7 @@ private fun PhoneTopBar(model: UiModel, d: MapData?, open: String?, modifier: Mo
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier) {
+fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier, alertsOnly: Boolean = false) {
     val sv = stationView(model)
     val all by model.station.receivers.collectAsState()
     val expTx by model.station.shared.experimentalTx.collectAsState()
@@ -1794,7 +1816,10 @@ fun FieldTopLineRow(model: UiModel, modifier: Modifier = Modifier) {
         tx = when { sv.sending -> meshsurvey.core.toolkit.FieldTopLine.Tx.SENDING; expTx && !rxOnly -> meshsurvey.core.toolkit.FieldTopLine.Tx.ARMED
             else -> meshsurvey.core.toolkit.FieldTopLine.Tx.RX_ONLY },
         sendingOn = sv.sendingOn.map { it.radioLabel() })
-    val parts = meshsurvey.core.toolkit.FieldTopLine.parts(input)
+    val all0 = meshsurvey.core.toolkit.FieldTopLine.parts(input)
+    val parts = if (!alertsOnly) all0 else all0.filter {
+        it.tone == meshsurvey.core.toolkit.FieldTopLine.Tone.WARN || it.tone == meshsurvey.core.toolkit.FieldTopLine.Tone.ALERT }
+    if (parts.isEmpty()) return
     androidx.compose.foundation.layout.FlowRow(modifier.background(Pal.overlay, RoundedCornerShape(4.dp))
         .clickable(onClickLabel = "Open Radios") { model.tabRequest = Tab.SETUP }
         .semantics(mergeDescendants = true) { contentDescription = meshsurvey.core.toolkit.FieldTopLine.text(input) }
@@ -1825,13 +1850,14 @@ private fun StatusDot(model: UiModel, onClick: () -> Unit) {
     val rxOnly by model.station.shared.rxOnly.collectAsState()
     val fix by model.engine.fix.collectAsState()
     val txAllowed = expTx && !rxOnly
-    Column(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(24.dp)).clickable(onClick = onClick)
-        .padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    // one line (phone redesign, Astra pack 14): the activity dot, then the GPS accuracy; tap for the full status line
+    Row(Modifier.heightIn(min = Dimens.touch).background(Pal.overlay, RoundedCornerShape(24.dp)).clickable(onClickLabel = "Show the full status", onClick = onClick)
+        .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(16.dp).then(if (txAllowed) Modifier.border(2.dp, ChipColors.bad, CircleShape) else Modifier).padding(3.dp)
             .background(activityColor(sv.activity), CircleShape))
         // fresh shows accuracy, a typed-in position says fixed, an old fix says how old (it is no longer logged)
         val g = gpsState(fix, model.engine)
-        Text(gpsTiny(fix, model.engine), fontSize = 11.sp, maxLines = 1,
+        Text(gpsTiny(fix, model.engine).let { t -> if (t == "GPS" || t.contains("GPS")) t else "GPS $t" }, fontSize = 13.sp, maxLines = 1, fontFamily = if (Field.on) MonoFamily else null,
             color = if (g == meshsurvey.core.status.StatusText.Gps.STALE) Color(0xFFFFB74D) else Pal.onOverlay)
     }
 }
@@ -1857,9 +1883,13 @@ private fun MapSheet(title: String, onClose: () -> Unit, modifier: Modifier, act
 /** Phone Layers sheet: colour metric, square size, which nodes, and the layer switches (the same state as the desktop strip). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun LayersSheet(model: UiModel, onPickNodes: () -> Unit) {
+private fun LayersSheet(model: UiModel, onPrediction: (() -> Unit)? = null, onPickNodes: () -> Unit) {
     val f = model.mapFilter
     fun set(n: MapFilter) { model.mapFilter = n }
+    // Phone redesign: the prediction is a layer, so it is added here (the top row only shows it while one is on)
+    if (onPrediction != null) OutlinedButton(onClick = onPrediction, modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.touch)) {
+        Text("Prediction: add or change a coverage prediction")
+    }
     Text("Background map", style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = Pal.muted)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BaseMap.entries.forEach { b ->
@@ -2080,3 +2110,77 @@ private fun reliefScene(model: UiModel, d: MapData): meshsurvey.ui.terrain3d.Rel
 }
 
 private object Math2 { fun pow2(z: Double) = kotlin.math.exp(z * kotlin.math.ln(2.0)) }
+
+/**
+ * Phone redesign (Astra pack 14, frame 3): the tapped square as one calm sheet. Its size and what is shown, three figures
+ * (packets, median RSSI in dBm, median SNR in dB, from the same cell the map coloured), a bar per recent packet, the
+ * receiver and when it last heard something here, then Packets (the full receptions list) and Timeline (follow those minutes).
+ */
+@Composable
+private fun PhoneSquareSummary(model: UiModel, grid: Grid, key: Long, f: MapFilter, data: MapData?, cell: meshsurvey.core.map.CellStats?,
+                               onPackets: () -> Unit, onClose: () -> Unit) {
+    val obs = remember(key, data) { data?.let { Coverage.cellObservations(it.obs, grid, key) } ?: emptyList() }
+    val b = grid.bounds(key)
+    Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp, 4.dp).background(Pal.muted, RoundedCornerShape(2.dp)))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("SQUARE", style = Condensed, fontSize = 24.sp, letterSpacing = 1.sp)
+                Text(listOf("${f.cellM} × ${f.cellM} m", when (f.protocol) { "meshcore" -> "MeshCore"; "meshtastic" -> "Meshtastic"; else -> "MeshCore + Meshtastic" },
+                    "${fmt(b.centerLat, 5)}, ${fmt(b.centerLon, 5)}").joinToString(" · "), fontSize = 14.sp, color = Pal.muted, maxLines = 2)
+            }
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch).semantics { contentDescription = "Close the square" }) { Text("✕", fontSize = 22.sp) }
+        }
+        if (cell == null) { Text("Nothing heard here in this view.", fontSize = 14.sp, color = Pal.muted); return@Column }
+        Row(Modifier.fillMaxWidth().border(1.dp, Pal.divider, RoundedCornerShape(6.dp)).padding(vertical = 10.dp)) {
+            SquareFigure("${cell.observations}", "PACKETS", Modifier.weight(1f))
+            SquareFigure(cell.medianRssi?.let { fmt(it, 0).replace('-', '−') } ?: "–", "RSSI · DBM", Modifier.weight(1f))
+            SquareFigure(cell.medianSnr?.let { (if (it > 0) "+" else "") + fmt(it, 1).replace('-', '−') } ?: "–", "SNR · DB", Modifier.weight(1f))
+        }
+        Text("Medians of what this square heard · ${cell.direct} straight from the sender", fontSize = 12.sp, color = Pal.muted)
+        val bars = obs.take(18).reversed()
+        if (bars.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SIGNAL STRENGTH", style = Condensed, fontSize = 14.sp, letterSpacing = 1.sp, color = Pal.muted, modifier = Modifier.weight(1f))
+                Text("Latest ${bars.size} packets", fontSize = 13.sp, color = Pal.muted)
+            }
+            Row(Modifier.fillMaxWidth().height(52.dp).semantics { contentDescription = "RSSI of the latest ${bars.size} packets here, oldest first" },
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                bars.forEach { o ->
+                    val r = o.rssi
+                    val frac = r?.let { ((it + 130f) / 70f).coerceIn(0.12f, 1f) } ?: 0.12f
+                    Box(Modifier.width(14.dp).fillMaxHeight(frac).background(if (r == null) Pal.muted else if (r >= -110) Pal.ok else Pal.warn))
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(model.engine.radioLabel(), fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1)
+            cell.newestMs?.let { t ->
+                val ago = ((model.engine.clock.wallMs() - t) / 1000).coerceAtLeast(0)
+                Text("Last heard " + when { ago < 60 -> "$ago s"; ago < 3600 -> "${ago / 60} min"; ago < 86_400 -> "${ago / 3600} h"; else -> "${ago / 86_400} d" } + " ago",
+                    fontSize = 14.sp, color = Pal.muted)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onPackets, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text("☰  PACKETS", style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp)
+            }
+            OutlinedButton(onClick = {
+                if (obs.isNotEmpty()) { val first = obs.minOf { it.rxMs }; val last = obs.maxOf { it.rxMs }; model.review.enter(first - 15 * 60_000L, last + 15 * 60_000L, first) }
+                model.review.expanded = true
+            }, enabled = obs.isNotEmpty(), modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text("◷  TIMELINE", style = Condensed, fontSize = 16.sp, letterSpacing = 1.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquareFigure(value: String, label: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = Condensed, fontSize = 28.sp, color = StageInk.rx, maxLines = 1)
+        Text(label, style = Condensed, fontSize = 13.sp, letterSpacing = 1.sp, color = Pal.muted, maxLines = 1)
+    }
+}

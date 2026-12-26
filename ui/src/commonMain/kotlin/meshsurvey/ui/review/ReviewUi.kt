@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +68,8 @@ import meshsurvey.core.review.ReviewLoader
 import meshsurvey.core.review.ReviewTimeline
 import meshsurvey.core.review.ReviewTimeline.Coverage
 import meshsurvey.ui.Dimens
+import meshsurvey.ui.LocalUiVariant
+import meshsurvey.ui.UiVariant
 import meshsurvey.ui.Pal
 import meshsurvey.ui.UiModel
 import meshsurvey.ui.activeReceivers
@@ -121,14 +124,36 @@ fun ReviewStrip(model: UiModel, docked: Boolean, modifier: Modifier = Modifier) 
             contentAlignment = Alignment.Center) {
             Box(Modifier.width(40.dp).height(4.dp).background(Pal.muted.copy(alpha = 0.6f)))
         }
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        if (LocalUiVariant.current == UiVariant.ANDROID) {
+            // Phone redesign (Astra pack 14): one line. A lamp with LIVE and the time (or the minute under review), the receivers,
+            // then Review / Back to live and Timeline. GPS is on the map's status pill above.
+            val minute = r.selectedMinute()
+            val paused = model.engine.capturePaused.collectAsState().value
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(9.dp).background(if (paused) Pal.warn else if (r.reviewing) Pal.muted else Pal.ok, androidx.compose.foundation.shape.CircleShape))
+                Text(when {
+                    r.reviewing && minute != null -> "REVIEW ${hm(model, minute.startMs)}–${hm(model, minute.endMs)}"
+                    paused -> "PAUSED"
+                    else -> "LIVE ${hm(model, now)}"
+                }, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (paused) Pal.warn else if (r.reviewing) MaterialTheme.colorScheme.onSurface else Pal.ok, maxLines = 1)
+                Text("· ${receivers.size} receiver${if (receivers.size == 1) "" else "s"}" + if (r.reviewing && r.loading) " · reading…" else "",
+                    fontSize = 13.sp, color = Pal.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                TextButton(onClick = { if (r.reviewing) r.backToLive() else r.enterFromStrip(model.engine.clock.wallMs()) },
+                    modifier = Modifier.heightIn(min = Dimens.touch)) { Text(if (r.reviewing) "Live" else "Review") }
+                TextButton(onClick = { r.expanded = !r.expanded }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                    Text(if (r.expanded) "Hide ›" else "Timeline ›")
+                }
+            }
+        } else FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ModeSwitch(r.reviewing, { r.enterFromStrip(model.engine.clock.wallMs()) }, { r.backToLive() })
             val minute = r.selectedMinute()
             Text(if (r.reviewing && minute != null) "Reviewing ${hm(model, minute.startMs)}–${hm(model, minute.endMs)}" else "Live ${hm(model, now)}",
                 fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text("${receivers.size} receiver${if (receivers.size == 1) "" else "s"}" + if (r.reviewing) " logging now" else "", fontSize = 13.sp, color = Pal.muted)
-            Text("GPS: $gps", fontSize = 13.sp, color = Pal.muted)
+            // phone: the map's status dot already shows GPS, so the strip stays one line
+            if (LocalUiVariant.current != UiVariant.ANDROID) Text("GPS: $gps", fontSize = 13.sp, color = Pal.muted)
             if (model.engine.capturePaused.collectAsState().value) Text("PAUSED", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Pal.warn)
             if (r.reviewing && r.loading) Text("reading the log…", fontSize = 12.sp, color = Pal.muted)
             if (!docked || !r.expanded) TextButton(onClick = { r.expanded = !r.expanded }, modifier = Modifier.heightIn(min = Dimens.touch)) {

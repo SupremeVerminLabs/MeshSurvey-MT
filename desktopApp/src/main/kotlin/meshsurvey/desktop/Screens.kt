@@ -154,6 +154,9 @@ object Screens {
             Shot("review-one-desktop-dark", 1440, 900, 1f, Tab.MAP, ThemeMode.DARK, review = "one"),
             // Field Edition (toolkit pre-alpha) themes
             Shot("fe-phone-map-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER),
+            // phone redesign (Astra pack 14): Live packets under Comms, and the tapped square's summary sheet
+            Shot("fe-phone-monitor-ranger", 412, 892, 2f, Tab.MONITOR, ThemeMode.RANGER),
+            Shot("fe-phone-cell-half-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, inspect = true, sheetLevel = 1),
             Shot("fe-phone-radios-ranger", 412, 892, 2f, Tab.SETUP, ThemeMode.RANGER),
             Shot("fe-p360-radios-night", 360, 780, 2f, Tab.SETUP, ThemeMode.NIGHT),
             Shot("fe-phone-settings-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, settings = true),
