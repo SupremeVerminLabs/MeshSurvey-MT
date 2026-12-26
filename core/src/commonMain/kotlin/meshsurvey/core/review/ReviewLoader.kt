@@ -17,6 +17,8 @@ object ReviewLoader {
         val minutes: List<ReviewTimeline.Minute>,
         /** Sessions that overlap the range (for bookmarks: they point here, they don't copy). */
         val sessions: List<SurveySession>,
+        /** Each observer's logging windows as half-open [start, end) ranges (by [ReviewTimeline.Observer.key]); empty when not read. */
+        val windows: Map<String, List<Pair<Long, Long>>> = emptyMap(),
     ) {
         fun minuteAt(ms: Long): ReviewTimeline.Minute? = minutes.firstOrNull { ms >= it.startMs && ms < it.endMs }
     }
@@ -51,6 +53,6 @@ object ReviewLoader {
         }
         val clock = store.clockEvents().filter { it.wallMs in fromMs until toMs }
         val minutes = ReviewTimeline.build(fromMs, toMs, observers, activity, windows, store.track(fromMs, toMs).filter { it.originDevice == null }, changes, clock)
-        return Data(fromMs, toMs, observers, minutes, sessions)
+        return Data(fromMs, toMs, observers, minutes, sessions, windows)
     }
 }
