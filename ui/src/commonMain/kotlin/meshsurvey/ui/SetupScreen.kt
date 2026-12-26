@@ -49,6 +49,8 @@ import meshsurvey.core.radio.RadioState
  */
 @Composable
 fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole?) -> Unit) {
+    // Astra themes on phones: frames 02–09 (the shell draws the page title, so no RADIOS heading here)
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) { AxRadiosScreen(model, onSettings, onChoose); return }
     var connectOpen by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(model.connectRequest) { if (model.connectRequest) { connectOpen = true; model.connectRequest = false } }
     val radios = activeReceivers(model)
