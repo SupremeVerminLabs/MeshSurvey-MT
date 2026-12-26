@@ -200,27 +200,38 @@ fun AxReviewMinute(model: UiModel) {
     }
     val d = r.data
     val range = d?.let { "${axMonthDay(model, it.fromMs)} · ${axHm(model, it.fromMs)}–${axHm(model, it.toMs)} · Local time" }
-    Column(Modifier.fillMaxSize()) {
-        when {
-            r.phoneBookmarking && d != null && r.selectedMinute() != null -> {
-                AxSubHeader("Save a bookmark", range) { r.phoneBookmarking = false }
-                AxBookmarkPage(model, d, r.selectedMinute()!!)
+    val page = when {
+        r.phoneBookmarking && d != null && r.selectedMinute() != null -> 2
+        r.table && d != null && d.observers.isNotEmpty() -> 1
+        else -> 0
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // a phone on its side: the shell leaves about 200 dp, so the whole page scrolls instead of pinning the stepper and actions
+        val compact = maxHeight < 460.dp
+        Column(Modifier.fillMaxSize()) {
+            when (page) {
+                2 -> AxSubHeader("Save a bookmark", range) { r.phoneBookmarking = false }
+                1 -> AxSubHeader("Minute table", range) { r.updateTable(false) }
+                else -> AxSubHeader("Review one minute", range) { r.backToLive() }
             }
-            r.table && d != null && d.observers.isNotEmpty() -> {
-                AxSubHeader("Minute table", range) { r.updateTable(false) }
-                AxMinuteTablePage(model, d)
-            }
-            else -> {
-                AxSubHeader("Review one minute", range) { r.backToLive() }
+            val body: @Composable ColumnScope.() -> Unit = {
                 when {
+                    page == 2 -> AxBookmarkPage(model, d!!, r.selectedMinute()!!, compact)
+                    page == 1 -> AxMinuteTablePage(model, d!!, compact)
                     d == null -> AxPlain(if (r.loading) "Reading the log…" else "Nothing could be read for this range.")
                     d.observers.isEmpty() -> AxPlain("No receiver logged anything between ${axHm(model, d.fromMs)} and ${axHm(model, d.toMs)}.")
-                    else -> AxReviewMain(model, d)
+                    else -> AxReviewMain(model, d, compact)
                 }
             }
+            if (compact) Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { body() } else body()
         }
     }
 }
+
+/** The scrolling middle of a page; in [compact] the whole page already scrolls, so it just takes its height. */
+@Composable
+private fun ColumnScope.bodyModifier(compact: Boolean): Modifier =
+    if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
 
 @Composable
 private fun AxPlain(text: String) {
@@ -228,14 +239,14 @@ private fun AxPlain(text: String) {
 }
 
 @Composable
-private fun ColumnScope.AxReviewMain(model: UiModel, d: ReviewLoader.Data) {
+private fun ColumnScope.AxReviewMain(model: UiModel, d: ReviewLoader.Data, compact: Boolean) {
     val r = model.review
     val t = Ax.tk
     AxMinuteStepper(model)
     Spacer(Modifier.height(10.dp))
     AxSegmented(listOf("Map", "Receivers", "Network"), r.phoneView.coerceIn(0, 2), Modifier.padding(horizontal = 16.dp)) { r.phoneView = it }
     val m = r.selectedMinute()
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+    Column(bodyModifier(compact).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         r.openedBookmark?.let { b -> AxOpenedBookmark(model, b) }
         if (m == null) { Text("Pick a minute with the arrows.", fontSize = 15.sp, color = t.secondary); return@Column }
@@ -587,7 +598,7 @@ private fun AxLinkSketch(g: Topology.Graph, modifier: Modifier) {
 
 /** Frame 37: the same recorded minutes as a table; a row moves the playhead, Show selected minute goes back to the views. */
 @Composable
-private fun ColumnScope.AxMinuteTablePage(model: UiModel, d: ReviewLoader.Data) {
+private fun ColumnScope.AxMinuteTablePage(model: UiModel, d: ReviewLoader.Data, compact: Boolean) {
     val r = model.review
     val t = Ax.tk
     AxMinuteStepper(model)
@@ -595,8 +606,7 @@ private fun ColumnScope.AxMinuteTablePage(model: UiModel, d: ReviewLoader.Data) 
     val rows = remember(d, r.playheadMs) {
         d.minutes.filter { it.total > 0 || it.anyGap || it.changes.isNotEmpty() || it.startMs == r.playheadMs }.takeLast(240)
     }
-    val scroll = rememberScrollState()
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(bodyModifier(compact).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AxPanel {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text("MINUTE", style = axLabel(12.sp), color = t.secondary, modifier = Modifier.weight(1f))
@@ -636,7 +646,7 @@ private fun ColumnScope.AxMinuteTablePage(model: UiModel, d: ReviewLoader.Data) 
 
 /** Frame 36: saves the selected minute on this device with a note, the filters in use and the receivers that logged it. */
 @Composable
-private fun ColumnScope.AxBookmarkPage(model: UiModel, d: ReviewLoader.Data, m: ReviewTimeline.Minute) {
+private fun ColumnScope.AxBookmarkPage(model: UiModel, d: ReviewLoader.Data, m: ReviewTimeline.Minute, compact: Boolean) {
     val r = model.review
     val t = Ax.tk
     val advice = remember(m, d) { ReviewTimeline.advise(m, d.minutes) }
@@ -644,7 +654,7 @@ private fun ColumnScope.AxBookmarkPage(model: UiModel, d: ReviewLoader.Data, m: 
     var note by remember(m.startMs) { mutableStateOf(axGapTitle(gaps) ?: "") }
     var saved by remember(m.startMs) { mutableStateOf(false) }
     val session = d.sessions.firstOrNull { it.startedMs < m.endMs && (it.endedMs ?: Long.MAX_VALUE) >= m.startMs }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+    Column(bodyModifier(compact).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AxPanel(highlight = true) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

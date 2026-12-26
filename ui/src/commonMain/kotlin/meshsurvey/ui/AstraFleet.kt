@@ -64,7 +64,7 @@ internal fun AxFleet(
         // receiver incidents: real ones from this app's logging windows, or the labelled example in the demo
         val now = model.station.clock.wallMs()
         val (res, labels) = if (demo) remember { val (w, o) = WatchReview.learnExample(now)
-            WatchReview.review(w, o, now, 2 * 3_600_000L) to mapOf("example:A" to "A", "example:B" to "B") } else rememberReceiverIncidents(model)
+            WatchReview.review(w, o, now, 30 * 60_000L) to mapOf("example:A" to "A", "example:B" to "B") } else rememberReceiverIncidents(model)
         res.incidents.forEach { inc -> AxIncident(model, inc, res, labels[inc.observer] ?: "receiver", demo) }
 
         AxStats(listOf("Nodes" to "${sum.total}", "Need a look" to "${sum.problems}", "Watch" to "${sum.watch}", "Heard 1 h" to "${sum.heardLastHour}"))

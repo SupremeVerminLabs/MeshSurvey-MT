@@ -382,10 +382,14 @@ internal fun AxDaySummary(model: UiModel, d: DayRecord, onBack: () -> Unit, onMa
     }
     val title = History.title(d) + if (d.simulated) " · SIMULATED" else ""
     val sub = "${axMonthDay(model, d.firstMs)}  /  ${axHm(model, d.firstMs)}–${axHm(model, d.lastMs)}  /  Local time"
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // a phone on its side: the whole page scrolls instead of pinning the actions under a sliver of chart
+    val compact = maxHeight < 460.dp
     Column(Modifier.fillMaxSize()) {
         AxSubHeader(title, sub, onBack)
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+        Column((if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()))
+            .padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AxStats(listOf("Receptions" to "${d.receptions}", "Nodes" to "${d.nodesHeard}", "Radios" to "${d.receivers.size}"))
             val dd = data
             if (dd == null) { Text(if (failed) "The minutes of this day could not be read." else "Reading the minutes…", fontSize = 15.sp, color = t.secondary); return@Column }
@@ -431,6 +435,8 @@ internal fun AxDaySummary(model: UiModel, d: DayRecord, onBack: () -> Unit, onMa
         }
         AxActionRow("Open on map", validSel(data, sel)?.let { "Review ${axHm(model, it)}" } ?: "Review", primaryIcon = "history", secondaryIcon = "map",
             onSecondary = onMap, onPrimary = { model.review.enter(d.firstMs, d.lastMs + 1, sel ?: d.firstMs) })
+        }
+    }
     }
 }
 
