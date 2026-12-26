@@ -1,0 +1,22 @@
+name: authors
+
+# build.yml skips changes that only touch docs/, LICENSE or the top-level notes, so this keeps its commit-author check
+# running for them. It runs whenever such files change (also alongside a full build; the check takes seconds).
+on:
+  push:
+    branches: ['**']
+    paths: ['*.md', 'docs/**', 'LICENSE']
+  pull_request:
+    paths: ['*.md', 'docs/**', 'LICENSE']
+
+jobs:
+  commit-authors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Commit authors (a guessed email can list a stranger's GitHub account as a contributor)
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]]; then r="$BEFORE..HEAD"; else r="origin/main..HEAD"; fi
+          bash tools/ci/check-authors.sh "$r"
