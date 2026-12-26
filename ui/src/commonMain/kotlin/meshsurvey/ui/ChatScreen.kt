@@ -80,6 +80,17 @@ fun ChatScreen(model: UiModel) {
     val engine = ready.getOrNull(pick) ?: ready.firstOrNull()
     if (model.chatDemo) { DemoChat(model); return }
     if (engine == null) {
+        if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AxPanel {
+                    Text("Connect a radio in Radios to read and send on its channels.", fontSize = 15.sp, color = Ax.tk.text,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
+                }
+                AxPrimaryButton("Open Radios", Modifier.fillMaxWidth(), icon = "antenna") { model.tabRequest = Tab.SETUP }
+                AxSecondaryButton("Show a demo conversation", Modifier.fillMaxWidth(), icon = "chat") { model.chatDemo = true }
+            }
+            return
+        }
         Column(Modifier.fillMaxSize().padding(Dimens.gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ChatHeader("Chat", null, onBack = null) {}
             Text("Connect a radio in Radios to chat on its channels.", fontSize = 15.sp)
@@ -147,6 +158,11 @@ private fun ChatPane(model: UiModel, st: ChatState, names: (Long) -> String, pee
     fun title(en: ChatInbox.Entry) = en.label ?: en.peer?.let(names) ?: "Direct"
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
+        // Astra frames 22–23 on a phone: the app shell draws the page title, so the list carries none
+        if (!wide && Ax.on && LocalUiVariant.current == UiVariant.ANDROID) {
+            AxChatPane(model, st, names, peers, subtitle, max, open, menu, banner, send)
+            return@BoxWithConstraints
+        }
         val list: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
                 ChatHeader("Chat", subtitle, onBack = null, menu)
