@@ -36,6 +36,12 @@ class ReviewState(private val model: UiModel) {
         private set
     /** Bump to reload the range (new data while reviewing a range that reaches now). */
     var reloadKey by mutableStateOf(0)
+    /** Phone (Astra 33–35): which view of the selected minute is open, 0 Map, 1 Receivers, 2 Network. The minute stays the same. */
+    var phoneView by mutableStateOf(0)
+    /** Phone (Astra 36): the Save a bookmark page is open for the selected minute. */
+    var phoneBookmarking by mutableStateOf(false)
+    /** The map square selected when Bookmark was tapped under the map, kept with the bookmark (null from History). */
+    var phoneBookmarkCell by mutableStateOf<Long?>(null)
     /** A bookmark that was opened, for its build note and replay line. */
     var openedBookmark by mutableStateOf<IncidentBookmark?>(null)
 
@@ -76,6 +82,7 @@ class ReviewState(private val model: UiModel) {
 
     fun backToLive() {
         mode = Mode.LIVE
+        phoneBookmarking = false
         playheadMs = null
         drawer = null
         openedBookmark = null

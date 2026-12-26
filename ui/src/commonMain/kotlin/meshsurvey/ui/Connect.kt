@@ -60,34 +60,7 @@ fun ConnectionSection(model: UiModel, onConnected: () -> Unit = {}) {
     val ticked = remember { androidx.compose.runtime.mutableStateListOf<String>() }
 
     /** Connects one radio; null when it started, otherwise the reason it could not. */
-    fun connectOption(o: ConnectionOption): String? = try {
-        // First radio uses the empty slot; any further radio gets its own engine and becomes the selected one.
-        // Simulated radios always get their own engine on the separate simulation database.
-        val target = when {
-            o.kind == LinkKind.SIMULATED -> model.station.addSimulatedReceiver()
-            !engine.connectionWanted.value && !model.station.isSimulated(engine) -> engine
-            else -> model.station.receivers.value.firstOrNull { !it.connectionWanted.value && !model.station.isSimulated(it) }
-                ?: model.station.addReceiver()
-        }
-        val engine = target
-        val h = if (o.needsPin) pin else host
-        val peer = model.peerSendsTests
-        val simFactory: () -> RadioLink = {
-            SimSupport.link(engine.clock, { engine.fix.value }, peer, { engine.referenceState.value.session?.refCode })
-        }
-        val realFactory: () -> RadioLink = { platform.openLink(o, h) }
-        if (o.kind != LinkKind.SIMULATED) realFactory() // validate now so errors show immediately
-        engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory)
-        model.connectedOption[engine] = o.id
-        // the always-on observer reconnects this USB radio when the computer starts it
-        if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.fieldEdition)
-            runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
-        model.engine = engine
-        if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {
-            if (o.kind == LinkKind.SIMULATED) model.gpsOptionsSim() else platform.defaultGps()?.let { model.startGps(it) }
-        }
-        null
-    } catch (e: Exception) { e.message ?: e.toString() }
+    fun connectOption(o: ConnectionOption): String? = connectRadioOption(model, o, host = host, pin = pin)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("${radioLabel(radio.state)} ${radio.detail}" + (engine.reconnectInS?.let { " · reconnecting in $it s" } ?: ""), fontSize = 13.sp)
@@ -188,3 +161,39 @@ fun ConnectDialog(model: UiModel, onClose: () -> Unit) {
         title = { Text("Connect a radio") },
         text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { ConnectionSection(model, onConnected = onClose) } })
 }
+
+/**
+ * Connects one radio from a search result; null when it started, otherwise the reason it could not. The first radio uses the
+ * empty slot; any further radio gets its own engine and becomes the selected one. Simulated radios always get their own engine
+ * on the separate simulation database. [host] is the TCP host and [pin] the Windows Bluetooth PIN.
+ */
+internal fun connectRadioOption(model: UiModel, o: ConnectionOption, host: String, pin: String): String? = try {
+    val current = model.engine
+    val platform = model.platform
+    // First radio uses the empty slot; any further radio gets its own engine and becomes the selected one.
+    // Simulated radios always get their own engine on the separate simulation database.
+    val target = when {
+        o.kind == LinkKind.SIMULATED -> model.station.addSimulatedReceiver()
+        !current.connectionWanted.value && !model.station.isSimulated(current) -> current
+        else -> model.station.receivers.value.firstOrNull { !it.connectionWanted.value && !model.station.isSimulated(it) }
+            ?: model.station.addReceiver()
+    }
+    val engine = target
+    val h = if (o.needsPin) pin else host
+    val peer = model.peerSendsTests
+    val simFactory: () -> RadioLink = {
+        SimSupport.link(engine.clock, { engine.fix.value }, peer, { engine.referenceState.value.session?.refCode })
+    }
+    val realFactory: () -> RadioLink = { platform.openLink(o, h) }
+    if (o.kind != LinkKind.SIMULATED) realFactory() // validate now so errors show immediately
+    engine.connect(if (o.kind == LinkKind.SIMULATED) simFactory else realFactory)
+    model.connectedOption[engine] = o.id
+    // the always-on observer reconnects this USB radio when the computer starts it
+    if (o.kind == LinkKind.SERIAL && meshsurvey.core.toolkit.BuildVariant.fieldEdition)
+        runCatching { model.station.store.setMeta(OBSERVER_LAST_LINK, o.id) }
+    model.engine = engine
+    if (model.gpsOption == null || model.gpsStatus.startsWith("Location permission")) {
+        if (o.kind == LinkKind.SIMULATED) model.gpsOptionsSim() else platform.defaultGps()?.let { model.startGps(it) }
+    }
+    null
+} catch (e: Exception) { e.message ?: e.toString() }

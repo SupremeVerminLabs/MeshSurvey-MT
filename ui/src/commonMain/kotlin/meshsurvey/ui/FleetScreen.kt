@@ -65,6 +65,13 @@ fun FleetScreen(model: UiModel) {
     var picked by remember { mutableStateOf<Long?>(null) }
     val rows = Fleet.rows(nodes.values, nowS, infraOnly, myNum = st.info.myNodeNum)
     val sum = Fleet.summary(rows)
+    // Astra frame 38 on phones in the Standard and Bright sun themes; the same data and actions, restyled.
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) {
+        AxFleet(model, demo, ready = st.state == RadioState.READY, empty = nodes.isEmpty(), rows = rows, sum = sum, infraOnly = infraOnly,
+            onInfraOnly = { infraOnly = it }, picked = picked, onPick = { picked = if (picked == it) null else it },
+            backupsHere = demo || st.info.protocol == MeshProtocol.MESHTASTIC)
+        return
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -136,7 +143,7 @@ private fun FleetRow(r: Fleet.Row, open: Boolean, onClick: () -> Unit) {
 
 /** Backups of one node: back up from the last read, compare (with now or another backup), restore through a review, delete. */
 @Composable
-private fun BackupsPanel(model: UiModel, r: Fleet.Row, demo: Boolean) {
+internal fun BackupsPanel(model: UiModel, r: Fleet.Row, demo: Boolean) {
     val store = model.station.store
     var all by remember { mutableStateOf(if (demo) demoBackups(r.num, model.station.clock.wallMs()) else ConfigBackups.decode(store.getMeta(ConfigBackups.META))) }
     fun save(l: List<ConfigBackups.Backup>) { all = l; if (!demo) store.setMeta(ConfigBackups.META, ConfigBackups.encode(l)) }
@@ -259,6 +266,27 @@ private fun demoBackups(node: Long, nowMs: Long): List<ConfigBackups.Backup> {
  */
 @Composable
 private fun ReceiverIncidents(model: UiModel) {
+    val (r, labels) = rememberReceiverIncidents(model)
+    if (r.incidents.isEmpty()) return
+    Column(Modifier.fillMaxWidth().border(1.dp, Pal.warn.copy(alpha = 0.6f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        r.incidents.forEach { inc ->
+            val who = labels[inc.observer] ?: "A receiver"
+            Text("$who stopped logging at ${model.platform.formatTime(inc.fromMs)}" + (inc.toMs?.let { " until ${model.platform.formatTime(it)}" } ?: " and isn't logging now") + ".",
+                fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            val names = r.sites.filter { it.site in inc.sites }.joinToString(", ") { it.label }
+            Text("${inc.sites.size} router${if (inc.sites.size == 1) "" else "s"} and repeater${if (inc.sites.size == 1) "" else "s"} it hears went quiet at the same time ($names). " +
+                "That is one receiver problem; those sites are unknown, not down.", fontSize = 13.sp)
+        }
+        if (r.confirmedDown == 0) Text("No site reported itself down.", fontSize = 12.sp, color = Pal.muted)
+    }
+}
+
+/**
+ * The receiver incidents of the last six hours (see [ReceiverIncidents]) and a label per observer key; recomputed each minute and
+ * whenever a receiver's node list changes. Reads only.
+ */
+@Composable
+internal fun rememberReceiverIncidents(model: UiModel): Pair<meshsurvey.core.review.WatchReview.Result, Map<String, String>> {
     val receivers by model.station.receivers.collectAsState()
     var tick by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); tick++ } }
@@ -284,17 +312,5 @@ private fun ReceiverIncidents(model: UiModel) {
         }
         meshsurvey.core.review.WatchReview.review(watches, outages, now, 2 * 3_600_000L) to labels
     }
-    val (r, labels) = result
-    if (r.incidents.isEmpty()) return
-    Column(Modifier.fillMaxWidth().border(1.dp, Pal.warn.copy(alpha = 0.6f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        r.incidents.forEach { inc ->
-            val who = labels[inc.observer] ?: "A receiver"
-            Text("$who stopped logging at ${model.platform.formatTime(inc.fromMs)}" + (inc.toMs?.let { " until ${model.platform.formatTime(it)}" } ?: " and isn't logging now") + ".",
-                fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            val names = r.sites.filter { it.site in inc.sites }.joinToString(", ") { it.label }
-            Text("${inc.sites.size} router${if (inc.sites.size == 1) "" else "s"} and repeater${if (inc.sites.size == 1) "" else "s"} it hears went quiet at the same time ($names). " +
-                "That is one receiver problem; those sites are unknown, not down.", fontSize = 13.sp)
-        }
-        if (r.confirmedDown == 0) Text("No site reported itself down.", fontSize = 12.sp, color = Pal.muted)
-    }
+    return result
 }

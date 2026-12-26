@@ -91,7 +91,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
       - name: Render screens
-        env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true }
+        # Branches named astra-* or axw-* render only the redesign's "ax-" shots, so a design pass gets its pictures sooner.
+        env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true, SCREENS_ONLY: "${{ (startsWith(github.head_ref || github.ref_name, 'astra-') || startsWith(github.head_ref || github.ref_name, 'axw-')) && 'ax-' || '' }}" }
         run: bash ./gradlew :desktopApp:run --args="--render-screens $GITHUB_WORKSPACE/screens" --stacktrace
       - name: Bench runner on a simulated radio (proves the runner only, nothing about hardware)
         env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true }
@@ -333,6 +334,43 @@ jobs:
           cat ui/build/network-captures/*.txt
           for f in ui/build/network-captures/*.png ui/build/network-captures/*.gif; do [ -f "$f" ] || continue; echo "SCREEN-BEGIN winhost-$(basename $f)"; base64 -w 1000 "$f"; echo "SCREEN-END"; done
           exit $code
+
+  preview:
+    # Design test build for an astra-* branch: an APK with its own application id (installs beside the stable app, own data),
+    # signed with the public test key, published as one pre-release per branch. It never replaces "alpha" or a beta, is never
+    # marked latest, and the in-app updater never reads it.
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'astra-')
+    needs: [core-tests, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: write }
+    concurrency: { group: 'preview-${{ github.ref_name }}', cancel-in-progress: true }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Version
+        run: bash tools/ci/version.sh
+      - name: Build the design test APK
+        run: bash ./gradlew :androidApp:assembleRelease -Pmeshsurvey.designPreview=true --stacktrace
+      - name: Check its application id
+        run: |
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          apk=$(ls androidApp/build/outputs/apk/release/*.apk | head -1)
+          id=$("$AAPT" dump badging "$apk" | grep -m1 '^package:' | sed "s/^package: name='\([^']*\)'.*/\1/")
+          echo "Application id: $id"
+          if [ "$id" != "meshsurvey.lite.redesign" ]; then echo "::error::Design test APK has application id $id"; exit 1; fi
+          mkdir -p dist && cp "$apk" "dist/MeshSurvey-Redesign-test-${APP_VERSION}.apk"
+          cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Replace this branch's design test pre-release
+        run: |
+          tag="test-${GITHUB_REF_NAME}"
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Redesign test build $APP_VERSION (branch $GITHUB_REF_NAME)" \
+            --notes "Design test build of branch $GITHUB_REF_NAME (${GITHUB_SHA::7}). Installs NEXT TO the stable MeshSurvey app as 'MeshSurvey Redesign test', with its own empty data. Signed with the public test key. Not tested on real radios. Not an update for the stable app."
 
   release:
     # A tag vX.Y.0 publishes a beta: a normal GitHub release, which the app's Beta channel finds via releases/latest.

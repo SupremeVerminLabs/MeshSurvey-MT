@@ -225,14 +225,17 @@ object Coverage {
  * Signal colours, strongest band first. [STANDARD] runs green to red. [COLOUR_SAFE] runs yellow to indigo and gets darker
  * band by band, so it still reads with red-green colour blindness and in greyscale. The bands and their meaning are the same.
  */
-enum class SignalPalette { STANDARD, COLOUR_SAFE }
+enum class SignalPalette { STANDARD, COLOUR_SAFE,
+    /** Astra's survey interface (Standard and Bright sun themes): the same band edges as [STANDARD] in the pack's colours. */
+    SURVEY }
 
 object Scales {
     /** What the screens draw with: a setting kept on this device, set by the UI. */
     var palette = SignalPalette.STANDARD
     private val STANDARD = longArrayOf(0xFF1B9E4BL, 0xFF8BC34AL, 0xFFFFC107L, 0xFFFF7043L, 0xFFD32F2FL)
     internal val COLOUR_SAFE = longArrayOf(0xFFFDE725L, 0xFF7AD151L, 0xFF22A884L, 0xFF2A788EL, 0xFF414487L)
-    private fun band(i: Int, p: SignalPalette) = (if (p == SignalPalette.COLOUR_SAFE) COLOUR_SAFE else STANDARD)[i]
+    internal val SURVEY = longArrayOf(0xFF9CEA79L, 0xFFC7ED75L, 0xFFFFD477L, 0xFFFE985FL, 0xFFEE7467L)
+    private fun band(i: Int, p: SignalPalette) = when (p) { SignalPalette.COLOUR_SAFE -> COLOUR_SAFE; SignalPalette.SURVEY -> SURVEY; else -> STANDARD }[i]
 
     fun snr(v: Double, p: SignalPalette = palette): Long = band(when {
         v >= 5 -> 0

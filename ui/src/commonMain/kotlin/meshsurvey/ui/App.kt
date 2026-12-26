@@ -89,7 +89,10 @@ enum class PhoneTab(val label: String, val target: Tab?) {
     HOME("Home", Tab.HOME), COMMS("Comms", Tab.CHAT);
 
     companion object {
-        /** The bar in use: the Field Edition has six (Home, Map, Comms, Radios, Tools, History); the stable app keeps five. */
+        /**
+         * The bar in use: five tabs (Home, Map, Comms, Radios, Tools). Past surveys (History) is in Tools and on Home, so it no
+         * longer takes a sixth tab that squeezed every label on a 360 dp phone (phone redesign, 2026-12-23).
+         */
         fun shown(): List<PhoneTab> = if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) listOf(HOME, MAP, COMMS, RADIOS, TOOLS, HISTORY)
             else listOf(MAP, LIVE, HISTORY, RADIOS, TOOLS)
     }
@@ -101,7 +104,7 @@ fun Tab.phoneParent(): PhoneTab {
     return when (this) {
         Tab.HOME -> PhoneTab.HOME
         Tab.MAP -> PhoneTab.MAP; Tab.HISTORY -> PhoneTab.HISTORY; Tab.SETUP -> PhoneTab.RADIOS
-        Tab.MONITOR -> if (fe) PhoneTab.TOOLS else PhoneTab.LIVE
+        Tab.MONITOR -> if (fe) PhoneTab.COMMS else PhoneTab.LIVE
         Tab.CHAT -> if (fe) PhoneTab.COMMS else PhoneTab.TOOLS
         Tab.TEST, Tab.PINGS, Tab.DUAL, Tab.LAB, Tab.ADMIN, Tab.RF, Tab.FLEET, Tab.OBSERVER, Tab.ROUTES, Tab.TOPOLOGY, Tab.ACTIVE_PREVIEW, Tab.SOLAR, Tab.DEPLOYMENTS, Tab.DIAGNOSTICS, Tab.OFFLINE_MAPS, Tab.NETSIM, Tab.FIRMWARE, Tab.PROJECTS -> PhoneTab.TOOLS
     }
@@ -118,6 +121,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     var engine by mutableStateOf(station.primary)
     /** Which connection option each engine was connected with, to refuse connecting the same radio twice. */
     val connectedOption = mutableStateMapOf<SurveyEngine, String>()
+    /** Astra frame 07: when each receiver stopped logging (kept until it logs again), and which ones have logged this launch. */
+    val axGapSince = mutableStateMapOf<SurveyEngine, Long>()
+    val axHadReady = mutableSetOf<SurveyEngine>()
     val tiles = TileLoader(platform, scope)
     val map = MapState()
     var mapFilter by mutableStateOf(MapFilter())
@@ -274,7 +280,9 @@ class UiModel(val station: Station, val platform: PlatformServices, scope: Corou
     /** Lab experiment runs (A / B segments) of this app session. */
     val labSegments = androidx.compose.runtime.mutableStateListOf<meshsurvey.core.analysis.Lab.Segment>()
     /** Dark by default (Ranger in the pre-alpha toolkit build); stored with the app's settings on this device. */
-    var theme by mutableStateOf(ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.fieldEdition))
+    // Astra redesign (Dec 26): every install opens once in the new Standard theme; any theme can be picked again in Settings.
+    var theme by mutableStateOf(if (station.store.getMeta("theme.astra") == null) ThemeMode.STANDARD.also { station.store.setMeta("theme.astra", "1"); station.store.setMeta("theme", it.name) }
+        else ThemeMode.restore(station.store.getMeta("theme"), meshsurvey.core.toolkit.BuildVariant.fieldEdition))
     fun updateTheme(t: ThemeMode) { theme = t; station.store.setMeta("theme", t.name) }
     /** Signal colours (toolkit): kept on this device; [meshsurvey.core.map.Scales] draws with it. Read in the map overlay so it redraws. */
     var signalPalette by mutableStateOf(
@@ -594,6 +602,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
     LaunchedEffect(model.keepScreenOn) { platform.setKeepScreenOn(model.keepScreenOn) }
     if (meshsurvey.core.toolkit.BuildVariant.fieldEdition && model.linkCues) LinkCueWatcher(model)
     MeshSurveyTheme(model.theme, systemDark) {
+        // Astra's themes draw signal squares in the pack's colours (same band edges); Colour-safe still wins when chosen.
+        meshsurvey.core.map.Scales.palette = if (Ax.on && model.signalPalette == meshsurvey.core.map.SignalPalette.STANDARD)
+            meshsurvey.core.map.SignalPalette.SURVEY else model.signalPalette
         // tapping anywhere outside a text field closes the on-screen keyboard (taps on buttons etc. still go to them)
         val focus = androidx.compose.ui.platform.LocalFocusManager.current
         Surface(Modifier.fillMaxSize().fieldBackdrop().pointerInput(Unit) {
@@ -614,18 +625,39 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             // Map + live split view. Android keeps its bottom bar and layouts unchanged.
             val sidebar = !phone
             val collapsed = sidebarCollapsed(model, maxWidth)
-            val splitAllowed = sidebar && maxWidth - (if (collapsed) 76.dp else 212.dp) >= SPLIT_MIN_WIDTH
+            val splitAllowed = sidebar && maxWidth - (if (collapsed) 76.dp else if (Ax.on) AX_SIDEBAR_WIDTH else 212.dp) >= SPLIT_MIN_WIDTH
             val split = splitAllowed && model.splitView && (tab == Tab.MAP || tab == Tab.MONITOR)
             Row(Modifier.fillMaxSize()) {
             if (sidebar) DesktopSidebar(model, tab, collapsed, splitAllowed) { openTab(it) }
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val areaW = maxWidth; val areaH = maxHeight
             // the content area decides phone-width layouts on Windows (the sidebar takes part of the window)
             CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {
                 if (meshsurvey.core.toolkit.BuildVariant.toolkitPrealpha) PrealphaRibbon()
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
-                if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
+                val ax = Ax.on && phone
+                // Astra L01: a phone on its side gets one header row and no bottom bar; the map shares the screen with live packets
+                val axLand = ax && axLandscape(areaW, areaH)
+                if (axLand) AxLandHeader(model, tab, onBack = if (tab.isChild) ({ tab = childFrom ?: homeTab; childFrom = null }) else null) { openTab(it) }
+                else if (ax) {
+                    // Astra: the 40 dp status strip on every page (its right key becomes STOP NOW while this app sends), then the
+                    // page title; the map keeps its whole area under the strip.
+                    AxStatusStrip(model)
+                    val sub = axShellSub
+                    if (sub != null) AxPageHeader(sub.title, onBack = sub.onBack, sub = sub.sub) {
+                        AxIconButton("settings", "Settings") { model.settingsOpen = true }
+                    }
+                    else if (tab != Tab.MAP) AxPageHeader(axTitle(tab), logo = tab == Tab.HOME,
+                        onBack = if (tab.isChild) ({ tab = childFrom ?: homeTab; childFrom = null }) else null) {
+                        AxIconButton("settings", "Settings") { model.settingsOpen = true }
+                    }
+                    AxGapBanner(model)
+                }
+                // Astra on Windows (W01): the context header (breadcrumb, logging, clock, transmit key, theme) on every page
+                else if (Ax.on && sidebar) { AxDesktopHeader(model, tab); AxGapBanner(model) }
+                else if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
                 // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
                 else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
                 TerrainFetchNote()
@@ -633,20 +665,23 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 BackgroundNotice(platform)
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
+                  CompositionLocalProvider(LocalAxShellHeader provides (ax && !axLand)) {
                     if (split) SplitMapLive(model) else when (tab) {
                         Tab.HOME -> DashboardScreen(model)
                         Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
                         }
-                        Tab.MAP -> MapScreen(model)
-                        Tab.MONITOR -> MonitorScreen(model)
+                        Tab.MAP -> if (axLand) AxLandMapLive(model) else MapScreen(model)
+                        Tab.MONITOR -> if (fieldPhoneComms()) Column { CommsSwitch(model, Tab.MONITOR); Box(Modifier.weight(1f)) { MonitorScreen(model) } }
+                            else MonitorScreen(model)
                         Tab.HISTORY -> HistoryScreen(model)
                         Tab.TEST -> TestScreen(model)
                         Tab.PINGS -> PingsScreen(model)
                         Tab.LAB -> LabScreen(model)
                         Tab.DUAL -> DualScreen(model)
-                        Tab.CHAT -> ChatScreen(model)
+                        Tab.CHAT -> if (fieldPhoneComms()) Column { CommsSwitch(model, Tab.CHAT); Box(Modifier.weight(1f)) { ChatScreen(model) } }
+                            else ChatScreen(model)
                         Tab.ADMIN -> NodeAdminScreen(model)
                         Tab.RF -> RfCalcScreen(model)
                         Tab.FLEET -> FleetScreen(model)
@@ -662,8 +697,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.FIRMWARE -> FirmwareScreen(model)
                         Tab.PROJECTS -> meshsurvey.ui.projects.ProjectsScreen(model)
                     }
+                  }
                 }
-                if (phone) PhoneNavBar(model, tab) { openTab(it) }
+                if (phone && !axLand) PhoneNavBar(model, tab) { openTab(it) }
             }
             }
             }
@@ -747,6 +783,7 @@ private fun PhoneNavBar(model: UiModel, tab: Tab, onOpen: (Tab) -> Unit) {
     val fieldTools = meshsurvey.core.toolkit.BuildVariant.fieldEdition
     LaunchedEffect(model.openTools) { if (model.openTools) { tools = fieldTools; model.openTools = false } }
     if (fieldTools && tools) ToolsSheet(model) { tools = false }
+    if (Ax.on) { AxNavBar(tab, onPick = { p -> val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } }); return }
     if (Field.on) { FieldNavBar(tab, onPick = { p -> val t = p.target; if (t == null) tools = !tools else { tools = false; onOpen(t) } }); return }
     NavigationBar {
         PhoneTab.shown().forEach { p ->
@@ -1406,4 +1443,15 @@ fun LinkCueWatcher(model: UiModel) {
             kotlinx.coroutines.delay(1000)
         }
     }
+}
+
+/** Phone redesign: on a phone, the Field Edition's Comms tab holds Messages and Live packets with a switch between them. */
+@Composable
+internal fun fieldPhoneComms(): Boolean = meshsurvey.core.toolkit.BuildVariant.fieldEdition && LocalUiVariant.current == UiVariant.ANDROID
+
+/** Page titles in Astra's interface (frames 01–50). */
+internal fun axTitle(t: Tab): String = when (t) {
+    Tab.HOME -> "Mesh Survey"; Tab.SETUP -> "Radios"; Tab.CHAT -> "Comms"; Tab.MONITOR -> "Live packets"; Tab.HISTORY -> "Survey history"
+    Tab.DUAL -> "Compare radios"; Tab.TEST -> "Link test"; Tab.FLEET -> "Fleet health"; Tab.PROJECTS -> "Project Desk"
+    Tab.OFFLINE_MAPS -> "Offline maps"; else -> t.title
 }
