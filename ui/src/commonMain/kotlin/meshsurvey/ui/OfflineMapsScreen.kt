@@ -2,6 +2,7 @@ package meshsurvey.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -160,6 +161,8 @@ fun demoOfflineAreas(lat: Double, lon: Double, nowMs: Long): List<Area> {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OfflineMapsScreen(model: UiModel) {
+    // Astra frame 18 on a phone in the Standard and Bright sun themes; other themes and desktop keep this page
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) { AxOfflineMaps(model); return }
     val mgr = model.offlineMaps
     val bounds = viewBounds(model)
     var layers by remember { mutableStateOf(listOf(Layer.TOPO, Layer.RELIEF)) }
@@ -374,6 +377,181 @@ private fun SegmentBar(frac: Float, color: Color, failedFrac: Float = 0f, segmen
         for (i in 0 until segments) {
             val c = when { i >= lit -> off; i >= lit - red -> bad; else -> color }
             drawRect(c, Offset(i * (w + gap), 0f), Size(w, size.height))
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Astra frame 18
+
+/**
+ * Frame 18: what the map shows now, Offline mode and where tiles come from, saving the area for use with no signal, and the saved
+ * areas. Same actions as the older page; downloads stay one at a time and stop in Offline mode.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AxOfflineMaps(model: UiModel) {
+    val t = Ax.tk
+    val mgr = model.offlineMaps
+    val bounds = viewBounds(model)
+    var layers by remember { mutableStateOf(listOf(Layer.TOPO, Layer.RELIEF)) }
+    var depth by remember { mutableStateOf(14) }
+    var name by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf<Area?>(null) }
+    val minZoom = OfflineAreas.MIN_ZOOM
+    val list = mgr.shown
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().height(200.dp).clip(shape).background(t.raised).border(t.outlineWidth.dp, t.stroke, shape)) {
+            if (bounds != null) AreaPreview(model, bounds, Modifier.fillMaxSize(), live = true)
+            else Column(Modifier.align(Alignment.Center).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Open the map and move it to the place you want to save. This page saves what the map shows.",
+                    fontSize = 14.sp, color = t.secondary)
+                AxSecondaryButton("Go to the map", icon = "map") { model.tabRequest = Tab.MAP }
+            }
+        }
+        val tpl = model.tiles.urlTemplate
+        val source = when {
+            tpl.startsWith("mbtiles:") -> tpl.removePrefix("mbtiles:").substringBefore('#').substringAfterLast('/').substringAfterLast('\\')
+            tpl.startsWith("file:") -> "Local tile folder"
+            else -> model.tiles.baseMap?.label ?: "Custom tiles"
+        }
+        AxPanel {
+            AxSwitchRow("Offline mode", model.offlineMode, sub = "No downloads and no community requests") { model.updateOfflineMode(!model.offlineMode) }
+            AxValueRow("Map source", source)
+            AxValueRow("Saved areas", if (list.isEmpty()) "None" else "${list.size} · ${OfflineAreas.sizeText(list.sumOf { it.bytes })}")
+            AxValueRow("Shared coverage", when { !model.mapFilter.showCommunity -> "Off"; model.offlineMode -> "Saved squares only"; else -> "On" })
+            AxValueRow("Outside saved areas", if (model.offlineMode) "Cache only, else blank" else "Downloads as you look", divider = false)
+        }
+        if (model.offlineMode) AxPanel(highlight = true) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AxIcon("offline", size = 24.dp, tint = t.accent)
+                Column(Modifier.weight(1f)) {
+                    Text("No online tiles", fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = t.accent)
+                    Text("Your own track and cells stay visible.", fontSize = 14.sp, color = t.text)
+                }
+            }
+        }
+        AxSecondaryButton("Choose MBTiles file", Modifier.fillMaxWidth(), icon = "folder") { model.settingsFold = "Map tiles"; model.settingsOpen = true }
+
+        AxSection("Save this area")
+        if (bounds == null) Text("Nothing to save yet: open the map first.", fontSize = 14.sp, color = t.secondary)
+        else {
+            AxPanel {
+                Layer.entries.forEachIndexed { i, l ->
+                    AxSwitchRow(l.label, l in layers, divider = i < Layer.entries.size - 1) {
+                        layers = if (l in layers) layers - l else (layers + l).sortedBy { it.ordinal } }
+                }
+            }
+            val depths = listOf(12 to "Overview", 14 to "Roads and tracks", 16 to "Most detail")
+            AxPills(depths.map { (z, label) -> "$label · z$z" }, depths.indexOfFirst { it.first == depth }) { depth = depths[it].first }
+            val total = OfflineAreas.totalTiles(bounds, minZoom, depth, layers)
+            val tooBig = total > OfflineAreas.MAX_TILES
+            AxPanel {
+                AxValueRow("Area", OfflineAreas.extent(bounds))
+                AxValueRow("Tiles", "%,d".format(total), valueColor = if (tooBig) t.alertText else t.text, mono = true)
+                AxValueRow("About", OfflineAreas.sizeText(OfflineAreas.estimateBytes(bounds, minZoom, depth, layers)), divider = false)
+            }
+            when {
+                layers.isEmpty() -> Text("Pick at least one layer.", fontSize = 14.sp, color = t.warning)
+                tooBig -> {
+                    val best = OfflineAreas.deepestAllowed(bounds, minZoom, layers)
+                    Text("That's more than ${"%,d".format(OfflineAreas.MAX_TILES)} tiles. Zoom the map in to a smaller area, pick fewer layers" +
+                        (if (best != null) ", or go to z$best." else "."), fontSize = 14.sp, color = t.warning)
+                }
+            }
+            OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            val busy = mgr.busyId != null
+            AxPrimaryButton("Save for offline use", Modifier.fillMaxWidth(), icon = "save",
+                enabled = !tooBig && layers.isNotEmpty() && !busy && mgr.demo == null && !model.offlineMode) {
+                mgr.add(name, bounds, minZoom, depth, layers, model.station.clock.wallMs()); name = ""
+            }
+            if (model.offlineMode) Text("Offline mode is on, so nothing can be downloaded. Turn it off to save an area.", fontSize = 13.sp, color = t.secondary)
+            else if (busy) Text("Another area is downloading. Pause it or wait for it to finish.", fontSize = 13.sp, color = t.secondary)
+        }
+
+        AxSection("Saved areas · ${list.size}")
+        if (list.isEmpty()) Text("Nothing saved yet.", fontSize = 14.sp, color = t.secondary)
+        list.forEach { a -> AxAreaCard(model, a) { confirmDelete = a } }
+
+        AxSection("Check a route for gaps")
+        val routes = remember(model.routesCache) { model.routes() }
+        var pick by remember { mutableStateOf<Long?>(null) }
+        if (routes.isEmpty()) Text("Import a GPX or KML route under Routes and spots, then check here which stretches of it have maps saved.",
+            fontSize = 14.sp, color = t.secondary, modifier = Modifier.testTag("om.noroutes"))
+        else {
+            AxPills(routes.map { it.name }, routes.indexOfFirst { it.id == pick }) { i -> pick = routes[i].id.takeIf { it != pick } }
+            routes.firstOrNull { it.id == pick }?.let { r ->
+                RouteCheckCard(r, false, model.platform::offlineTileSaved) { lat, lon, z ->
+                    model.shownRoute = r; model.map.centerOn(lat, lon, z.toDouble()); model.tabRequest = Tab.MAP }
+            }
+        }
+        Text("Saved areas are used first, signal or not. Maps come from the USGS National Map (public domain, best in the United States). " +
+            "OpenStreetMap streets can't be saved ahead of time; for streets with no signal, choose an MBTiles file.", fontSize = 13.sp, color = t.secondary)
+    }
+
+    confirmDelete?.let { a ->
+        AlertDialog(onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete \"${a.name}\"?") },
+            text = { Text("Its saved map tiles (${OfflineAreas.sizeText(a.bytes)}) are removed from this device. You can save the area again later.") },
+            confirmButton = { TextButton(onClick = { if (mgr.demo == null) mgr.delete(a.id); confirmDelete = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Keep") } })
+    }
+}
+
+/** A saved area as an Astra panel: name and state, a small preview with its details, progress and the actions. */
+@Composable
+private fun AxAreaCard(model: UiModel, a: Area, onDelete: () -> Unit) {
+    val t = Ax.tk
+    val mgr = model.offlineMaps
+    val (word, tone) = when (a.state) {
+        State.READY -> "Ready" to t.accent
+        State.DOWNLOADING -> "Saving" to t.information
+        State.PAUSED -> "Paused" to t.warning
+        State.PARTIAL -> "Mostly saved" to t.warning
+    }
+    val b = Bounds(a.west, a.south, a.east, a.north)
+    AxPanel {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(a.name, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = t.text, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                AxTag(word, tone)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AreaPreview(model, b, Modifier.width(120.dp).height(96.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(OfflineAreas.extent(b), fontSize = 14.sp, color = t.text)
+                    Text(a.layers.joinToString(", ") { it.label }, fontSize = 13.sp, color = t.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("To z${a.maxZoom} · ${OfflineAreas.sizeText(a.bytes)}", fontSize = 13.sp, color = t.secondary)
+                    Text("Saved ${model.platform.formatDay(a.createdMs)}", fontSize = 13.sp, color = t.secondary)
+                }
+            }
+            SegmentBar(a.fraction, tone, failedFrac = if (a.tiles == 0) 0f else a.failed.toFloat() / a.tiles)
+            Text("%,d of %,d tiles".format(a.saved, a.tiles) + (if (a.failed > 0) " · ${a.failed} couldn't be fetched" else ""),
+                fontFamily = MonoFamily, fontSize = 12.sp, color = t.secondary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val demo = mgr.demo != null
+                when (a.state) {
+                    State.DOWNLOADING -> AxSecondaryButton("Pause", Modifier.weight(1f), icon = "pause") { if (!demo) mgr.pause() }
+                    State.PAUSED -> AxSecondaryButton("Carry on", Modifier.weight(1f), icon = "play", enabled = mgr.busyId == null && !model.offlineMode) {
+                        if (!demo) mgr.start(a.id) }
+                    State.PARTIAL -> AxSecondaryButton("Try the rest", Modifier.weight(1f), icon = "restore", enabled = mgr.busyId == null && !model.offlineMode) {
+                        if (!demo) mgr.start(a.id) }
+                    State.READY -> {}
+                }
+                AxSecondaryButton("Show", Modifier.weight(1f), icon = "map") {
+                    val (w, h) = model.mapViewPx ?: (1000f to 800f)
+                    model.map.bearing = 0.0
+                    model.map.centerOn((a.north + a.south) / 2, (a.west + a.east) / 2, fitZoom(b, w, h))
+                    model.mapFollow = false
+                    model.tabRequest = Tab.MAP
+                }
+                AxSecondaryButton("Delete", Modifier.weight(1f), icon = "delete", onClick = onDelete)
+            }
         }
     }
 }
