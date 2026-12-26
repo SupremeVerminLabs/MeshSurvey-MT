@@ -78,6 +78,9 @@ private fun predictionShown(f: meshsurvey.core.map.MapFilter) = f.predictionId !
 
 // ------------------------------------------------------------------ sidebar
 
+/** Width of the expanded Astra sidebar (the frames' 236 px column); collapsed it is 76 dp like the older one. */
+val AX_SIDEBAR_WIDTH = 236.dp
+
 /** One sidebar destination: where it goes and when it shows as the open one. */
 private class AxNavEntry(val label: String, val icon: String, val selected: Boolean, val badge: String? = null, val onClick: () -> Unit)
 
@@ -130,7 +133,7 @@ internal fun AxDesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, spli
         AxNavEntry("Settings", "settings", model.settingsOpen) { settings(null) },
     )
 
-    androidx.compose.animation.core.animateDpAsState(if (collapsed) 76.dp else 212.dp).let { w ->
+    androidx.compose.animation.core.animateDpAsState(if (collapsed) 76.dp else AX_SIDEBAR_WIDTH).let { w ->
     Column(Modifier.width(w.value).fillMaxHeight().background(t.strip).drawBehind {
         drawLine(t.divider, Offset(size.width - 1f, 0f), Offset(size.width - 1f, size.height), 1.dp.toPx())
     }) {
@@ -213,12 +216,13 @@ private fun AxWorkspaceFooter(model: UiModel, tab: Tab, collapsed: Boolean) {
     Box(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClickLabel = "Screen layouts") { open = true }
             .semantics { contentDescription = "Local workspace. Layout: " + (model.workspaceName ?: "none") + ". Tap for screen layouts." }
-            .padding(horizontal = if (collapsed) 0.dp else 22.dp, vertical = 10.dp),
+            .padding(start = if (collapsed) 0.dp else 20.dp, end = if (collapsed) 0.dp else 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(10.dp)) {
             AxIcon("storage", size = 20.dp, tint = t.accent)
             if (!collapsed) Column(Modifier.weight(1f)) {
-                Text("Local workspace", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1)
+                Text("Local workspace", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Ellipsis)
                 Text((model.workspaceName ?: "Default layout") + "  /  This PC", fontSize = 13.sp, color = t.secondary, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
@@ -517,8 +521,8 @@ internal fun AxSplitMapLive(model: UiModel, frac: Float, onFrac: (Float) -> Unit
                                 Text((n?.longName?.takeIf { it.isNotBlank() } ?: n?.shortName ?: MeshEnums.nodeId(o.fromNode)) + "  ·  " +
                                     hops.replaceFirstChar { it.uppercase() }, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis)
-                                Text(listOf(o.snr?.let { axSigned(it) + " dB SNR" } ?: "SNR not reported", o.rssi?.let { axMinus(it.toString()) + " dBm RSSI" } ?: "RSSI not reported",
-                                    if (o.lat != null) "with position" else "no position").joinToString("   /   "), fontSize = 14.sp, color = t.secondary, maxLines = 1)
+                                Text(listOf(o.snr?.let { axSigned(it) + " dB SNR" } ?: "SNR not reported", o.rssi?.let { axMinus(it.toString()) + " dBm RSSI" } ?: "RSSI not reported")
+                                    .joinToString("   /   "), fontSize = 14.sp, color = t.secondary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                             AxSecondaryButton("Details", Modifier.width(150.dp), icon = "right") { opened = focus }
                         }
@@ -544,7 +548,7 @@ private const val W_HOPS = 52
 private fun AxPacketHeaderRow() {
     val t = Ax.tk
     Row(Modifier.fillMaxWidth().background(t.raised).heightIn(min = 40.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        AxColHead("TIME", Modifier.width(W_TIME.dp)); AxColHead("SENDER", Modifier.weight(1f)); AxColHead("TYPE", Modifier.weight(1f))
+        AxColHead("TIME", Modifier.width(W_TIME.dp)); AxColHead("SENDER", Modifier.weight(1.25f)); AxColHead("TYPE", Modifier.weight(1f))
         AxColHead("RX", Modifier.width(W_RX.dp), true); AxColHead("SNR", Modifier.width(W_SNR.dp), true); AxColHead("RSSI", Modifier.width(W_RSSI.dp), true)
         AxColHead("HOPS", Modifier.width(W_HOPS.dp), true)
     }
@@ -568,7 +572,7 @@ private fun AxPacketRow(model: UiModel, o: Observation, sender: String, letter: 
             Text(model.platform.formatTime(o.rxMs), fontFamily = MonoFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = t.text,
                 maxLines = 1, modifier = Modifier.width(W_TIME.dp))
             Text(sender, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 6.dp))
+                modifier = Modifier.weight(1.25f).padding(end = 6.dp))
             Text(packetTypeLabel(o.type) + if (o.status == meshsurvey.core.model.RxStatus.QUEUED_LATE) " (late)" else "", fontSize = 15.sp,
                 color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
             Box(Modifier.width(W_RX.dp), contentAlignment = Alignment.Center) {
