@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -266,11 +268,10 @@ private fun AxRunCard(model: UiModel, run: AxRun?, live: Boolean, modifier: Modi
                     drawCircle(Color.White, 7.dp.toPx(), o); drawCircle(Color(0xFF1976D2), 5.dp.toPx(), o)
                 }
             }
-        } else Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AxIcon("map", size = 30.dp, tint = t.secondary)
-            Text(if (r == null) "No survey yet" else "Nothing with a position in this run yet", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = t.text)
-            Text("Cells appear here as receptions with a position are logged.", fontSize = 14.sp, color = t.secondary)
+        } else Column(Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 52.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (r == null) "No survey yet" else "No positions in this run yet", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = t.text)
+            Text("Cells appear as receptions with a position are logged.", fontSize = 14.sp, color = t.secondary)
         }
         // top left: which run
         val label = when {
@@ -341,8 +342,8 @@ private fun AxHomeFavourites(model: UiModel) {
     if (favs.isEmpty()) return
     AxSection("Favorites", link = "Edit", onLink = { model.openTools = true })
     favs.chunked(2).forEach { pair ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            pair.forEach { tool -> AxToolTile(tool.name, axToolIcon(tool.id), Modifier.weight(1f), sends = tool.air == ToolCatalog.Air.SENDS) { openTool(model, tool) } }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            pair.forEach { tool -> AxToolTile(tool.name, axToolIcon(tool.id), Modifier.weight(1f).fillMaxHeight(), sends = tool.air == ToolCatalog.Air.SENDS) { openTool(model, tool) } }
             if (pair.size == 1) Box(Modifier.weight(1f))
         }
     }
@@ -379,7 +380,7 @@ internal fun AxToolTile(name: String, icon: String, modifier: Modifier, sends: B
             Spacer(Modifier.weight(1f))
             if (sends) AxTag("Sends", t.warning) else if (note != null) AxTag(note, t.secondary)
         }
-        Text(name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -407,10 +408,10 @@ internal fun AxToolsHome(model: UiModel, onOpen: (ToolCatalog.Tool) -> Unit, onC
             ?.let { tool -> Triple<String, String, () -> Unit>(axFieldName(id, tool.name), axToolIcon(id), { onOpen(tool) }) }
     }
     tiles.chunked(2).forEach { pair ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEach { (name, icon, open) ->
                 val sends = ToolCatalog.tools.firstOrNull { axFieldName(it.id, it.name) == name }?.air == ToolCatalog.Air.SENDS
-                AxToolTile(name, icon, Modifier.weight(1f), sends = sends, note = if (name == "Node builder") "Preview" else null, onClick = open)
+                AxToolTile(name, icon, Modifier.weight(1f).fillMaxHeight(), sends = sends, note = if (name == "Node builder") "Preview" else null, onClick = open)
             }
             if (pair.size == 1) Box(Modifier.weight(1f))
         }
@@ -424,7 +425,7 @@ internal fun AxToolsHome(model: UiModel, onOpen: (ToolCatalog.Tool) -> Unit, onC
             }
             Column(Modifier.weight(1f)) {
                 Text("Data and privacy", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = t.text)
-                Text("Exports, sharing and privacy zones", fontSize = 14.sp, color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Exports, sharing and privacy zones", fontSize = 14.sp, color = t.secondary, maxLines = 2)
             }
             AxIcon("right", size = 20.dp, tint = t.secondary)
         }
