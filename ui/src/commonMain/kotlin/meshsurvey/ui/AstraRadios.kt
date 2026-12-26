@@ -58,6 +58,7 @@ enum class AxRadiosPage(val title: String) {
 
 /** For off-screen shots: the Radios page to open first. Read once by the next Radios tab, then cleared. */
 var axRadiosStartPage: AxRadiosPage? = null
+private val axShotHack = mutableListOf(AxRadiosPage.START, AxRadiosPage.RX_ONLY) // TEMP-SHOTS
 
 /** The slot letter's colour: A in the accent, B in the information blue (as in the frames), C and D in the text colour. */
 @Composable
@@ -73,7 +74,7 @@ internal fun axPresetName(p: String?): String? = p?.let { s ->
 /** Radios tab on phones in the Astra themes: the radio list, or one of its pages. */
 @Composable
 internal fun AxRadiosScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole?) -> Unit) {
-    var page by remember { mutableStateOf(axRadiosStartPage.also { axRadiosStartPage = null }) }
+    var page by remember { mutableStateOf((axRadiosStartPage ?: axShotHack.removeFirstOrNull()).also { axRadiosStartPage = null }) }
     androidx.compose.runtime.LaunchedEffect(model.connectRequest) {
         if (model.connectRequest) { page = AxRadiosPage.CONNECT; model.connectRequest = false }
     }
@@ -249,7 +250,7 @@ private fun AxRadioCard(model: UiModel, e: SurveyEngine, index: Int, selected: B
         else -> "Connecting" to t.warning
     }
     val (pic, art) = radioPicture(model, info)
-    val name = DualSetup.modelName(info) ?: art.label
+    val name = axRadioName(info) ?: art.label
     val letter = 'A' + index
     var menu by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
@@ -295,6 +296,10 @@ private fun AxRadioCard(model: UiModel, e: SurveyEngine, index: Int, selected: B
     if (details) meshsurvey.ui.review.ReceiverDetailDialog(model, e) { details = false }
 }
 
+/** A radio's model as people write it (T-Beam, Heltec V3), from its reported hardware model; null when it reports none. */
+internal fun axRadioName(info: meshsurvey.core.radio.RadioInfo): String? =
+    DeviceArt.forHw(info.hwModel)?.label?.removePrefix("LILYGO ")?.removePrefix("B&Q ") ?: DualSetup.modelName(info)
+
 /** How a link is named on a card (Bluetooth, USB, TCP), shorter than [meshsurvey.core.radio.LinkKind.label]. */
 internal fun axLinkName(k: meshsurvey.core.radio.LinkKind): String = when (k) {
     meshsurvey.core.radio.LinkKind.BLE -> "Bluetooth"
@@ -331,7 +336,7 @@ private fun AxStartSurveyPage(model: UiModel, onOpen: (AxRadiosPage) -> Unit, on
         val n = readyIdx.size
         AxStep("01", when { radios.isEmpty() -> "Connect a radio"; n == 0 -> "No radio ready yet"; n == 1 -> "One radio ready"
                 n == 2 -> "Two radios ready"; else -> "$n radios ready" },
-            readyIdx.joinToString("   ") { i -> "${'A' + i} · " + (DualSetup.modelName(states[i].info) ?: radios[i].radioLabel()) }.ifEmpty { "Bluetooth, USB or network" },
+            readyIdx.joinToString("   ") { i -> "${'A' + i} · " + (axRadioName(states[i].info) ?: radios[i].radioLabel()) }.ifEmpty { "Bluetooth, USB or network" },
             done = n > 0) { onOpen(AxRadiosPage.CONNECT) }
         val fixAge = fix?.let { model.engine.logger.fixAgeMs(it) }
         AxStep("02", model.gpsOption?.let { "Use " + it.label.substringBefore(" (") } ?: "Choose a position source",
