@@ -630,6 +630,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             Row(Modifier.fillMaxSize()) {
             if (sidebar) DesktopSidebar(model, tab, collapsed, splitAllowed) { openTab(it) }
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val areaW = maxWidth; val areaH = maxHeight
             // the content area decides phone-width layouts on Windows (the sidebar takes part of the window)
             CompositionLocalProvider(LocalCompact provides (phone || maxWidth < 600.dp)) {
             Column(Modifier.fillMaxSize()) {
@@ -638,7 +639,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
                 val ax = Ax.on && phone
                 // Astra L01: a phone on its side gets one header row and no bottom bar; the map shares the screen with live packets
-                val axLand = ax && axLandscape(maxWidth, maxHeight)
+                val axLand = ax && axLandscape(areaW, areaH)
                 if (axLand) AxLandHeader(model, tab, onBack = if (tab.isChild) ({ tab = childFrom ?: homeTab; childFrom = null }) else null) { openTab(it) }
                 else if (ax) {
                     // Astra: the 40 dp status strip on every page (its right key becomes STOP NOW while this app sends), then the
