@@ -187,6 +187,8 @@ private fun ModeSwitch(reviewing: Boolean, onReview: () -> Unit, onLive: () -> U
 @Composable
 fun ReviewPanel(model: UiModel, modifier: Modifier = Modifier, cell: Long? = null) {
     val r = model.review
+    // Astra phone themes: the same minute in the pack's stepper and chart, with the full review (frames 33–37) one tap away
+    if (meshsurvey.ui.Ax.on && LocalUiVariant.current == UiVariant.ANDROID && r.reviewing) { AxReviewPanel(model, modifier, cell); return }
     Column(modifier.background(MaterialTheme.colorScheme.surface).padding(8.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!r.reviewing) {
