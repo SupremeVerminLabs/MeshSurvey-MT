@@ -71,6 +71,8 @@ val FIELD_SIDEBAR = listOf(Tab.HOME, Tab.MAP, Tab.CHAT, Tab.SETUP, Tab.HISTORY, 
  */
 @Composable
 fun DesktopSidebar(model: UiModel, tab: Tab, collapsed: Boolean, splitAllowed: Boolean, onOpen: (Tab) -> Unit) {
+    // Astra's Standard and Bright sun themes: the grouped Windows sidebar (W01–W08), in AstraDesktop.kt
+    if (Ax.on && LocalUiVariant.current != UiVariant.ANDROID) { AxDesktopSidebar(model, tab, collapsed, splitAllowed, onOpen); return }
     val allRx by model.station.receivers.collectAsState()
     var readyCount = 0
     allRx.forEach { e -> androidx.compose.runtime.key(e) { if (e.radioStatus.collectAsState().value.state == RadioState.READY) readyCount++ } }
@@ -229,6 +231,8 @@ fun SplitMapLive(model: UiModel) {
     }
     // Toolkit (M2): drag the divider to share the width; the share is kept between sessions.
     var frac by androidx.compose.runtime.remember(model.workspaceRev) { androidx.compose.runtime.mutableStateOf(splitFraction(model)) }
+    // Astra's Standard and Bright sun themes: W01, the Map + live packets page (same divider share), in AstraDesktop.kt
+    if (Ax.on) AxSplitMapLive(model, frac) { frac = it } else
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val totalPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         Row(Modifier.fillMaxSize()) {
@@ -271,30 +275,40 @@ fun sidebarCollapsed(model: UiModel, windowWidth: Dp): Boolean = model.sidebarCo
 @Composable
 private fun WorkspaceItem(model: UiModel, tab: Tab, collapsed: Boolean) {
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var own by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(model.ownWorkspaces()) }
     Box {
-        SideItem("Workspace: " + (model.workspaceName ?: "none"), false, collapsed, onClick = { own = model.ownWorkspaces(); open = true }) {
+        SideItem("Workspace: " + (model.workspaceName ?: "none"), false, collapsed, onClick = { open = true }) {
             if (Field.on) FieldIcon("workspace") else Text("▦", fontSize = 18.sp, color = LocalContentColor.current)
         }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
-            Text("Sets the screen layout only. Radios and recordings carry on.", fontSize = 12.sp, color = Pal.muted,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(260.dp))
-            (meshsurvey.core.toolkit.Workspaces.BUILT_IN + own).forEach { w ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Column { Text(w.name + if (w.name == model.workspaceName) "  ✓" else "")
-                        if (w.note.isNotEmpty()) Text(w.note, fontSize = 12.sp, color = Pal.muted) } },
-                    onClick = { open = false; model.applyWorkspace(w) },
-                    trailingIcon = if (w.builtIn) null else ({
-                        TextButton(onClick = {
-                            own = own.filterNot { it.id == w.id }; model.setOwnWorkspaces(own)
-                            if (model.workspaceName == w.name) model.workspaceName = null
-                        }) { Text("Delete") }
-                    }))
-            }
-            HorizontalDivider()
-            androidx.compose.material3.DropdownMenuItem(text = { Text("Save this layout…") }, onClick = { open = false; naming = true })
+        WorkspaceMenu(model, tab, open) { open = false }
+    }
+}
+
+/**
+ * The named screen layouts as a dropdown (put it in a Box beside its anchor), with the Save this layout dialog. Used by the
+ * older sidebar's Workspace entry and by the Astra sidebar's Local workspace footer.
+ */
+@Composable
+internal fun WorkspaceMenu(model: UiModel, tab: Tab, open: Boolean, onDismiss: () -> Unit) {
+    var naming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var own by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(model.ownWorkspaces()) }
+    androidx.compose.runtime.LaunchedEffect(open) { if (open) own = model.ownWorkspaces() }
+    androidx.compose.material3.DropdownMenu(open, onDismiss) {
+        Text("Sets the screen layout only. Radios and recordings carry on.", fontSize = 12.sp, color = Pal.muted,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).width(260.dp))
+        (meshsurvey.core.toolkit.Workspaces.BUILT_IN + own).forEach { w ->
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Column { Text(w.name + if (w.name == model.workspaceName) "  ✓" else "")
+                    if (w.note.isNotEmpty()) Text(w.note, fontSize = 12.sp, color = Pal.muted) } },
+                onClick = { onDismiss(); model.applyWorkspace(w) },
+                trailingIcon = if (w.builtIn) null else ({
+                    TextButton(onClick = {
+                        own = own.filterNot { it.id == w.id }; model.setOwnWorkspaces(own)
+                        if (model.workspaceName == w.name) model.workspaceName = null
+                    }) { Text("Delete") }
+                }))
         }
+        HorizontalDivider()
+        androidx.compose.material3.DropdownMenuItem(text = { Text("Save this layout…") }, onClick = { onDismiss(); naming = true })
     }
     if (naming) {
         var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
