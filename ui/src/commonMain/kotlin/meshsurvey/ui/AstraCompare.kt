@@ -511,7 +511,7 @@ internal fun AxCompareDemo(model: UiModel) {
         AxCounted(list.count { it.heardA }, list.count { it.heardB }, list.size, list.size, 0, 0, 0, 0, 0, both, aOnly, bOnly, 0,
             pairs.size, both - pairs.size, snr, null), demo = true)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AxInfoNote("Demo comparison", "Two made-up radios, A on the better antenna. Nothing is sent, received or saved.",
+        AxInfoNote("Demo comparison", "Two made-up radios, A on the better antenna. Nothing is sent or saved.",
             link = "Close", onLink = { model.compareDemo = false })
         AxComparePages(data, AxSetupData(emptyList(), "Demo"), part, { part = it }, { together = it })
     }

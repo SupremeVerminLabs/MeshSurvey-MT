@@ -100,13 +100,12 @@ private fun AxChatList(model: UiModel, st: ChatState, names: (Long) -> String, p
             if (!direct && st.channels.isEmpty()) Text(if (st.protocol == MeshProtocol.MESHCORE) "Reading this radio's channels…"
                 else "This radio has no channels set up.", fontSize = 14.sp, color = t.secondary)
             if (direct && entries.isEmpty()) Text("No direct messages yet.", fontSize = 14.sp, color = t.secondary)
-            if (entries.isNotEmpty()) AxPanel {
-                entries.forEachIndexed { i, en ->
-                    val title = en.label ?: en.peer?.let(names) ?: "Direct"
-                    val sub = en.last?.let { m -> (if (m.mine) "You" else m.fromName ?: m.fromNode?.let(names) ?: "Unknown") +
-                        " · " + model.platform.formatTime(m.ms).take(5) } ?: if (en.direct) "No messages yet" else "No recent conversation"
-                    AxChatRow(if (en.direct) "chat" else "chat", title, sub, en.unread, divider = i < entries.lastIndex) { model.chatRoom = en.key }
-                }
+            // one card per conversation, as in frame 23
+            entries.forEach { en ->
+                val title = en.label ?: en.peer?.let(names) ?: "Direct"
+                val sub = en.last?.let { m -> (if (m.mine) "You" else m.fromName ?: m.fromNode?.let(names) ?: "Unknown") +
+                    " · " + model.platform.formatTime(m.ms).take(5) } ?: if (en.direct) "No messages yet" else "No recent conversation"
+                AxPanel { AxChatRow("chat", title, sub, en.unread, divider = false) { model.chatRoom = en.key } }
             }
             if (direct && peers.isNotEmpty()) {
                 var pickPeer by remember { mutableStateOf(false) }
