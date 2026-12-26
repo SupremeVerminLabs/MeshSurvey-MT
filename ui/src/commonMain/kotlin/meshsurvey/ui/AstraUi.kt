@@ -155,7 +155,7 @@ fun AxIcon(id: String, modifier: Modifier = Modifier, size: Dp = 22.dp, tint: Co
  * into a filled red STOP NOW with a 48 dp touch area that reaches the top edge.
  */
 @Composable
-fun AxStatusStrip(model: UiModel) {
+fun AxStatusStrip(model: UiModel, embedded: Boolean = false) {
     val t = Ax.tk
     val engine = model.engine
     val fix by engine.fix.collectAsState()
@@ -167,9 +167,9 @@ fun AxStatusStrip(model: UiModel) {
     val stoppable = stoppableRunning(model)
     var details by remember { mutableStateOf(false) }
     var confirmTx by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().background(t.strip).drawBehind {
+    Row(Modifier.fillMaxWidth().then(if (embedded) Modifier else Modifier.background(t.strip).drawBehind {
             drawLine(t.divider, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1.dp.toPx())
-        }.heightIn(min = 40.dp).padding(start = 12.dp, end = 6.dp),
+        }).heightIn(min = 40.dp).padding(start = if (embedded) 0.dp else 12.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val ink = t.text
         // left: receivers
@@ -258,7 +258,7 @@ private fun AxKey(text: String, icon: String, fill: Color, ink: Color, border: C
  * (Settings on main pages, a ⋯ menu on child pages).
  */
 @Composable
-fun AxPageHeader(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false,
+fun AxPageHeader(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false, sub: String? = null,
                  action: (@Composable RowScope.() -> Unit)? = null) {
     val t = Ax.tk
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (onBack != null) 4.dp else 16.dp, end = 4.dp),
@@ -271,9 +271,35 @@ fun AxPageHeader(title: String, onBack: (() -> Unit)? = null, logo: Boolean = fa
             Spacer(Modifier.width(10.dp))
             Text("MESH SURVEY", style = Condensed.copy(fontSize = 27.sp, letterSpacing = 0.6.sp), color = t.text, maxLines = 1,
                 modifier = Modifier.weight(1f))
-        } else Text(title, style = Condensed.copy(fontSize = 29.sp, letterSpacing = 0.2.sp), color = t.text, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = if (onBack != null) 2.dp else 0.dp))
+        } else Column(Modifier.weight(1f).padding(start = if (onBack != null) 2.dp else 0.dp)) {
+            Text(title, style = Condensed.copy(fontSize = if (sub != null) 25.sp else 29.sp, letterSpacing = 0.2.sp), color = t.text, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, fontSize = 13.sp, color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         action?.invoke(this)
+    }
+}
+
+/**
+ * A page opened inside a tab (Receive only under Radios, Review one minute under History …). On a phone the shell's header
+ * shows its title and back arrow, so the page doesn't stack a second header under the tab's.
+ */
+class AxSubPage(val title: String, val sub: String?, val onBack: () -> Unit)
+
+/** The sub-page now open, if any (set while it is on screen). */
+internal var axShellSub by mutableStateOf<AxSubPage?>(null)
+
+/** True where the shell draws sub-page titles (phone, portrait, Astra themes); elsewhere a sub-page draws its own back row. */
+val LocalAxShellHeader = staticCompositionLocalOf { false }
+
+/** Hands this sub-page's title and back action to the shell's header while it is shown. */
+@Composable
+internal fun AxRegisterSub(title: String, sub: String?, onBack: () -> Unit) {
+    val back = androidx.compose.runtime.rememberUpdatedState(onBack)
+    val page = remember(title, sub) { AxSubPage(title, sub) { back.value() } }
+    androidx.compose.runtime.DisposableEffect(page) {
+        axShellSub = page
+        onDispose { if (axShellSub === page) axShellSub = null }
     }
 }
 

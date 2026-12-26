@@ -104,6 +104,7 @@ internal fun AxRadiosScreen(model: UiModel, onSettings: () -> Unit, onChoose: (T
 /** The back row of a page opened inside a tab (the shell's header above keeps the tab's title). */
 @Composable
 internal fun AxSubHeader(title: String, onBack: () -> Unit) {
+    if (LocalAxShellHeader.current) { AxRegisterSub(title, null, onBack); return }
     val t = Ax.tk
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clickable(onClickLabel = "Back", onClick = onBack), contentAlignment = Alignment.Center) {

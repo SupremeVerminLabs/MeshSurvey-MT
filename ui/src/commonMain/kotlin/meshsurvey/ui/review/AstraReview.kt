@@ -141,6 +141,7 @@ internal fun axSnrColor(snr: Double?): Color = when {
 /** A small back row under the shell's page title: back arrow, the sub-page's name and one line of context. */
 @Composable
 internal fun AxSubHeader(title: String, sub: String?, onBack: () -> Unit) {
+    if (meshsurvey.ui.LocalAxShellHeader.current) { meshsurvey.ui.AxRegisterSub(title, sub, onBack); return }
     val t = Ax.tk
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clickable(onClickLabel = "Back", onClick = onBack), contentAlignment = Alignment.Center) {

@@ -826,7 +826,7 @@ fun MapScreen(model: UiModel) {
             var panelH by remember { mutableStateOf(0.dp) }
             if (ax) AxMapTop(model, data, Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(horizontal = 12.dp, vertical = 10.dp),
-                onFilters = { sheet = if (sheet == "filters") null else "filters" },
+                short = mapHeight < 420.dp, onFilters = { sheet = if (sheet == "filters") null else "filters" },
                 onPrediction = { if (data?.pred != null) { sheet = if (sheet == "prediction") null else "prediction" } else { sheet = null; predDialog = true } })
             else if (phone) PhoneTopBar(model, data, sheet, Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(12.dp),
@@ -993,7 +993,7 @@ fun MapScreen(model: UiModel) {
                 if (data?.probesTruncated == true) Text("Showing the newest ${MAP_PING_LIMIT / 1000}k probes that match the filters. Narrow the time filter for older probes.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
                 if (ax) Column(Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!predictionErrorOn(f)) data?.let { d ->
+                    if (!predictionErrorOn(f) && mapHeight >= 420.dp) data?.let { d ->
                         val heard = d.cells.values.count { it.observations > 0 }
                         val quiet = d.cells.values.count { it.observations == 0 && it.cls == meshsurvey.core.map.CellClass.SURVEYED_NOTHING_HEARD }
                         AxBandKey(if (f.metric == meshsurvey.core.map.Metric.RSSI) "Best RSSI per cell" else "Best SNR per cell", "$heard heard", quiet,
@@ -2248,7 +2248,7 @@ private fun SquareFigure(value: String, label: String, modifier: Modifier) {
  * with a prediction loaded, its name. Prediction opens the prediction picker when none is loaded yet.
  */
 @Composable
-private fun AxMapTop(model: UiModel, d: MapData?, modifier: Modifier, onFilters: () -> Unit, onPrediction: () -> Unit) {
+private fun AxMapTop(model: UiModel, d: MapData?, modifier: Modifier, short: Boolean = false, onFilters: () -> Unit, onPrediction: () -> Unit) {
     val f = model.mapFilter
     val t = Ax.tk
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2260,7 +2260,7 @@ private fun AxMapTop(model: UiModel, d: MapData?, modifier: Modifier, onFilters:
                 else -> if (f.predictionId != null) model.mapFilter = f.copy(compare = true) else onPrediction()
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!short) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(t.panel.copy(alpha = 0.95f))
                 .border(t.outlineWidth.dp, t.stroke, RoundedCornerShape(8.dp)).clickable(onClickLabel = "Change the cell size and filters", onClick = onFilters)
                 .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

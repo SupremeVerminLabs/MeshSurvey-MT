@@ -122,6 +122,7 @@ object Screens {
             Shot("ax-p360-fleet-standard", 360, 780, 2f, Tab.FLEET, ThemeMode.STANDARD, fleetDemo = true),
             Shot("ax-land-map-standard", 780, 360, 2f, Tab.MAP, ThemeMode.STANDARD),
             Shot("ax-land-monitor-sun", 780, 360, 2f, Tab.MONITOR, ThemeMode.SUN),
+            Shot("ax-land-map-sun", 780, 360, 2f, Tab.MAP, ThemeMode.SUN, heard = true),
             Shot("ax-desktop-map-standard", 1600, 1000, 1f, Tab.MAP, ThemeMode.STANDARD, heard = true),
             Shot("ax-desktop-split-standard", 1600, 1000, 1f, Tab.MONITOR, ThemeMode.STANDARD, heard = true, split = true),
             Shot("ax-desktop-compare-sun", 1600, 1000, 1f, Tab.DUAL, ThemeMode.SUN, compareDemo = true),

@@ -637,11 +637,18 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 // The map gets the whole screen: its status shows as a small pill on the map instead of the top bar.
                 // Settings is on the top bar of every tab on phones, in the sidebar on Windows, and on the map's own button row.
                 val ax = Ax.on && phone
-                if (ax) {
+                // Astra L01: a phone on its side gets one header row and no bottom bar; the map shares the screen with live packets
+                val axLand = ax && axLandscape(maxWidth, maxHeight)
+                if (axLand) AxLandHeader(model, tab, onBack = if (tab.isChild) ({ tab = childFrom ?: homeTab; childFrom = null }) else null) { openTab(it) }
+                else if (ax) {
                     // Astra: the 40 dp status strip on every page (its right key becomes STOP NOW while this app sends), then the
                     // page title; the map keeps its whole area under the strip.
                     AxStatusStrip(model)
-                    if (tab != Tab.MAP) AxPageHeader(axTitle(tab), logo = tab == Tab.HOME,
+                    val sub = axShellSub
+                    if (sub != null) AxPageHeader(sub.title, onBack = sub.onBack, sub = sub.sub) {
+                        AxIconButton("settings", "Settings") { model.settingsOpen = true }
+                    }
+                    else if (tab != Tab.MAP) AxPageHeader(axTitle(tab), logo = tab == Tab.HOME,
                         onBack = if (tab.isChild) ({ tab = childFrom ?: homeTab; childFrom = null }) else null) {
                         AxIconButton("settings", "Settings") { model.settingsOpen = true }
                     }
@@ -657,13 +664,14 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                 BackgroundNotice(platform)
                 SilenceNotice(model)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
+                  CompositionLocalProvider(LocalAxShellHeader provides (ax && !axLand)) {
                     if (split) SplitMapLive(model) else when (tab) {
                         Tab.HOME -> DashboardScreen(model)
                         Tab.SETUP -> SetupScreen(model, onSettings = { model.settingsOpen = true }) { t, role ->
                             role?.let { engine.ab.setRole(it) }
                             openTab(t)
                         }
-                        Tab.MAP -> MapScreen(model)
+                        Tab.MAP -> if (axLand) AxLandMapLive(model) else MapScreen(model)
                         Tab.MONITOR -> if (fieldPhoneComms()) Column { CommsSwitch(model, Tab.MONITOR); Box(Modifier.weight(1f)) { MonitorScreen(model) } }
                             else MonitorScreen(model)
                         Tab.HISTORY -> HistoryScreen(model)
@@ -688,8 +696,9 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                         Tab.FIRMWARE -> FirmwareScreen(model)
                         Tab.PROJECTS -> meshsurvey.ui.projects.ProjectsScreen(model)
                     }
+                  }
                 }
-                if (phone) PhoneNavBar(model, tab) { openTab(it) }
+                if (phone && !axLand) PhoneNavBar(model, tab) { openTab(it) }
             }
             }
             }
