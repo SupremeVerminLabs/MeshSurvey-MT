@@ -79,6 +79,8 @@ fun MonitorScreen(model: UiModel, /** Windows split view: shown beside the map. 
     // Short phone screens (landscape): the status card folds away behind a Status chip so packet rows keep the space.
     // (the Windows split view folds it away too: the receptions pane beside the map is narrow)
     val short = (phone && maxHeight < 420.dp) || embedded
+    // Astra frames 19–21 on a phone held upright (the landscape and split views keep the classic layout)
+    if (phone && Ax.on && !short) { AxLivePackets(model) { LiveWaterfall(model) }; return@BoxWithConstraints }
     // Phone redesign (Astra pack 14): the status card folds away on a phone too (the status bar shows logging and GPS);
     // More views → Status opens it
     val folded = short || phone
@@ -329,7 +331,7 @@ private fun inspectFields(model: UiModel, rx: meshsurvey.core.engine.SurveyEngin
 
 /** The signal waterfall card: reads the last 15 minutes from the log every 20 seconds (off the UI thread). */
 @Composable
-private fun LiveWaterfall(model: UiModel) {
+internal fun LiveWaterfall(model: UiModel) {
     val store = model.station.store
     var w by remember { mutableStateOf<meshsurvey.ui.studies.Waterfall.Result?>(null) }
     // Packet waterfall (instrument view): offered beside the SNR ridges while its switch in Settings > Appearance is on
