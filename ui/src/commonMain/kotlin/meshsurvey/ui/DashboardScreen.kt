@@ -52,6 +52,8 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(model: UiModel) {
+    // Astra frame 01 on a phone in the Standard and Bright sun themes (AstraHome.kt); other themes and desktop keep this page
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) { AxHome(model); return }
     val receivers by model.station.receivers.collectAsState()
     // radios that are connected or being connected; an idle, never-connected slot is not a radio yet
     val all = receivers.filter { e -> e.radioStatus.collectAsState().value.state != RadioState.DISCONNECTED || e.connectionWanted.collectAsState().value }

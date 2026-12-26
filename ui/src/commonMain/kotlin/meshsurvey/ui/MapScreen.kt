@@ -826,7 +826,8 @@ fun MapScreen(model: UiModel) {
             var panelH by remember { mutableStateOf(0.dp) }
             if (ax) AxMapTop(model, data, Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(horizontal = 12.dp, vertical = 10.dp),
-                onFilters = { sheet = if (sheet == "filters") null else "filters" }, onPrediction = { sheet = null; predDialog = true })
+                onFilters = { sheet = if (sheet == "filters") null else "filters" },
+                onPrediction = { if (data?.pred != null) { sheet = if (sheet == "prediction") null else "prediction" } else { sheet = null; predDialog = true } })
             else if (phone) PhoneTopBar(model, data, sheet, Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(12.dp),
                 onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
@@ -1038,17 +1039,20 @@ fun MapScreen(model: UiModel) {
                 .background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp))
             // Phone sheets sit inside the map (at most 70 % of its height), so the Stop strip above the map stays reachable.
             if (phone) when (sheet) {
-                "layers" -> MapSheet("Layers", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f)) {
+                "layers" -> MapSheet(if (ax) "Map layers" else "Layers", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f)) {
                     LayersSheet(model, onPrediction = { sheet = null; predDialog = true }) { sheet = null; pickNodes = true }
                 }
-                "filters" -> MapSheet("Filters", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
-                    action = "Reset" to { model.mapFilter = model.mapFilter.withFiltersCleared() }) {
-                    FilterControls(model, data?.presets ?: emptyList())
+                "filters" -> MapSheet(if (ax) "Filter the map" else "Filters", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
+                    action = if (ax) null else "Reset" to { model.mapFilter = model.mapFilter.withFiltersCleared() }) {
+                    FilterControls(model, data?.presets ?: emptyList(), matching = data?.cells?.size, onDone = { sheet = null })
                 }
-                "prediction" -> MapSheet("Prediction", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
+                "prediction" -> MapSheet(if (ax) "Prediction check" else "Prediction", { sheet = null }, Modifier.align(Alignment.BottomCenter).heightIn(max = mapHeight * 0.7f),
                     action = "Change…" to { sheet = null; predDialog = true }) {
                     data?.let { d -> d.pred?.let { pr ->
-                        Text(pr.name, fontWeight = FontWeight.Bold); predSummary(d)?.let { Text(it, fontSize = 13.sp) }; PredictionDetails(model, d) } }
+                        // Astra frame 16 (AstraMap.kt)
+                        if (ax) AxPredictionSummary(model, pr.name, d.predTarget?.let { transmitterLabel(model, it, d.known) }, d.cmp, d.check) {
+                            sheet = null; predDialog = true }
+                        else { Text(pr.name, fontWeight = FontWeight.Bold); predSummary(d)?.let { Text(it, fontSize = 13.sp) }; PredictionDetails(model, d) } } }
                 }
             }
             // the tapped square's sheet (phone toolkit); a tool sheet on top of it wins
@@ -1132,12 +1136,12 @@ private fun siteOverlayBitmap(sf: meshsurvey.core.plan.SiteFinder.Result, site: 
 }
 
 /** Toolkit map style selector: the plain styles, plus "Prediction error" while a prediction is loaded (its compare view). */
-private fun predictionErrorOn(f: MapFilter) = f.predictionId != null && f.compare
-private fun styleLabel(f: MapFilter) = if (predictionErrorOn(f)) "Prediction error" else f.style.label
-private fun styleQuestion(f: MapFilter) =
+internal fun predictionErrorOn(f: MapFilter) = f.predictionId != null && f.compare
+internal fun styleLabel(f: MapFilter) = if (predictionErrorOn(f)) "Prediction error" else f.style.label
+internal fun styleQuestion(f: MapFilter) =
     if (predictionErrorOn(f)) "Where did the real signal beat or miss the prediction?" else f.style.question
-private fun styleUsesMetric(f: MapFilter) = f.style == MapStyle.SIGNAL && !predictionErrorOn(f)
-private fun styleChoices(f: MapFilter): List<Pair<String, MapFilter>> =
+internal fun styleUsesMetric(f: MapFilter) = f.style == MapStyle.SIGNAL && !predictionErrorOn(f)
+internal fun styleChoices(f: MapFilter): List<Pair<String, MapFilter>> =
     MapStyle.entries.map { it.label to f.copy(style = it, compare = false) } +
         (if (f.predictionId != null) listOf("Prediction error" to f.copy(compare = true)) else emptyList())
 
@@ -1285,7 +1289,8 @@ private fun activeFilters(f: MapFilter) = listOfNotNull(f.protocol, f.preset, f.
 
 /** The map filters (desktop dialog, phone Filters sheet). */
 @Composable
-private fun FilterControls(model: UiModel, presets: List<String>) {
+private fun FilterControls(model: UiModel, presets: List<String>, matching: Int? = null, onDone: (() -> Unit)? = null) {
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) { AxFilterContent(model, presets, matching, onDone); return }   // Astra frame 13
     fun set(n: MapFilter) { model.mapFilter = n }
             val g = model.mapFilter
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1461,10 +1466,17 @@ private fun CellSheet(model: UiModel, grid: Grid, key: Long, f: MapFilter, data:
     // the phone's square summary (Astra pack 14) needs a little over half the map; the map stays visible above it
     val phoneSummary = !side && level < 2 && LocalUiVariant.current == UiVariant.ANDROID
     val maxH = if (phoneSummary) mapHeight * 0.62f else when (level) { 0 -> mapHeight * 0.3f; 1 -> mapHeight * 0.5f; else -> mapHeight * 0.92f }
+    val axSheet = phoneSummary && Ax.on
     androidx.compose.material3.Surface(if (side) modifier else modifier.fillMaxWidth().heightIn(max = maxH),
         shape = if (side) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        color = if (axSheet) Ax.tk.canvas else androidx.compose.material3.MaterialTheme.colorScheme.surface,
+        border = if (axSheet) androidx.compose.foundation.BorderStroke(Ax.tk.outlineWidth.dp, Ax.tk.stroke) else null,
         tonalElevation = 3.dp, shadowElevation = 8.dp) {
-        if (phoneSummary) {
+        if (phoneSummary && Ax.on) {
+            // Astra frame 11 (and 14 for a cell with no reception), AstraMap.kt
+            val obs = remember(key, data) { data?.let { Coverage.cellObservations(it.obs, grid, key) } ?: emptyList() }
+            AxCellPanel(model, grid, key, f.cellM, cell, obs, data?.cmp?.cells?.get(key), f.toleranceDb, onPackets = { setLevel(2) }, onClose = onClose)
+        } else if (phoneSummary) {
             PhoneSquareSummary(model, grid, key, f, data, cell, onPackets = { setLevel(2) }, onClose = onClose)
         } else Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 6.dp)) {
             // handle: tap to step up a level (wraps back to the summary)
@@ -1633,6 +1645,7 @@ private fun PredictionDetails(model: UiModel, d: MapData) {
 /** Import, choose and configure coverage predictions. */
 @Composable
 private fun PredictionDialog(model: UiModel, onClose: () -> Unit) {
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) { AxPredictionDialog(model, onClose); return }   // Astra frame 15
     val store = model.engine.store
     var list by remember { mutableStateOf(store.predictions()) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -1895,6 +1908,8 @@ private fun StatusDot(model: UiModel, onClick: () -> Unit) {
 private fun MapSheet(title: String, onClose: () -> Unit, modifier: Modifier, action: Pair<String, () -> Unit>? = null,
                      content: @Composable () -> Unit) {
     PlatformBackHandler(enabled = true, onBack = onClose)
+    // Astra look in the Standard and Bright sun themes (AstraMap.kt); the sheet works the same
+    if (Ax.on) { AxMapSheetFrame(title, onClose, modifier, action) { content() }; return }
     androidx.compose.material3.Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         tonalElevation = 3.dp, shadowElevation = 8.dp) {
         Column(Modifier.padding(horizontal = Dimens.gutter, vertical = 8.dp)) {
@@ -1912,6 +1927,7 @@ private fun MapSheet(title: String, onClose: () -> Unit, modifier: Modifier, act
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun LayersSheet(model: UiModel, onPrediction: (() -> Unit)? = null, onPickNodes: () -> Unit) {
+    if (Ax.on && LocalUiVariant.current == UiVariant.ANDROID) { AxLayersContent(model, onPrediction, onPickNodes); return }   // Astra frame 12
     val f = model.mapFilter
     fun set(n: MapFilter) { model.mapFilter = n }
     // Phone redesign: the prediction is a layer, so it is added here (the top row only shows it while one is on)
