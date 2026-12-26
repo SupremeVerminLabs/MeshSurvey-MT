@@ -66,6 +66,8 @@ object Screens {
                             val layers: Boolean = false,
                             /** Project Desk: show the made-up project, on this part of its page (home, link or replay). */
                             val projectsDemo: Boolean = false, val projectSection: String = "home",
+                            /** Astra Radios tab: open this page of it (Start, Connect, Position, Recording, Sources, Receive only). */
+                            val radiosPage: meshsurvey.ui.AxRadiosPage? = null,
                             val android: Boolean = name.removePrefix("ax-").removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
@@ -124,6 +126,25 @@ object Screens {
             Shot("ax-desktop-split-standard", 1600, 1000, 1f, Tab.MONITOR, ThemeMode.STANDARD, heard = true, split = true),
             Shot("ax-desktop-compare-sun", 1600, 1000, 1f, Tab.DUAL, ThemeMode.SUN, compareDemo = true),
             Shot("ax-desktop-history-sun", 1600, 1000, 1f, Tab.HISTORY, ThemeMode.SUN),
+            Shot("ax-desktop-split-sun", 1600, 1000, 1f, Tab.MONITOR, ThemeMode.SUN, heard = true, split = true),
+            Shot("ax-desktop-dashboard-standard", 1600, 1000, 1f, Tab.HOME, ThemeMode.STANDARD, heard = true),
+            Shot("ax-p360-home-sim-standard", 360, 780, 2f, Tab.HOME, ThemeMode.STANDARD),
+            Shot("ax-p360-offline-standard", 360, 780, 2f, Tab.OFFLINE_MAPS, ThemeMode.STANDARD, offlineDemo = true),
+            Shot("ax-p360-offline-sun", 360, 780, 2f, Tab.OFFLINE_MAPS, ThemeMode.SUN, offlineDemo = true),
+            Shot("ax-p360-review-history-standard", 360, 780, 2f, Tab.HISTORY, ThemeMode.STANDARD, review = "gap"),
+            Shot("ax-p360-review-history-sun", 360, 780, 2f, Tab.HISTORY, ThemeMode.SUN, review = "gap"),
+            Shot("ax-p360-compare-live-standard", 360, 780, 2f, Tab.DUAL, ThemeMode.STANDARD),
+            Shot("ax-p360-compare-tall-standard", 360, 1800, 2f, Tab.DUAL, ThemeMode.STANDARD, compareDemo = true),
+            Shot("ax-p360-comms-list-standard", 360, 780, 2f, Tab.CHAT, ThemeMode.STANDARD, chatDemo = true),
+            Shot("ax-p360-comms-sun", 360, 780, 2f, Tab.CHAT, ThemeMode.SUN, chatDemo = true, chatRoom = "ch:0"),
+            Shot("ax-p360-monitor-sun", 360, 780, 2f, Tab.MONITOR, ThemeMode.SUN),
+            Shot("ax-p360-start-standard", 360, 780, 2f, Tab.SETUP, ThemeMode.STANDARD, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.START),
+            Shot("ax-p360-connect-standard", 360, 780, 2f, Tab.SETUP, ThemeMode.STANDARD, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.CONNECT),
+            Shot("ax-p360-position-sun", 360, 780, 2f, Tab.SETUP, ThemeMode.SUN, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.POSITION),
+            Shot("ax-p360-recording-standard", 360, 780, 2f, Tab.SETUP, ThemeMode.STANDARD, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.RECORDING),
+            Shot("ax-p360-sources-sun", 360, 780, 2f, Tab.SETUP, ThemeMode.SUN, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.SOURCES),
+            Shot("ax-p360-rxonly-standard", 360, 780, 2f, Tab.SETUP, ThemeMode.STANDARD, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.RX_ONLY),
+            Shot("ax-p360-rxonly-sun", 360, 780, 2f, Tab.SETUP, ThemeMode.SUN, twoRadios = true, radiosPage = meshsurvey.ui.AxRadiosPage.RX_ONLY),
             Shot("phone-map-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK),
             Shot("phone-map-prediction-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, prediction = true),
             Shot("phone-monitor-dark", 412, 892, 2f, Tab.MONITOR, ThemeMode.DARK),
@@ -313,6 +334,7 @@ object Screens {
                     MeshSurveyApp(st, platform, runTickLoop = false, initialTab = s.tab, allowAutoUpload = false, initialSettings = s.settings,
                         uiVariant = if (s.android) meshsurvey.ui.UiVariant.ANDROID else meshsurvey.ui.UiVariant.DESKTOP, introAt = s.intro) { m ->
                         m.compareDemo = s.compareDemo
+                        meshsurvey.ui.axRadiosStartPage = s.radiosPage
                         m.compareDetailsOpen = s.compareOpen
                         m.chatDemo = s.chatDemo
                         m.chatRoom = s.chatRoom

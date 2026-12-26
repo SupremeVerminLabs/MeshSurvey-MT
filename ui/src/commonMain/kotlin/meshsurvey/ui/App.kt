@@ -625,7 +625,7 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
             // Map + live split view. Android keeps its bottom bar and layouts unchanged.
             val sidebar = !phone
             val collapsed = sidebarCollapsed(model, maxWidth)
-            val splitAllowed = sidebar && maxWidth - (if (collapsed) 76.dp else 212.dp) >= SPLIT_MIN_WIDTH
+            val splitAllowed = sidebar && maxWidth - (if (collapsed) 76.dp else if (Ax.on) AX_SIDEBAR_WIDTH else 212.dp) >= SPLIT_MIN_WIDTH
             val split = splitAllowed && model.splitView && (tab == Tab.MAP || tab == Tab.MONITOR)
             Row(Modifier.fillMaxSize()) {
             if (sidebar) DesktopSidebar(model, tab, collapsed, splitAllowed) { openTab(it) }
@@ -647,6 +647,8 @@ fun MeshSurveyApp(station: Station, platform: PlatformServices, runTickLoop: Boo
                     }
                     AxGapBanner(model)
                 }
+                // Astra on Windows (W01): the context header (breadcrumb, logging, clock, transmit key, theme) on every page
+                else if (Ax.on && sidebar) { AxDesktopHeader(model, tab); AxGapBanner(model) }
                 else if (tab != Tab.MAP || split) TopBar(model, onSettings = { model.settingsOpen = true }.takeIf { !sidebar })
                 // The map's mode bar has its own big STOP while this app is sending; this slim one is for a live Dual run.
                 else if (dualRunLive(model)) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { TopStop(model) }
