@@ -58,7 +58,7 @@ enum class AxRadiosPage(val title: String) {
 
 /** For off-screen shots: the Radios page to open first. Read once by the next Radios tab, then cleared. */
 var axRadiosStartPage: AxRadiosPage? = null
-private val axShotHack = mutableListOf(AxRadiosPage.START, AxRadiosPage.RX_ONLY) // TEMP-SHOTS
+private val axShotHack = mutableListOf(AxRadiosPage.CONNECT, AxRadiosPage.POSITION) // TEMP-SHOTS
 
 /** The slot letter's colour: A in the accent, B in the information blue (as in the frames), C and D in the text colour. */
 @Composable
@@ -138,8 +138,8 @@ internal fun AxNavRow(icon: String, title: String, sub: String?, modifier: Modif
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AxIconTile(icon, tint, fill)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sub != null) Text(sub, fontSize = 14.sp, color = t.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (sub != null) Text(sub, fontSize = 13.sp, color = t.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (chevron && onClick != null) AxIcon("right", size = 20.dp, tint = t.secondary)
         }
@@ -339,15 +339,15 @@ private fun AxStartSurveyPage(model: UiModel, onOpen: (AxRadiosPage) -> Unit, on
             readyIdx.joinToString("   ") { i -> "${'A' + i} · " + (axRadioName(states[i].info) ?: radios[i].radioLabel()) }.ifEmpty { "Bluetooth, USB or network" },
             done = n > 0) { onOpen(AxRadiosPage.CONNECT) }
         val fixAge = fix?.let { model.engine.logger.fixAgeMs(it) }
-        AxStep("02", model.gpsOption?.let { "Use " + it.label.substringBefore(" (") } ?: "Choose a position source",
+        AxStep("02", model.gpsOption?.let { "Use " + it.label.substringBefore(" (") } ?: "Choose a position",
             listOfNotNull(gpsShort(model), fixAge?.let { meshsurvey.core.status.StatusText.age(it) + " old" }).joinToString(" · "),
             done = fix != null && gpsState(fix, model.engine) != meshsurvey.core.status.StatusText.Gps.STALE) { onOpen(AxRadiosPage.POSITION) }
         AxSection("Collection mode")
         AxModeRow("antenna", "Just listen", "Record receptions without sending.", mode == 0) { mode = 0 }
-        AxModeRow("send", "Controlled test", "Short private messages with one radio whose operator takes part. Nothing is sent until you start it.",
+        AxModeRow("send", "Controlled test", "With a partner's radio · nothing is sent until you start",
             mode == 1, tint = t.warning, fill = t.warningSurface) { mode = 1 }
         if (mode == 1) AxSegmented(listOf("Send tests (A)", "Receive tests (B)"), role) { role = it }
-        AxModeRow("compare", "Compare radios", "Match packets across two receivers of the same kind.", mode == 2,
+        AxModeRow("compare", "Compare radios", "Two receivers of the same kind side by side", mode == 2,
             tint = t.information, fill = t.raised) { mode = 2 }
         Text(if (rxOnly) "RX only stays on: this app sends nothing." else "RX only is off: tests you start may transmit.",
             fontSize = 14.sp, color = if (rxOnly) t.secondary else t.warning, modifier = Modifier.padding(top = 2.dp))
@@ -365,8 +365,8 @@ private fun AxStep(n: String, title: String, sub: String, done: Boolean, onClick
                 Text(n, fontFamily = MonoFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = t.accent)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sub, fontSize = 14.sp, color = t.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, fontSize = 13.sp, color = t.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             AxIcon(if (done) "check" else "right", size = 22.dp, tint = if (done) t.accent else t.secondary)
         }

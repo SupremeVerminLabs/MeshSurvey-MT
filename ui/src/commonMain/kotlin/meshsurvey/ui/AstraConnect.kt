@@ -109,11 +109,11 @@ internal fun AxConnectPage(model: UiModel, onDone: () -> Unit) {
                     AxIconTile(axLinkIcon(o.kind), tint = if (o.available && o !in notSeen) t.accent else t.secondary,
                         fill = if (sel) t.panel else t.raised)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(o.label, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(o.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = if (o.available && o !in notSeen) t.text else t.secondary)
                         val line = listOfNotNull(state, proto).joinToString(" · ")
-                        if (line.isNotEmpty()) Text(line, fontSize = 14.sp, color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (slot != null) Text(slot, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.accent)
+                        if (line.isNotEmpty()) Text(line, fontSize = 13.sp, color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (slot != null) Text(slot, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = t.accent)
                         if (!o.available || o in notSeen) o.note?.let { Text(it, fontSize = 12.sp, color = t.secondary, maxLines = 3) }
                     }
                     if (sel) AxIcon("check", size = 22.dp, tint = t.accent)
