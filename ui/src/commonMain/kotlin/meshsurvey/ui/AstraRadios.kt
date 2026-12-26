@@ -58,7 +58,7 @@ enum class AxRadiosPage(val title: String) {
 
 /** For off-screen shots: the Radios page to open first. Read once by the next Radios tab, then cleared. */
 var axRadiosStartPage: AxRadiosPage? = null
-private val axShotHack = mutableListOf(AxRadiosPage.CONNECT, AxRadiosPage.POSITION) // TEMP-SHOTS
+private val axShotHack = mutableListOf(AxRadiosPage.RECORDING, AxRadiosPage.SOURCES) // TEMP-SHOTS
 
 /** The slot letter's colour: A in the accent, B in the information blue (as in the frames), C and D in the text colour. */
 @Composable
@@ -305,7 +305,7 @@ internal fun axLinkName(k: meshsurvey.core.radio.LinkKind): String = when (k) {
     meshsurvey.core.radio.LinkKind.BLE -> "Bluetooth"
     meshsurvey.core.radio.LinkKind.SERIAL -> "USB"
     meshsurvey.core.radio.LinkKind.TCP -> "TCP"
-    meshsurvey.core.radio.LinkKind.SIMULATED -> "Simulated"
+    meshsurvey.core.radio.LinkKind.SIMULATED -> "Demo"
 }
 
 // ------------------------------------------------------------------ 02 Start a survey
@@ -392,7 +392,7 @@ private fun AxPositionPage(model: UiModel, onSettings: () -> Unit, onDone: () ->
     val fix by model.engine.fix.collectAsState()
     val options = (listOf(RADIO_GPS_OPTION) + model.platform.gpsOptions() + model.sourceGpsOptions()).filter { !it.needsManual }
     val manual = model.platform.gpsOptions().any { it.needsManual }
-    var pending by remember { mutableStateOf(model.gpsOption?.id ?: options.firstOrNull { it.id != RADIO_GPS_ID }?.id) }
+    var pending by remember { mutableStateOf(model.gpsOption?.id ?: model.platform.defaultGps()?.id?.takeIf { id -> options.any { it.id == id } }) }
     val chosen = options.firstOrNull { it.id == pending }
     val inUse = chosen != null && chosen.id == model.gpsOption?.id
     AxPageBody(footer = {
