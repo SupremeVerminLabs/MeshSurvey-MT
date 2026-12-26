@@ -66,7 +66,7 @@ object Screens {
                             val layers: Boolean = false,
                             /** Project Desk: show the made-up project, on this part of its page (home, link or replay). */
                             val projectsDemo: Boolean = false, val projectSection: String = "home",
-                            val android: Boolean = name.removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
+                            val android: Boolean = name.removePrefix("ax-").removePrefix("fe-").let { n -> n.startsWith("phone") || n.startsWith("p360") || n.startsWith("p412") || n.startsWith("land") })
 
     fun run(out: File): Int {
         out.mkdirs()
@@ -96,6 +96,34 @@ object Screens {
             override suspend fun tileBytes(url: String, offlineOnly: Boolean): ByteArray? = null
         }
         val shots = listOf(
+            // Astra's MeshSurvey-MT interface (Dec 26 pack): Standard and Bright sun at the pack's 360 x 780 phone size,
+            // the 780 x 360 landscape and the 1600 x 1000 Windows area.
+            Shot("ax-p360-home-standard", 360, 780, 2f, Tab.HOME, ThemeMode.STANDARD, twoRadios = true),
+            Shot("ax-p360-home-sun", 360, 780, 2f, Tab.HOME, ThemeMode.SUN, twoRadios = true),
+            Shot("ax-p360-map-standard", 360, 780, 2f, Tab.MAP, ThemeMode.STANDARD),
+            Shot("ax-p360-map-sun", 360, 780, 2f, Tab.MAP, ThemeMode.SUN),
+            Shot("ax-p360-cell-standard", 360, 780, 2f, Tab.MAP, ThemeMode.STANDARD, inspect = true, sheetLevel = 1),
+            Shot("ax-p360-prediction-standard", 360, 780, 2f, Tab.MAP, ThemeMode.STANDARD, prediction = true),
+            Shot("ax-p360-radios-standard", 360, 780, 2f, Tab.SETUP, ThemeMode.STANDARD, twoRadios = true),
+            Shot("ax-p360-radios-sun", 360, 780, 2f, Tab.SETUP, ThemeMode.SUN, twoRadios = true),
+            Shot("ax-p360-comms-standard", 360, 780, 2f, Tab.CHAT, ThemeMode.STANDARD, chatDemo = true, chatRoom = "ch:0"),
+            Shot("ax-p360-monitor-standard", 360, 780, 2f, Tab.MONITOR, ThemeMode.STANDARD),
+            Shot("ax-p360-tools-standard", 360, 780, 2f, Tab.MAP, ThemeMode.STANDARD, tools = true),
+            Shot("ax-p360-history-standard", 360, 780, 2f, Tab.HISTORY, ThemeMode.STANDARD),
+            Shot("ax-p360-history-sun", 360, 780, 2f, Tab.HISTORY, ThemeMode.SUN),
+            Shot("ax-p360-compare-standard", 360, 780, 2f, Tab.DUAL, ThemeMode.STANDARD, compareDemo = true),
+            Shot("ax-p360-compare-sun", 360, 780, 2f, Tab.DUAL, ThemeMode.SUN, compareDemo = true),
+            Shot("ax-p360-review-standard", 360, 780, 2f, Tab.MAP, ThemeMode.STANDARD, review = "gap"),
+            Shot("ax-p360-review-sun", 360, 780, 2f, Tab.MAP, ThemeMode.SUN, review = "gap"),
+            Shot("ax-p360-settings-standard", 360, 780, 2f, Tab.MAP, ThemeMode.STANDARD, settings = true),
+            Shot("ax-p360-projects-standard", 360, 780, 2f, Tab.PROJECTS, ThemeMode.STANDARD, projectsDemo = true),
+            Shot("ax-p360-fleet-standard", 360, 780, 2f, Tab.FLEET, ThemeMode.STANDARD, fleetDemo = true),
+            Shot("ax-land-map-standard", 780, 360, 2f, Tab.MAP, ThemeMode.STANDARD),
+            Shot("ax-land-monitor-sun", 780, 360, 2f, Tab.MONITOR, ThemeMode.SUN),
+            Shot("ax-desktop-map-standard", 1600, 1000, 1f, Tab.MAP, ThemeMode.STANDARD, heard = true),
+            Shot("ax-desktop-split-standard", 1600, 1000, 1f, Tab.MONITOR, ThemeMode.STANDARD, heard = true, split = true),
+            Shot("ax-desktop-compare-sun", 1600, 1000, 1f, Tab.DUAL, ThemeMode.SUN, compareDemo = true),
+            Shot("ax-desktop-history-sun", 1600, 1000, 1f, Tab.HISTORY, ThemeMode.SUN),
             Shot("phone-map-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK),
             Shot("phone-map-prediction-dark", 412, 892, 2f, Tab.MAP, ThemeMode.DARK, prediction = true),
             Shot("phone-monitor-dark", 412, 892, 2f, Tab.MONITOR, ThemeMode.DARK),
@@ -277,7 +305,7 @@ object Screens {
         } catch (e: Throwable) { System.err.println("FAILED export-dual-run: ${e.stackTraceToString()}"); return 1 }
         var failures = 0
         // SCREENS_ONLY=a,b renders only the shots whose names contain one of those words (for a quick local look)
-        val only = System.getenv("SCREENS_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        val only = System.getenv("SCREENS_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
         for (s in shots.filter { sh -> only == null || only.any { it in sh.name } }) {
             try {
                 val scene = ImageComposeScene((s.wDp * s.density).toInt(), (s.hDp * s.density).toInt(), Density(s.density, s.fontScale)) {

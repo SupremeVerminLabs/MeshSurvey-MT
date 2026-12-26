@@ -91,7 +91,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v6
       - name: Render screens
-        env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true }
+        # Branches named astra-* render only the redesign's "ax-" shots, so a design pass gets its pictures sooner.
+        env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true, SCREENS_ONLY: "${{ startsWith(github.head_ref || github.ref_name, 'astra-') && 'ax-' || '' }}" }
         run: bash ./gradlew :desktopApp:run --args="--render-screens $GITHUB_WORKSPACE/screens" --stacktrace
       - name: Bench runner on a simulated radio (proves the runner only, nothing about hardware)
         env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true }

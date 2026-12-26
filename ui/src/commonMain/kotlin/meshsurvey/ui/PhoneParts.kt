@@ -91,6 +91,13 @@ internal fun PhoneGlyph(glyph: String) {
  */
 @Composable
 internal fun CommsSwitch(model: UiModel, current: Tab) {
+    if (Ax.on) {
+        val tabs = listOf(Tab.CHAT, Tab.MONITOR)
+        AxSegmented(listOf("Messages", "Live packets"), tabs.indexOf(current), Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { i ->
+            if (tabs[i] != current) model.tabRequest = tabs[i]
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).border(1.dp, Pal.divider, RoundedCornerShape(6.dp)).padding(3.dp)) {
         listOf(Tab.CHAT to "Messages", Tab.MONITOR to "Live packets").forEach { (t, label) ->
             val on = t == current
