@@ -61,7 +61,7 @@ private enum class AxLiveView { PACKETS, EVENTS, CHART }
 
 /** Live packets on a phone in the Astra themes. [waterfall] draws the classic waterfall card. */
 @Composable
-internal fun AxLivePackets(model: UiModel, waterfall: @Composable () -> Unit) {
+internal fun AxLivePackets(model: UiModel, compact: Boolean = false, waterfall: @Composable () -> Unit) {
     val t = Ax.tk
     val engine = model.engine
     val receivers by model.station.receivers.collectAsState()
@@ -96,7 +96,7 @@ internal fun AxLivePackets(model: UiModel, waterfall: @Composable () -> Unit) {
             AxSegmented(listOf("All radios") + active.mapIndexed { i, _ -> "${'A' + i} · ${counts[i]}" },
                 if (only == null) 0 else active.indexOf(only) + 1) { i -> picked = if (i == 0) null else active[i - 1]; frozen = null; frozenAt = null }
         }
-        AxSegmented(listOf("Packets", "Events (${events.size})", "Chart"), view.ordinal) { i -> view = AxLiveView.entries[i] }
+        if (!compact) AxSegmented(listOf("Packets", "Events (${events.size})", "Chart"), view.ordinal) { i -> view = AxLiveView.entries[i] }
         if (view == AxLiveView.PACKETS) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             val at = frozenAt
             Text(if (frozen != null && at != null) "PAUSED AT ${model.platform.formatTime(at)}" else "LIVE · NEWEST FIRST",
@@ -151,8 +151,10 @@ internal fun AxLivePackets(model: UiModel, waterfall: @Composable () -> Unit) {
                         }
                     }
                 }
-                Text("SNR in dB, rounded · RSSI in dBm · — unknown · tap a row for every field", fontSize = 13.sp, color = t.secondary)
-                AxSecondaryButton("Map and live view", Modifier.fillMaxWidth(), icon = "map") { model.tabRequest = Tab.MAP }
+                if (!compact) {
+                    Text("SNR in dB, rounded · RSSI in dBm · — unknown · tap a row for every field", fontSize = 13.sp, color = t.secondary)
+                    AxSecondaryButton("Map and live view", Modifier.fillMaxWidth(), icon = "map") { model.tabRequest = Tab.MAP }
+                }
             }
         }
     }

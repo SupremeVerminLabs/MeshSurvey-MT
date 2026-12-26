@@ -824,7 +824,9 @@ fun MapScreen(model: UiModel) {
             val dens = androidx.compose.ui.platform.LocalDensity.current
             var topBarH by remember { mutableStateOf(0.dp) }
             var panelH by remember { mutableStateOf(0.dp) }
-            if (ax) AxMapTop(model, data, Modifier.align(Alignment.TopStart).fillMaxWidth()
+            // landscape (short map): no metric tabs over the map; Layers holds SNR / RSSI and the prediction
+            if (ax && mapHeight < 420.dp) Unit
+            else if (ax) AxMapTop(model, data, Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .onSizeChanged { topBarH = with(dens) { it.height.toDp() } }.padding(horizontal = 12.dp, vertical = 10.dp),
                 short = mapHeight < 420.dp, onFilters = { sheet = if (sheet == "filters") null else "filters" },
                 onPrediction = { if (data?.pred != null) { sheet = if (sheet == "prediction") null else "prediction" } else { sheet = null; predDialog = true } })

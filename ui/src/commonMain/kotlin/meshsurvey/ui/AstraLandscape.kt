@@ -72,7 +72,7 @@ internal fun AxLandMapLive(model: UiModel) {
     Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1.25f).fillMaxHeight().clip(RoundedCornerShape(10.dp))) { MapScreen(model) }
         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(t.panel)) {
-            AxLivePackets(model) { LiveWaterfall(model) }
+            AxLivePackets(model, compact = true) { LiveWaterfall(model) }
         }
     }
 }
