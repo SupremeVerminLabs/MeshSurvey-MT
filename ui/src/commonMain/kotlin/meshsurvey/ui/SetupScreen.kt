@@ -48,14 +48,13 @@ fun SetupScreen(model: UiModel, onSettings: () -> Unit, onChoose: (Tab, TestRole
     val phone = LocalUiVariant.current == UiVariant.ANDROID
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 8.dp)) {
-        // Phone: the Radios tab carries Settings in its header (the status bar shows status only).
+        // Phone: the Radios title row (Settings is the gear in the status bar).
         if (phone) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (Field.on) Column(Modifier.weight(1f)) {
                 if (!LocalCompact.current) Text("02 / UP TO 4 RADIOS", fontFamily = MonoFamily, fontSize = 11.sp, letterSpacing = 1.sp, color = Pal.muted)
                 Text("RADIOS", style = Condensed, fontSize = 28.sp, color = MaterialTheme.colorScheme.onSurface)
             } else Text("Radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            // Field Edition: Settings is the gear in the status bar above, so no second Settings button here
-            if (!Field.on) OutlinedButton(onClick = onSettings, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Settings") }
+            // Settings is the gear in the status bar above, so no second Settings button here (every theme)
         }
         if (Field.on) {
             FieldRadios(model, radios, onConnect = { connectOpen = true })
