@@ -1,0 +1,449 @@
+[
+  {
+    "id": "RAK11200",
+    "notes": "CORE slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak11200/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "CORE"
+      ],
+      "RAK19001": [
+        "CORE"
+      ],
+      "RAK19003": [
+        "CORE"
+      ],
+      "RAK19009": [
+        "CORE"
+      ],
+      "RAK19010": [
+        "CORE"
+      ],
+      "RAK19011": [
+        "CORE"
+      ]
+    }
+  },
+  {
+    "id": "RAK12047",
+    "notes": "Short sensor slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak12047/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "RAK19001": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "RAK19003": [
+        "C",
+        "D"
+      ],
+      "RAK19009": [
+        "C",
+        "D"
+      ],
+      "RAK19010": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "RAK19011": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "RAK19026": [
+        "A",
+        "C",
+        "D"
+      ]
+    }
+  },
+  {
+    "id": "RAK12022",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry. Tall 3.81 mm connector modeled. Mate its low face and verify the standoff.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak12022/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK12029",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak12029/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK13102",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry. Covers base A and B on RAK19007 and RAK19010. Replacement sockets on the carrier are separate.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak13102/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK13600",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak13600/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK14003",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak14003/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK5801",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak5801/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK5802",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak5802/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK5804",
+    "notes": "IO slot preview. Verify clearance and electrical support. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak5804/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19007": [
+        "IO"
+      ],
+      "RAK19001": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19010": [
+        "IO"
+      ],
+      "RAK19011": [
+        "IO_A",
+        "IO_B"
+      ],
+      "RAK19026": [
+        "IO"
+      ]
+    }
+  },
+  {
+    "id": "RAK19012",
+    "notes": "Power slot only on RAK19009, RAK19010 and RAK19011. RAK19007 has no power socket. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19012/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19009": [
+        "POWER"
+      ],
+      "RAK19010": [
+        "POWER"
+      ],
+      "RAK19011": [
+        "POWER"
+      ]
+    }
+  },
+  {
+    "id": "RAK19013",
+    "notes": "Power slot only on RAK19009, RAK19010 and RAK19011. RAK19007 has no power socket. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19013/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19009": [
+        "POWER"
+      ],
+      "RAK19010": [
+        "POWER"
+      ],
+      "RAK19011": [
+        "POWER"
+      ]
+    }
+  },
+  {
+    "id": "RAK19014",
+    "notes": "Power slot only on RAK19009, RAK19010 and RAK19011. RAK19007 has no power socket. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19014/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19009": [
+        "POWER"
+      ],
+      "RAK19010": [
+        "POWER"
+      ],
+      "RAK19011": [
+        "POWER"
+      ]
+    }
+  },
+  {
+    "id": "RAK19015",
+    "notes": "Power slot only on RAK19009, RAK19010 and RAK19011. RAK19007 has no power socket. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19015/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19009": [
+        "POWER"
+      ],
+      "RAK19010": [
+        "POWER"
+      ],
+      "RAK19011": [
+        "POWER"
+      ]
+    }
+  },
+  {
+    "id": "RAK19016",
+    "notes": "Power slot only on RAK19009, RAK19010 and RAK19011. RAK19007 has no power socket. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19016/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19009": [
+        "POWER"
+      ],
+      "RAK19010": [
+        "POWER"
+      ],
+      "RAK19011": [
+        "POWER"
+      ]
+    }
+  },
+  {
+    "id": "RAK19017",
+    "notes": "Power slot only on RAK19009, RAK19010 and RAK19011. RAK19007 has no power socket. Estimated from catalog geometry.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19017/datasheet/",
+    "transformStatus": "estimate",
+    "slotsByBase": {
+      "RAK19009": [
+        "POWER"
+      ],
+      "RAK19010": [
+        "POWER"
+      ],
+      "RAK19011": [
+        "POWER"
+      ]
+    }
+  },
+  {
+    "id": "RAK1921",
+    "notes": "OLED accessory. Use the I²C header or a wired connection. No direct WisConnector mount.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak1921/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19004",
+    "notes": "External green power board. Connect by cable and mount separately. No base slot.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19004/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19018",
+    "notes": "PoE accessory. Mount on RAK13800 via its headers. No direct base slot.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19018/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19007",
+    "notes": "Reference mounts retained. D takes long sensors.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19007/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19001",
+    "notes": "IO_A and IO_B follow the printed IO A and IO B labels. E and F long reach inferred from screw posts.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19001/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19003",
+    "notes": "Datasheet text assigns 23 mm to D. The underside drawing and CAD put the distant screw post on C. Keep both long options disabled until the revision is checked.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19003/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19009",
+    "notes": "Use C for long sensors. D is short.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19009/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19010",
+    "notes": "A accepts a long board and reserves B. D is independent.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19010/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19011",
+    "notes": "IO_A and IO_B follow the printed IO A and IO B labels. E and F long reach inferred from screw posts.",
+    "reference": "https://docs.rakwireless.com/product-categories/wisblock/rak19011/datasheet/",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  },
+  {
+    "id": "RAK19026",
+    "notes": "VB CAD preview only. The modeled two-face board has three sensor sockets. The VC store photo has C and D on the IO face with an integrated RAK4630. Do not use these poses on VC. All positions locked pending revision confirmation.",
+    "reference": "https://store.rakwireless.com/products/wismesh-baseboard-rak19026",
+    "transformStatus": "none",
+    "slotsByBase": {}
+  }
+]

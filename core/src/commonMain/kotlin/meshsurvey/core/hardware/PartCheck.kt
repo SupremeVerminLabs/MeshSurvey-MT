@@ -40,6 +40,17 @@ class PartSidecar(
     val mounts: Map<String, DoubleArray> = emptyMap(),
     /** Catalog packs: the model's path inside its pack, when it isn't `SKU.glb`. */
     val modelFile: String? = null,
+    /** Catalog bases (pack 14 on): each module's own child-to-base transform per slot on this base, by module SKU. */
+    val childMounts: Map<String, Map<String, DoubleArray>> = emptyMap(),
+    /** Catalog bases: other slots a module covers on this base, keyed "slot|SKU". */
+    val covers: Map<String, List<String>> = emptyMap(),
+    /** Catalog bases: placements the pack shows but locks, with the reason, keyed "slot|SKU". */
+    val locked: Map<String, String> = emptyMap(),
+    /** Catalog bases: where to draw each slot's marker, in the base's millimetres. */
+    val markersMm: Map<String, DoubleArray> = emptyMap(),
+    /** Catalog bases: the pack offers this base for looking at only; every placement on it is locked. */
+    val previewOnly: Boolean = false,
+    val notes: String? = null,
 ) {
     /** A module in one slot: every slot it covers (always including that slot) and the interfaces the pack lists for it. */
     class SlotUse(val reserves: List<String>, val interfaces: List<String>)
@@ -97,6 +108,17 @@ class PartSidecar(
                 ?.takeIf { r -> r.all { it != null } }?.flatMap { it!! }?.toDoubleArray()?.takeIf { a -> a.all { it.isFinite() } }
             val mounts = (o["mountsToBaseMeters"] as? JsonObject)?.mapNotNull { (k, v) -> rows(v)?.let { k to it } }?.toMap() ?: emptyMap()
             val validation = (o["validation"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }?.toMap() ?: emptyMap()
+            val childMounts = (o["childMountsToBaseMeters"] as? JsonObject)?.mapNotNull { (sku, v) ->
+                (v as? JsonObject)?.mapNotNull { (slot, m) -> rows(m)?.let { slot to it } }?.toMap()?.takeIf { it.isNotEmpty() }?.let { sku to it }
+            }?.toMap() ?: emptyMap()
+            fun keyed(k: String) = (o[k] as? JsonArray)?.mapNotNull { it as? JsonObject }?.mapNotNull { e ->
+                val slot = e["slot"]?.jsonPrimitive?.contentOrNull; val id = e["id"]?.jsonPrimitive?.contentOrNull
+                if (slot == null || id == null) null else "$slot|$id" to e
+            } ?: emptyList()
+            val covers = keyed("covers").associate { (k, e) -> k to e["reserves"].strings() }
+            val locked = keyed("locked").associate { (k, e) -> k to (e["reason"]?.jsonPrimitive?.contentOrNull ?: "Locked by the pack") }
+            val markers = (o["slotMarkersMm"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonArray)?.mapNotNull { n -> n.jsonPrimitive.doubleOrNull }
+                ?.takeIf { it.size == 3 }?.let { k to it.toDoubleArray() } }?.toMap() ?: emptyMap()
             return PartSidecar(
                 o["sku"]?.jsonPrimitive?.contentOrNull ?: "part", o["name"]?.jsonPrimitive?.contentOrNull ?: "",
                 o["slotType"]?.jsonPrimitive?.contentOrNull, o["schemaVersion"]?.jsonPrimitive?.doubleOrNull?.toInt(),
@@ -104,7 +126,9 @@ class PartSidecar(
                 env?.let { doubleArrayOf(it.num("width"), it.num("depth"), it.num("height")) },
                 glb?.get("metersPerUnit")?.jsonPrimitive?.doubleOrNull ?: 1.0, bounds, base,
                 allowed ?: base?.allowedSlots, o["baseSku"]?.jsonPrimitive?.contentOrNull ?: base?.sku, slots, outline, uses, validation,
-                (o["chip"] as? JsonPrimitive)?.contentOrNull, mounts, glb?.get("file")?.jsonPrimitive?.contentOrNull?.takeIf { HwJson.safePath(it) })
+                (o["chip"] as? JsonPrimitive)?.contentOrNull, mounts, glb?.get("file")?.jsonPrimitive?.contentOrNull?.takeIf { HwJson.safePath(it) },
+                childMounts, covers, locked, markers, o["previewOnly"]?.jsonPrimitive?.booleanOrNull ?: false,
+                o["notes"]?.jsonPrimitive?.contentOrNull)
         }
         private fun JsonObject.num(k: String) = this[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.doubleOrNull ?: Double.NaN
     }

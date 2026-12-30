@@ -161,15 +161,15 @@ class AssemblyTest {
         val t = sensor("T")
         // GNSS first: B is covered
         val withGnss = mapOf("A" to gnss)
-        assertEquals(mapOf("A" to "GNSS", "B" to "GNSS"), Assembly.occupancy(withGnss))
-        assertTrue(Assembly.refuse(base4, t, "B", withGnss)!!.contains("taken by GNSS"))
+        assertEquals(mapOf("A" to "GNSS", "B" to "GNSS"), Assembly.occupancy(base4, withGnss))
+        assertTrue(Assembly.refuse(base4, t, "B", withGnss)!!.contains("covered by GNSS in A"))
         // sensor first: GNSS can't go in A, but C is fine
         val withT = mapOf("B" to t)
         assertTrue(Assembly.refuse(base4, gnss, "A", withT)!!.contains("also covers B"))
         assertEquals(null, Assembly.refuse(base4, gnss, "C", withT))
         // moving GNSS to C frees B
         val (moved, bumped) = Assembly.place(base4, gnss, "C", withGnss)
-        assertTrue(bumped.isEmpty()); assertEquals(mapOf("C" to "GNSS"), Assembly.occupancy(moved))
+        assertTrue(bumped.isEmpty()); assertEquals(mapOf("C" to "GNSS"), Assembly.occupancy(base4, moved))
         assertEquals(null, Assembly.refuse(base4, t, "B", moved))
         // placing GNSS in A over a sensor in B takes the sensor off
         val (over, off) = Assembly.place(base4, gnss, "A", withT)
@@ -188,7 +188,7 @@ class AssemblyTest {
         val one = mapOf("CORE" to c1)
         assertTrue(Assembly.refuse(base4, c2, "CORE", one)!!.contains("taken by C1"))
         val (swapped, off) = Assembly.place(base4, c2, "CORE", one)
-        assertEquals(listOf("C1"), off); assertEquals(mapOf("CORE" to "C2"), Assembly.occupancy(swapped))
+        assertEquals(listOf("C1"), off); assertEquals(mapOf("CORE" to "C2"), Assembly.occupancy(base4, swapped))
         assertEquals(setOf("CORE"), Assembly.autoPlace(base4, listOf(c1, c2)).keys)
     }
 
