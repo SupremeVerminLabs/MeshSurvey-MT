@@ -3,6 +3,11 @@
 package meshsurvey.ui.builder
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
@@ -116,7 +122,7 @@ private class Frame(val image: ImageBitmap, val gizmo: FloatArray?, val scale: F
 
 private enum class View { ALONE, SLOT_A, ASSEMBLY }
 
-private enum class BuilderTab(val label: String) { CATALOG("Catalog"), BUILDS("My builds"), RADIOS("My radios"), ASSEMBLE("WisBlock assembly"),
+private enum class BuilderTab(val label: String) { ASSEMBLE("WisBlock"), CATALOG("Catalog"), BUILDS("My builds"), RADIOS("My radios"),
     WIRING("Telemetry wiring"), FIELD("Solar field kit"), PACKS("Packs") }
 
 /**
@@ -135,7 +141,7 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
     val lib = remember { BuilderLibrary(store, platform.hardwarePacks) }
     var libVersion by remember { mutableStateOf(0) }
     LaunchedEffect(libVersion) { runCatching { lib.reload() }; if (libVersion == 0) libVersion = 1 }
-    var tab by remember { mutableStateOf(BuilderTab.CATALOG) }
+    var tab by remember { mutableStateOf(BuilderTab.ASSEMBLE) }
     var filesMode by remember { mutableStateOf(false) } // WisBlock assembly from picked part files instead of the packs
     val builds = remember { BuildsState(store) }
     var addNote by remember { mutableStateOf<String?>(null) }
@@ -174,17 +180,23 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
     }
     fun open() = pickFiles { load(it) }
 
-    Surface(Modifier.fillMaxSize().testTag("nodeBuilderPreview"), color = MaterialTheme.colorScheme.background) {
+    val ax = builderTokens()
+    val astra = meshsurvey.ui.Ax.on
+    Surface(Modifier.fillMaxSize().testTag("nodeBuilderPreview"), color = if (astra) ax.canvas else MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = if (phone) 12.dp else 20.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Node builder", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Pre-alpha · parts, packs and builds kept on this device", fontSize = 12.sp, color = Pal.muted)
+            // The redesign's page header (frame 42 / W07): a back arrow, the title in the condensed face and what the page keeps.
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(Modifier.size(48.dp).clickable(onClickLabel = "Back", onClick = onClose), contentAlignment = Alignment.Center) {
+                    meshsurvey.ui.AxIcon("left", size = 24.dp, tint = ax.text, contentDescription = "Back")
                 }
-                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close") }
+                Column(Modifier.weight(1f).padding(start = 2.dp)) {
+                    Text("Node builder", style = meshsurvey.ui.Condensed.copy(fontSize = 27.sp, letterSpacing = 0.2.sp), color = ax.text, maxLines = 1)
+                    Text("Pre-alpha · parts, packs and builds kept on this device", fontSize = 13.sp, color = ax.secondary, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                BuilderTab.entries.forEach { t -> FilterChip(tab == t, { tab = t }, { Text(t.label) }) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                BuilderTab.entries.forEach { t -> BuilderPill(ax, t.label, tab == t) { tab = t } }
             }
             when (tab) {
                 BuilderTab.CATALOG -> {
@@ -229,7 +241,10 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
                         viewInAr = ar, nodes = nodes, myNodeNum = myNodeNum, modifier = Modifier.fillMaxWidth().weight(1f))
                     return@Column
                 }
-                BuilderTab.ASSEMBLE -> if (!filesMode && libVersion > 0 && lib.slotBase() != null) {
+                BuilderTab.ASSEMBLE -> if (libVersion == 0) {
+                    Text("Loading parts…", fontSize = 15.sp, color = ax.secondary, modifier = Modifier.padding(vertical = 12.dp))
+                    return@Column
+                } else if (!filesMode && lib.slotBase() != null) {
                     SlotAssembly(lib, libVersion, phone, builds, nowMs, ar, onSavedBuild = { id -> builds.openId = id; tab = BuilderTab.BUILDS },
                         onOpenFiles = { filesMode = true }, modifier = Modifier.fillMaxWidth().weight(1f))
                     return@Column
@@ -342,18 +357,46 @@ fun NodeBuilderPreviewPage(platform: PlatformServices, store: SqlStore, phone: B
     }
 }
 
-/** A tappable spot drawn over the 3D view: a slot circle with its label, at a point in the scene (metres). */
-internal class ViewMarker(val key: String, val label: String, val caption: String?, val at: DoubleArray, val filled: Boolean, val selected: Boolean = false)
+/** One of the builder's section tabs, as a rounded pill in the redesign's colours (selected: accent outline on the selected surface). */
+@Composable
+private fun BuilderPill(t: meshsurvey.ui.AxTokens, text: String, on: Boolean, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    androidx.compose.foundation.layout.Box(Modifier.heightIn(min = 44.dp).clip(shape).background(if (on) t.selectedSurface else t.panel)
+        .border(t.outlineWidth.dp, if (on) t.accent.copy(alpha = 0.8f) else t.stroke.copy(alpha = if (t.dark) 0.75f else 1f), shape)
+        .clickable(onClickLabel = text, onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Text(text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) t.accent else t.secondary, maxLines = 1)
+    }
+}
+
+/**
+ * A tappable spot drawn over the 3D view: a slot circle with its label, at a point in the scene (metres). [filled] marks a
+ * slot with a module in it; [covered] one that a module anchored elsewhere reaches over (drawn dim, with no tag of its own).
+ */
+internal class ViewMarker(val key: String, val label: String, val caption: String?, val at: DoubleArray, val filled: Boolean, val selected: Boolean = false,
+                          val covered: Boolean = false, val locked: Boolean = false)
+
+/** A hatched outline over the view: the box corners of a module where it sits or would sit (metres), in [color]. */
+internal class ViewFootprint(val corners: List<DoubleArray>, val color: Color, val label: String? = null)
+
+/** Colours for the slot circles (Astra's pack 14: an outlined circle is free, a filled one taken). */
+internal class MarkerColors(val accent: Color, val onAccent: Color, val ring: Color, val face: Color, val dim: Color, val tagFill: Color, val tagText: Color) {
+    companion object {
+        val Classic = MarkerColors(Color(0xFF1F6FEB), Color.White, Color(0xFFFFB000), Color.White, Color(0xFF8A94A6), Color.White.copy(alpha = 0.9f), Color(0xFF111111))
+    }
+}
 
 /**
  * The software-rendered picture, redrawn off the main thread at the latest angle. It is drawn at the screen's own resolution
  * (up to 1600 px on the long side) and smoothed when still; while a drag is under way a quicker, coarser picture stands in.
- * [markers] are drawn over it and [onTapMarker] gets the key of the one tapped.
+ * [markers] are drawn over it and [onTapMarker] gets the key of the one tapped. [background] is the colour behind the part
+ * (a transparent one lets the box behind show through); [footprints] are hatched over the picture.
  */
 @Composable
 internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Boolean, gizmoMm: Double,
                          onDrag: (Float, Float) -> Unit, onDragging: (Boolean) -> Unit, modifier: Modifier,
-                         markers: List<ViewMarker> = emptyList(), onTapMarker: ((String) -> Unit)? = null, fitToView: Boolean = false) {
+                         markers: List<ViewMarker> = emptyList(), onTapMarker: ((String) -> Unit)? = null, fitToView: Boolean = false,
+                         background: Int = SoftRender.BACKGROUND, footprints: List<ViewFootprint> = emptyList(),
+                         markerColors: MarkerColors = MarkerColors.Classic) {
     val tm = rememberTextMeasurer()
     val density = LocalDensity.current
     val azNow by rememberUpdatedState(az); val elNow by rememberUpdatedState(el); val dragNow by rememberUpdatedState(dragging)
@@ -370,7 +413,7 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
         var settled by remember { mutableStateOf(az to el) }
         LaunchedEffect(dragging, az, el) { if (!dragging) settled = az to el }
         val fit = remember(scene, rw, rh, if (fitToView) settled else null) {
-            if (fitToView) SoftRender.fit(scene, settled.first, settled.second, rw, rh, 0.06)
+            if (fitToView) SoftRender.fit(scene, settled.first, settled.second, rw, rh, 0.08)
             else {
                 val tries = listOf(0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0).flatMap { a -> listOf(a to 30.0, a to 89.0) }
                 val fits = tries.map { (a, e) -> SoftRender.fit(scene, a, e, rw, rh, 0.1) }
@@ -378,22 +421,25 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
             }
         }
         var frame by remember(scene) { mutableStateOf<Frame?>(null) }
-        LaunchedEffect(scene, rw, rh, gizmoMm, fit) {
+        LaunchedEffect(scene, rw, rh, gizmoMm, fit, background) {
             snapshotFlow { Triple(azNow, elNow, dragNow) }.conflate().collect { (a, e, d) ->
                 // still: full size, smoothed when that stays under about 1.2 million pixels; turning: half size, unsmoothed
                 val div = if (d) 2 else 1
                 val w = (rw / div).coerceAtLeast(1); val h = (rh / div).coerceAtLeast(1)
                 val ss = if (d) 1 else if (rw.toLong() * rh <= 1_200_000L) 2 else 1
                 val cam = PartCamera(fit.first, a, e, fit.second / div)
-                val img = withContext(Dispatchers.Default) { SoftRender.render(scene, cam, w, h, ss, gizmoMm) }
+                val img = withContext(Dispatchers.Default) { SoftRender.render(scene, cam, w, h, ss, gizmoMm, background) }
                 frame = Frame(imageFromArgb(img.width, img.height, img.argb), img.gizmo, scale * div, cam)
             }
         }
-        val circle = with(density) { 20.dp.toPx() }
+        val minR = with(density) { 22.dp.toPx() }
+        val labelStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        // Each circle is at least 44 dp across and grows to fit its label (POWER, IO_A …) at any text size.
+        fun radius(m: ViewMarker) = max(minR, tm.measure(m.label, labelStyle).size.width / 2f + with(density) { 7.dp.toPx() })
         // Markers off the picture (an IO marker past the board's edge, say) are pulled back inside it, so they stay tappable.
-        val inset = with(density) { 24.dp.toPx() }
         fun spots(f: Frame): List<Pair<ViewMarker, Offset>> = markersNow.map { m ->
             val p = SoftRender.toScreen(f.cam, f.image.width, f.image.height, m.at)
+            val inset = radius(m) + 4f
             val x = (p[0] * f.scale).toFloat().coerceIn(inset, max(inset, wPx - inset)); val y = (p[1] * f.scale).toFloat().coerceIn(inset, max(inset, hPx - inset))
             m to Offset(x, y)
         }
@@ -405,7 +451,7 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
             detectTapGestures { at ->
                 val f = frame ?: return@detectTapGestures
                 val tap = tapNow ?: return@detectTapGestures
-                spots(f).minByOrNull { (_, o) -> (o - at).getDistance() }?.takeIf { (_, o) -> (o - at).getDistance() <= circle * 1.6f }?.let { tap(it.first.key) }
+                spots(f).minByOrNull { (_, o) -> (o - at).getDistance() }?.takeIf { (m, o) -> (o - at).getDistance() <= radius(m) * 1.4f }?.let { tap(it.first.key) }
             }
         }) {
             val f = frame ?: return@Canvas
@@ -422,21 +468,52 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
                     }
                 }
             }
-            val accent = Color(0xFF1F6FEB)
-            for ((m, o) in spots(f)) {
-                if (m.selected) drawCircle(Color(0xFFFFB000), circle + 9f, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f))
-                drawCircle(Color.White.copy(alpha = 0.92f), circle + 3f, o)
-                drawCircle(if (m.filled) accent else Color.White, circle, o)
-                drawCircle(accent, circle, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
-                val lay = tm.measure(m.label, TextStyle(fontSize = 13.sp, color = if (m.filled) Color.White else accent, fontWeight = FontWeight.Bold))
-                drawText(lay, topLeft = Offset(o.x - lay.size.width / 2f, o.y - lay.size.height / 2f))
-                m.caption?.let { c ->
-                    val cl = tm.measure(c, TextStyle(fontSize = 11.sp, color = Color(0xFF111111), fontWeight = FontWeight.Medium))
-                    val tl = Offset((o.x - cl.size.width / 2f).coerceIn(0f, max(0f, size.width - cl.size.width)), o.y + circle + 4f)
-                    drawRoundRect(Color.White.copy(alpha = 0.9f), Offset(tl.x - 4f, tl.y - 1f), androidx.compose.ui.geometry.Size(cl.size.width + 8f, cl.size.height + 2f),
-                        androidx.compose.ui.geometry.CornerRadius(6f, 6f))
-                    drawText(cl, topLeft = tl)
+            // Hatched footprints: the outline of each box as seen from here, filled with diagonal lines.
+            for (fp in footprints) {
+                val pts = fp.corners.map { c -> SoftRender.toScreen(f.cam, f.image.width, f.image.height, c).let { (it[0] * f.scale).toFloat() to (it[1] * f.scale).toFloat() } }
+                val hull = meshsurvey.core.hardware.MarkerLayout.hull(pts)
+                if (hull.size < 3) continue
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(hull[0].first, hull[0].second); hull.drop(1).forEach { lineTo(it.first, it.second) }; close()
                 }
+                drawPath(path, fp.color.copy(alpha = 0.16f))
+                val l = hull.minOf { it.first }; val r = hull.maxOf { it.first }; val t = hull.minOf { it.second }; val b = hull.maxOf { it.second }
+                val step = with(density) { 7.dp.toPx() }
+                clipPath(path) {
+                    var x = l - (b - t)
+                    while (x < r) { drawLine(fp.color.copy(alpha = 0.75f), Offset(x, b), Offset(x + (b - t), t), strokeWidth = with(density) { 1.5.dp.toPx() }); x += step }
+                }
+                drawPath(path, fp.color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 2.dp.toPx() }))
+            }
+            val c = markerColors
+            val placed = spots(f)
+            val radii = placed.map { radius(it.first) }
+            val tagStyle = TextStyle(fontSize = 12.sp, color = c.tagText, fontWeight = FontWeight.Medium)
+            val tags = placed.map { (m, _) -> m.caption?.let { tm.measure(it, tagStyle) } }
+            val pad = with(density) { 5.dp.toPx() }
+            val tagSpots = meshsurvey.core.hardware.MarkerLayout.place(
+                placed.mapIndexed { i, (_, o) -> meshsurvey.core.hardware.MarkerLayout.Circle(o.x, o.y, radii[i] + 3f) },
+                tags.map { it?.let { l -> (l.size.width + pad * 2) to (l.size.height + pad * 0.8f) } }, size.width, size.height, gap = 3f)
+            placed.forEachIndexed { i, (m, o) ->
+                val r = radii[i]
+                if (m.selected) {
+                    drawCircle(c.ring, r + with(density) { 7.dp.toPx() }, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 3.dp.toPx() }))
+                }
+                val fill = when { m.covered || m.locked -> c.dim.copy(alpha = 0.85f); m.filled -> c.accent; else -> c.face }
+                val ink = when { m.covered || m.locked -> c.face; m.filled -> c.onAccent; else -> c.accent }
+                drawCircle(Color.Black.copy(alpha = 0.28f), r + 3f, o + Offset(0f, 2f))
+                drawCircle(fill, r, o)
+                drawCircle(if (m.covered || m.locked) c.face.copy(alpha = 0.7f) else c.accent, r, o,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 2.5.dp.toPx() }))
+                val lay = tm.measure(m.label, labelStyle.copy(color = ink))
+                drawText(lay, topLeft = Offset(o.x - lay.size.width / 2f, o.y - lay.size.height / 2f))
+            }
+            placed.forEachIndexed { i, _ ->
+                val lay = tags[i] ?: return@forEachIndexed
+                val at = tagSpots[i] ?: return@forEachIndexed
+                drawRoundRect(c.tagFill, Offset(at.x, at.y), androidx.compose.ui.geometry.Size(lay.size.width + pad * 2, lay.size.height + pad * 0.8f),
+                    androidx.compose.ui.geometry.CornerRadius(pad, pad))
+                drawText(lay, topLeft = Offset(at.x + pad, at.y + pad * 0.4f))
             }
         }
     }

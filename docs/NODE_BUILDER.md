@@ -145,6 +145,23 @@ doesn't take. `tools/hardware/standard-tier.mjs` re-packs it (positions only, 14
 every triangle kept, checked against a reference decoder) and `tools/hardware/merge-overlay.py` folds an overlay into the
 bundled pack. `core/.../hardware/Meshopt.kt` decodes it. Views use the standard tier and keep lite for low detail.
 
+## Polish pass (Dec 30)
+
+The node builder now opens on the WisBlock tab and draws in the redesign's colours (Standard or Bright sun; the older themes
+get the matching light or dark set). The board sits on Astra's gridded panel with a "Show underside" key and a reset key over
+its corners. Slot circles are outlined when free, filled when taken and dimmed when a module in another slot covers them;
+each circle grows to fit its label (POWER, IO_A) at any text size, and the name tags under them move above or beside a
+circle, or are left out, rather than sit on each other (`MarkerLayout`). The base is a menu in the header; Save as a build,
+View in AR, Clear the board and Open part files sit in the ⋯ menu, with Details and Save build at the foot on a phone.
+
+Tapping a module in a slot's list previews it on the board, hatched where it would sit (`Assembly.footprint`), with a bar
+that says what Place will do: put it in, replace the module there, or take off what it would cover (hatched in amber). A
+locked placement shows its reason and can't be placed. Picking a slot that a long module covers hatches that module in
+amber and offers to take it off. On Windows (and any window 760 dp wide or more) the right side shows a slot review (every
+slot, installed, covered, locked or empty) until a slot is picked; the list then takes its place, its search field has
+the keyboard, and Escape closes it. The last slot closed stays ringed. Screens: `builder-*` renders (Standard, Bright sun,
+130 % text, phone and desktop).
+
 ## Part files and permission
 
 On Dec 23, 2026 Vermin asked for all of Astra's MeshSurvey 13 pack to ship ("Dont exclude anything"). Its catalog, lite

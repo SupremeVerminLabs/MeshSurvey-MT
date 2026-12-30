@@ -56,4 +56,37 @@ class SlotPickerTest {
         val p = assertNotNull(SoftRender.toScreen(cam, 200, 100, doubleArrayOf(0.001, 0.002, 0.0)))
         assertEquals(110.0, p[0], 1e-9); assertEquals(30.0, p[1], 1e-9)
     }
+
+    @Test fun aModulesFootprintIsItsBoxWhereItSits() {
+        val f = assertNotNull(Assembly.footprint(base, small, "B"))
+        assertEquals(8, f.size)
+        assertEquals(0.015, f.minOf { it[0] }, 1e-9); assertEquals(0.025, f.maxOf { it[0] }, 1e-9)
+        assertEquals(0.004, f.minOf { it[1] }, 1e-9); assertEquals(0.006, f.maxOf { it[1] }, 1e-9)
+        assertNull(Assembly.footprint(base, under, "A")) // no transform for that slot
+    }
+
+    @Test fun theCovererOfASlotIsNamed() {
+        assertEquals("A", Assembly.coverer(base, "B", mapOf("A" to long))?.first)
+        assertNull(Assembly.coverer(base, "A", mapOf("A" to long))) // its own anchor isn't "covered"
+        assertNull(Assembly.coverer(base, "B", mapOf("A" to small)))
+    }
+
+    @Test fun nameTagsDoNotSitOnEachOther() {
+        // Two circles side by side, close together: the second tag can't go below (the first one is there), so it moves.
+        val circles = listOf(MarkerLayout.Circle(100f, 100f, 20f), MarkerLayout.Circle(130f, 100f, 20f))
+        val spots = MarkerLayout.place(circles, listOf(80f to 16f, 80f to 16f), 400f, 400f)
+        val a = assertNotNull(spots[0]); val b = assertNotNull(spots[1])
+        assertEquals(124f, a.y) // below the first circle
+        val overlap = a.x < b.x + 80f && a.x + 80f > b.x && a.y < b.y + 16f && a.y + 16f > b.y
+        assertTrue(!overlap)
+        // No room anywhere: the tag is left out rather than drawn over something.
+        val crowd = MarkerLayout.place(listOf(MarkerLayout.Circle(10f, 10f, 10f), MarkerLayout.Circle(30f, 10f, 10f)), listOf(null, 40f to 20f), 40f, 20f)
+        assertNull(crowd[1])
+    }
+
+    @Test fun theOutlineOfABoxIsItsConvexHull() {
+        val h = MarkerLayout.hull(listOf(0f to 0f, 10f to 0f, 10f to 10f, 0f to 10f, 5f to 5f))
+        assertEquals(4, h.size)
+        assertTrue((5f to 5f) !in h)
+    }
 }

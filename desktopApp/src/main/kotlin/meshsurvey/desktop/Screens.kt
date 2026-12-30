@@ -453,27 +453,34 @@ object Screens {
                 System.err.println("FAILED ${s.name}: ${e.stackTraceToString()}")
             }
         }
-        // WisBlock slot picker beside Astra's pack 14 frames: board, picker, a two-slot board and the Windows side panel.
+        // WisBlock slot picker in the redesign's style (Astra pack 14, frames 42/43, W07): board, picker, preview, a two-slot board
+        // with the hatched cover, the Windows workspace, Bright sun, and 130 % text.
+        class BuilderShot(val name: String, val phone: Boolean, val demo: meshsurvey.ui.builder.SlotDemo, val theme: ThemeMode = ThemeMode.STANDARD, val font: Float = 1f)
+        val d7 = mapOf("CORE" to "RAK4631", "A" to "RAK1906")
         val builderShots = listOf(
-            Triple("builder-phone-board-light", true, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631"))),
-            Triple("builder-phone-picker-light", true, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631", "A" to "RAK1906"), pick = "A")),
-            Triple("builder-phone-span-light", true, meshsurvey.ui.builder.SlotDemo("RAK19010", mapOf("CORE" to "RAK4631", "A" to "RAK12500"), pick = "B")),
-            Triple("builder-desktop-picker-light", false, meshsurvey.ui.builder.SlotDemo("RAK19007", mapOf("CORE" to "RAK4631", "A" to "RAK1906"), pick = "A")),
+            BuilderShot("builder-phone-board-standard", true, meshsurvey.ui.builder.SlotDemo("RAK19007", d7)),
+            BuilderShot("builder-phone-picker-standard", true, meshsurvey.ui.builder.SlotDemo("RAK19007", d7, pick = "A")),
+            BuilderShot("builder-phone-preview-standard", true, meshsurvey.ui.builder.SlotDemo("RAK19007", d7, pick = "B", preview = "RAK12002")),
+            BuilderShot("builder-phone-span-standard", true, meshsurvey.ui.builder.SlotDemo("RAK19010", mapOf("CORE" to "RAK4631", "A" to "RAK12500"), pick = "B")),
+            BuilderShot("builder-phone-board-sun", true, meshsurvey.ui.builder.SlotDemo("RAK19010", mapOf("CORE" to "RAK4631", "A" to "RAK12500", "IO" to "RAK13300")), ThemeMode.SUN),
+            BuilderShot("builder-phone-picker-font130-standard", true, meshsurvey.ui.builder.SlotDemo("RAK19007", d7, pick = "A"), font = 1.3f),
+            BuilderShot("builder-desktop-review-standard", false, meshsurvey.ui.builder.SlotDemo("RAK19007", d7)),
+            BuilderShot("builder-desktop-picker-sun", false, meshsurvey.ui.builder.SlotDemo("RAK19010", mapOf("CORE" to "RAK4631", "A" to "RAK12500"), pick = "B"), ThemeMode.SUN),
         )
-        for ((name, phone, demo) in builderShots.filter { sh -> only == null || only.any { it in sh.first } }) {
+        for (sh in builderShots.filter { sh -> only == null || only.any { it in sh.name } }) {
             try {
-                val (w, h, d) = if (phone) Triple(412, 892, 2f) else Triple(1280, 800, 1f)
-                val scene = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d)) {
-                    meshsurvey.ui.MeshSurveyTheme(ThemeMode.LIGHT, systemDark = false) { meshsurvey.ui.builder.SlotAssemblyReview(station.store, phone, demo) }
+                val (w, h, d) = if (sh.phone) Triple(412, 892, 2f) else Triple(1280, 800, 1f)
+                val scene = ImageComposeScene((w * d).toInt(), (h * d).toInt(), Density(d, sh.font)) {
+                    meshsurvey.ui.MeshSurveyTheme(sh.theme, systemDark = sh.theme.isDark(false)) { meshsurvey.ui.builder.SlotAssemblyReview(station.store, sh.phone, sh.demo) }
                 }
                 repeat(16) { scene.render(System.nanoTime()); Thread.sleep(500) }   // models load and the 3D view renders in the background
                 val img = scene.render(System.nanoTime())
-                File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                File(out, "${sh.name}.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()
-                println("rendered $name")
+                println("rendered ${sh.name}")
             } catch (e: Throwable) {
                 failures++
-                System.err.println("FAILED $name: ${e.stackTraceToString()}")
+                System.err.println("FAILED ${sh.name}: ${e.stackTraceToString()}")
             }
         }
         return if (failures == 0) 0 else 1

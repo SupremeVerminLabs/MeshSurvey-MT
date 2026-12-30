@@ -114,6 +114,23 @@ object Assembly {
         }
     }
 
+    /**
+     * The eight corners of [module]'s box where it would sit in [slot] on [base], in the base's metres: what the builder
+     * hatches to show the space a module takes. Null when the module has no box or no transform for the slot.
+     */
+    fun footprint(base: PartSidecar, module: PartSidecar, slot: String): List<DoubleArray>? {
+        val tm = mountOf(base, module, slot) ?: return null
+        val (lo, hi) = module.boundsMm ?: return null
+        return (0 until 8).map { i ->
+            val c = doubleArrayOf(if (i and 1 == 0) lo[0] else hi[0], if (i and 2 == 0) lo[1] else hi[1], if (i and 4 == 0) lo[2] else hi[2]).map { it / 1000.0 }
+            DoubleArray(3) { r -> tm[r * 4] * c[0] + tm[r * 4 + 1] * c[1] + tm[r * 4 + 2] * c[2] + tm[r * 4 + 3] }
+        }
+    }
+
+    /** Who to name when [slot] can't be used now: the module anchored elsewhere that covers it, as anchor slot to module. */
+    fun coverer(base: PartSidecar, slot: String, placed: Map<String, PartSidecar>): Pair<String, PartSidecar>? =
+        placed.entries.firstOrNull { (s, m) -> s != slot && slot in reserves(base, m, s) }?.toPair()
+
     private fun median(v: List<Double>): Double = v.sorted().let { if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
 
     /** The base at its own origin with each placed module moved by its slot's transform. [placed] maps slot -> module. */
