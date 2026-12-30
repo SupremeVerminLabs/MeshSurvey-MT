@@ -1,3 +1,5 @@
+> **Rolled back on Dec 30, 2026.** Vermin preferred the look of build 859 ("890 made the map too busy, 859 was a much better look"), so the phone, landscape and Windows layouts and the Standard and Bright sun themes from PR #102 were taken out again. Ranger is the default once more. The code stays in git history (commit fb504df). AstraUi.kt and its icons stay because the WisBlock node builder draws with them.
+
 # Phone redesign (2026-12-23)
 
 Vermin: "mesh needs more work on mobile, too crowded and convoluted … the GUI is very important". This branch
