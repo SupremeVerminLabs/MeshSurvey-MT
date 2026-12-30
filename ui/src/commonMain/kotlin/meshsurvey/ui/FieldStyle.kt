@@ -75,11 +75,16 @@ val LocalFieldColors = staticCompositionLocalOf<FieldColors?> { null }
  * a darker recessed fill for instrument panels, and a surface texture (Ranger: ribbed housing, Night: instrument grid,
  * Coyote: cast grain).
  */
-enum class Texture { RIBS, GRID, GRAIN }
+enum class Texture { RIBS, GRID, GRAIN, FLAT }
 
 data class FieldStyle(val rx: Color, val tx: Color, val inset: Color, val raised: Color, val texture: Texture, val glow: Color)
 
 fun fieldStyle(c: FieldColors): FieldStyle = when (c.name) {
+    // Astra's survey interface: flat rounded panels, no texture; receive accent is the theme's pale lime (dark green in sun)
+    "Standard" -> FieldStyle(rx = AxStandard.accent, tx = AxStandard.warning, inset = AxStandard.canvas, raised = AxStandard.raised,
+        texture = Texture.FLAT, glow = AxStandard.accent)
+    "Bright sun" -> FieldStyle(rx = AxSun.accent, tx = AxSun.warning, inset = AxSun.raised, raised = AxSun.raised,
+        texture = Texture.FLAT, glow = AxSun.accent)
     "Night" -> FieldStyle(rx = Color(0xFF8EF0B6), tx = Color(0xFFFFB86B), inset = Color(0xFF060C0B), raised = Color(0xFF16231F),
         texture = Texture.GRID, glow = Color(0xFF8EF0B6))
     "Coyote" -> FieldStyle(rx = Color(0xFF8FD8C6), tx = Color(0xFFFFAE5E), inset = Color(0xFF17140F), raised = Color(0xFF3A3229),
@@ -117,6 +122,7 @@ private fun textureTile(c: FieldColors, t: Texture): ImageBitmap = tileCache.get
                 cv.drawRect(x.toFloat(), y.toFloat(), x + 1f, y + 1f, p)
             }
         }
+        Texture.FLAT -> {}
         Texture.GRAIN -> {    // cast-metal grain: scattered light and dark specks
             val r = Random(7)
             repeat(900) {
@@ -137,6 +143,7 @@ private fun textureTile(c: FieldColors, t: Texture): ImageBitmap = tileCache.get
 fun Modifier.fieldBackdrop(): Modifier {
     val c = LocalFieldColors.current ?: return this
     val s = remember(c) { fieldStyle(c) }
+    if (s.texture == Texture.FLAT) return this.drawBehind { drawRect(c.background) }
     val brush = remember(c) { ShaderBrush(ImageShader(textureTile(c, s.texture), TileMode.Repeated, TileMode.Repeated)) }
     return this.drawBehind {
         drawRect(c.background)
@@ -165,6 +172,17 @@ fun Modifier.fieldPanel(accent: Color? = null, ticks: Boolean = true): Modifier 
         drawRect(Color.Black.copy(alpha = 0.12f))
     }
     val s = remember(c) { fieldStyle(c) }
+    if (s.texture == Texture.FLAT) {
+        val ax = axTokens(c)
+        val stroke = ax?.stroke?.copy(alpha = if (c.dark) 0.7f else 1f) ?: c.outline
+        val w = (ax?.outlineWidth ?: 1f)
+        return this.drawWithContent {
+            val r = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())
+            drawRoundRect(c.panel, cornerRadius = r)
+            drawContent()
+            drawRoundRect(accent ?: stroke, cornerRadius = r, style = Stroke(w.dp.toPx()))
+        }
+    }
     val top = accent ?: s.rx
     return this.drawWithContent {
         drawRect(Brush.verticalGradient(listOf(lerp(c.panel, Color.White, 0.025f), c.panel.copy(alpha = 0.92f), lerp(c.panel, s.inset, 0.45f))))
@@ -180,6 +198,11 @@ fun Modifier.fieldPanel(accent: Color? = null, ticks: Boolean = true): Modifier 
 fun Modifier.fieldWell(): Modifier {
     val c = LocalFieldColors.current ?: return this.drawBehind { drawRect(Color.Black.copy(alpha = 0.18f)) }
     val s = remember(c) { fieldStyle(c) }
+    if (s.texture == Texture.FLAT) return this.drawBehind {
+        val r = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())
+        drawRoundRect(s.raised, cornerRadius = r)
+        drawRoundRect((axTokens(c)?.divider ?: c.outline), cornerRadius = r, style = Stroke(1.dp.toPx()))
+    }
     return this.drawBehind {
         drawRect(s.inset)
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent), endY = 6.dp.toPx()))

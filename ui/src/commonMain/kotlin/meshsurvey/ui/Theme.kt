@@ -43,14 +43,18 @@ val AppTypography = androidx.compose.material3.Typography(
  */
 enum class ThemeMode(val label: String, val fieldEdition: Boolean = false) {
     DARK("Dark"), LIGHT("Light"), SYSTEM("System"),
-    RANGER("Ranger", true), NIGHT("Night", true), COYOTE("Coyote", true);
+    RANGER("Ranger", true), NIGHT("Night", true), COYOTE("Coyote", true),
+    /** Astra's MeshSurvey-MT field survey interface (Dec 26 pack): olive panels with pale lime actions. */
+    STANDARD("Standard", true),
+    /** The same interface for direct sunlight: ivory ground, white panels, dark text, heavier type, stronger edges. */
+    SUN("Bright sun", true);
 
-    fun isDark(systemDark: Boolean): Boolean = when (this) { LIGHT -> false; SYSTEM -> systemDark; else -> true }
+    fun isDark(systemDark: Boolean): Boolean = when (this) { LIGHT, SUN -> false; SYSTEM -> systemDark; else -> true }
 
     companion object {
         val classic: List<ThemeMode> get() = entries.filter { !it.fieldEdition }
         val field: List<ThemeMode> get() = entries.filter { it.fieldEdition }
-        fun default(toolkit: Boolean): ThemeMode = if (toolkit) RANGER else DARK
+        fun default(toolkit: Boolean): ThemeMode = if (toolkit) STANDARD else DARK
         /** A stored name; Field Edition names fall back to the default outside the toolkit build. */
         fun restore(stored: String?, toolkit: Boolean): ThemeMode =
             entries.firstOrNull { it.name == stored }?.takeIf { toolkit || !it.fieldEdition } ?: default(toolkit)
@@ -65,6 +69,8 @@ data class FieldColors(
     val name: String, val background: Color, val panel: Color, val text: Color, val selection: Color,
     val onSelection: Color, val muted: Color, val warn: Color, val ok: Color, val bad: Color,
     val banner: Color, val onBanner: Color, val outline: Color,
+    /** False for the one light Field theme (Bright sun). */
+    val dark: Boolean = true,
 )
 
 val RangerColors = FieldColors("Ranger", Color(0xFF141812), Color(0xFF20251E), Color(0xFFF1F1DF), Color(0xFFFFC26A),
@@ -77,15 +83,26 @@ val CoyoteColors = FieldColors("Coyote", Color(0xFF211E19), Color(0xFF322C24), C
     onSelection = Color(0xFF2A1A06), muted = Color(0xFFD2C4AA), warn = Color(0xFFF7D766), ok = Color(0xFFAEE58A),
     bad = Color(0xFFFFA593), banner = Color(0xFF4E3812), onBanner = Color(0xFFFFE6BC), outline = Color(0xFF9C8F7A))
 
+val StandardColors = FieldColors("Standard", AxStandard.canvas, AxStandard.panel, AxStandard.text, AxStandard.primaryFill,
+    onSelection = AxStandard.primaryText, muted = AxStandard.secondary, warn = AxStandard.warning, ok = Color(0xFF9CEA79),
+    bad = AxStandard.alertText, banner = AxStandard.warningSurface, onBanner = AxStandard.warning, outline = AxStandard.stroke)
+val SunColors = FieldColors("Bright sun", AxSun.canvas, AxSun.panel, AxSun.text, AxSun.primaryFill,
+    onSelection = AxSun.primaryText, muted = AxSun.secondary, warn = AxSun.warning, ok = AxSun.accent,
+    bad = AxSun.alertText, banner = AxSun.warningSurface, onBanner = AxSun.warning, outline = AxSun.stroke, dark = false)
+
 fun fieldColors(mode: ThemeMode): FieldColors? = when (mode) {
-    ThemeMode.RANGER -> RangerColors; ThemeMode.NIGHT -> NightColors; ThemeMode.COYOTE -> CoyoteColors; else -> null
+    ThemeMode.RANGER -> RangerColors; ThemeMode.NIGHT -> NightColors; ThemeMode.COYOTE -> CoyoteColors
+    ThemeMode.STANDARD -> StandardColors; ThemeMode.SUN -> SunColors; else -> null
 }
 
-fun fieldPalette(c: FieldColors) = Palette(
-    dark = true, muted = c.muted, warn = c.warn, ok = c.ok, bad = c.bad,
-    overlay = c.panel.copy(alpha = 0.94f), onOverlay = c.text, highlight = c.selection.copy(alpha = 0.22f),
-    divider = c.text.copy(alpha = 0.14f), banner = c.banner, onBanner = c.onBanner, bar = c.panel, onBar = c.text,
-)
+fun fieldPalette(c: FieldColors): Palette {
+    val ax = axTokens(c)
+    return Palette(
+        dark = c.dark, muted = c.muted, warn = c.warn, ok = c.ok, bad = c.bad,
+        overlay = c.panel.copy(alpha = 0.94f), onOverlay = c.text, highlight = ax?.selectedSurface ?: c.selection.copy(alpha = 0.22f),
+        divider = ax?.divider ?: c.text.copy(alpha = 0.14f), banner = c.banner, onBanner = c.onBanner, bar = ax?.strip ?: c.panel, onBar = c.text,
+    )
+}
 
 /** WCAG contrast ratio between two opaque colours (1..21). */
 fun contrastRatio(a: Color, b: Color): Float {
@@ -195,17 +212,31 @@ fun readableOn(bg: Color): Color {
 @Composable
 fun MeshSurveyTheme(mode: ThemeMode, systemDark: Boolean, content: @Composable () -> Unit) {
     fieldColors(mode)?.let { c ->
-        val scheme = darkColorScheme(
+        val ax = axTokens(c)
+        val container = ax?.selectedSurface ?: c.selection.copy(alpha = 0.28f).compositeOver(c.panel)
+        val raised = ax?.raised ?: c.panel
+        val scheme = if (c.dark) darkColorScheme(
             primary = c.selection, onPrimary = c.onSelection, secondary = c.ok, onSecondary = c.background,
             background = c.background, surface = c.background, onSurface = c.text, onBackground = c.text,
-            surfaceVariant = c.panel, onSurfaceVariant = c.muted, outline = c.outline,
+            surfaceVariant = c.panel, onSurfaceVariant = c.muted, outline = c.outline, outlineVariant = ax?.divider ?: c.outline,
             surfaceContainerLowest = c.background, surfaceContainerLow = c.background, surfaceContainer = c.panel,
-            surfaceContainerHigh = c.panel, surfaceContainerHighest = c.panel,
-            primaryContainer = c.selection.copy(alpha = 0.28f).compositeOver(c.panel), onPrimaryContainer = c.text,
-            secondaryContainer = c.selection.copy(alpha = 0.28f).compositeOver(c.panel), onSecondaryContainer = c.text,
+            surfaceContainerHigh = raised, surfaceContainerHighest = raised,
+            primaryContainer = container, onPrimaryContainer = c.text,
+            secondaryContainer = container, onSecondaryContainer = c.text,
+            error = ax?.alertText ?: c.bad, errorContainer = ax?.stopFill ?: c.bad, onErrorContainer = ax?.stopText ?: c.background,
+        ) else lightColorScheme(
+            primary = c.selection, onPrimary = c.onSelection, secondary = c.ok, onSecondary = c.background,
+            background = c.background, surface = c.background, onSurface = c.text, onBackground = c.text,
+            surfaceVariant = raised, onSurfaceVariant = c.muted, outline = c.outline, outlineVariant = ax?.divider ?: c.outline,
+            surfaceContainerLowest = c.panel, surfaceContainerLow = c.background, surfaceContainer = c.panel,
+            surfaceContainerHigh = raised, surfaceContainerHighest = raised,
+            primaryContainer = container, onPrimaryContainer = c.text,
+            secondaryContainer = container, onSecondaryContainer = c.text,
+            error = ax?.alertText ?: c.bad, errorContainer = ax?.stopFill ?: c.bad, onErrorContainer = ax?.stopText ?: c.background,
         )
-        CompositionLocalProvider(LocalPalette provides fieldPalette(c), LocalFieldColors provides c) {
-            MaterialTheme(colorScheme = scheme, typography = fieldTypographyWithFonts, shapes = FieldShapes, content = content)
+        CompositionLocalProvider(LocalPalette provides fieldPalette(c), LocalFieldColors provides c, LocalAx provides ax) {
+            MaterialTheme(colorScheme = scheme, typography = if (ax != null) axTypography(ax) else fieldTypographyWithFonts,
+                shapes = if (ax != null) AxShapes else FieldShapes, content = content)
         }
         return
     }

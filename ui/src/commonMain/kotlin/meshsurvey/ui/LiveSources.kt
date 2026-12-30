@@ -46,7 +46,7 @@ fun defaultSourceAddress(a: SourceAdapter, t: SourceTransport): String = when (t
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LiveSourcesSection(model: UiModel) {
+fun LiveSourcesSection(model: UiModel, showRunning: Boolean = true) {
     val hub = model.station.sources
     val platform = capabilityPlatform(model.platform.platformName)
     val statuses by hub.statuses.collectAsState()
@@ -59,12 +59,12 @@ fun LiveSourcesSection(model: UiModel) {
     var baud by remember { mutableStateOf(pick?.defaultBaud?.toString() ?: "115200") }
     var msg by remember { mutableStateOf<String?>(null) }
 
-    Text("Other sources (listen only)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+    if (showRunning) Text("Other sources (listen only)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
     Text("Other radios and receivers MeshSurvey can listen to beside your Meshtastic and MeshCore radios. MeshSurvey has no way " +
         "to send through these: it never transmits, never sends a TNC or RNode a command and never changes a device. Nothing starts " +
         "until you press Start.", fontSize = 12.sp)
 
-    for (s in statuses) Column(Modifier.padding(top = 6.dp)) {
+    if (showRunning) for (s in statuses) Column(Modifier.padding(top = 6.dp)) {
         Text(s.label, fontWeight = FontWeight.Medium, fontSize = 12.sp)
         val state = when (s.state) { LinkState.CONNECTED -> "Listening"; LinkState.CONNECTING -> "Connecting"; LinkState.DISCONNECTED -> "Disconnected"; LinkState.FAILED -> "Failed" }
         Text("$state · ${s.received} heard" + (s.lastMs?.let { " · last ${model.platform.formatTime(it)}" } ?: "") +
