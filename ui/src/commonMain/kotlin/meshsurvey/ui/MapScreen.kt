@@ -54,6 +54,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -960,14 +961,14 @@ fun MapScreen(model: UiModel) {
             }
             // Phone: lifted clear of the map credit line in the bottom corner, which used to cover the mode bar
             Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = if (phone) 24.dp else 8.dp)) {
-                // Nothing sits above the Passive / Ping / Active row: the legend and notes open under it.
-                MapModeBar(model, Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }.padding(bottom = 4.dp))
-                if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
+                // Phone: nothing sits on top of the Passive / Ping / Active row, so the legend opens under the top bar instead.
+                if (legend && !phone) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
                 if (data?.testsTruncated == true) Text("Showing the newest 50,000 map tests. Narrow the time filter for older tests.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
                 if (data?.probesTruncated == true) Text("Showing the newest ${MAP_PING_LIMIT / 1000}k probes that match the filters. Narrow the time filter for older probes.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
+                MapModeBar(model, Modifier.onSizeChanged { panelH = with(dens) { it.height.toDp() } }.padding(bottom = 4.dp))
                 if (!phone) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilledTonalButton(onClick = { legend = !legend }, modifier = if (phone) Modifier.heightIn(min = Dimens.touch) else Modifier,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (phone) 16.dp else 10.dp, vertical = 2.dp)) {
@@ -985,6 +986,10 @@ fun MapScreen(model: UiModel) {
                 if (data?.truncated == true) Text("Showing the latest ${MAP_OBS_LIMIT / 1000}k receptions — choose a shorter time range to see older data",
                     fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 4.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
+            if (legend && phone) Legend(model, f, data, Modifier.align(Alignment.TopStart)
+                .padding(start = 8.dp, end = 76.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp)
+                .heightIn(max = (mapHeight - topBarH - panelH - 72.dp).coerceIn(80.dp, if (compact) 260.dp else 420.dp))
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()))
             data?.let { d -> if (d.pred != null && !phone) PredictionCard(model, d, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = 60.dp)) }
             // Scale bar (metric and imperial) above the attribution, like MeshMapper's map.
             run {
