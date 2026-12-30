@@ -825,7 +825,7 @@ fun MapScreen(model: UiModel) {
                 onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
             val compact = LocalCompact.current
             // Legend starts closed; when open it is limited in size and scrolls, so the map stays visible.
-            var legend by remember { mutableStateOf(false) }
+            var legend by remember { mutableStateOf(model.legendDemo) }
             fun fitAll() {
                 val pts = ArrayList<Pair<Double, Double>>()
                 data?.let { dd ->
