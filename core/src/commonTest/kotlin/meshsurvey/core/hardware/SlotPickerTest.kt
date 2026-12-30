@@ -84,6 +84,16 @@ class SlotPickerTest {
         assertNull(crowd[1])
     }
 
+    @Test fun slotCirclesThatTouchArePushedApart() {
+        val out = MarkerLayout.separate(listOf(MarkerLayout.Circle(100f, 100f, 20f), MarkerLayout.Circle(110f, 100f, 20f), MarkerLayout.Circle(300f, 300f, 20f)), 400f, 400f, gap = 4f)
+        assertTrue(kotlin.math.hypot(out[1].x - out[0].x, out[1].y - out[0].y) >= 43.9f)
+        assertEquals(300f, out[2].x); assertEquals(300f, out[2].y) // one far away is left alone
+        // Pushed toward an edge, a circle stays inside the view.
+        val edge = MarkerLayout.separate(listOf(MarkerLayout.Circle(20f, 50f, 20f), MarkerLayout.Circle(25f, 50f, 20f)), 400f, 400f)
+        assertTrue(edge.all { it.x >= 20f })
+        assertTrue(kotlin.math.hypot(edge[1].x - edge[0].x, edge[1].y - edge[0].y) >= 43.9f)
+    }
+
     @Test fun theOutlineOfABoxIsItsConvexHull() {
         val h = MarkerLayout.hull(listOf(0f to 0f, 10f to 0f, 10f to 10f, 0f to 10f, 5f to 5f))
         assertEquals(4, h.size)
