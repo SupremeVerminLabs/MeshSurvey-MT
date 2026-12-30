@@ -439,11 +439,16 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
         // Each circle is at least 44 dp across and grows to fit its label (POWER, IO_A …) at any text size.
         fun radius(m: ViewMarker) = max(minR, tm.measure(m.label, labelStyle).size.width / 2f + with(density) { 7.dp.toPx() })
         // Markers off the picture (an IO marker past the board's edge, say) are pulled back inside it, so they stay tappable.
-        fun spots(f: Frame): List<Pair<ViewMarker, Offset>> = markersNow.map { m ->
-            val p = SoftRender.toScreen(f.cam, f.image.width, f.image.height, m.at)
-            val inset = radius(m) + 4f
-            val x = (p[0] * f.scale).toFloat().coerceIn(inset, max(inset, wPx - inset)); val y = (p[1] * f.scale).toFloat().coerceIn(inset, max(inset, hPx - inset))
-            m to Offset(x, y)
+        // Circles that would touch (a small board, or the sheet open) are nudged apart; a selected one counts its ring.
+        fun spots(f: Frame): List<Pair<ViewMarker, Offset>> {
+            val ring = with(density) { 8.5.dp.toPx() }
+            val circles = markersNow.map { m ->
+                val p = SoftRender.toScreen(f.cam, f.image.width, f.image.height, m.at)
+                val r = radius(m) + 4f + if (m.selected) ring else 0f
+                meshsurvey.core.hardware.MarkerLayout.Circle(
+                    (p[0] * f.scale).toFloat().coerceIn(r, max(r, wPx - r)), (p[1] * f.scale).toFloat().coerceIn(r, max(r, hPx - r)), r)
+            }
+            return markersNow.zip(meshsurvey.core.hardware.MarkerLayout.separate(circles, wPx.toFloat(), hPx.toFloat(), gap = 0f)) { m, c -> m to Offset(c.x, c.y) }
         }
         Canvas(Modifier.fillMaxSize().pointerInput(Unit) {
             detectDragGestures(onDragStart = { draggingNow(true) }, onDragEnd = { draggingNow(false) }, onDragCancel = { draggingNow(false) }) { ch, d ->

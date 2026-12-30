@@ -39,6 +39,27 @@ object MarkerLayout {
         }
     }
 
+    /**
+     * Slot circles pushed apart until none touches another (keeping [gap] between them), each staying inside
+     * [width] × [height]. On a small board, or with the picker sheet open, slots sit closer than the 44 dp circles.
+     */
+    fun separate(circles: List<Circle>, width: Float, height: Float, gap: Float = 4f): List<Circle> {
+        val x = FloatArray(circles.size) { circles[it].x }; val y = FloatArray(circles.size) { circles[it].y }
+        repeat(12) {
+            for (i in circles.indices) for (j in i + 1 until circles.size) {
+                val need = circles[i].r + circles[j].r + gap
+                var dx = x[j] - x[i]; var dy = y[j] - y[i]
+                var d = kotlin.math.hypot(dx, dy)
+                if (d >= need) continue
+                if (d < 0.01f) { dx = 0f; dy = 1f; d = 1f } // same spot: split them up and down
+                val push = (need - d) / 2f
+                x[i] -= dx / d * push; y[i] -= dy / d * push; x[j] += dx / d * push; y[j] += dy / d * push
+            }
+            for (i in circles.indices) { val r = circles[i].r; x[i] = clamp(x[i], r, width - r); y[i] = clamp(y[i], r, height - r) }
+        }
+        return circles.mapIndexed { i, c -> Circle(x[i], y[i], c.r) }
+    }
+
     /** The outline of [points] (x, y pairs): the smallest convex polygon around them, counter-clockwise on screen. */
     fun hull(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
         val p = points.distinct().sortedWith(compareBy({ it.first }, { it.second }))
