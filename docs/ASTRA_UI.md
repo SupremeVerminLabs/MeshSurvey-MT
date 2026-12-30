@@ -1,3 +1,5 @@
+> **Rolled back on Dec 30, 2026.** Vermin preferred the look of build 859 ("890 made the map too busy, 859 was a much better look"), so the phone, landscape and Windows layouts and the Standard and Bright sun themes from PR #102 were taken out again. Ranger is the default once more. The code stays in git history (commit fb504df). AstraUi.kt and its icons stay because the WisBlock node builder draws with them.
+
 # Astra's MeshSurvey-MT interface (Dec 26, 2026)
 
 Astra's UI pack (50 phone frames, 6 landscape, 8 Windows, 6 component sheets, 72 icons, tokens) built into the app. The pack is
