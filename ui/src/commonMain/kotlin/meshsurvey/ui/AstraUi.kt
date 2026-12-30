@@ -500,35 +500,6 @@ fun AxBandKey(title: String, count: String?, quietCount: Int?, modifier: Modifie
     }
 }
 
-// ------------------------------------------------------------------ recording gap
-
-/**
- * Frame 07 on every tab: a named receiver stopped logging while another (or none) carries on. The time it went quiet stays
- * on screen (never filled with a value); a tap opens Radios to reconnect.
- */
-@Composable
-fun AxGapBanner(model: UiModel) {
-    val receivers = activeReceivers(model)
-    if (receivers.isEmpty()) return
-    val states = receivers.map { e -> androidx.compose.runtime.key(e) { e.radioStatus.collectAsState().value.state } }
-    val now = model.station.clock.wallMs()
-    receivers.forEachIndexed { i, e -> androidx.compose.runtime.key(e) {
-        val ready = states[i] == RadioState.READY
-        androidx.compose.runtime.LaunchedEffect(ready) {
-            if (ready) model.axGapSince.remove(e) else if (model.axHadReady.contains(e) && model.axGapSince[e] == null) model.axGapSince[e] = model.station.clock.wallMs()
-            if (ready) model.axHadReady.add(e)
-        }
-    } }
-    val gaps = receivers.indices.filter { states[it] != RadioState.READY && model.axGapSince[receivers[it]] != null }
-    if (gaps.isEmpty()) return
-    val names = gaps.joinToString(" and ") { "${'A' + it}" }
-    val still = receivers.indices.filter { states[it] == RadioState.READY }.joinToString(" and ") { "${'A' + it}" }
-    val since = gaps.mapNotNull { model.axGapSince[receivers[it]] }.minOrNull() ?: now
-    AxNotice(title = "Receiver $names stopped logging",
-        body = (if (still.isNotEmpty()) "$still still recording · " else "Recording paused · ") + "last valid ${model.platform.formatTime(since)}",
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), onClick = { model.tabRequest = Tab.SETUP })
-}
-
 // ------------------------------------------------------------------ phone bar
 
 /** Bottom bar (65 dp): Home, Map, Comms, Radios, Tools, History in a fixed order; the open one sits in a selected pill with a top tick. */
