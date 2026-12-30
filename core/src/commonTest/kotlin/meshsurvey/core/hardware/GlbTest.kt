@@ -162,7 +162,7 @@ class AssemblyTest {
         // GNSS first: B is covered
         val withGnss = mapOf("A" to gnss)
         assertEquals(mapOf("A" to "GNSS", "B" to "GNSS"), Assembly.occupancy(base4, withGnss))
-        assertTrue(Assembly.refuse(base4, t, "B", withGnss)!!.contains("taken by GNSS"))
+        assertTrue(Assembly.refuse(base4, t, "B", withGnss)!!.contains("covered by GNSS in A"))
         // sensor first: GNSS can't go in A, but C is fine
         val withT = mapOf("B" to t)
         assertTrue(Assembly.refuse(base4, gnss, "A", withT)!!.contains("also covers B"))

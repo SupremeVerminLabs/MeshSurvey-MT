@@ -72,7 +72,7 @@ class BundledHardwareTest {
         val gnss = mods.first { it.sku == "RAK12500" }
         assertEquals(listOf("A", "B"), Assembly.reserves(b10, gnss, "A"))
         val withGnss = Assembly.place(b10, gnss, "A", emptyMap()).first
-        assertTrue(Assembly.choices(b10, mods, "B", withGnss).all { it.reason == "Slot B is already taken by RAK12500" })
+        assertTrue(Assembly.choices(b10, mods, "B", withGnss).all { it.reason == "Slot B is covered by RAK12500 in A" })
         // The power boards go only on the bases with a POWER slot, never on RAK19007.
         val power = mods.first { it.sku == "RAK19012" }
         assertTrue(b07.slots.keys.all { Assembly.fitReason(b07, power, it) != null })

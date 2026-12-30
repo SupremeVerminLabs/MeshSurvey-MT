@@ -56,7 +56,9 @@ object Assembly {
         base.locked["$slot|${module.sku}"]?.let { return it }
         val others = occupancy(base, placed.filterValues { it.sku != module.sku })
         for (r in reserves(base, module, slot)) others[r]?.let { owner ->
-            return if (r == slot) "Slot $slot is already taken by $owner" else "${module.sku} in $slot also covers $r, which $owner is using"
+            if (r != slot) return "${module.sku} in $slot also covers $r, which $owner is using"
+            val anchor = placed.entries.firstOrNull { it.value.sku == owner }?.key
+            return if (anchor != null && anchor != slot) "Slot $slot is covered by $owner in $anchor" else "Slot $slot is already taken by $owner"
         }
         return null
     }

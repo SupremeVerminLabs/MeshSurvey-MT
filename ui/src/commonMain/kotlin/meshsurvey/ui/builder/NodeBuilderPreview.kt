@@ -373,7 +373,9 @@ private fun BuilderPill(t: meshsurvey.ui.AxTokens, text: String, on: Boolean, on
  * slot with a module in it; [covered] one that a module anchored elsewhere reaches over (drawn dim, with no tag of its own).
  */
 internal class ViewMarker(val key: String, val label: String, val caption: String?, val at: DoubleArray, val filled: Boolean, val selected: Boolean = false,
-                          val covered: Boolean = false, val locked: Boolean = false)
+                          val covered: Boolean = false, val locked: Boolean = false,
+                          /** Drawn see-through (the picked slot), so the hatched footprint under it shows. */
+                          val ghost: Boolean = false)
 
 /** A hatched outline over the view: the box corners of a module where it sits or would sit (metres), in [color]. */
 internal class ViewFootprint(val corners: List<DoubleArray>, val color: Color, val label: String? = null)
@@ -500,9 +502,9 @@ internal fun PartViewport(scene: PartScene, az: Double, el: Double, dragging: Bo
                     drawCircle(c.ring, r + with(density) { 7.dp.toPx() }, o, style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 3.dp.toPx() }))
                 }
                 val fill = when { m.covered || m.locked -> c.dim.copy(alpha = 0.85f); m.filled -> c.accent; else -> c.face }
-                val ink = when { m.covered || m.locked -> c.face; m.filled -> c.onAccent; else -> c.accent }
-                drawCircle(Color.Black.copy(alpha = 0.28f), r + 3f, o + Offset(0f, 2f))
-                drawCircle(fill, r, o)
+                val ink = when { m.ghost -> c.ring; m.covered || m.locked -> c.face; m.filled -> c.onAccent; else -> c.accent }
+                if (!m.ghost) drawCircle(Color.Black.copy(alpha = 0.28f), r + 3f, o + Offset(0f, 2f))
+                drawCircle(if (m.ghost) fill.copy(alpha = 0.35f) else fill, r, o)
                 drawCircle(if (m.covered || m.locked) c.face.copy(alpha = 0.7f) else c.accent, r, o,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 2.5.dp.toPx() }))
                 val lay = tm.measure(m.label, labelStyle.copy(color = ink))

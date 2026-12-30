@@ -35,7 +35,7 @@ class SlotPickerTest {
         assertEquals("SMALL", c.first().module.sku) // fitting ones first
         // LONG in A covers B, so nothing can go in B.
         val b = Assembly.choices(base, listOf(small), "B", mapOf("A" to long))
-        assertEquals("Slot B is already taken by LONG", b.single().reason)
+        assertEquals("Slot B is covered by LONG in A", b.single().reason)
     }
 
     @Test fun theModuleAlreadyInTheSlotDoesNotBlockItsReplacement() {

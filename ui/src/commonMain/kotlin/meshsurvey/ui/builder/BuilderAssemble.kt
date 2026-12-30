@@ -211,7 +211,7 @@ private fun SlotAssemblyBody(t: AxTokens, lib: BuilderLibrary, libVersion: Int, 
         val anchored = shown[s]
         ViewMarker(s, s, anchored?.sku, at, filled = anchored != null, selected = s == pick || (pick == null && s == lastPick),
             covered = owner != null && anchored == null, locked = base.previewOnly)
-    }
+    }.let { list -> if (pick == null) list else list.map { m -> if (m.key == pick) ViewMarker(m.key, m.label, m.caption, m.at, m.filled, true, m.covered, m.locked, ghost = true) else m } }
     val footprints = buildList {
         if (slot != null) {
             val p = preview
@@ -249,7 +249,7 @@ private fun SlotAssemblyBody(t: AxTokens, lib: BuilderLibrary, libVersion: Int, 
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("builderBase"))
                             if (bases.size > 1) AxIcon("down", size = 22.dp, tint = t.text, modifier = Modifier.padding(start = 4.dp))
                         }
-                        Text(if (base.previewOnly) "Look only · every slot locked" else "WisBlock base · ${placed.size} placed · $freeCount free",
+                        Text(if (base.previewOnly) "Look only · every slot locked" else "${placed.size} placed · $freeCount free",
                             fontSize = 13.sp, color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     DropdownMenu(basesMenu, { basesMenu = false }) {
@@ -341,13 +341,13 @@ private fun BoardView(t: AxTokens, modifier: Modifier, scene: PartScene?, sku: S
         }
     }) {
         if (scene != null) PartViewport(scene, az, el, dragging, gizmoMm = 0.0, onDrag = onDrag, onDragging = onDragging,
-            modifier = Modifier.fillMaxSize().testTag("slotAssemblyView"), markers = markers, onTapMarker = onTap, fitToView = true,
+            modifier = Modifier.fillMaxSize().padding(top = 56.dp).testTag("slotAssemblyView"), markers = markers, onTapMarker = onTap, fitToView = true,
             background = t.panel.copy(alpha = 0f).toArgb(), footprints = footprints,
             markerColors = MarkerColors(accent = t.accent, onAccent = t.primaryText, ring = t.text, face = t.canvas, dim = t.stroke,
                 tagFill = t.raised.copy(alpha = 0.94f), tagText = t.text))
         else Text("Loading $sku…", fontSize = 15.sp, color = t.secondary, modifier = Modifier.padding(14.dp))
         if (hasUnderside) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-            OverlayKey(t, if (top) "Show underside" else "Show top side", "restore", onFlip)
+            OverlayKey(t, if (top) "Show underside" else "Show top side", "layers", onFlip)
         }
         Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { OverlayKey(t, null, "aim", onReset, label = "Reset view") }
     }
@@ -454,7 +454,7 @@ private fun SlotSheet(t: AxTokens, lib: BuilderLibrary, base: PartSidecar, slot:
             Column(Modifier.weight(1f)) {
                 Text(if (kind != null) "SLOT $slot  /  ${kind.uppercase()}" else "SLOT $slot", style = Condensed.copy(fontSize = 23.sp, letterSpacing = 0.4.sp),
                     color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${if (base.slots[slot]?.side == "bottom") "Underside" else "Top side"} of ${base.sku} · ${choices.count { it.fits }} of ${choices.size} fit now",
+                Text("${if (base.slots[slot]?.side == "bottom") "Underside" else "Top side"} · ${choices.count { it.fits }} of ${choices.size} fit",
                     fontSize = 13.sp, color = t.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(48.dp).clickable(onClickLabel = "Close", onClick = onClose), contentAlignment = Alignment.Center) {
@@ -463,8 +463,12 @@ private fun SlotSheet(t: AxTokens, lib: BuilderLibrary, base: PartSidecar, slot:
         }
         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (here != null) {
-                ChoiceRow(t, lib, Assembly.Choice(here, null), current = true, previewing = false) {}
-                if (preview == null) AxSecondaryButton("Remove ${here.sku}", Modifier.fillMaxWidth(), icon = "minus") { onRemove(slot) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { ChoiceRow(t, lib, Assembly.Choice(here, null), current = true, previewing = false) {} }
+                    if (preview == null) Box(Modifier.size(48.dp).clickable(onClickLabel = "Remove ${here.sku}") { onRemove(slot) }, contentAlignment = Alignment.Center) {
+                        AxIcon("delete", size = 22.dp, tint = t.text, contentDescription = "Remove ${here.sku}")
+                    }
+                }
             } else if (coverer != null) {
                 AxNotice("Slot $slot is covered", "${coverer.second.sku} in ${coverer.first} also covers $slot. Take it off to free both slots.")
                 AxSecondaryButton("Take off ${coverer.second.sku}", Modifier.fillMaxWidth(), icon = "minus") { onRemove(coverer.first) }
