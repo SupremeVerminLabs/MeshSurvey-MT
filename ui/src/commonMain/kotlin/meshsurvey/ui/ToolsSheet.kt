@@ -2,6 +2,7 @@ package meshsurvey.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -60,22 +63,40 @@ fun ToolsSheet(model: UiModel, onClose: () -> Unit) {
         model.favouritesVersion++
     }
 
+    // Astra frame 24 on a phone in the Standard and Bright sun themes: field tool tiles first, the full list behind All tools
+    val ax = Ax.on && LocalUiVariant.current == UiVariant.ANDROID
+    var showAll by remember { mutableStateOf(false) }
+
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = if (ax) Ax.tk.canvas else androidx.compose.material3.MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Row(Modifier.fillMaxWidth().padding(start = Dimens.gutter, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (ax) AxPageHeader(if (showAll) "All tools" else "Tools", onBack = if (showAll) ({ showAll = false }) else null) {
+                    AxIconButton("close", "Close Tools", onClick = onClose)
+                }
+                else Row(Modifier.fillMaxWidth().padding(start = Dimens.gutter, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Tools", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     TextButton(onClick = onClose, modifier = Modifier.heightIn(min = Dimens.touch)) { Text("Done") }
                 }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.gutter, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Search tools and your records") }, singleLine = true,
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = if (ax) 16.dp else Dimens.gutter, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (ax) 10.dp else 6.dp)) {
+                    if (ax) OutlinedTextField(query, { query = it }, placeholder = { Text("Find a tool, project or bookmark") }, singleLine = true,
+                        leadingIcon = { AxIcon("search", size = 22.dp, tint = Ax.tk.secondary) },
+                        trailingIcon = if (query.isNotEmpty()) ({
+                            androidx.compose.material3.IconButton(onClick = { query = "" }, Modifier.semantics { contentDescription = "Clear search" }) {
+                                AxIcon("close", size = 18.dp, tint = Ax.tk.secondary) } }) else null,
+                        shape = RoundedCornerShape(10.dp),
+                        keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp))
+                    else OutlinedTextField(query, { query = it }, label = { Text("Search tools and your records") }, singleLine = true,
                         leadingIcon = if (Field.on) ({ FieldIcon("search", size = 20.dp, tint = Pal.muted) }) else null,
                         trailingIcon = if (Field.on && query.isNotEmpty()) ({
                             androidx.compose.material3.IconButton(onClick = { query = "" }, Modifier.semantics { contentDescription = "Clear search" }) {
                                 FieldIcon("close", size = 18.dp) } }) else null,
                         keyboardOptions = DoneKeyboard, keyboardActions = doneActions(), modifier = Modifier.fillMaxWidth())
+                    if (ax && !showAll && query.isBlank()) {
+                        AxToolsHome(model, onOpen = { open(it) }, onClose = onClose, onAllTools = { showAll = true }, onEditFavourites = { showAll = true })
+                        return@Column
+                    }
                     // legend for the small glyphs on each row
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -154,12 +175,39 @@ private fun InfoMark(color: androidx.compose.ui.graphics.Color) =
         Text("i", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
     }
 
-/** One compact line: icon, name, capability glyph, details (i) and favourite. Tap the line to open; (i) shows what it does and what it needs. */
+/**
+ * One compact line: icon, name, capability glyph, details (i) and favourite. Tap the line to open; (i) shows what it does and what it needs.
+ * Phone (redesign, Astra pack 14): the name, one badge and the star only; a long press on the row shows the details.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ToolRow(t: ToolCatalog.Tool, ctx: ToolCatalog.Context, pinned: Boolean, showInfo: Boolean, onInfo: () -> Unit,
                     onOpen: () -> Unit, onPin: () -> Unit) {
     val missing = ToolCatalog.missing(t, ctx)
+    val phone = LocalUiVariant.current == UiVariant.ANDROID
     Column(Modifier.fillMaxWidth().background(Pal.overlay, RoundedCornerShape(4.dp))) {
+        if (phone) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).heightIn(min = 56.dp)
+                    .combinedClickable(onClickLabel = "Open ${t.name}", onLongClickLabel = "Details: ${t.name}", onClick = onOpen, onLongClick = onInfo)
+                    .padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.name, fontSize = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = if (missing == null) androidx.compose.material3.LocalContentColor.current else Pal.muted, modifier = Modifier.weight(1f))
+                    // one badge: what it does on the air (offline, receive only, sends)
+                    val badge = when (t.air) { ToolCatalog.Air.OFFLINE -> "OFFLINE"; ToolCatalog.Air.RX_ONLY -> "RX ONLY"; ToolCatalog.Air.SENDS -> "SENDS" }
+                    val bc = when (t.air) { ToolCatalog.Air.OFFLINE -> Pal.muted; ToolCatalog.Air.RX_ONLY -> StageInk.rx; ToolCatalog.Air.SENDS -> Pal.warn }
+                    Text(badge, fontFamily = MonoFamily, fontSize = 11.sp, color = bc, maxLines = 1,
+                        modifier = Modifier.border(1.dp, bc.copy(alpha = 0.7f), RoundedCornerShape(2.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                            .semantics { contentDescription = t.air.label })
+                }
+                Box(Modifier.width(1.dp).height(32.dp).background(Pal.muted.copy(alpha = 0.3f)))
+                androidx.compose.material3.IconButton(onClick = onPin, modifier = Modifier.size(Dimens.touch).semantics {
+                    selected = pinned; contentDescription = if (pinned) "Remove favourite: ${t.name}" else "Add favourite: ${t.name}" }) {
+                    if (Field.on) FieldIcon("favorite", size = 20.dp, tint = if (pinned) StageInk.rx else Pal.muted)
+                    else Text(if (pinned) "★" else "☆", fontSize = 18.sp)
+                }
+            }
+        } else
         Row(Modifier.fillMaxWidth().heightIn(min = Dimens.touch).clickable(onClickLabel = "Open ${t.name}", onClick = onOpen)
             .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (Field.on) FieldIcon(t.id, Modifier.padding(end = 10.dp), size = 22.dp, tint = if (missing == null) StageInk.rx else Pal.muted)

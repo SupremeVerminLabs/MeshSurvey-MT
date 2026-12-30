@@ -152,7 +152,7 @@ fun StopButton(label: String, modifier: Modifier = Modifier, compact: Boolean = 
 }
 
 private class DualView(val score: DualScore, val quality: LinkQuality, val healthA: LinkHealth, val healthB: LinkHealth,
-                       val card: meshsurvey.core.analysis.ResultCard)
+                       val card: meshsurvey.core.analysis.ResultCard, val result: meshsurvey.core.analysis.PairResult? = null)
 
 /**
  * Two (or more) radios side by side, game style: +1 to a radio for each packet only it heard, −1 to the other. Packets
@@ -170,7 +170,11 @@ fun DualScreen(model: UiModel) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(if (phone) Dimens.gutter else 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         meshsurvey.ui.review.ReviewBanner(model) { model.tabRequest = Tab.MAP }
         val demoOn = meshsurvey.core.toolkit.BuildVariant.fieldEdition && model.compareDemo && live.size < 2
-        if (phone && !demoOn) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        // Astra's phone layout (frames 25–27): the app shell draws the page title, so the screen draws none
+        val axPhone = phone && Ax.on
+        if (phone && !demoOn && !axPhone) Text("Compare radios", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+        if (demoOn && axPhone) { AxCompareDemo(model); return@Column }
+        if (live.size < 2 && axPhone) { AxCompareWaiting(model, live.size); return@Column }
         if (demoOn) {
             // the demo console carries its own title; keep the way out to one short line above it
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -262,6 +266,32 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
                 dismissButton = { TextButton(onClick = { confirm = null }) { Text("Keep current run") } })
         }
 
+        val together = run.together.value
+        var view by remember(run) { mutableStateOf<DualView?>(null) }
+        LaunchedEffect(run, together, stopped) {
+            while (true) {
+                val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
+                if (na != null && nb != null) {
+                    val now = stopped ?: a.clock.wallMs()        // a stopped run is scored up to its stop time only
+                    val openA = a.openWindow(now); val openB = b.openWindow(now)
+                    val ha = (run.stopHealthA ?: a.linkHealth.value) - run.baseA; val hb = (run.stopHealthB ?: b.linkHealth.value) - run.baseB
+                    view = withContext(Dispatchers.Default) {
+                        val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, run.startMs, now, openA, openB)
+                        val s = DualScoring.score(r, "A", "B", confirmedTogether = together)
+                        DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B", confirmedTogether = together), r)
+                    }
+                    view?.score?.let { run.heard.value = it.both + it.aOnly + it.bOnly }
+                }
+                if (stopped != null && view != null) break               // frozen: computed once at the stop time
+                delay(3_000)
+            }
+        }
+        if (LocalUiVariant.current == UiVariant.ANDROID && Ax.on) {
+            AxLivePair(model, run, a, b, members, view, pick = { x, y -> pick(x, y) },
+                newRun = { if (DualRunGuard.onNewRun(run.heard.value) == DualRunGuard.Action.CONFIRM) confirm = a to b else newRun(a, b) })
+            return@Column
+        }
+
         if (stopped == null) StopButton("Stop this comparison", Modifier.fillMaxWidth()) { stopDualAndTransmissions(model, listOf(run), pair = run) }
         else Text("Stopped at ${model.platform.formatDateTime(stopped)}: the result below is frozen. Press New run to start counting again.",
             fontWeight = FontWeight.Bold, color = Pal.warn, fontSize = 13.sp)
@@ -277,31 +307,10 @@ private fun DualPairSection(model: UiModel, protocol: String, members: List<Surv
             }) { Text("New run") }
         }
 
-        val together = run.together.value
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FilterChip(together, { run.together.value = !together }, { Text("Radios are side by side (within about 10 m)") })
         }
         if (!together) Text("Tick this to name a leader. Counts and signal show either way.", fontSize = 11.sp, color = Pal.muted)
-
-        var view by remember(run) { mutableStateOf<DualView?>(null) }
-        LaunchedEffect(run, together, stopped) {
-            while (true) {
-                val na = a.radio.info.myNodeNum; val nb = b.radio.info.myNodeNum
-                if (na != null && nb != null) {
-                    val now = stopped ?: a.clock.wallMs()        // a stopped run is scored up to its stop time only
-                    val openA = a.openWindow(now); val openB = b.openWindow(now)
-                    val ha = (run.stopHealthA ?: a.linkHealth.value) - run.baseA; val hb = (run.stopHealthB ?: b.linkHealth.value) - run.baseB
-                    view = withContext(Dispatchers.Default) {
-                        val r = LiveCompare.compare(a.store, a.radioLabel() to na, b.radioLabel() to nb, run.startMs, now, openA, openB)
-                        val s = DualScoring.score(r, "A", "B", confirmedTogether = together)
-                        DualView(s, DualQuality.of(s, ha, hb, now - run.startMs), ha, hb, Results.pair(r, "A", "B", confirmedTogether = together))
-                    }
-                    view?.score?.let { run.heard.value = it.both + it.aOnly + it.bOnly }
-                }
-                if (stopped != null && view != null) break               // frozen: computed once at the stop time
-                delay(3_000)
-            }
-        }
 
         val toolkit = meshsurvey.core.toolkit.BuildVariant.fieldEdition
         val panels: @Composable () -> Unit = if (toolkit) { { LiveCompareConsole(run, a, b, view, model.station.store) } } else { {
@@ -621,4 +630,125 @@ private fun LiveCompareConsole(run: DualRun, a: SurveyEngine, b: SurveyEngine, v
         ArtPick(artA, a.radio.info.hwModel, photoA, { p -> photoA = p; store?.setMeta(photoKey(nodeA, "A"), p) }) { artA = it; store?.setMeta(keyOf(nodeA, "A"), it) },
         ArtPick(artB, b.radio.info.hwModel, photoB, { p -> photoB = p; store?.setMeta(photoKey(nodeB, "B"), p) }) { artB = it; store?.setMeta(keyOf(nodeB, "B"), it) },
         now, run.startMs, running = stopped == null, demo = false, source = src)
+}
+
+/** Astra frame 25 with no comparison possible yet: what is missing and how to get there (or watch the demo). */
+@Composable
+private fun AxCompareWaiting(model: UiModel, live: Int) {
+    val t = Ax.tk
+    AxPanel {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (live == 0) "No radio connected" else "One radio connected", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = t.text)
+            Text("Compare needs two radios of the same kind (two Meshtastic or two MeshCore) connected at once, to compare radios or antennas live.",
+                fontSize = 14.sp, color = t.secondary)
+        }
+    }
+    AxPrimaryButton(if (live == 0) "Connect a radio" else "Connect another radio", Modifier.fillMaxWidth(), icon = "antenna") {
+        model.connectRequest = true; model.tabRequest = Tab.SETUP
+    }
+    if (meshsurvey.core.toolkit.BuildVariant.fieldEdition) AxSecondaryButton("Watch a demo comparison", Modifier.fillMaxWidth(), icon = "play") {
+        model.compareDemo = true
+    }
+}
+
+/**
+ * Astra frames 25–27 for a live run: the comparison from this run's real results (counts, direct pairs, the median SNR
+ * difference and its verdict from Results.pair), what counted, the setup check with the side-by-side confirmation, and the
+ * run's controls (Stop, radios, New run, exports, details) below.
+ */
+@Composable
+private fun AxLivePair(model: UiModel, run: DualRun, a: SurveyEngine, b: SurveyEngine, members: List<SurveyEngine>, v: DualView?,
+                       pick: (SurveyEngine, SurveyEngine) -> Unit, newRun: () -> Unit) {
+    val t = Ax.tk
+    val sa by a.radioStatus.collectAsState(); val sb by b.radioStatus.collectAsState()
+    val checks = remember(sa, sb) { DualSetup.checks(a.radio.info, b.radio.info, model.platform.platformName.contains("Android", ignoreCase = true)) }
+    val store = model.station.store
+    val nodeA = a.radio.info.myNodeNum; val nodeB = b.radio.info.myNodeNum
+    // the picture each radio has on the Compare console (kept per radio by node number)
+    val artA = remember(nodeA) { store.getMeta("compareArt:" + (nodeA?.toString(16) ?: "A")) }
+    val artB = remember(nodeB) { store.getMeta("compareArt:" + (nodeB?.toString(16) ?: "B")) }
+    val photoA = remember(nodeA) { store.getMeta("comparePhoto:" + (nodeA?.toString(16) ?: "A")) }
+    val photoB = remember(nodeB) { store.getMeta("comparePhoto:" + (nodeB?.toString(16) ?: "B")) }
+    var part by remember(run) { mutableStateOf(AxComparePart.MAIN) }
+    val together = run.together.value
+    if (v == null) {
+        Text("Comparing…", fontSize = 15.sp, color = t.secondary)
+        return
+    }
+    val r = v.result
+    val st = r?.stats
+    val s = v.score
+    val pairs = remember(v) {
+        r?.packets.orEmpty().filter { it.cls == PairClass.BOTH && it.bothDirect && it.mobile?.snr != null && it.reference?.snr != null }
+            .sortedBy { it.mobile!!.rxMs }.map { it.mobile!!.snr!! to it.reference!!.snr!! }
+    }
+    fun label(e: SurveyEngine) = DualSetup.modelName(e.radio.info) ?: e.radioLabel()
+    val data = AxCompareData(label(a), label(b), DeviceArt.resolve(artA, a.radio.info.hwModel), DeviceArt.resolve(artB, b.radio.info.hwModel),
+        photoA.takeIf { artA == ArtPick.PHOTO }, photoB.takeIf { artB == ArtPick.PHOTO },
+        s.aOnly, s.both, s.bOnly, pairs, st?.snrDiff, v.card.verdict, together, st?.coLocated,
+        AxCounted(st?.mobileTotal, st?.referenceTotal, r?.packets?.size, s.comparable,
+            st?.excludedIncompatible, st?.excludedUnknownConfig, st?.excludedUnavailable, st?.ambiguous, st?.relayedNotCounted,
+            s.both, s.aOnly, s.bOnly, st?.otherHeardRelayed,
+            st?.let { it.both - it.signalExcludedNotDirect }, st?.signalExcludedNotDirect, st?.snrDiff, s.verdict),
+        demo = false)
+    AxComparePages(data, AxSetupData(checks, "This phone, for both radios"), part, { part = it }, { run.together.value = it }) {
+        val stopped = run.stoppedMs.value
+        if (stopped == null) AxStopButton("Stop this comparison") { stopDualAndTransmissions(model, listOf(run), pair = run) }
+        else Text("Stopped at ${model.platform.formatDateTime(stopped)}: the result is frozen. New run starts counting again.",
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = t.warning)
+        AxSection("This run")
+        val warns = checks.count { it.state == CheckState.WARN }
+        AxPanel {
+            AxValueRow("Run time", "${(run.endMs() - run.startMs) / 60_000} min")
+            AxValueRow("Link quality", v.quality.label, valueColor = when (v.quality) {
+                LinkQuality.CLEAN -> t.accent; LinkQuality.GAPS -> t.warning; LinkQuality.UNRELIABLE -> t.alertText })
+            AxValueRow("Setup check", if (warns > 0) "$warns to fix" else if (together) "Side by side" else "Placement unconfirmed",
+                valueColor = if (warns > 0 || !together) t.warning else t.accent, onClick = { part = AxComparePart.SETUP })
+            AxPickRow("Radio A", a.radioLabel(), members.filter { it !== b }, a) { e -> pick(e, b) }
+            AxPickRow("Radio B", b.radioLabel(), members.filter { it !== a }, b) { e -> pick(a, e) }
+            AxValueRow("New run", "Start from zero", valueColor = t.accent, divider = false, onClick = newRun)
+        }
+        QualityBadge(v)
+        ExportRow(model, run, v)
+        var details by remember { mutableStateOf(false) }
+        var split by remember { mutableStateOf(false) }
+        if (s.points.isNotEmpty() || s.leftOut.isNotEmpty()) {
+            TextButton(onClick = { split = !split }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+                Text(if (split) "Hide the packet split" else "Packet split (the latest packets, one by one)")
+            }
+            if (split) {
+                val cells = remember(v) { meshsurvey.ui.studies.Split.cells(
+                    meshsurvey.core.toolkit.CompareFeed.merge(meshsurvey.core.toolkit.CompareFeed.events(s.points),
+                        meshsurvey.core.toolkit.CompareFeed.leftOutEvents(s.leftOut))) }
+                fun down(h: LinkHealth) = "${h.drops} drop(s), ${h.stalls} stall(s)" + (if (h.stalledMs > 0) " for ${h.stalledMs / 1000} s" else "")
+                meshsurvey.ui.studies.SplitStudy(cells, a.radioLabel(), b.radioLabel(), model.reducedMotion, Modifier.fillMaxWidth(),
+                    downtime = "A ${down(v.healthA)}; B ${down(v.healthB)}")
+            }
+        }
+        TextButton(onClick = { details = !details }, modifier = Modifier.heightIn(min = Dimens.touch)) {
+            Text(if (details) "Hide signal details" else "Signal details and caveats")
+        }
+        if (details) ResultCardView(v.card)
+        meshsurvey.ui.instruments.LayerPicker(model.visual, meshsurvey.ui.instruments.Panel.COMPARE) { model.saveVisual(it) }
+        meshsurvey.ui.instruments.OptionalLayers(model.visual.effective(meshsurvey.ui.instruments.Panel.COMPARE),
+            devices = { meshsurvey.ui.instruments.RadioCards(listOf(radioCard(a, "A"), radioCard(b, "B")), listOf(DualColors.textA, DualColors.textB)) },
+            history = { meshsurvey.ui.instruments.PairHistory(remember(v) { v.score.points.map { meshsurvey.ui.instruments.heardOf(it) } }, trend = false) },
+            trend = { meshsurvey.ui.instruments.PairHistory(remember(v) { v.score.points.map { meshsurvey.ui.instruments.heardOf(it) } }, trend = true) },
+            detail = { meshsurvey.ui.instruments.PairingDetails(v.score) })
+    }
+}
+
+/** A value row that opens a menu of radios; the one in use is ticked and picking it again changes nothing. */
+@Composable
+private fun AxPickRow(label: String, value: String, options: List<SurveyEngine>, current: SurveyEngine, onPick: (SurveyEngine) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        AxValueRow(label, if (options.size > 1) "$value ▾" else value, onClick = if (options.size > 1) ({ open = true }) else null)
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            options.forEach { e ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text((if (e === current) "✓ " else "") + e.radioLabel()) },
+                    onClick = { open = false; onPick(e) })
+            }
+        }
+    }
 }

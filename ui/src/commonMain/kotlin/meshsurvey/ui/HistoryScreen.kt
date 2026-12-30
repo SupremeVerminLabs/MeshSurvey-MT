@@ -60,11 +60,22 @@ fun HistoryScreen(model: UiModel) {
     // the day window applies only inside History
     DisposableEffect(Unit) { onDispose { model.mapFilter = model.mapFilter.copy(window = null) } }
 
+    // Astra phone layout (frames 31–37): the list, a day's summary with its minute chart, and "Review one minute" while reviewing.
+    // The day's map with drive replay stays one tap away (Open on map).
+    val ax = Ax.on && LocalUiVariant.current == UiVariant.ANDROID
+    var dayMap by remember(open) { mutableStateOf(false) }
+    if (ax && model.review.reviewing) { meshsurvey.ui.review.AxReviewMinute(model); return }
     val d = open
+    if (d != null && ax && !dayMap) {
+        AxDaySummary(model, d, onBack = { open = null; model.mapFilter = model.mapFilter.copy(window = null) }, onMap = { dayMap = true })
+        return
+    }
     if (d != null) {
+        if (ax) PlatformBackHandler(enabled = true) { dayMap = false }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().background(Pal.overlay).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { open = null; model.mapFilter = model.mapFilter.copy(window = null) }) { Text("‹ Days") }
+                TextButton(onClick = { if (ax) dayMap = false else { open = null; model.mapFilter = model.mapFilter.copy(window = null) } }) {
+                    Text(if (ax) "‹ Summary" else "‹ Days") }
                 Column(Modifier.weight(1f)) {
                     Text(dayTitle(model, d), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                     Text(daySummary(model, d), fontSize = 11.sp, color = Pal.muted, maxLines = 2)
@@ -85,6 +96,20 @@ fun HistoryScreen(model: UiModel) {
                 })
             MapScreen(model)
         }
+        return
+    }
+
+    if (ax) {
+        AxHistoryHome(model, page, loadingOlder = beforeMs != null && beforeMs == page?.olderBeforeMs,
+            onOpen = { day ->
+                open = day
+                model.mapFilter = model.mapFilter.copy(window = day.firstMs..day.lastMs, range = TimeRange.ALL)
+                day.bbox?.let { b -> model.map.centerOn((b[0] + b[1]) / 2, (b[2] + b[3]) / 2, zoomFor(b)) }
+                model.centeredOnce = true
+            },
+            onOlder = { page?.olderBeforeMs?.let { beforeMs = it } },
+            onRefresh = { beforeMs = null; refresh++ },
+            onSessionDeleted = { beforeMs = null; refresh++ })
         return
     }
 

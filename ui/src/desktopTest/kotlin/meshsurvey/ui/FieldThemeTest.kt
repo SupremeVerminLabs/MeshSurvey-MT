@@ -16,7 +16,7 @@ class FieldThemeTest {
     }
 
     @Test fun everyTextColourStaysReadableOnBothSurfaces() {
-        for (c in listOf(RangerColors, NightColors, CoyoteColors)) {
+        for (c in listOf(RangerColors, NightColors, CoyoteColors, StandardColors, SunColors)) {
             for ((what, fg) in listOf("text" to c.text, "selection" to c.selection, "muted" to c.muted, "warn" to c.warn,
                     "ok" to c.ok, "bad" to c.bad)) {
                 for ((on, bg) in listOf("background" to c.background, "panel" to c.panel)) {
@@ -30,13 +30,14 @@ class FieldThemeTest {
     }
 
     @Test fun fieldThemesOnlyRestoreInTheToolkitBuild() {
-        assertEquals(ThemeMode.RANGER, ThemeMode.restore(null, toolkit = true))
+        assertEquals(ThemeMode.STANDARD, ThemeMode.restore(null, toolkit = true))
         assertEquals(ThemeMode.DARK, ThemeMode.restore(null, toolkit = false))
         assertEquals(ThemeMode.COYOTE, ThemeMode.restore("COYOTE", toolkit = true))
         assertEquals(ThemeMode.DARK, ThemeMode.restore("COYOTE", toolkit = false))   // stable never shows a pre-alpha theme
         assertEquals(ThemeMode.LIGHT, ThemeMode.restore("LIGHT", toolkit = true))    // Classic stays available
-        assertEquals(ThemeMode.RANGER, ThemeMode.restore("nonsense", toolkit = true))
-        assertTrue(ThemeMode.field.all { it.isDark(systemDark = false) })
+        assertEquals(ThemeMode.STANDARD, ThemeMode.restore("nonsense", toolkit = true))
+        assertTrue(ThemeMode.field.filter { it != ThemeMode.SUN }.all { it.isDark(systemDark = false) })
+        assertTrue(!ThemeMode.SUN.isDark(systemDark = true))   // Bright sun is the one light Field theme
         assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM), ThemeMode.classic)
     }
 }
