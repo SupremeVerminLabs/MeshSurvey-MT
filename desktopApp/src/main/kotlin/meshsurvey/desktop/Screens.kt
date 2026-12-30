@@ -51,7 +51,7 @@ object Screens {
                             /** Phone-sized renders use the Android layout family; desktop and narrow-window renders keep the desktop one. */
                             /** Field Edition: open the Tools list; show a site finder result (dialog open, or pins on the map only). */
                             val tools: Boolean = false, val siteFinder: Boolean = false, val siteDialog: Boolean = false, val filtered: Boolean = false,
-                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val chatRoom: String? = null, val adminDemo: Boolean = false,
+                            val style: meshsurvey.core.map.MapStyle? = null, val inspect: Boolean = false, val distance: Boolean = false, val overlap: Boolean = false, val revisit: Boolean = false, val trip: Boolean = false, val site: Boolean = false, val sheetLevel: Int = 0, val linkPlan: Boolean = false, val ready: Boolean = false, val predCheck: Boolean = false, val predSwipe: Boolean = false, val lastPing: Boolean = false, val welcome: Boolean = false, val safeColours: Boolean = false, val network: Boolean = false, val alongTrip: Boolean = false, val compareDemo: Boolean = false, val compareOpen: Boolean = false, val intro: Float? = null, val chatDemo: Boolean = false, val legend: Boolean = false, val chatRoom: String? = null, val adminDemo: Boolean = false,
                             /** Use the two-radio station (Dashboard with two ready radios). */
                             /** Follow one bad minute: "gap", "both" or "one" (fixed minutes drawn over the map; render only). */
                             val review: String? = null,
@@ -154,6 +154,7 @@ object Screens {
             Shot("review-one-desktop-dark", 1440, 900, 1f, Tab.MAP, ThemeMode.DARK, review = "one"),
             // Field Edition (toolkit pre-alpha) themes
             Shot("fe-phone-map-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER),
+            Shot("fe-phone-map-legend-ranger", 412, 892, 2f, Tab.MAP, ThemeMode.RANGER, legend = true),
             Shot("fe-phone-radios-ranger", 412, 892, 2f, Tab.SETUP, ThemeMode.RANGER),
             Shot("fe-p360-radios-night", 360, 780, 2f, Tab.SETUP, ThemeMode.NIGHT),
             Shot("fe-phone-settings-coyote", 412, 892, 2f, Tab.MAP, ThemeMode.COYOTE, settings = true),
@@ -284,6 +285,7 @@ object Screens {
                         m.compareDemo = s.compareDemo
                         m.compareDetailsOpen = s.compareOpen
                         m.chatDemo = s.chatDemo
+                        m.legendDemo = s.legend
                         m.chatRoom = s.chatRoom
                         m.adminDemo = s.adminDemo
                         m.fleetDemo = s.fleetDemo

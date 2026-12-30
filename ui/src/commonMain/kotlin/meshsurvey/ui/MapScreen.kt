@@ -54,6 +54,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -825,7 +826,7 @@ fun MapScreen(model: UiModel) {
                 onSheet = { sheet = if (sheet == it) null else it }, onPrediction = { sheet = null; predDialog = true })
             val compact = LocalCompact.current
             // Legend starts closed; when open it is limited in size and scrolls, so the map stays visible.
-            var legend by remember { mutableStateOf(false) }
+            var legend by remember { mutableStateOf(model.legendDemo) }
             fun fitAll() {
                 val pts = ArrayList<Pair<Double, Double>>()
                 data?.let { dd ->
@@ -960,7 +961,8 @@ fun MapScreen(model: UiModel) {
             }
             // Phone: lifted clear of the map credit line in the bottom corner, which used to cover the mode bar
             Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = if (phone) 24.dp else 8.dp)) {
-                if (legend) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
+                // Phone: nothing sits on top of the Passive / Ping / Active row, so the legend opens under the top bar instead.
+                if (legend && !phone) Legend(model, f, data, Modifier.padding(bottom = 4.dp).heightIn(max = if (compact) 260.dp else 420.dp)
                     .verticalScroll(androidx.compose.foundation.rememberScrollState()))
                 if (data?.testsTruncated == true) Text("Showing the newest 50,000 map tests. Narrow the time filter for older tests.",
                     modifier = Modifier.background(Pal.overlay).padding(4.dp), fontSize = 12.sp)
@@ -984,6 +986,10 @@ fun MapScreen(model: UiModel) {
                 if (data?.truncated == true) Text("Showing the latest ${MAP_OBS_LIMIT / 1000}k receptions — choose a shorter time range to see older data",
                     fontSize = 12.sp, color = Pal.onOverlay, modifier = Modifier.padding(top = 4.dp).background(Pal.overlay, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
+            if (legend && phone) Legend(model, f, data, Modifier.align(Alignment.TopStart)
+                .padding(start = 8.dp, end = 76.dp, top = if (topBarH > 0.dp) topBarH + 4.dp else 76.dp)
+                .heightIn(max = (mapHeight - topBarH - panelH - 72.dp).coerceIn(80.dp, if (compact) 260.dp else 420.dp))
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()))
             data?.let { d -> if (d.pred != null && !phone) PredictionCard(model, d, Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp, end = 60.dp)) }
             // Scale bar (metric and imperial) above the attribution, like MeshMapper's map.
             run {
@@ -1379,8 +1385,13 @@ private fun Legend(model: UiModel, f: MapFilter, d: MapData?, modifier: Modifier
         val entries = if (f.metric == Metric.SNR)
             listOf(5.0 to "≥ 5 dB", 0.0 to "≥ 0", -7.0 to "≥ −7", -12.0 to "≥ −12", -99.0 to "< −12").map { argb(Scales.snr(it.first)) to it.second }
         else listOf(-80 to "≥ −90 dBm", -100 to "≥ −105", -110 to "≥ −115", -120 to "≥ −122", -130 to "< −122").map { argb(Scales.rssi(it.first)) to it.second }
-        Text("Best ${f.metric.name} in cell (measured)", fontSize = 12.sp)
-        entries.forEach { (c, l) -> LegendRow(c, l) }
+        // One thin strip, strongest first: the colours read at a glance, so they don't need a row each.
+        Row(Modifier.semantics { contentDescription = "Best ${f.metric.name} in cell: " + entries.joinToString(", ") { it.second } },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${f.metric.name} ${entries.first().second}", fontSize = 11.sp, color = Pal.muted)
+            entries.forEach { (c, _) -> Box(Modifier.size(width = 12.dp, height = 6.dp).background(c)) }
+            Text(entries.last().second, fontSize = 11.sp, color = Pal.muted)
+        }
         }
         LegendRow(argb(Scales.NOTHING_HEARD), "Surveyed, nothing heard")
         LegendRow(argb(Scales.TEST_OK), "Test reached B (B's own ACK / NAK / log)")
